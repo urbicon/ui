@@ -45,6 +45,16 @@ All crypto is implemented via Web Crypto API (`crypto.subtle`):
 | Token hashing    | SHA-256                                                                                                          | —                       |
 | bcrypt migration | Dual-verify (detects `$2b$` prefix, re-hashes to PBKDF2)                                                         | —                       |
 
+### Post-quantum posture
+
+A quantum computer large enough to run Shor's algorithm breaks every elliptic-curve and RSA scheme in the table above. It does not break the symmetric ones — Grover's algorithm only halves their effective key length. The package splits along that line:
+
+- **Post-quantum by construction — symmetric only:** HS256 session tokens (the default), the short-lived signed tokens (`createSignedToken`, HMAC under every `jwt.algorithm`), PBKDF2 password hashes, the AES-256-GCM encryption of stored TOTP secrets, and the SHA-256 hashes of refresh, reset and invitation tokens. The strength of HS256 is the strength of `jwt.secret` — generate it as 32 random bytes or more, never as a passphrase.
+- **ES256 session tokens (`jwt.algorithm: 'ES256'`) are not post-quantum.** A signature only matters while it is being verified, so a recorded token gains an attacker nothing later; the exposure is forging fresh tokens once such a computer exists. A post-quantum JWS signature is deliberately not offered: an ML-DSA-65 signature alone is 3,309 bytes (FIPS 204), more than 4,400 characters base64url-encoded, which puts the token past the 4,096-byte cookie that browsers guarantee (RFC 6265) — and the session token lives in a cookie, the federated one in a cookie shared across siblings. The smallest parameter set, ML-DSA-44, fits with little room to spare, at the lowest security category FIPS 204 defines. ES256 exists for federation only; a deployment that verifies its own sessions stays on HS256.
+- **Passkeys verify what the authenticator signs** (ES256 or RS256). The authenticator, not this package, chooses the algorithm; post-quantum passkeys need authenticator support first.
+- **Web Push payloads are encrypted with ECDH P-256** — fixed by RFC 8291 and the browsers' push services, not by this package. A recorded payload could be decrypted once the key exchange falls, so keep `PushPayload` free of anything that must stay confidential for years: a title and a link, with the details loaded over the session.
+- **Transport is the deployment's.** What a network observer can record is protected by TLS, not by this package; a hybrid post-quantum key exchange (`X25519MLKEM768`) comes from the server's TLS stack — OpenSSL 3.5 and later negotiate it by default.
+
 ### Runtime requirements
 
 Zero **dependencies**, but the server runtime must provide a couple of platform
