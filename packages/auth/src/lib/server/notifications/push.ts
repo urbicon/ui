@@ -12,6 +12,11 @@ export interface VapidConfig {
   subject: string;
 }
 
+/**
+ * Encrypted per RFC 8291 over an ECDH P-256 key exchange, which is not
+ * post-quantum: a recorded payload may become readable once that exchange
+ * falls. Send a title and a link, never content that must stay confidential.
+ */
 export interface PushPayload {
   title: string;
   body?: string;

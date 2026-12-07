@@ -90,6 +90,9 @@ export interface JwtConfig {
    * themselves. Verification always pins THIS configured algorithm: the token
    * header's `alg` is checked against it and never trusted on its own, so an
    * HS256-signed token can never verify under an ES256 config (or vice versa).
+   * HS256 is post-quantum; ES256 is not, and a post-quantum signature is too
+   * large for the session cookie — so use ES256 for federation only (AUTH.md
+   * → Post-quantum posture).
    */
   algorithm?: 'HS256' | 'ES256';
   /**
