@@ -19,7 +19,6 @@ export type BarChartDatum = CartesianDatum;
  * @tag data
  * @related Sankey
  * @related CompositionBar
- * @stability beta
  *
  * @example
  * ```svelte

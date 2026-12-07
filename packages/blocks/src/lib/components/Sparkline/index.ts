@@ -14,7 +14,6 @@ export type SparklineSlotClasses = Partial<Record<SparklineSlots, string>>;
  * @tag display
  * @tag data
  * @related LineChart
- * @stability beta
  *
  * @example
  * ```svelte

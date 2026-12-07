@@ -18,7 +18,6 @@ import type {
  * @related AreaChart
  * @related BarChart
  * @related Sparkline
- * @stability beta
  *
  * @example
  * ```svelte
