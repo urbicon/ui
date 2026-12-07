@@ -1,3 +1,4 @@
+import { closesFence, openFence } from './fence';
 import { type InlineContext, parseInlines } from './inline';
 import { repairMarkdownTail } from './repair';
 import type {
@@ -56,7 +57,7 @@ function splitLines(text: string): Line[] {
 type RawBlock =
   | { type: 'paragraph'; start: number; lines: string[] }
   | { type: 'heading'; start: number; level: 1 | 2 | 3 | 4 | 5 | 6; text: string }
-  | { type: 'fence'; start: number; lang?: string; code: string[]; open: boolean }
+  | { type: 'fence'; start: number; lang?: string; meta?: string; code: string[]; open: boolean }
   | { type: 'list'; start: number; ordered: boolean; startNumber?: number; lines: string[] }
   | { type: 'quote'; start: number; lines: string[] }
   | { type: 'table'; start: number; header: string; delimiter: string; rows: string[] }
@@ -74,7 +75,6 @@ interface ScanResult {
   unstableRefLabel?: string;
 }
 
-const FENCE_OPEN = /^ {0,3}(```+)\s*([^\s`]*)\s*$/;
 const HEADING = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+\s*)?$/;
 const HR = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const QUOTE = /^ {0,3}>\s?/;
@@ -100,22 +100,21 @@ export function scanBlocks(text: string): ScanResult {
       continue;
     }
 
-    const fence = FENCE_OPEN.exec(line.text);
+    const fence = openFence(line.text);
     if (fence) {
-      const marker = fence[1];
       const code: string[] = [];
       let open = true;
       let j = i + 1;
       for (; j < lines.length; j += 1) {
-        const closing = /^ {0,3}(```+)\s*$/.exec(lines[j].text);
-        if (closing && closing[1].length >= marker.length) {
+        if (closesFence(lines[j].text, fence)) {
           open = false;
           j += 1;
           break;
         }
         code.push(lines[j].text);
       }
-      blocks.push({ type: 'fence', start: line.start, lang: fence[2] || undefined, code, open });
+      const { lang, meta } = fence;
+      blocks.push({ type: 'fence', start: line.start, lang, meta, code, open });
       i = j;
       continue;
     }
@@ -227,7 +226,7 @@ export function scanBlocks(text: string): ScanResult {
       const current = lines[j].text;
       if (
         isBlank(current) ||
-        FENCE_OPEN.test(current) ||
+        openFence(current) ||
         HEADING.test(current) ||
         HR.test(current) ||
         QUOTE.test(current) ||
@@ -262,6 +261,7 @@ function materialize(raw: RawBlock, ctx: MaterializeContext): BlockNode {
       return {
         kind: 'code-block',
         lang: raw.lang,
+        meta: raw.meta,
         code: raw.code.join('\n'),
         ...(raw.open ? { open: true } : {})
       };
