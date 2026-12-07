@@ -292,6 +292,7 @@ The card, `NoteView.svelte`, gets `{ state, bridge, tools }`:
   import {
     BridgeError,
     type CallToolResult,
+    INTERNAL_ERROR,
     problemOf,
     REQUEST_TIMEOUT,
     readBaseMeta,
@@ -330,8 +331,9 @@ The card, `NoteView.svelte`, gets `{ state, bridge, tools }`:
     if (error instanceof BridgeError && error.code === REQUEST_TIMEOUT) {
       return 'The host did not answer in time. Ask for the note again to see whether it is pinned.';
     }
-    // A BridgeError carries the host's own sentence in `reason`.
-    return error instanceof BridgeError && error.reason ? error.reason : 'That did not work.';
+    // `reason` is the host's or the server's own sentence, except when the server threw.
+    const told = error instanceof BridgeError && error.code !== INTERNAL_ERROR && error.reason;
+    return told || 'That did not work.';
   }
 
   async function pin(shown: Note): Promise<void> {
