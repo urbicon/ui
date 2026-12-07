@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.43.0](https://github.com/urbicon/ui/compare/v8.42.1...v8.43.0) - 2026-12-07
+
+### Bug Fixes
+- **blocks**: Open a markdown code fence on any info string ([#631](https://github.com/urbicon/ui/issues/631))
+- **blocks**: Say in ConfirmDialog that the action failed ([#632](https://github.com/urbicon/ui/issues/632))
+- **blocks**: Read both dot and comma in CurrencyInput ([#630](https://github.com/urbicon/ui/issues/630))
+
+### Documentation
+- **auth**: Document the post-quantum posture ([#629](https://github.com/urbicon/ui/issues/629))
+
+### Features
+- **mcp-app**: Export INTERNAL_ERROR from ./view ([#633](https://github.com/urbicon/ui/issues/633))
+- **blocks**: Promote the six charts from beta to stable ([#634](https://github.com/urbicon/ui/issues/634))
+
 ## [8.42.1](https://github.com/urbicon/ui/compare/v8.42.0...v8.42.1) - 2026-11-26
 
 ### Documentation
