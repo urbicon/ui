@@ -17,7 +17,6 @@ import type {
  * @tag data
  * @related LineChart
  * @related BarChart
- * @stability beta
  *
  * @example
  * ```svelte

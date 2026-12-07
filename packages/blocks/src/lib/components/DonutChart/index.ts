@@ -27,7 +27,6 @@ export interface DonutDatum {
  * @tag data
  * @related CompositionBar
  * @related BarChart
- * @stability beta
  *
  * @example
  * ```svelte

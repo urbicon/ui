@@ -1,4 +1,4 @@
-export { type JsonRpcId, METHOD_NOT_FOUND } from '../jsonrpc.ts';
+export { INTERNAL_ERROR, type JsonRpcId, METHOD_NOT_FOUND } from '../jsonrpc.ts';
 export { type MetaSource, readBaseMeta } from './base.ts';
 export {
   applyTheme,

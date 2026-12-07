@@ -56,7 +56,10 @@ export type BlockNode =
   | { kind: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; children: InlineNode[] }
   | {
       kind: 'code-block';
+      /** First word of the fence's info string. */
       lang?: string;
+      /** The rest of the info string: `title="a.ts"` in ` ```ts title="a.ts" `. */
+      meta?: string;
       code: string;
       /** True while the closing fence has not streamed in yet. */
       open?: boolean;

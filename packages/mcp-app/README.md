@@ -410,7 +410,9 @@ the view's bundler then has to polyfill, stub or refuse.
 - `problemOf(result, fallback)` — the first text block of an error result.
 
 **Errors are loud.** A host's error answer rejects with a `BridgeError` (`code`, `data`, and
-`reason` — the host's sentence alone, fit to show). An answer to an unknown id, a malformed
+`reason`, the sentence of the answer alone). `reason` is fit to show unless `code` is
+`INTERNAL_ERROR`: then your server threw, and the sentence is the dispatcher's generic English
+one (`tools/call pin_note failed on the server.`), so show your own. An answer to an unknown id, a malformed
 message, a throwing handler and a transport that throws go to `onError`; under `startView`
 that is the console plus `notifications/message` to the host, and your `onError` in addition.
 Ignored are what is not JSON-RPC at all — extensions and developer tools use `postMessage`

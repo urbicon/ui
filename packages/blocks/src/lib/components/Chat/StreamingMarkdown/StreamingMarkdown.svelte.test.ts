@@ -161,13 +161,13 @@ describe('StreamingMarkdown (renderer)', () => {
   });
 
   it('lets a renderers.codeBlock snippet replace the built-in CodeBlock', () => {
-    const codeBlock = createRawSnippet<[{ code: string; lang?: string; open?: boolean }]>(
+    const codeBlock = createRawSnippet<[{ code: string; lang?: string; meta?: string }]>(
       (params) => ({
-        render: () => `<div data-custom-code>${params().lang ?? 'none'}</div>`
+        render: () => `<div data-custom-code>${params().lang}|${params().meta}</div>`
       })
     );
-    render({ content: '```ts\nconst x = 1;\n```', renderers: { codeBlock } });
-    expect(document.querySelector('[data-custom-code]')?.textContent).toBe('ts');
+    render({ content: '```ts a.ts\nconst x = 1;\n```', renderers: { codeBlock } });
+    expect(document.querySelector('[data-custom-code]')?.textContent).toBe('ts|a.ts');
     expect(document.querySelector('pre')).toBeNull();
   });
 
