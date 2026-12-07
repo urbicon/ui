@@ -20,11 +20,11 @@ export type CurrencySymbolPosition = 'prefix' | 'suffix' | 'none';
  * symbol is rendered as a static adornment (left or right of the field) and
  * stays visible at all times.
  *
- * Both `.` and `,` are read, whichever of them the locale writes. The separator
- * that is not the locale's decimal one groups in front of exactly three digits
- * and opens the fraction otherwise: under `de`, `85.50` is 85,50 and `1.234` is
- * 1.234,00. Where a text has both, the last one is the decimal separator
- * (`1,234.56`).
+ * Both `.` and `,` are read, whichever of them the locale writes. The one that
+ * is not the locale's decimal separator groups where the digits form a
+ * thousands group and opens the fraction otherwise: under `de`, `1.234` is
+ * 1.234,00, while `85.50` is 85,50 and `0.567` is 0,56. An amount written the
+ * other way round (`1,234.56`) is read as it was meant.
  *
  * Storing cents as integers avoids floating-point drift when summing, sorting,
  * or persisting amounts. Parsing also goes through string splits — never
@@ -64,8 +64,8 @@ export type CurrencySymbolPosition = 'prefix' | 'suffix' | 'none';
  */
 export interface CurrencyInputProps
   // The rest of InputProps travels on to the inner Input and its `<input>`.
-  // The handlers CurrencyInput attaches itself (`oninput`, `onblur`) stay in: a
-  // consumer's runs after the mask has applied the edit.
+  // The handlers CurrencyInput attaches itself (`onbeforeinput`, `oninput`,
+  // `onblur`) stay in: a consumer's runs after the component's own.
   extends Omit<InputProps, 'type' | 'value' | 'onClear' | 'inputmode' | 'name'> {
   /**
    * Current monetary value in **minor units** (e.g. cents).

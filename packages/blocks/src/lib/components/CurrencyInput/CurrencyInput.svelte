@@ -10,7 +10,8 @@
     type CurrencyMask,
     type DeletionKind,
     fractionDigits,
-    type TypingRun
+    type TypingRun,
+    writtenRange
   } from './currency.engine';
   import type { CurrencyInputProps } from './index';
 
@@ -227,14 +228,15 @@
     // browser's raw text. The masked text the user was looking at is the one the
     // edit has to be read against.
     const previous = canonical(value);
+    const next = target.value;
+    const caret = target.selectionStart ?? next.length;
     const result = applyEdit(mask, {
       previous,
-      next: target.value,
-      caret: target.selectionStart ?? target.value.length,
+      next,
+      caret,
       deletion: deletionKind(inputType),
-      // Without an `inputType` it was no edit but a write of the whole field
-      // (autofill, a script).
-      replaced: inputType ? selection : [0, previous.length],
+      // Without an `inputType` no key was pressed: autofill, a script, a keypad.
+      replaced: inputType ? selection : writtenRange(previous, next, caret),
       run
     });
     selection = undefined;
@@ -271,7 +273,7 @@
           previous,
           next: raw,
           caret: raw.length,
-          replaced: [0, previous.length]
+          replaced: writtenRange(previous, raw)
         })
       );
     });

@@ -303,6 +303,34 @@ describe('CurrencyInput (keystrokes)', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(150);
   });
 
+  it('reads a paste against the selection it replaced', async () => {
+    const onValueChange = vi.fn();
+    renderCurrency({ value: 1234_00, locale: 'de-DE', onValueChange });
+
+    const el = focused();
+    el.select();
+    el.dispatchEvent(
+      new InputEvent('beforeinput', { bubbles: true, inputType: 'insertFromPaste' })
+    );
+    await press('insertFromPaste', () => {
+      el.value = '1.50';
+      el.setSelectionRange(4, 4);
+    });
+    expect(onValueChange).toHaveBeenLastCalledWith(150);
+  });
+
+  it('keeps the caret of a keypad that edits the field without a key event', () => {
+    renderCurrency({ locale: 'de-DE' });
+
+    for (const digit of '850') {
+      const el = focused();
+      el.setRangeText(digit, el.selectionStart ?? 0, el.selectionEnd ?? 0, 'end');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      flushSync();
+    }
+    expect(field()).toBe('850|,00');
+  });
+
   it('drops the half-composed sign when the field is left', async () => {
     renderCurrency({ locale: 'de-DE' });
 
