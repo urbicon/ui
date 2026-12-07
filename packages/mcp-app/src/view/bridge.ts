@@ -102,7 +102,9 @@ export interface InitializeResult {
  * A host error answer — code and sentence preserved.
  *
  * `message` is prefixed with the method (for the console and the log),
- * `reason` is the host's sentence alone — the one a view can show a person.
+ * `reason` is the sentence of the error answer alone. A view can show it to a
+ * person, except under `INTERNAL_ERROR`: there the dispatcher wrote it, in
+ * English and without the cause.
  */
 export class BridgeError extends Error {
   readonly code: number;
