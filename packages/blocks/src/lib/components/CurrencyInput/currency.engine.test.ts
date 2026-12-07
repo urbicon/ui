@@ -518,6 +518,10 @@ describe('currency.engine — which separator is the decimal one', () => {
     ['de-DE', '85.50 (1)', 8550],
     ['de-DE', '85.50\t2', 8550],
     ['de-DE', '85,50 2', 8550],
+    // A browser pastes a line break as a space.
+    ['de-DE', '85,50 1,000', 8550],
+    ['de-DE', '19,99 1.234 Bewertungen', 1999],
+    ['en-US', '5.99-1,234', 599],
     // What a copy leaves between the digits is.
     ['de-CH', '1‘234.50', 123450],
     ['de-CH', '1´234.50', 123450],

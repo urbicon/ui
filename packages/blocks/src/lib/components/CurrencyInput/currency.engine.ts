@@ -333,8 +333,11 @@ function readAmount(
         groups.push('');
       }
       end--;
-    } else if (begun && NUMBER_END.test(ch)) {
-      break;
+    } else if (begun) {
+      // Two digits behind a separator are complete cents: the next digit is
+      // another number's (`85,50 1,000`).
+      const cents = marks.length > 0 && groups[groups.length - 1].length === 2;
+      if (cents || NUMBER_END.test(ch)) break;
     }
   }
   if (marks.length === 0) return { end, point: -1, grouped: false };
