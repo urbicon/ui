@@ -20,8 +20,8 @@ export type ConfirmIntent = DialogIntent;
  *
  * `onConfirm` may be `async`; while the returned promise is pending the
  * dialog locks itself (no backdrop dismiss, no escape, confirm button
- * shows a spinner). Auto-closes on resolve; on reject it stays open and
- * re-enables, handing the error to `onError`.
+ * shows a spinner). Auto-closes on resolve; on reject it stays open,
+ * re-enables and says that the action failed. Pass `onError` to say it yourself.
  *
  * @tag overlay
  * @related Dialog
@@ -39,6 +39,7 @@ export type ConfirmIntent = DialogIntent;
  *   intent="danger"
  *   confirmLabel="Delete"
  *   onConfirm={async () => { await deleteProject(id); }}
+ *   onError={() => toaster.danger('The project could not be deleted')}
  * />
  * ```
  */
@@ -80,17 +81,18 @@ export interface ConfirmDialogProps
   /**
    * Confirm handler. May return a promise — the dialog stays open and shows
    * a loading state while it resolves, then auto-closes on success. If the
-   * promise rejects the dialog stays open and re-enables; the rejection is
-   * reported via {@link ConfirmDialogProps.onError}.
+   * promise rejects the dialog stays open, re-enables and shows a message; see
+   * {@link ConfirmDialogProps.onError}.
    */
   onConfirm?: () => void | Promise<void>;
 
   /**
    * Fired when an async `onConfirm` rejects (or a sync one throws). The
-   * dialog stays open and re-enables so the user can retry or cancel — use
-   * this to surface the failure (toast, inline message). Without a handler
-   * the rejection is logged DEV-only (`console.error`) and swallowed in
-   * production; it never escapes as an unhandled promise rejection.
+   * dialog stays open and re-enables so the user can retry or cancel. With a
+   * handler the message is yours (toast, inline text) and the dialog shows
+   * none. Without one it shows the localized `confirmDialog.failed` until the
+   * next confirm or the close, and logs the error DEV-only (`console.error`).
+   * The rejection never escapes as an unhandled one.
    */
   onError?: (error: unknown) => void;
 

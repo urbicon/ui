@@ -38,6 +38,9 @@ export default {
     cancel: 'Cancel',
     confirm: 'Confirm'
   },
+  confirmDialog: {
+    failed: 'Something went wrong. Please try again.'
+  },
   menu: {
     placeholder: 'Select an option...'
   },

@@ -2,7 +2,7 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { flushSync, mount, tick, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buttonVariants } from '../Button/button.variants';
 import { dialogVariants } from '../Dialog/dialog.variants';
 import ConfirmDialog from './ConfirmDialog.svelte';
@@ -298,10 +298,90 @@ describe('ConfirmDialog (component interaction)', () => {
     expect(onConfirm).toHaveBeenCalledTimes(2);
   });
 
+  describe('the failure message', () => {
+    const alert = () => screen.queryByRole('alert', { hidden: true })?.textContent?.trim();
+    const failing = () => Promise.reject(new Error('foreign key'));
+
+    async function settle() {
+      await tick();
+      await tick();
+      flushSync();
+    }
+
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('shows without onError, and goes with the next attempt (#622)', async () => {
+      const user = userEvent.setup();
+      let attempt = failing;
+      renderConfirm({ ...base, open: true, onConfirm: () => attempt() });
+      await tick();
+      expect(alert()).toBeUndefined();
+
+      await user.click(confirmBtn());
+      await settle();
+      expect(alert()).toBe('Something went wrong. Please try again.');
+      expect(dialogState()).toBe('open');
+
+      attempt = () => new Promise(() => {});
+      await user.click(confirmBtn());
+      flushSync();
+      expect(alert()).toBeUndefined();
+    });
+
+    it('stays out of the way of an onError', async () => {
+      renderConfirm({ ...base, open: true, onConfirm: failing, onError: () => {} });
+      await tick();
+      await userEvent.setup().click(confirmBtn());
+      await settle();
+      expect(alert()).toBeUndefined();
+    });
+
+    it('is gone when the dialog opens again', async () => {
+      const props = $state({ ...base, open: true, transitionDuration: 0, onConfirm: failing });
+      renderConfirm(props);
+      await tick();
+      await userEvent.setup().click(confirmBtn());
+      await settle();
+      expect(alert()).toBeDefined();
+
+      props.open = false;
+      await settle();
+      props.open = true;
+      await settle();
+      expect(dialogState()).toBe('open');
+      expect(alert()).toBeUndefined();
+    });
+
+    it('does not wait for the next opening when the dialog closed under a pending onConfirm', async () => {
+      let reject!: (error: unknown) => void;
+      const onConfirm = () =>
+        new Promise<void>((_, rej) => {
+          reject = rej;
+        });
+      const props = $state({ ...base, open: true, transitionDuration: 0, onConfirm });
+      renderConfirm(props);
+      await tick();
+      await userEvent.setup().click(confirmBtn());
+
+      props.open = false;
+      await settle();
+      reject(new Error('offline'));
+      await settle();
+      props.open = true;
+      await settle();
+      expect(dialogState()).toBe('open');
+      expect(alert()).toBeUndefined();
+    });
+  });
+
   it('contains a rejection without onError: DEV console.error, no unhandled rejection', async () => {
-    // Without an onError handler the catch still swallows the rejection —
-    // surfaced DEV-only via console.error — so nothing escapes the ignored
-    // onclick promise. The process listener guards the actual debt symptom.
+    // Without an onError handler the catch still keeps the rejection, logged
+    // DEV-only, so nothing escapes the ignored onclick promise. The process listener guards the actual debt symptom.
     const user = userEvent.setup();
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const unhandled = vi.fn();
