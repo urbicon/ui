@@ -41,6 +41,9 @@ export default {
     cancel: 'Abbrechen',
     confirm: 'Bestätigen'
   },
+  confirmDialog: {
+    failed: 'Das hat nicht geklappt. Bitte erneut versuchen.'
+  },
   menu: {
     placeholder: 'Option auswählen...'
   },

@@ -56,6 +56,7 @@
   // `close()`. `onClosed` then waits for onConfirm to settle, so it never runs
   // ahead of the callback that ends the exit.
   let closedWhileBusy = false;
+  let failed = $state(false);
   const isLoading = $derived(loading || busy);
   const effectiveConfirmIntent = $derived(confirmIntent ?? intent);
 
@@ -65,21 +66,24 @@
       return;
     }
     try {
+      failed = false;
       busy = true;
       await onConfirm();
       open = false;
     } catch (error) {
       // Failure contract: skip the auto-close (dialog stays open) and re-enable
       // (busy cleared in `finally`) so the user can retry or cancel. The
-      // rejection is handed to `onError`; without one it is surfaced DEV-only
-      // instead of escaping the ignored onclick promise as an unhandled
-      // rejection (Combobox queryFn / Toast promise precedent). A throwing
+      // rejection is handed to `onError`; without one the dialog says itself
+      // that it failed, and the error is logged DEV-only instead of escaping
+      // the ignored onclick promise as an unhandled rejection. A throwing
       // `onError` is a consumer bug and deliberately escapes (fail-loud,
       // mirrors createCronRunner).
       if (onError) {
         onError(error);
-      } else if (import.meta.env?.DEV) {
-        console.error('[ConfirmDialog] onConfirm rejected:', error);
+      } else {
+        // A dialog closed under the pending onConfirm must not reopen with it.
+        failed = open;
+        if (import.meta.env?.DEV) console.error('[ConfirmDialog] onConfirm rejected:', error);
       }
     } finally {
       busy = false;
@@ -97,6 +101,8 @@
   }
 
   function handleClosed() {
+    // Not on `open`: the line would vanish while the panel is still fading out.
+    failed = false;
     if (busy) {
       closedWhileBusy = true;
       return;
@@ -123,6 +129,11 @@
   {/if}
   {#if children}
     {@render children()}
+  {/if}
+  {#if failed}
+    <p role="alert" class={unstyled ? undefined : 'text-danger-text mt-3 text-sm'}>
+      {bt('confirmDialog.failed')}
+    </p>
   {/if}
 
   {#snippet footer()}

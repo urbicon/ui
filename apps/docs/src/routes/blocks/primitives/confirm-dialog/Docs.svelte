@@ -5,10 +5,16 @@
 
   let dangerOpen = $state(false);
   let asyncOpen = $state(false);
+  let failingOpen = $state(false);
   let brandedOpen = $state(false);
 
   async function fakeSubmit() {
     await new Promise((r) => setTimeout(r, 1200));
+  }
+
+  async function fakeFailure() {
+    await new Promise((r) => setTimeout(r, 600));
+    throw new Error('Simulated failure');
   }
 </script>
 
@@ -45,7 +51,7 @@
 
     <CodeExample
       title="Async onConfirm"
-      description="When onConfirm returns a promise the dialog disables both buttons, blocks dismissal, shows a spinner on the confirm button, then auto-closes on success. If the promise rejects the dialog stays open and re-enables for a retry. Surface the failure via onError."
+      description="When onConfirm returns a promise the dialog disables both buttons, blocks dismissal, shows a spinner on the confirm button, then auto-closes on success. If the promise rejects, the dialog stays open for a retry and says that something went wrong. Pass onError to show your own message instead."
       code={`<ConfirmDialog
   bind:open
   title="Submit report?"
@@ -65,6 +71,17 @@
         intent="primary"
         confirmLabel="Submit"
         onConfirm={fakeSubmit}
+      />
+      <Button variant="outlined" intent="neutral" onclick={() => (failingOpen = true)}>
+        Submit and fail
+      </Button>
+      <ConfirmDialog
+        bind:open={failingOpen}
+        title="Submit report?"
+        description="This one fails after 0.6 s."
+        intent="primary"
+        confirmLabel="Submit"
+        onConfirm={fakeFailure}
       />
     </CodeExample>
   </div>
@@ -155,6 +172,12 @@
         elements, so keyboard navigation (<Kbd keys="Tab" />, <Kbd keys="Enter" />, <Kbd
           keys="Space"
         />) works without extra wiring.
+      </p>
+    </Note>
+    <Note title="A failure is announced">
+      <p>
+        The message a rejected <code class="text-text-primary">onConfirm</code> leaves in the dialog
+        is a <code class="text-text-primary">role="alert"</code>. Focus stays on the confirm button.
       </p>
     </Note>
     <Note title="Translatable labels">
