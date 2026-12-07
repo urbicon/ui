@@ -303,6 +303,16 @@ describe('CurrencyInput (keystrokes)', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(150);
   });
 
+  it('reads a typed dot by the digits behind it', async () => {
+    renderCurrency({ locale: 'de-DE' });
+
+    focused();
+    for (const ch of '1.23') await typeChar(ch);
+    expect(field()).toBe('1,23|');
+    await typeChar('4');
+    expect(field()).toBe('1.234|,00');
+  });
+
   it('reads a paste against the selection it replaced', async () => {
     const onValueChange = vi.fn();
     renderCurrency({ value: 1234_00, locale: 'de-DE', onValueChange });
@@ -407,6 +417,27 @@ describe('CurrencyInput (writes that are not keystrokes)', () => {
 
     expect(input().value).toBe('');
     expect(onValueChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('reads text it did not see being typed against the amount it holds', async () => {
+    // What hydration finds after one Backspace in the server-rendered field. A
+    // reset to that text takes the same way in.
+    const onValueChange = vi.fn();
+    const form = document.createElement('form');
+    document.body.appendChild(form);
+    const instance = mount(CurrencyInput, {
+      target: form,
+      props: { value: 15_000, locale: 'ja-JP', precision: 0, onValueChange }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+
+    input().defaultValue = '15,00';
+    form.reset();
+    await settle();
+
+    expect(onValueChange).toHaveBeenLastCalledWith(1500);
+    expect(input().value).toBe('1,500');
   });
 
   it('a consumer that clamps the amount wins the field', async () => {

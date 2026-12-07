@@ -469,6 +469,10 @@ describe('currency.engine — which separator is the decimal one', () => {
     ['de-DE', '12.50.', 1250],
     ['de-DE', '12.50,', 1250],
     ['de-DE', '007.50', 750],
+    ['de-DE', '00.567', 56],
+    ['de-DE', '.500', 50],
+    ['de-DE', '1,234,567', 123456700],
+    ['de-DE', '1,234,56', 123],
     ['de-DE', '1.000.500', 100050000],
     ['de-DE', '1 234 567,89', 123456789],
     ['en-US', '85,50', 8550],
@@ -513,8 +517,19 @@ describe('currency.engine — which separator is the decimal one', () => {
     ['de-DE', '3.20 € / 1 kg', 320],
     ['de-DE', '85.50 (1)', 8550],
     ['de-DE', '85.50\t2', 8550],
-    ['de-DE', '1.234 500', 123400],
-    ['de-DE', '85,50 2', 8550]
+    ['de-DE', '85,50 2', 8550],
+    // What a copy leaves between the digits is.
+    ['de-CH', '1‘234.50', 123450],
+    ['de-CH', '1´234.50', 123450],
+    ['de-CH', '1`234.50', 123450],
+    ['de-DE', '1. 234,56', 123456],
+    ['de-DE', '1.234, 56', 123456],
+    ['de-DE', '85 ,50', 8550],
+    ['de-DE', '1 2 3 4 , 5 6', 123456],
+    ['en-US', '1,\u200b234.56', 123456],
+    ['en-US', '1_234.56', 123456],
+    ['zh-CN', '1，234.56', 123456],
+    ['ar-EG', '١،٢٣٤ جنيه', 123400]
   ])('%s reads a pasted %j as %i', (locale, text, minor) => {
     expect(paste(mask(locale), text)).toMatchObject(shown(minor, locale));
   });
@@ -553,6 +568,7 @@ describe('currency.engine — which separator is the decimal one', () => {
     expect(at(keys(jpy, '85.50'))).toBe('85|');
     expect(keys(jpy, '15,000').value).toBe(15000);
     expect(keys(jpy, '.').value).toBeNull();
+    expect(keys(jpy, '.500').value).toBe(500);
     expect(paste(mask('de-DE', 0), '1,234').value).toBe(1234);
     expect(paste(jpy, '1,234,').value).toBe(1234);
   });
@@ -589,6 +605,10 @@ describe('currency.engine — a typing run', () => {
     expect(at(keys(de, '85m,50'))).toBe('85,50|');
     expect(at(keys(de, '85l.50'))).toBe('85,50|');
     expect(at(keys(de, '85-.50'))).toBe('85,50|');
+    expect(at(keys(de, '85,-50'))).toBe('85,50|');
+    expect(at(keys(de, '1.-234'))).toBe('1.234|,00');
+    expect(at(keys(de, '1.23m4'))).toBe('1.234|,00');
+    expect(at(keys(de, ',-5'))).toBe('0,5|0');
     expect(at(keys(de, 'm,5'))).toBe('0,5|0');
     expect(at(keys(de, '. '))).toBe('0,|00');
     expect(at(keys(de, '-x'))).toBe('-|');
@@ -604,6 +624,9 @@ describe('currency.engine — a typing run', () => {
     expect(at(keys(de, '85.,'))).toBe('85,|00');
     expect(at(keys(de, '85.,234'))).toBe('85,23|');
     expect(at(keys(de, '12.50,5'))).toBe('12,50|');
+    // Three places, and a locale that groups with neither: `1.234` is open.
+    expect(keys(mask('fr-FR', 3), '1.234').value).toBe(1234);
+    expect(keys(mask('fr-FR', 3), '1.234,500').value).toBe(1234500);
   });
 
   it('ends when the field was changed from outside', () => {
@@ -615,6 +638,24 @@ describe('currency.engine — a typing run', () => {
     const typed = keys(de, '1.23');
     const moved = applyEdit(de, { ...type(typed.display, 1, '4'), run: typed.run });
     expect(at(moved)).toBe('14|,23');
+  });
+
+  it('ends where the next key replaces a selection behind it', () => {
+    const typed = keys(de, '5', loaded('999,00', 1));
+    expect(at(typed)).toBe('9.5|99,00');
+    const replaced = applyEdit(de, {
+      ...type(typed.display, 3, '1', 5),
+      replaced: [3, 5],
+      run: typed.run
+    });
+    expect(at(replaced)).toBe('951|,00');
+  });
+
+  it('ends where Backspace takes another character than the last one typed', () => {
+    const typed = keys(de, '55');
+    const shorter = applyEdit(de, { ...backspace(typed.display, 1), run: typed.run });
+    expect(at(shorter)).toBe('|5,00');
+    expect(at(keys(de, '7', shorter))).toBe('7|5,00');
   });
 
   it('ends with a paste, which arrives complete', () => {
@@ -655,12 +696,16 @@ describe('currency.engine — a write without a keystroke', () => {
     expect(at(write(de, '1.234,56', '1.23,56', 4))).toBe('123|,56');
     expect(write(jpy, '15,000', '15,00', 5).value).toBe(1500);
     expect(write(jpy, '15,000', '15,0005', 7).value).toBe(150005);
+    expect(write(jpy, '1,500', '1,50000', 7).value).toBe(150000);
+    // The caret tells which of two equal digits is new.
+    expect(at(write(de, '1.550,00', '1.5550,00', 3))).toBe('15|.550,00');
   });
 
   it('reads what was typed before hydration as an edit', () => {
     expect(write(de, '1.234,56', '1.23,56').value).toBe(12356);
     expect(write(jpy, '15,000', '15,00').value).toBe(1500);
     expect(write(jpy, '15,000', '15,00055').value).toBe(1500055);
+    expect(write(de, '1.234,56', '1.23').value).toBe(12300);
     // The decimal separator is structural, deleted or not.
     expect(write(de, '1.234,56', '1.23456').value).toBe(123456);
   });
