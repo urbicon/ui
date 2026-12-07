@@ -30,7 +30,7 @@ export interface PackageMaturity {
  * without an explicit `@stability` tag counts as stable.
  */
 export const SET_MATURITY: PackageMaturity[] = [
-  { pkg: 'blocks', stable: 54, beta: 19, experimental: 12 },
+  { pkg: 'blocks', stable: 60, beta: 13, experimental: 12 },
   { pkg: 'auth', stable: 9, beta: 5, experimental: 0 },
   { pkg: 'table', stable: 1, beta: 0, experimental: 0 }
 ];
@@ -59,10 +59,10 @@ export interface FamilyMaturity {
  */
 export const SET_FAMILIES: FamilyMaturity[] = [
   { family: 'form', settled: 19, inProgress: 6 },
-  { family: 'display', settled: 8, inProgress: 9 },
+  { family: 'display', settled: 13, inProgress: 4 },
   { family: 'feedback', settled: 10, inProgress: 1 },
   { family: 'ai', settled: 0, inProgress: 10 },
-  { family: 'layout', settled: 7, inProgress: 3 },
+  { family: 'layout', settled: 8, inProgress: 2 },
   { family: 'navigation', settled: 7, inProgress: 2 },
   { family: 'overlay', settled: 4, inProgress: 4 },
   { family: 'action', settled: 7, inProgress: 1 },
@@ -106,12 +106,11 @@ export const SET_PACKAGE_FAMILY: SetFlowEdge[] = [
 export const SET_FAMILY_MATURITY: SetFlowEdge[] = [
   { source: 'form', target: 'stable', count: 19 },
   { source: 'form', target: 'beta', count: 6 },
-  { source: 'display', target: 'beta', count: 9 },
-  { source: 'display', target: 'stable', count: 8 },
+  { source: 'display', target: 'stable', count: 13 },
+  { source: 'display', target: 'beta', count: 4 },
   { source: 'ai', target: 'experimental', count: 10 },
-  { source: 'layout', target: 'stable', count: 7 },
+  { source: 'layout', target: 'stable', count: 8 },
   { source: 'layout', target: 'experimental', count: 2 },
-  { source: 'layout', target: 'beta', count: 1 },
   { source: 'action', target: 'stable', count: 7 },
   { source: 'action', target: 'beta', count: 1 },
   { source: 'navigation', target: 'stable', count: 7 },

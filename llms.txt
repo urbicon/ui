@@ -84,11 +84,11 @@ prop-conditional `overrides` (e.g. style only `variant="outlined"`).
 ## Blocks — Components
 
 - [A2UIView](https://ui.urbicon.de/blocks/components/a2-ui-view/llm.txt): Turns a model's UI description into live components from your design system. (experimental)
-- [AreaChart](https://ui.urbicon.de/blocks/components/area-chart/llm.txt): A trend chart with the area under each line filled, for volume that adds up. (beta)
+- [AreaChart](https://ui.urbicon.de/blocks/components/area-chart/llm.txt): A trend chart with the area under each line filled, for volume that adds up.
 - [AvatarGroup](https://ui.urbicon.de/blocks/components/avatar-group/llm.txt): An overlapping row of avatars with a +N overflow chip.
-- [BarChart](https://ui.urbicon.de/blocks/components/bar-chart/llm.txt): Bars for comparing categories — single, grouped or stacked. (beta)
+- [BarChart](https://ui.urbicon.de/blocks/components/bar-chart/llm.txt): Bars for comparing categories — single, grouped or stacked.
 - [Calendar](https://ui.urbicon.de/blocks/components/calendar/llm.txt): Appointments on a real calendar — month, week or day, with multi-day spans and recurrence.
-- [ChartFrame](https://ui.urbicon.de/blocks/components/chart-frame/llm.txt): The measured, responsive canvas the other charts draw on — bring your own shapes. (beta)
+- [ChartFrame](https://ui.urbicon.de/blocks/components/chart-frame/llm.txt): The measured, responsive canvas the other charts draw on — bring your own shapes.
 - [Chat](https://ui.urbicon.de/blocks/components/chat/llm.txt): The full-height shell of a chat: pinned header, scrolling conversation, composer at the bottom. (experimental)
 - [ChatMessage](https://ui.urbicon.de/blocks/components/chat-message/llm.txt): One message in a conversation, with its text, reasoning, tool calls and attachments. (experimental)
 - [ChatMessageList](https://ui.urbicon.de/blocks/components/chat-message-list/llm.txt): A conversation log that follows streaming output — and lets go the moment you scroll up. (experimental)
@@ -100,7 +100,7 @@ prop-conditional `overrides` (e.g. style only `variant="outlined"`).
 - [CurrencyInput](https://ui.urbicon.de/blocks/components/currency-input/llm.txt): Money entry that counts in cents, so nothing is lost to rounding.
 - [DatePicker](https://ui.urbicon.de/blocks/components/date-picker/llm.txt): A date field with a calendar to pick from.
 - [DateRangePicker](https://ui.urbicon.de/blocks/components/date-range-picker/llm.txt): From and to, in two clicks on one calendar.
-- [DonutChart](https://ui.urbicon.de/blocks/components/donut-chart/llm.txt): Parts of a whole as a ring, with the total in the middle. (beta)
+- [DonutChart](https://ui.urbicon.de/blocks/components/donut-chart/llm.txt): Parts of a whole as a ring, with the total in the middle.
 - [EmptyState](https://ui.urbicon.de/blocks/components/empty-state/llm.txt): What to show when there is nothing yet — and what to do about it.
 - [FileUpload](https://ui.urbicon.de/blocks/components/file-upload/llm.txt): Drop files here: validation, previews and progress included.
 - [Guide](https://ui.urbicon.de/blocks/components/guide/llm.txt): The guided tour — opt-in, step by step, and only when the user asks for it. (beta)
@@ -112,7 +112,7 @@ prop-conditional `overrides` (e.g. style only `variant="outlined"`).
 - [GuidePanel](https://ui.urbicon.de/blocks/components/guide-panel/llm.txt): Help that docks to the edge and leaves the app usable behind it. (beta)
 - [GuideProvider](https://ui.urbicon.de/blocks/components/guide-provider/llm.txt): The root that wires every guide component to one controller. (beta)
 - [GuideRef](https://ui.urbicon.de/blocks/components/guide-ref/llm.txt): A link from one help article to another. (beta)
-- [LineChart](https://ui.urbicon.de/blocks/components/line-chart/llm.txt): Lines over an ordered axis, for how something developed. (beta)
+- [LineChart](https://ui.urbicon.de/blocks/components/line-chart/llm.txt): Lines over an ordered axis, for how something developed.
 - [LocaleSwitcher](https://ui.urbicon.de/blocks/components/locale-switcher/llm.txt): Lets the user pick the interface language.
 - [NumberInput](https://ui.urbicon.de/blocks/components/number-input/llm.txt): A number field with bounds, steppers and arrow-key stepping. (beta)
 - [PinInput](https://ui.urbicon.de/blocks/components/pin-input/llm.txt): One cell per digit, for codes that arrive by mail or app.
@@ -123,7 +123,7 @@ prop-conditional `overrides` (e.g. style only `variant="outlined"`).
 - [ResourceTimeline](https://ui.urbicon.de/blocks/components/resource-timeline/llm.txt): Resources as lanes, days as columns; each item a bar. (beta)
 - [Sankey](https://ui.urbicon.de/blocks/components/sankey/llm.txt): Where the volume goes: flows through stages, drawn to scale.
 - [SidebarLayout](https://ui.urbicon.de/blocks/components/sidebar-layout/llm.txt): The app shell — sidebar, content, and the mobile header that opens it.
-- [Sparkline](https://ui.urbicon.de/blocks/components/sparkline/llm.txt): A trend small enough to sit inside a table cell. (beta)
+- [Sparkline](https://ui.urbicon.de/blocks/components/sparkline/llm.txt): A trend small enough to sit inside a table cell.
 - [StreamingMarkdown](https://ui.urbicon.de/blocks/components/streaming-markdown/llm.txt): Renders markdown as it arrives, without redrawing what has already settled. (experimental)
 - [ThemeSwitcher](https://ui.urbicon.de/blocks/components/theme-switcher/llm.txt): Light, dark, or whatever the system says.
 - [TimeInput](https://ui.urbicon.de/blocks/components/time-input/llm.txt): A time of day, one segment per field. (beta)
