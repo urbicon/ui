@@ -9,7 +9,8 @@
     applyEdit,
     type CurrencyMask,
     type DeletionKind,
-    fractionDigits
+    fractionDigits,
+    type TypingRun
   } from './currency.engine';
   import type { CurrencyInputProps } from './index';
 
@@ -33,6 +34,7 @@
     leftIcon: userLeftIcon,
     rightIcon: userRightIcon,
     slotClasses,
+    onbeforeinput: onbeforeinputProp,
     oninput: oninputProp,
     onblur: onblurProp,
     ...restProps
@@ -68,10 +70,10 @@
 
   const scale = $derived(fractionDigits(precision));
 
-  const decimalSeparator = $derived(
-    new Intl.NumberFormat(resolvedLocale).formatToParts(1.1).find((p) => p.type === 'decimal')
-      ?.value ?? '.'
-  );
+  // Seven integer digits, because some locales (`es`, `pl`) leave four ungrouped.
+  const numberParts = $derived(new Intl.NumberFormat(resolvedLocale).formatToParts(1234567.1));
+  const decimalSeparator = $derived(numberParts.find((p) => p.type === 'decimal')?.value ?? '.');
+  const groupSeparator = $derived(numberParts.find((p) => p.type === 'group')?.value);
 
   // The locale's ten digits, in ascending order. Most locales write `0`–`9`, but
   // `ar`, `fa`, `bn`, `my` and others do not, and a field that cannot read its
@@ -132,6 +134,7 @@
   const mask = $derived<CurrencyMask>({
     precision: scale,
     decimal: decimalSeparator,
+    group: groupSeparator,
     digits: localeDigits,
     format: formatAmount
   });
@@ -200,24 +203,43 @@
   /** Pending read-back of a write that was not (yet) explained by a keystroke. */
   let reconcile: ReturnType<typeof setTimeout> | undefined;
 
+  // Neither is rendered, so neither is state.
+  let run: TypingRun | null = null;
+  let selection: [number, number] | undefined;
+
+  function handleBeforeInput(event: InputEvent) {
+    const target = event.target as HTMLInputElement;
+    const { selectionStart, selectionEnd } = target;
+    // A deletion with a collapsed caret removes a neighbour, not the selection.
+    selection =
+      event.inputType?.startsWith('insert') && selectionStart !== null && selectionEnd !== null
+        ? [selectionStart, selectionEnd]
+        : undefined;
+  }
+
   function handleInput(event: Event) {
     const target = event.target as HTMLInputElement;
     const inputType = (event as InputEvent).inputType ?? '';
     // This edit is a keystroke after all; the reading below stands down.
     clearTimeout(reconcile);
 
-    commit(
-      target,
-      applyEdit(mask, {
-        // Not `displayText` — the binding may already have overwritten it with
-        // the browser's raw text. The masked text the user was looking at is the
-        // one the edit has to be read against.
-        previous: canonical(value),
-        next: target.value,
-        caret: target.selectionStart ?? target.value.length,
-        deletion: deletionKind(inputType)
-      })
-    );
+    // Not `displayText` — the binding may already have overwritten it with the
+    // browser's raw text. The masked text the user was looking at is the one the
+    // edit has to be read against.
+    const previous = canonical(value);
+    const result = applyEdit(mask, {
+      previous,
+      next: target.value,
+      caret: target.selectionStart ?? target.value.length,
+      deletion: deletionKind(inputType),
+      // Without an `inputType` it was no edit but a write of the whole field
+      // (autofill, a script).
+      replaced: inputType ? selection : [0, previous.length],
+      run
+    });
+    selection = undefined;
+    run = result.run;
+    commit(target, result);
   }
 
   // Every write to the field arrives here, and a keystroke is only one of them:
@@ -241,14 +263,25 @@
     if (raw === canonical(value)) return;
     reconcile = setTimeout(() => {
       if (displayText !== raw) return;
-      commit(null, applyEdit(mask, { previous: canonical(value), next: raw, caret: raw.length }));
+      const previous = canonical(value);
+      run = null;
+      commit(
+        null,
+        applyEdit(mask, {
+          previous,
+          next: raw,
+          caret: raw.length,
+          replaced: [0, previous.length]
+        })
+      );
     });
   }
 
   function handleBlur() {
     // A half-composed sign is an editing state, not a value; leaving the field
-    // ends it.
+    // ends it. A typing run ends with it: coming back starts a new one.
     draft = null;
+    run = null;
   }
 </script>
 
@@ -265,6 +298,7 @@
   type="text"
   inputmode="decimal"
   bind:value={() => displayText, acceptText}
+  onbeforeinput={composeHandlers(handleBeforeInput, onbeforeinputProp)}
   oninput={composeHandlers(handleInput, oninputProp)}
   onblur={composeHandlers(handleBlur, onblurProp)}
   leftIcon={symbolPosition === 'prefix' && symbol ? currencySymbolSlot : userLeftIcon}

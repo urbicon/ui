@@ -273,6 +273,36 @@ describe('CurrencyInput (keystrokes)', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(-400);
   });
 
+  it('reads a typed dot by the digits behind it (#615)', async () => {
+    const onValueChange = vi.fn();
+    renderCurrency({ locale: 'de-DE', name: 'amount', onValueChange });
+
+    place(0);
+    for (const ch of '85.50') await typeChar(ch);
+    expect(field()).toBe('85,50|');
+    expect(onValueChange).toHaveBeenLastCalledWith(8550);
+    expect(document.querySelector<HTMLInputElement>('input[name="amount"]')?.value).toBe('8550');
+  });
+
+  it('ends the typing run when the field is left', async () => {
+    renderCurrency({ locale: 'de-DE' });
+
+    place(0);
+    for (const ch of '85.50') await typeChar(ch);
+    input().dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+    place(5);
+    await typeChar('5');
+    expect(field()).toBe('85,50|');
+  });
+
+  it('reads a write of the whole field without the text it replaces', () => {
+    const onValueChange = vi.fn();
+    renderCurrency({ value: 1234_00, locale: 'de-DE', onValueChange });
+
+    type('1.50');
+    expect(onValueChange).toHaveBeenLastCalledWith(150);
+  });
+
   it('drops the half-composed sign when the field is left', async () => {
     renderCurrency({ locale: 'de-DE' });
 
@@ -474,6 +504,16 @@ describe('CurrencyInput (restProps)', () => {
 
     expect(onblur).toHaveBeenCalledOnce();
     expect(input().value).toBe('');
+  });
+
+  it('runs a consumer onbeforeinput next to its own', () => {
+    const onbeforeinput = vi.fn();
+    renderCurrency({ locale: 'en-US', onbeforeinput });
+
+    input().dispatchEvent(
+      new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText' })
+    );
+    expect(onbeforeinput).toHaveBeenCalledOnce();
   });
 
   it('passes onfocus and onchange through, which it does not handle itself', () => {

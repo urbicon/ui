@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEdit, type CurrencyMask, fractionDigits } from './currency.engine';
+import { applyEdit, type CurrencyMask, fractionDigits, type TypingRun } from './currency.engine';
 
 // The editing engine has no DOM in it, so the whole mask contract is reachable
 // from the node suite: what an edit does to the amount, and where it leaves the
@@ -14,9 +14,9 @@ import { applyEdit, type CurrencyMask, fractionDigits } from './currency.engine'
 // was inserted, replaced or deleted.
 
 function mask(locale: string, precision = 2): CurrencyMask {
-  const decimal =
-    new Intl.NumberFormat(locale).formatToParts(1.1).find((p) => p.type === 'decimal')?.value ??
-    '.';
+  const parts = new Intl.NumberFormat(locale).formatToParts(1234567.1);
+  const decimal = parts.find((p) => p.type === 'decimal')?.value ?? '.';
+  const group = parts.find((p) => p.type === 'group')?.value;
   const written = new Intl.NumberFormat(locale, {
     useGrouping: false,
     maximumFractionDigits: 0
@@ -25,6 +25,7 @@ function mask(locale: string, precision = 2): CurrencyMask {
   return {
     precision,
     decimal,
+    group,
     digits,
     format: (minor) => {
       const factor = 10 ** precision;
@@ -384,5 +385,207 @@ describe('currency.engine — numbering systems that are not 0-9', () => {
     const result = applyEdit(ar, backspace('١٬٢٣٤٫٥٦', 8));
     expect(result.value).toBe(123450);
     expect(at(result)).toBe('١٬٢٣٤٫٥|٠');
+  });
+});
+
+// ─── Separators (#615) ───────────────────────────────────────────────────────
+
+interface Field {
+  value: number | null;
+  display: string;
+  caret: number;
+  run: TypingRun | null;
+}
+
+const EMPTY: Field = { value: null, display: '', caret: 0, run: null };
+
+/** Keys pressed one after the other; `⌫` is Backspace. */
+function keys(on: CurrencyMask, text: string, from: Field = EMPTY): Field {
+  return [...text].reduce<Field>((field, key) => {
+    const edit =
+      key === '⌫' ? backspace(field.display, field.caret) : type(field.display, field.caret, key);
+    return applyEdit(on, { ...edit, run: field.run });
+  }, from);
+}
+
+/** The whole field replaced by `text`, as a paste over a select-all leaves it. */
+function paste(on: CurrencyMask, text: string, previous = '') {
+  return applyEdit(on, {
+    previous,
+    next: text,
+    caret: text.length,
+    replaced: [0, previous.length]
+  });
+}
+
+const shown = (minor: number, locale = 'de-DE') => ({
+  value: minor,
+  display: mask(locale).format(minor)
+});
+
+describe('currency.engine — which separator is the decimal one', () => {
+  const cases: [locale: string, text: string, minor: number][] = [
+    ['de-DE', '85.50', 8550],
+    ['de-DE', '85.5', 8550],
+    ['de-DE', '0.5', 50],
+    ['de-DE', '.5', 50],
+    ['de-DE', '-85.50', -8550],
+    ['de-DE', '1234.56', 123456],
+    ['de-DE', '1,234.56', 123456],
+    ['de-DE', '1,234,567.89', 123456789],
+    ['de-DE', 'EUR 85.50', 8550],
+    ['de-DE', '85,50', 8550],
+    ['de-DE', '1.234,56', 123456],
+    ['de-DE', '1.234', 123400],
+    ['de-DE', '1.234.567', 123456700],
+    ['de-DE', '85,50 €', 8550],
+    ['de-DE', '500,-', 50000],
+    ['de-DE', '500.-', 50000],
+    ['de-DE', "1'234.50", 123450],
+    // No thousands group can follow a lone zero or four ungrouped digits.
+    ['de-DE', '0.567', 56],
+    ['de-DE', '1234.567', 123456],
+    // The locale's own separator keeps its meaning, and a fixed scale truncates.
+    ['de-DE', '1,999', 199],
+    // A separator with nothing behind it moves no digit.
+    ['de-DE', '12,,50', 1250],
+    ['de-DE', '12,50.', 1250],
+    ['de-DE', '1,999.', 199],
+    ['de-DE', '12.50.', 1250],
+    ['de-DE', '12.50,', 1250],
+    // The dot of an abbreviation is not the amount's.
+    ['de-DE', 'ca. 12,50', 1250],
+    ['de-DE', 'ca. 500', 50000],
+    ['en-US', 'Rs.500', 50000],
+    ['en-US', '85,50', 8550],
+    ['en-US', '1.234,56', 123456],
+    ['en-US', '1,234', 123400],
+    ['en-US', '1,234.56', 123456],
+    ['en-IN', '12,34,567.89', 123456789],
+    ['en-IN', '1,00,000', 10000000],
+    // The other separator is not the grouping one here, and still no digit moves.
+    ['fr-FR', '85.50', 8550],
+    ['de-CH', '85,50', 8550],
+    ['ar-EG', '85.50', 8550],
+    ['ar-EG', '1,234.56', 123456]
+  ];
+
+  it.each(cases)('%s reads a pasted %s as %i', (locale, text, minor) => {
+    expect(paste(mask(locale), text)).toMatchObject(shown(minor, locale));
+  });
+
+  it.each(cases)('%s reads a typed %s as %i', (locale, text, minor) => {
+    expect(keys(mask(locale), text)).toMatchObject(shown(minor, locale));
+  });
+
+  it('reads a fourth digit only out of a text that arrived whole', () => {
+    // Pasted, `85.5000` is a database decimal. Typed, the field has shown
+    // `85.500,00` by then, and the next key appends to what is on screen.
+    expect(paste(de, '85.5000').value).toBe(8550);
+    expect(keys(de, '85.5000').value).toBe(85500000);
+  });
+
+  it('shows each step while the meaning is still open', () => {
+    const steps = ['1.', '1.2', '1.23', '1.234', '1.234.', '1.234.5'];
+    expect(steps.map((text) => at(keys(de, text)))).toEqual([
+      '1,|00',
+      '1,2|0',
+      '1,23|',
+      '1.234|,00',
+      '1.234,|00',
+      '1.234,5|0'
+    ]);
+  });
+
+  it('groups only by the locale where the currency has three places itself', () => {
+    expect(paste(mask('de-DE', 3), '1.234').value).toBe(1234000);
+    expect(paste(mask('fr-FR', 3), '1.234').value).toBe(1234);
+    expect(paste(mask('en-US', 3), '1.234').value).toBe(1234);
+  });
+
+  it('drops the places of a currency that has none', () => {
+    expect(paste(jpy, '85.50').value).toBe(85);
+    expect(at(keys(jpy, '85.50'))).toBe('85|');
+    expect(keys(jpy, '15,000').value).toBe(15000);
+    expect(keys(jpy, '.').value).toBeNull();
+    expect(paste(mask('de-DE', 0), '1,234').value).toBe(1234);
+  });
+});
+
+describe('currency.engine — a typing run', () => {
+  const loaded = (display: string, caret: number): Field => ({ ...EMPTY, display, caret });
+
+  it('continues the digits already on the field', () => {
+    expect(at(keys(de, '.5', loaded('1.234,00', 5)))).toBe('1.234,5|0');
+    expect(at(keys(de, '.567', loaded('1.234,00', 5)))).toBe('1.234.567|,00');
+  });
+
+  it('gives the cents back when the digits turn out to be a group', () => {
+    expect(at(keys(de, '.56', loaded('12,34', 2)))).toBe('12,56|');
+    expect(at(keys(de, '.567', loaded('12,34', 2)))).toBe('12.567|,34');
+  });
+
+  it('survives a corrected digit', () => {
+    expect(at(keys(de, '1.23⌫'))).toBe('1,2|0');
+    expect(at(keys(de, '1.25⌫34'))).toBe('1.234|,00');
+    expect(at(keys(de, '85.⌫⌫'))).toBe('8|,00');
+  });
+
+  it('deletes from what is on screen once a group is complete', () => {
+    expect(at(keys(de, '1.234⌫'))).toBe('123|,00');
+  });
+
+  it('still zeroes a slot that held a digit before the run', () => {
+    expect(at(keys(de, '9⌫', loaded('12,34', 3)))).toBe('12,|04');
+  });
+
+  it('ends where the caret leaves it', () => {
+    const typed = keys(de, '1.23');
+    const moved = applyEdit(de, { ...type(typed.display, 1, '4'), run: typed.run });
+    expect(at(moved)).toBe('14|,23');
+  });
+
+  it('ends with a paste, which arrives complete', () => {
+    const pasted = paste(de, '85.50');
+    expect(keys(de, '5', pasted).value).toBe(8550);
+  });
+});
+
+describe('currency.engine — the replaced selection', () => {
+  it('tells a paste over the whole field from one over its tail', () => {
+    // Both leave `1.50` with the caret behind it.
+    expect(paste(de, '1.50', '1.234,00').value).toBe(150);
+    expect(applyEdit(de, { ...type('1.234,00', 2, '50', 8), replaced: [2, 8] }).value).toBe(15000);
+  });
+
+  it('falls back to the text where the selection does not explain it', () => {
+    const result = applyEdit(de, {
+      previous: '1,00',
+      next: '199,00',
+      caret: 1,
+      replaced: [4, 4]
+    });
+    expect(result.value).toBe(19900);
+  });
+});
+
+describe('currency.engine — every display reads back as its own amount', () => {
+  // A restored `persistKey` and a copy-paste both hand the field its own text.
+  const locales = (
+    'de-DE de-AT de-CH en-US en-IN en-ZA fr-FR fr-CH es-ES it-IT it-CH pl-PL pt-BR pt-PT ' +
+    'sv-SE da-DK nl-NL cs-CZ ru-RU tr-TR ja-JP hi-IN ar-EG ar-TN fa-IR bn-BD'
+  ).split(' ');
+  const amounts = [0, 5, 50, 999, 1234, 85500, 123456, 1234567, 12345678, 1234567890, -123456];
+
+  it.each(locales)('%s', (locale) => {
+    for (const precision of [0, 2, 3]) {
+      const on = mask(locale, precision);
+      for (const minor of amounts) {
+        const display = on.format(minor);
+        expect([precision, display, paste(on, display).value]).toEqual([precision, display, minor]);
+        // … and over any other amount.
+        expect(paste(on, display, on.format(123456)).value).toBe(minor);
+      }
+    }
   });
 });

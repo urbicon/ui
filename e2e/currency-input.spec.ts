@@ -108,6 +108,37 @@ test.describe('CurrencyInput mask', () => {
     await expect(page.getByTestId('ci-de-value')).toHaveText('2222123456');
   });
 
+  test('a typed dot is read by the digits behind it', async ({ page }) => {
+    await setupPage(page);
+    const input = page.getByTestId('ci-de').getByRole('textbox');
+    const value = page.getByTestId('ci-de-value');
+
+    await input.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('85.50');
+    await expect.poll(() => field(input)).toBe('85,50|');
+    await expect(value).toHaveText('8550');
+
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('1.234');
+    await expect.poll(() => field(input)).toBe('1.234|,00');
+    await expect(value).toHaveText('123400');
+  });
+
+  test('a paste over the whole field does not inherit its separators', async ({ page }) => {
+    await setupPage(page);
+    const input = page.getByTestId('ci-de').getByRole('textbox');
+
+    // `1.50` over `1.234,56`: the two share their first two characters, so only
+    // the selection says that the dot came with the paste. `insertText` raises
+    // the same beforeinput/input pair as a paste, without the clipboard.
+    await input.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText('1.50');
+    await expect(input).toHaveValue('1,50');
+    await expect(page.getByTestId('ci-de-value')).toHaveText('150');
+  });
+
   test('a zero-decimal currency has no fraction to walk into', async ({ page }) => {
     await setupPage(page);
     const input = page.getByTestId('ci-jpy').getByRole('textbox');

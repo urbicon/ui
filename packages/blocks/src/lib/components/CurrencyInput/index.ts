@@ -20,6 +20,12 @@ export type CurrencySymbolPosition = 'prefix' | 'suffix' | 'none';
  * symbol is rendered as a static adornment (left or right of the field) and
  * stays visible at all times.
  *
+ * Both `.` and `,` are read, whichever of them the locale writes. The separator
+ * that is not the locale's decimal one groups in front of exactly three digits
+ * and opens the fraction otherwise: under `de`, `85.50` is 85,50 and `1.234` is
+ * 1.234,00. Where a text has both, the last one is the decimal separator
+ * (`1,234.56`).
+ *
  * Storing cents as integers avoids floating-point drift when summing, sorting,
  * or persisting amounts. Parsing also goes through string splits — never
  * `parseFloat * factor` — so `1,005` lands on the `100` minor units it reads as,
