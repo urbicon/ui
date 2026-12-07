@@ -17,6 +17,8 @@
  * parser can keep rendering them as an open code block.
  */
 
+import { closesFence, type Fence, openFence } from './fence';
+
 // ── Character classes ────────────────────────────────────────────────────────
 
 function isWs(ch: string | undefined): boolean {
@@ -52,28 +54,24 @@ function runLength(s: string, i: number, ch: string): number {
 
 // ── Fenced code blocks ───────────────────────────────────────────────────────
 
-const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
-const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
-
 /**
- * Whether the text ends inside an open fenced code block. When it does, the tail
- * is left verbatim: no marker repair inside the fence, and the fence is not
- * closed (the block parser renders it as an open code block until the closing
- * fence streams in).
+ * Where the text behind the last fenced code block starts, or `null` when the
+ * text ends inside an open one. Nothing in a fence is markup, its own line
+ * included: the `~~~` of a closed `~~~md` block reads as an open strikethrough.
  */
-function endsInsideOpenFence(text: string): boolean {
-  const lines = text.split('\n');
-  let open: { char: string; len: number } | null = null;
-  for (const line of lines) {
-    if (open === null) {
-      const m = FENCE_OPEN.exec(line);
-      if (m) open = { char: m[1][0], len: m[1].length };
-    } else {
-      const m = FENCE_CLOSE.exec(line);
-      if (m && m[1][0] === open.char && m[1].length >= open.len) open = null;
+function endOfFences(text: string): number | null {
+  let open: Fence | null = null;
+  let end = 0;
+  let offset = 0;
+  for (const line of text.split('\n')) {
+    offset += line.length + 1;
+    if (open === null) open = openFence(line);
+    else if (closesFence(line, open)) {
+      open = null;
+      end = Math.min(offset, text.length);
     }
   }
-  return open !== null;
+  return open === null ? end : null;
 }
 
 // ── Inline code spans ────────────────────────────────────────────────────────
@@ -360,7 +358,8 @@ function repairInline(text: string): string {
  */
 export function repairMarkdownTail(text: string): string {
   if (text.length === 0) return text;
+  const end = endOfFences(text);
   // Inside an open fence, everything is code — leave it exactly as-is.
-  if (endsInsideOpenFence(text)) return text;
-  return repairInline(text);
+  if (end === null) return text;
+  return text.slice(0, end) + repairInline(text.slice(end));
 }

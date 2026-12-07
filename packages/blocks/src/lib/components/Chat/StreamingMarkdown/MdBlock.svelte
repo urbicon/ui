@@ -30,7 +30,12 @@
   >
 {:else if block.kind === 'code-block'}
   {#if ctx.renderers?.codeBlock}
-    {@render ctx.renderers.codeBlock({ code: block.code, lang: block.lang, open: block.open })}
+    {@render ctx.renderers.codeBlock({
+      code: block.code,
+      lang: block.lang,
+      meta: block.meta,
+      open: block.open
+    })}
   {:else}
     <CodeBlock class={ctx.classes.codeBlock} code={block.code} lang={block.lang} />
   {/if}

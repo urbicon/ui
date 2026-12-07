@@ -9,7 +9,11 @@ import type { InlineNode, MarkdownUrlPolicy } from '../markdown/types';
  * any of those dependencies into the core.
  */
 export interface MarkdownRenderers {
-  codeBlock?: Snippet<[{ code: string; lang?: string; open?: boolean }]>;
+  /**
+   * `lang` is the first word behind the opening fence, `meta` the rest of that
+   * line: a title, a file name, highlighted lines.
+   */
+  codeBlock?: Snippet<[{ code: string; lang?: string; meta?: string; open?: boolean }]>;
   /** `href` is already policy-checked: empty string when `blocked` is true. */
   link?: Snippet<[{ href: string; title?: string; children: InlineNode[]; blocked: boolean }]>;
   /** `src` is already policy-checked: empty string when `blocked` is true. */
