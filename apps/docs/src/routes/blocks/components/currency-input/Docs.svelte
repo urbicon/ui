@@ -77,6 +77,20 @@
   </div>
 </Section>
 
+<Section marker id="separators" title="Dot or comma">
+  <div class="text-text-secondary space-y-3 text-sm leading-relaxed">
+    <p>
+      The field reads both <code>.</code> and <code>,</code>, typed or pasted. The locale's decimal
+      separator opens the cents. The other one separates thousands where the digits form a thousands
+      group, and opens the cents otherwise. Under <code>de</code>, <code>1.234</code> becomes
+      <code>1.234,00</code>, while <code>85.50</code> becomes <code>85,50</code>.
+    </p>
+    <p>
+      An amount written the other way round, such as <code>1,234.56</code>, is read as it was meant.
+    </p>
+  </div>
+</Section>
+
 <Section marker id="major-units" title="Working with major units">
   <div class="text-text-secondary space-y-3 text-sm leading-relaxed">
     <p>

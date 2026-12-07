@@ -273,6 +273,74 @@ describe('CurrencyInput (keystrokes)', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(-400);
   });
 
+  it('reads a typed dot by the digits behind it (#615)', async () => {
+    const onValueChange = vi.fn();
+    renderCurrency({ locale: 'de-DE', name: 'amount', onValueChange });
+
+    place(0);
+    for (const ch of '85.50') await typeChar(ch);
+    expect(field()).toBe('85,50|');
+    expect(onValueChange).toHaveBeenLastCalledWith(8550);
+    expect(document.querySelector<HTMLInputElement>('input[name="amount"]')?.value).toBe('8550');
+  });
+
+  it('ends the typing run when the field is left', async () => {
+    renderCurrency({ locale: 'de-DE' });
+
+    place(0);
+    for (const ch of '85.50') await typeChar(ch);
+    input().dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+    place(5);
+    await typeChar('5');
+    expect(field()).toBe('85,50|');
+  });
+
+  it('reads a write of the whole field without the text it replaces', () => {
+    const onValueChange = vi.fn();
+    renderCurrency({ value: 1234_00, locale: 'de-DE', onValueChange });
+
+    type('1.50');
+    expect(onValueChange).toHaveBeenLastCalledWith(150);
+  });
+
+  it('reads a typed dot by the digits behind it', async () => {
+    renderCurrency({ locale: 'de-DE' });
+
+    focused();
+    for (const ch of '1.23') await typeChar(ch);
+    expect(field()).toBe('1,23|');
+    await typeChar('4');
+    expect(field()).toBe('1.234|,00');
+  });
+
+  it('reads a paste against the selection it replaced', async () => {
+    const onValueChange = vi.fn();
+    renderCurrency({ value: 1234_00, locale: 'de-DE', onValueChange });
+
+    const el = focused();
+    el.select();
+    el.dispatchEvent(
+      new InputEvent('beforeinput', { bubbles: true, inputType: 'insertFromPaste' })
+    );
+    await press('insertFromPaste', () => {
+      el.value = '1.50';
+      el.setSelectionRange(4, 4);
+    });
+    expect(onValueChange).toHaveBeenLastCalledWith(150);
+  });
+
+  it('keeps the caret of a keypad that edits the field without a key event', () => {
+    renderCurrency({ locale: 'de-DE' });
+
+    for (const digit of '850') {
+      const el = focused();
+      el.setRangeText(digit, el.selectionStart ?? 0, el.selectionEnd ?? 0, 'end');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      flushSync();
+    }
+    expect(field()).toBe('850|,00');
+  });
+
   it('drops the half-composed sign when the field is left', async () => {
     renderCurrency({ locale: 'de-DE' });
 
@@ -349,6 +417,27 @@ describe('CurrencyInput (writes that are not keystrokes)', () => {
 
     expect(input().value).toBe('');
     expect(onValueChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('reads text it did not see being typed against the amount it holds', async () => {
+    // What hydration finds after one Backspace in the server-rendered field. A
+    // reset to that text takes the same way in.
+    const onValueChange = vi.fn();
+    const form = document.createElement('form');
+    document.body.appendChild(form);
+    const instance = mount(CurrencyInput, {
+      target: form,
+      props: { value: 15_000, locale: 'ja-JP', precision: 0, onValueChange }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+
+    input().defaultValue = '15,00';
+    form.reset();
+    await settle();
+
+    expect(onValueChange).toHaveBeenLastCalledWith(1500);
+    expect(input().value).toBe('1,500');
   });
 
   it('a consumer that clamps the amount wins the field', async () => {
@@ -474,6 +563,16 @@ describe('CurrencyInput (restProps)', () => {
 
     expect(onblur).toHaveBeenCalledOnce();
     expect(input().value).toBe('');
+  });
+
+  it('runs a consumer onbeforeinput next to its own', () => {
+    const onbeforeinput = vi.fn();
+    renderCurrency({ locale: 'en-US', onbeforeinput });
+
+    input().dispatchEvent(
+      new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText' })
+    );
+    expect(onbeforeinput).toHaveBeenCalledOnce();
   });
 
   it('passes onfocus and onchange through, which it does not handle itself', () => {

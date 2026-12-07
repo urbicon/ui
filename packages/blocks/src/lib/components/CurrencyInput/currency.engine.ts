@@ -29,8 +29,10 @@
 export interface CurrencyMask {
   /** Fraction digits the value carries: 2 for EUR/USD, 0 for JPY, 3 for BHD. */
   precision: number;
-  /** The locale's decimal separator — the only character that opens the fraction. */
+  /** The locale's decimal separator. */
   decimal: string;
+  /** The locale's grouping separator. */
+  group?: string;
   /** Renders a minor-unit amount the way the field shows it, grouping included. */
   format: (minor: number) => string;
   /**
@@ -61,6 +63,27 @@ export interface CurrencyEdit {
   caret: number;
   /** Which keypress produced it. Only a deletion cares. @default 'backward' */
   deletion?: DeletionKind;
+  /**
+   * The selection the edit replaced, as offsets into `previous`. The text alone
+   * cannot say it: `1.50` pasted over all of `1.234,00` leaves the same string
+   * as `50` typed over its `234,00`, and the two are different amounts.
+   */
+  replaced?: readonly [start: number, end: number];
+  /** The `run` the previous edit returned. */
+  run?: TypingRun | null;
+}
+
+/**
+ * The characters typed in one go, and the field they were typed into. What a
+ * separator means is only known from the digits behind it (`1.23` or `1.234`),
+ * so each keystroke re-reads the whole run instead of adding to the last guess.
+ */
+export interface TypingRun extends Change {
+  /** The field before the first character of the run. */
+  previous: string;
+  /** What the run left on the field; an edit continues it only from there. */
+  display: string;
+  caret: number;
 }
 
 export interface CurrencyEditResult {
@@ -70,6 +93,8 @@ export interface CurrencyEditResult {
   display: string;
   /** Where the caret belongs in `display`. */
   caret: number;
+  /** Hand back with the next edit; `null` when the next keystroke starts afresh. */
+  run: TypingRun | null;
 }
 
 /** Which half of the number a caret sits in — grouping separators aside. */
@@ -87,6 +112,10 @@ const ASCII_DIGITS = '0123456789';
 function digitOf(ch: string, digits: string): number {
   if (ch >= '0' && ch <= '9') return ch.charCodeAt(0) - 48;
   return digits === ASCII_DIGITS ? -1 : digits.indexOf(ch);
+}
+
+function digitsOf(mask: CurrencyMask): string {
+  return mask.digits?.length === 10 ? mask.digits : ASCII_DIGITS;
 }
 
 /** Normalise a consumer-supplied precision to a usable digit count. */
@@ -159,7 +188,20 @@ interface Change {
  * diff — which says nothing about a caret but is always right about the content
  * — takes over.
  */
-function readEdit(previous: string, next: string, caret: number): Change {
+function readEdit(
+  previous: string,
+  next: string,
+  caret: number,
+  replaced: CurrencyEdit['replaced']
+): Change {
+  if (replaced) {
+    const [start, end] = replaced;
+    const inserted = next.slice(start, Math.max(start, next.length - (previous.length - end)));
+    if (previous.slice(0, start) + inserted + previous.slice(end) === next) {
+      return { head: start, removedEnd: end, inserted };
+    }
+  }
+
   const untouchedTail = next.length - caret;
   const removedEnd = Math.max(0, previous.length - untouchedTail);
   const limit = Math.min(caret, removedEnd);
@@ -170,6 +212,11 @@ function readEdit(previous: string, next: string, caret: number): Change {
     return { head, removedEnd, inserted };
   }
 
+  return diff(previous, next);
+}
+
+/** The shortest change that turns `previous` into `next`. */
+function diff(previous: string, next: string): Change {
   let prefix = 0;
   while (prefix < previous.length && prefix < next.length && previous[prefix] === next[prefix]) {
     prefix++;
@@ -190,19 +237,228 @@ function readEdit(previous: string, next: string, caret: number): Change {
 }
 
 /**
+ * What a write without a keystroke replaced, for {@link CurrencyEdit.replaced}.
+ * Autofill and scripts write the whole field, and that text is read on its own.
+ * A keypad that calls `setRangeText`, or a key pressed before hydration, edits
+ * the masked text, and that has to be read against the rest: `15,00` is what one
+ * deleted digit leaves of `15,000` yen.
+ *
+ * @param caret `selectionStart` where an event carried it. A write of the whole
+ * field leaves it at the end.
+ */
+export function writtenRange(
+  previous: string,
+  next: string,
+  caret?: number
+): CurrencyEdit['replaced'] {
+  if (caret !== undefined && caret < next.length) return undefined;
+  const { head, removedEnd, inserted } = diff(previous, next);
+  const removed = previous.slice(head, removedEnd);
+  const masked = inserted.length + removed.length === 1 || /^\p{Nd}*$/u.test(removed + inserted);
+  const edited =
+    caret === undefined
+      ? masked || (inserted === '' && next !== '')
+      : masked && removedEnd === previous.length;
+  return edited ? [head, removedEnd] : [0, previous.length];
+}
+
+interface Amount {
+  /** Where the number ends in the inserted text; what follows is not read. */
+  end: number;
+  /** Index of the character that opens the fraction, or `-1`. */
+  point: number;
+  /** The separators were all read as grouping. */
+  grouped: boolean;
+}
+
+/**
+ * What ends a number (`85.50 €/m2`, `85.50 (1)`, the next spreadsheet cell).
+ * Anything else between two digits is skipped, because a copied amount can hold
+ * any apostrophe, space or invisible mark there.
+ */
+const NUMBER_END = /[\p{L}\p{Sc}\p{Sm}\p{Ps}\p{Pe}\t\r\n/:;%*"]/u;
+
+function isSeparator(ch: string, mask: CurrencyMask): boolean {
+  return ch === '.' || ch === ',' || ch === mask.decimal;
+}
+
+/**
+ * Find the number in an inserted text and decide which separator in it is the
+ * decimal one.
+ *
+ * `.` and `,` are both read, whichever of them the locale writes: dropping the
+ * other one moves the cents into the integer part, a silent ×100. The locale's
+ * decimal separator keeps its meaning. The other one groups where the digits
+ * form a thousands group (`1.234`) and is the decimal separator otherwise
+ * (`85.50`, `0.567`, `1234.567`). Behind complete groups of the locale's
+ * decimal separator it is the decimal one too (`1,234.56` under `de`).
+ *
+ * @param left The text in front of the insertion. Its separators are the mask's
+ * own, so it only contributes the digits the insertion continues.
+ */
+function readAmount(
+  mask: CurrencyMask,
+  precision: number,
+  digits: string,
+  left: string,
+  inserted: string
+): Amount {
+  let start = left.length;
+  while (start > 0 && digitOf(left[start - 1], digits) >= 0) start--;
+  const continued = [...left.slice(0, start)].some((ch) => digitOf(ch, digits) >= 0);
+
+  const marks: { at: number; ch: string }[] = [];
+  const groups = [[...left.slice(start)].map((ch) => digitOf(ch, digits)).join('')];
+  let begun = false;
+  let end = 0;
+  for (; end < inserted.length; end++) {
+    const ch = inserted[end];
+    const digit = digitOf(ch, digits);
+    if (digit >= 0) {
+      groups[groups.length - 1] += digit;
+      begun = true;
+    } else if (isSeparator(ch, mask)) {
+      let next = end + 1;
+      while (next < inserted.length && isSeparator(inserted[next], mask)) next++;
+      // In front of the digits a separator counts in `.5` and when just typed,
+      // not as the dot of an abbreviation (`Rs.500`, `ca. 500`).
+      const counts =
+        begun ||
+        ((next === inserted.length || digitOf(inserted[next], digits) >= 0) &&
+          !(end > 0 && /\p{L}/u.test(inserted[end - 1])) &&
+          (precision > 0 || groups[0] !== ''));
+      for (; end < next; end++) {
+        if (!counts) continue;
+        marks.push({ at: end, ch: inserted[end] });
+        groups.push('');
+      }
+      end--;
+    } else if (begun) {
+      // Two digits behind a separator are complete cents: the next digit is
+      // another number's (`85,50 1,000`).
+      const cents = marks.length > 0 && groups[groups.length - 1].length === 2;
+      if (cents || NUMBER_END.test(ch)) break;
+    }
+  }
+  if (marks.length === 0) return { end, point: -1, grouped: false };
+
+  // A separator with nothing behind it (`1.234.` out of a sentence) says
+  // nothing about the ones in front of it.
+  let count = marks.length;
+  while (count > 1 && groups[count] === '') count--;
+  const trailing = marks.at(count);
+
+  const lead = continued ? groups[0] : groups[0].replace(/^0+(?=\d)/, '');
+  const canLead = lead.length >= 1 && lead.length <= 3 && (continued || lead !== '0');
+  /** Whether the first `n` separators group the digits; `12,34,567` is Indian. */
+  const groupsDigits = (n: number) =>
+    canLead &&
+    marks.slice(0, n).every((mark) => mark.ch === marks[0].ch) &&
+    groups.slice(1, n).every((group) => group.length === 2 || group.length === 3) &&
+    groups[n].length === 3;
+
+  // One separator in front of three digits is ambiguous where the currency has
+  // three places itself; there only the locale's own grouping separator groups.
+  // Without any places the locale's decimal separator has nothing to open.
+  const first = marks[0].ch;
+  const oneGroups =
+    precision === 0 || (first !== mask.decimal && (first === mask.group || precision < 3));
+  if (groupsDigits(count) && (count > 1 || oneGroups)) {
+    return { end, point: trailing?.at ?? -1, grouped: !trailing };
+  }
+
+  const last = marks[count - 1];
+  if (count > 1 && last.ch !== mask.decimal && groupsDigits(count - 1)) {
+    return { end, point: last.at, grouped: false };
+  }
+  const own = marks.slice(0, count).find((mark) => mark.ch === mask.decimal);
+  return { end, point: (own ?? marks[0]).at, grouped: false };
+}
+
+/**
  * Apply one browser edit to the mask. It covers every operation a text field
  * performs — typing, backspace, forward delete, replacing a selection, cut,
  * paste, drop, autofill — without the engine having to know which one it was,
  * which is what lets the component stay on a single `input` handler.
  */
 export function applyEdit(mask: CurrencyMask, edit: CurrencyEdit): CurrencyEditResult {
-  const precision = fractionDigits(mask.precision);
-  const digits = mask.digits?.length === 10 ? mask.digits : ASCII_DIGITS;
   const deletion = edit.deletion ?? 'backward';
-  const { previous, next } = edit;
+  const { previous, next, run } = edit;
   const caret = Math.max(0, Math.min(edit.caret, next.length));
+  const change = readEdit(previous, next, caret, edit.replaced);
+  const live = run && run.display === previous ? run : null;
 
-  const { head, removedEnd, inserted } = readEdit(previous, next, caret);
+  if (change.inserted === '') {
+    const { grouped: _, ...result } = applyChange(mask, previous, change, deletion);
+    // Backspace keeps the run when the field now shows what the run spells
+    // without its last character, so a corrected `1.2⌫234` still reads `1.234`.
+    if (live && deletion === 'backward' && live.inserted.length > 1) {
+      const shorter = { ...live, inserted: live.inserted.slice(0, -1) };
+      const replay = applyChange(mask, live.previous, shorter, deletion);
+      if (replay.display === result.display && replay.caret === result.caret) {
+        return { ...result, run: { ...shorter, display: result.display, caret: result.caret } };
+      }
+    }
+    return { ...result, run: null };
+  }
+
+  const key = change.inserted.length === 1 ? change.inserted : null;
+  const typing = live && change.head === live.caret && change.removedEnd === live.caret;
+  const isDigit = (ch: string) => digitOf(ch, digitsOf(mask)) >= 0;
+  const isSign = key === '-' && ![...previous.slice(0, change.head)].some(isDigit);
+  if (key && !isSign && !isSeparator(key, mask) && !isDigit(key)) {
+    // A key the field rejects leaves no trace on screen, so it leaves none in
+    // the run either: `85m,50` is `85,50`. A `-` behind a digit is one of them.
+    const { grouped: _, ...result } = applyChange(
+      mask,
+      previous,
+      { ...change, inserted: '' },
+      'exact'
+    );
+    return { ...result, run: typing ? live : null };
+  }
+
+  const base = typing ? live.previous : previous;
+  const typed = typing
+    ? { head: live.head, removedEnd: live.removedEnd, inserted: live.inserted + change.inserted }
+    : change;
+  const { grouped, ...result } = applyChange(mask, base, typed, deletion);
+  // The locale's decimal separator typed behind the other one settles it: no
+  // digit that follows turns the dot of `85.,` back into grouping. Behind three
+  // digits it says the opposite, that the other one was grouping (`1.234,5`).
+  const settled =
+    typing &&
+    key === mask.decimal &&
+    [...live.inserted].some((ch) => ch !== key && isSeparator(ch, mask)) &&
+    !endsInGroup(live.inserted, mask);
+  // A complete group ends the run: the field now shows `1.234,00`, and the next
+  // digit appends to that. So does a paste, which arrives complete.
+  const open = key && !grouped && !settled;
+  return {
+    ...result,
+    run: open ? { ...typed, previous: base, display: result.display, caret: result.caret } : null
+  };
+}
+
+/** Whether a text ends in a separator and exactly three digits. */
+function endsInGroup(text: string, mask: CurrencyMask): boolean {
+  const [mark, ...group] = text.slice(-4);
+  return (
+    group.length === 3 &&
+    isSeparator(mark, mask) &&
+    group.every((ch) => digitOf(ch, digitsOf(mask)) >= 0)
+  );
+}
+
+/** Apply one change to the field `previous` shows. */
+function applyChange(
+  mask: CurrencyMask,
+  previous: string,
+  { head, removedEnd, inserted }: Change,
+  deletion: DeletionKind
+): Omit<CurrencyEditResult, 'run'> & { grouped: boolean } {
+  const precision = fractionDigits(mask.precision);
+  const digits = digitsOf(mask);
   const removedLength = removedEnd - head;
 
   const sep = precision > 0 ? previous.indexOf(mask.decimal) : -1;
@@ -262,10 +518,19 @@ export function applyEdit(mask: CurrencyMask, edit: CurrencyEdit): CurrencyEditR
   let fraction = frac.join('');
   let region = caretAnchor.region;
   let slot = caretAnchor.index;
+  // In the fraction there is nothing left to open.
+  const { end, point, grouped } =
+    region === 'int'
+      ? readAmount(mask, precision, digits, previous.slice(0, head), inserted)
+      : { end: inserted.length, point: -1, grouped: false };
+  // Behind the decimal separator of a currency that has no places.
+  let closed = false;
 
-  for (const ch of inserted) {
+  for (let i = 0; i < end; i++) {
+    const ch = inserted[i];
     const digit = digitOf(ch, digits);
     if (digit >= 0) {
+      if (closed) continue;
       if (region === 'frac') {
         // Past the last slot the digit is dropped: a fixed scale truncates,
         // it never rounds — `1,999` at precision 2 is 199 minor units, not 200.
@@ -283,7 +548,11 @@ export function applyEdit(mask: CurrencyMask, edit: CurrencyEdit): CurrencyEditR
       slot++;
       continue;
     }
-    if (precision > 0 && ch === mask.decimal && region === 'int') {
+    if (i === point) {
+      if (precision === 0) {
+        closed = true;
+        continue;
+      }
       // Opening the fraction with nothing to the left of it means `0,…`, so the
       // separator the user typed has something to sit behind.
       if (int === '') int = '0';
@@ -294,8 +563,8 @@ export function applyEdit(mask: CurrencyMask, edit: CurrencyEdit): CurrencyEditR
     // A minus only reads as a sign where a sign can stand, and there it flips
     // the one already on the field rather than stacking a second one.
     if (ch === '-' && region === 'int' && slot === 0) negative = !negative;
-    // Anything else — a grouping separator out of a pasted amount, a second
-    // decimal separator, a stray letter — is not content and is dropped.
+    // Anything else — a grouping separator, a second decimal separator, a stray
+    // letter — is not content and is dropped.
   }
 
   // ── The amount ───────────────────────────────────────────────────────────
@@ -333,5 +602,5 @@ export function applyEdit(mask: CurrencyMask, edit: CurrencyEdit): CurrencyEditR
     position = offsetOfIntDigit(display, intEnd, target, digits);
   }
 
-  return { value, display, caret: Math.max(0, Math.min(position, display.length)) };
+  return { value, display, caret: Math.max(0, Math.min(position, display.length)), grouped };
 }
