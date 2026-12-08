@@ -99,8 +99,10 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const STYLE_DIR = import.meta.dirname;
 const read = (file: string) => readFileSync(resolve(STYLE_DIR, file), 'utf8');
 
-const THEMES = ['ocean', 'forest', 'sunset', 'rose', 'neutral'] as const;
+const THEMES = ['ocean', 'forest', 'sunset', 'rose', 'neutral', 'ink'] as const;
 type Theme = 'default' | (typeof THEMES)[number];
+/** The default palette and the themes: the first factor of every population below. */
+const PALETTES = 1 + THEMES.length;
 
 /** Split on top-level commas only (`light-dark(a, oklch(from x l c h))`). */
 function splitArgs(input: string): string[] {
@@ -487,7 +489,7 @@ describe('filled intent surfaces — WCAG contrast', () => {
   const ids = Object.keys(measured);
 
   it('covers every theme × intent × mode × state combination', () => {
-    expect(ids).toHaveLength(6 * 7 * 2 * 3);
+    expect(ids).toHaveLength(PALETTES * 7 * 2 * 3);
     expect(ids).toContain('default/primary/light/base');
     expect(ids).toContain('ocean/info/dark/active');
   });
@@ -509,7 +511,7 @@ describe('filled intent surfaces — WCAG contrast', () => {
 
   it('the shortfall ledger stays empty — every combination meets AA', () => {
     // The headline guarantee, aggregated: one failure message listing every
-    // regression at once instead of 126 scattered it.each cases. See the
+    // regression at once instead of scattered it.each cases. See the
     // SHORTFALL LEDGER block above for what it took to get here.
     const failing = ids.filter((id) => measured[id] < AA_NORMAL).sort();
     expect(
@@ -523,7 +525,7 @@ describe('filled intent surfaces — WCAG contrast', () => {
     it('--color-text-on-primary is mode-aware: white on light fills, dark on light-in-dark fills', () => {
       // THE load-bearing assertion. Every dark-mode AA pass in the table above
       // depends on it: reverting this token to unconditional white (its state
-      // before 2026-07-14) puts all 108 non-warning dark fills back under AA.
+      // before 2026-07-14) puts every non-warning dark fill back under AA.
       // Asserted on the RESOLVED values, not the source text, so it holds
       // however the branch is spelled — and fails the moment the two modes
       // collapse back onto one color.
@@ -598,7 +600,7 @@ describe('filled intent surfaces — WCAG contrast', () => {
       return out;
     };
 
-    it('unconditional white would fail EVERY one of the 108 fills this token governs', () => {
+    it('unconditional white would fail EVERY fill this token governs', () => {
       // Before the companion nudge, neutral/primary/dark/base was the lone
       // combination white still served (5.26:1). Lifting that grey to L 0.58
       // removed the last one: there is now no dark-mode intent fill for which
@@ -606,7 +608,7 @@ describe('filled intent surfaces — WCAG contrast', () => {
       // everywhere, not a majority-rules compromise.
       const white = whiteOnDarkFills();
       const governed = Object.keys(white);
-      expect(governed).toHaveLength(6 * 6 * 3);
+      expect(governed).toHaveLength(PALETTES * 6 * 3);
       expect(governed.filter((id) => white[id] >= AA_NORMAL)).toEqual([]);
     });
 
@@ -767,7 +769,7 @@ describe('informative text on reading surfaces — WCAG contrast', () => {
   const ids = Object.keys(measured);
 
   it('covers primary/secondary/tertiary × reading surface × mode × theme', () => {
-    expect(ids).toHaveLength(6 * 3 * 2 * 5);
+    expect(ids).toHaveLength(PALETTES * 3 * 2 * 5);
     expect(ids).toContain('default/tertiary/light/subtle');
   });
 
@@ -815,7 +817,7 @@ describe('informative text on reading surfaces — WCAG contrast', () => {
       }
     }
     it('covers quaternary × reading surface × mode × theme (loop is not empty)', () => {
-      expect(Object.keys(quat)).toHaveLength(6 * 2 * 5);
+      expect(Object.keys(quat)).toHaveLength(PALETTES * 2 * 5);
       expect(quat).toHaveProperty('default/quaternary/light/subtle');
     });
 
@@ -861,7 +863,7 @@ describe('informative text on reading surfaces — WCAG contrast', () => {
     }
 
     it('covers disabled text × surface (incl. the disabled fill) × mode × theme', () => {
-      expect(Object.keys(disabled)).toHaveLength(6 * 2 * 6);
+      expect(Object.keys(disabled)).toHaveLength(PALETTES * 2 * 6);
       expect(disabled).toHaveProperty('default/disabled-text/dark/disabled');
     });
 
@@ -923,7 +925,7 @@ describe('informative text on reading surfaces — WCAG contrast', () => {
     const roleIds = Object.keys(roleText);
 
     it('covers every text role × ground (incl. own -subtle) × mode × theme', () => {
-      expect(roleIds).toHaveLength(6 * 6 * 2 * 6);
+      expect(roleIds).toHaveLength(PALETTES * 6 * 2 * 6);
       expect(roleIds).toContain('default/primary-text/dark/elevated');
     });
 
@@ -964,7 +966,7 @@ describe('informative text on reading surfaces — WCAG contrast', () => {
         // Without this, an upstream rename emptying the loop would leave an
         // it.each over zero cases — a describe that registers nothing and
         // "passes". The sibling blocks all carry the same guard.
-        expect(Object.keys(neutral)).toHaveLength(6 * 2 * 6);
+        expect(Object.keys(neutral)).toHaveLength(PALETTES * 2 * 6);
       });
 
       it.each(Object.keys(neutral))('%s clears AA', (id) => {
@@ -1018,7 +1020,7 @@ describe('surface ladder — perceptual separation', () => {
   const ids = Object.keys(separations);
 
   it('covers quiet/elevated/subtle against base × mode × theme', () => {
-    expect(ids).toHaveLength(6 * 2 * 3);
+    expect(ids).toHaveLength(PALETTES * 2 * 3);
     expect(ids).toContain('default/light/base-vs-elevated');
   });
 
@@ -1141,6 +1143,46 @@ describe('the on-fill / on-primary split', () => {
     for (const intent of ['success', 'danger'] as const) {
       expect(resolveToken(css, INTENT_FOREGROUND[intent], 'light').l).toBeCloseTo(0.35, 2);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The ink theme's promise
+// ---------------------------------------------------------------------------
+
+describe('ink theme — one colour, one meaning', () => {
+  /** Every token of the cascade whose value reaches one of `seeds` through var(). */
+  function readersOf(css: string, seeds: RegExp): string[] {
+    const names = [...new Set([...css.matchAll(/^\s*(--[\w-]+)\s*:/gm)].map((m) => m[1]))];
+    const reaches = (name: string, seen = new Set<string>()): boolean => {
+      if (seeds.test(name)) return true;
+      if (seen.has(name)) return false;
+      seen.add(name);
+      const value = readDecl(css, name) ?? '';
+      return [...value.matchAll(/var\((--[\w-]+)/g)].some((m) => reaches(m[1], seen));
+    };
+    return names.filter((name) => !seeds.test(name) && reaches(name)).sort();
+  }
+
+  const SECONDARY_RAMP = /^--color-secondary-\d+$/;
+  const outsideSecondary = (tokens: string[]) =>
+    tokens.filter((token) => !token.startsWith('--color-secondary'));
+
+  it('no token outside the secondary intent reads the signal ramp', () => {
+    expect(outsideSecondary(readersOf(stylesheetFor('ink'), SECONDARY_RAMP))).toEqual([]);
+  });
+
+  it('the default palette does read it, in charts (the check can fail)', () => {
+    expect(outsideSecondary(readersOf(stylesheetFor('default'), SECONDARY_RAMP))).toEqual([
+      '--color-chart-4'
+    ]);
+  });
+
+  it.each(MODES)('a selected item does not look like a hovered one (%s)', (mode) => {
+    const css = stylesheetFor('ink');
+    expect(resolveToken(css, '--color-surface-selected', mode)).not.toEqual(
+      resolveToken(css, '--color-surface-hover', mode)
+    );
   });
 });
 

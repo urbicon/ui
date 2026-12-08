@@ -471,9 +471,9 @@ Import AFTER base styles:
 @import '@urbicon-ui/blocks/style/themes/ocean.css';
 \`\`\`
 
-Available: \`ocean.css\` (blue-teal), \`forest.css\` (green), \`sunset.css\` (orange-amber), \`rose.css\` (pink), \`neutral.css\` (grayscale)
+Available: \`ocean.css\` (blue-teal), \`forest.css\` (green), \`sunset.css\` (orange-amber), \`rose.css\` (pink), \`neutral.css\` (grayscale). \`ink.css\` is not a palette but goes on top of one: see "An accent that is a signal" below.
 
-Each theme overrides three foundation ramps: \`--color-primary-*\`, \`--color-secondary-*\`, and \`--color-neutral-*\`. The neutral ramp is the chassis — surfaces, text and borders all derive from it (see below), so each theme re-tints it to match the accent's temperature (Sunset shifts it warm, Ocean cool). Each colored theme additionally re-tunes only the intent ramps that would collide with its accent (e.g. Forest pushes success/warning off its green/lime, Ocean moves info off the brand blue), sets a matching \`--blocks-shadow-tint\`, and re-tints the NEUTRAL intent (\`bg-neutral\` / \`text-neutral\` / neutral borders) to its temperature via \`--neutral-chrome-hue\`. Other non-colliding intents (success/warning/danger/info) stay at the library defaults. The Neutral theme inherits the cool default chrome and leaves those intents + shadow tint untouched.
+Each palette theme overrides three foundation ramps: \`--color-primary-*\`, \`--color-secondary-*\`, and \`--color-neutral-*\`. The neutral ramp is the chassis — surfaces, text and borders all derive from it (see below), so each theme re-tints it to match the accent's temperature (Sunset shifts it warm, Ocean cool). Each colored theme additionally re-tunes only the intent ramps that would collide with its accent (e.g. Forest pushes success/warning off its green/lime, Ocean moves info off the brand blue), sets a matching \`--blocks-shadow-tint\`, and re-tints the NEUTRAL intent (\`bg-neutral\` / \`text-neutral\` / neutral borders) to its temperature via \`--neutral-chrome-hue\`. Other non-colliding intents (success/warning/danger/info) stay at the library defaults. The Neutral theme inherits the cool default chrome and leaves those intents + shadow tint untouched.
 
 The neutral intent is special: it keeps the \`--color-warm-neutral-*\` ramp's lightness profile (tuned so white-on-\`bg-neutral\` AND \`text-neutral\`-on-surface both stay legible across light/dark) and only swaps the hue via \`--neutral-chrome-hue\`. Set that token (default 240) in a \`:root\` rule to re-tint neutral controls without touching contrast — e.g. \`:root { --neutral-chrome-hue: 50; }\` for a warm theme. Do NOT repoint the neutral intent onto the chassis \`--color-neutral-*\` ramp: its surface-tuned lightness breaks the white-text / neutral-text contrast balance.
 
@@ -527,6 +527,25 @@ Pick an accent hue (0–360) and a chassis hue in the same temperature family (o
 }
 \`\`\`
 For a temperature-free, true grayscale chassis (content-focused UIs), set chroma to 0 on every neutral stop instead of shifting the hue.
+
+## An accent that is a signal
+
+\`primary\` is the colour of everything you operate: filled buttons, links, the focus ring, field focus, the active tab, selected options, and the default intent of Alert, Badge, Checkbox, Progress, RadioGroup, Slider, Spinner and Toggle. That is right for a brand. It is wrong when the product's one colour carries a meaning ("new", "proofread", "a decision waits"), because then it appears on every page for reasons that are not that meaning.
+
+For that case do not re-tint \`primary\`. Import \`ink.css\`, which paints everything you operate in the text colour, and put the signal into the secondary ramp, which nothing uses unless you write it:
+\`\`\`css
+@import '@urbicon-ui/blocks/style/index.css';
+@import '@urbicon-ui/blocks/style/themes/ink.css';
+
+@theme {
+  --color-secondary-50: oklch(0.95 0.03 25);
+  /* ... all stops to 950, the lightness profile of the foundation ramp ... */
+  --color-secondary-950: oklch(0.18 0.05 25);
+}
+\`\`\`
+The file re-points the primary ramp and its roles (\`--color-primary\`, \`--color-primary-hover\`, \`--color-primary-active\`, \`--color-primary-subtle\`, \`--color-primary-text\`, \`--color-primary-emphasis\`) to the neutral chassis, and takes the signal out of the chart palette, where \`--color-chart-4\` reads the secondary ramp by default.
+
+Then the meaning is the only place that names the colour: \`<Badge intent="secondary">New</Badge>\`, \`text-secondary-text\` for a mark in the text, \`bg-secondary-subtle\` for a ground. Write the meaning into \`design.manifest.md\`, so that the next page keeps to it. A red signal sits on the hue of \`danger\`: keep destructive actions apart by wording and a confirmation, or move one of the two.
 
 ## Intent-hue collisions
 

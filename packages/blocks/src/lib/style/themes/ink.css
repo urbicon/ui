@@ -1,0 +1,54 @@
+/*
+ * @urbicon-ui/blocks – Ink Theme
+ *
+ * For a product whose one colour is a signal: it means one thing ("new",
+ * "proofread", "a decision waits") and may not appear for any other reason.
+ * Everything you operate — buttons, links, focus, selection, default intents —
+ * is painted in the text colour. The signal goes into the secondary ramp, which
+ * no component uses unless you ask for it: `intent="secondary"`,
+ * `text-secondary-text`, `bg-secondary-subtle`.
+ *
+ * Not a palette: it maps the primary roles onto the neutral chassis, so it goes
+ * on top of one. Import it after the base styles and after any palette theme,
+ * then set the signal:
+ *
+ *   @import '@urbicon-ui/blocks/style/index.css';
+ *   @import '@urbicon-ui/blocks/style/themes/ink.css';
+ *
+ *   @theme {
+ *     --color-secondary-50: oklch(0.95 0.03 25);
+ *     … all stops to 950
+ *   }
+ */
+
+@theme {
+  /* The ramp, for everything that reads a stop rather than a role: the print
+     styles, `--color-interactive-*`, a `bg-primary-600` in your own markup. */
+  --color-primary-50: var(--color-neutral-50);
+  --color-primary-100: var(--color-neutral-100);
+  --color-primary-200: var(--color-neutral-200);
+  --color-primary-300: var(--color-neutral-300);
+  --color-primary-400: var(--color-neutral-400);
+  --color-primary-500: var(--color-neutral-500);
+  --color-primary-600: var(--color-neutral-600);
+  --color-primary-700: var(--color-neutral-700);
+  --color-primary-800: var(--color-neutral-800);
+  --color-primary-900: var(--color-neutral-900);
+  --color-primary-950: var(--color-neutral-950);
+
+  /* The roles. A primary fill is the text colour itself, so it stays apart from
+     the mid grey of `intent="neutral"`. */
+  --color-primary: var(--color-text-primary);
+  --color-primary-hover: light-dark(var(--color-neutral-750), var(--color-neutral-200));
+  --color-primary-active: light-dark(var(--color-neutral-650), var(--color-neutral-300));
+  /* One step past `surface-hover`: this is also the ground of a selected item,
+     which must not look like a hovered one. */
+  --color-primary-subtle: light-dark(var(--color-neutral-200), var(--color-neutral-700));
+  --color-primary-text: var(--color-text-primary);
+  --color-primary-emphasis: var(--color-text-primary);
+
+  /* Series 4 is the secondary ramp by default, which would put the signal into
+     every chart with four series. */
+  --color-chart-1: var(--color-text-primary);
+  --color-chart-4: light-dark(var(--color-neutral-500), var(--color-neutral-400));
+}

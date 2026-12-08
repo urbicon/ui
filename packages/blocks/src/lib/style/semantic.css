@@ -111,7 +111,7 @@
   --color-surface-disabled: light-dark(var(--color-neutral-100), var(--color-neutral-800));
   /* @role the ground of a selected item — the primary intent's tint, not a
      neutral step */
-  --color-surface-selected: light-dark(var(--color-primary-50), var(--color-primary-900));
+  --color-surface-selected: var(--color-primary-subtle);
   /* A RESTING tint only — never a hover step. It resolves to exactly
      `surface-elevated`, so `hover:bg-surface-subtle` is invisible on every
      elevated surface (Popover, Menu, Select dropdown, elevated Card). That

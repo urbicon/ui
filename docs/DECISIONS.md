@@ -177,6 +177,14 @@ Two consequences, because both look like gaps from the outside:
   every one of their seven overrides was a variable nothing read. A complete visual identity is
   a larger one-time token investment, and those stay a small curated set — never an open
   "any aesthetic" engine.
+- **A colour that is a signal goes into `secondary`, and `ink.css` frees it.** `primary` means
+  "everything you operate", and the components spell it in their classes. An app whose one
+  colour carries a meaning therefore keeps it out of `primary` instead of decoupling links,
+  focus and default intents from it (#624). Not built: a `--color-action-*` layer, which would
+  rename those classes in every component for the same result; a `signal` token, which no
+  component has an intent for; a manifest field that `validate` checks, because with `ink.css`
+  there is nothing left to check. The price is the name: the loudest colour on the page is
+  called `secondary` in code.
 
 The proof that the boundary holds is in the repo: the Color Rooms skin
 (`apps/docs/src/lib/style/rooms*.css`) carries a complete identity — own paper, ink, intent

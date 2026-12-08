@@ -63,6 +63,8 @@ Import a shipped theme after the base styles — `neutral`, `ocean`, `forest`, `
 @import '@urbicon-ui/blocks/style/themes/forest.css';
 ```
 
+If your one colour is a signal ("new", "a decision waits") rather than a brand, add `themes/ink.css` and put the colour into `--color-secondary-*`: buttons, links and focus then use the text colour, and the signal shows only where you write it.
+
 Rolling your own: **a brand colour alone is not a theme.** `surface-*`, `text-*` and `border-*` derive from the neutral chassis (`--color-neutral-*`), not from primary — so re-tint the chassis to your accent's temperature too, or the brand button ends up on cool blue-grey cards. Typography themes the same way (`--text-*`, `--font-*`) in the same `@theme` block.
 
 Full walkthrough: [/customization/themes](https://ui.urbicon.de/customization/themes) · canonical reference: `urbicon css-reference theming` (and `typography`).

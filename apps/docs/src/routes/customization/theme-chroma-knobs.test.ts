@@ -19,9 +19,9 @@ const TOKENS_PAGE = readFileSync(resolve(__dirname, 'tokens', '+page.svelte'), '
 
 const themesAvailable = existsSync(THEMES);
 
-/** Shipped theme files — the ones themes/index.css lists as available. */
+/** Shipped palettes — the ones themes/index.css lists, without ink.css, which is none. */
 const themeFiles = themesAvailable
-  ? readdirSync(THEMES).filter((f) => f.endsWith('.css') && f !== 'index.css')
+  ? readdirSync(THEMES).filter((f) => f.endsWith('.css') && f !== 'index.css' && f !== 'ink.css')
   : [];
 
 const KNOBS = ['--blocks-shadow-tint', '--neutral-chrome-hue'] as const;

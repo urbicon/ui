@@ -114,6 +114,12 @@ When asked to modify the design, identify the correct layer:
 - Everything else adapts automatically — semantic tokens, components, dark mode
 - Optional: override `--blocks-shadow-tint` for cohesive shadows (warm brand → warm shadows)
 
+**"This colour may only mean one thing"** → Layer 1, but not `primary`
+
+- `primary` paints everything you operate: buttons, links, focus, selection, default intents. A colour that means "new" or "a decision waits" loses its meaning there
+- Import `themes/ink.css` (controls in the text colour) and put the signal into `--color-secondary-*`
+- Use it only where the meaning applies: `intent="secondary"`, `text-secondary-text`. Record the meaning in `design.manifest.md`
+
 **"Adjust dark mode appearance"** → Layer 2 (Semantic)
 
 - Modify the `light-dark()` values in semantic tokens
@@ -185,7 +191,7 @@ A theme file overrides three foundation ramps: the two accents (`--color-primary
 
 ### Built-in Themes
 
-Five pre-built themes are available, each shifting primary + secondary hues, re-tinting the neutral chassis to match the accent's temperature, re-tuning any intent ramp that would collide with the accent (plus a matching shadow tint), **and** re-tinting the neutral intent (`bg-neutral` / `text-neutral` / borders) via `--neutral-chrome-hue`. Non-colliding intents (success/warning/danger/info) stay at the library defaults; the Neutral theme inherits the cool default chrome.
+Five pre-built palettes are available, each shifting primary + secondary hues, re-tinting the neutral chassis to match the accent's temperature, re-tuning any intent ramp that would collide with the accent (plus a matching shadow tint), **and** re-tinting the neutral intent (`bg-neutral` / `text-neutral` / borders) via `--neutral-chrome-hue`. Non-colliding intents (success/warning/danger/info) stay at the library defaults; the Neutral theme inherits the cool default chrome.
 
 The neutral intent keeps the `--color-warm-neutral-*` ramp's lightness profile (tuned so white-on-fill and neutral-text both stay legible light/dark) and only takes its hue from `--neutral-chrome-hue` (`:root`, default 240). Set it per theme — `:root { --neutral-chrome-hue: 50; }` — to re-tint neutral controls without touching contrast. Don't repoint the neutral intent onto the chassis `--color-neutral-*` ramp; its surface lightness breaks the dual-role (fill vs. text) contrast balance.
 
@@ -197,6 +203,8 @@ The neutral intent keeps the `--color-warm-neutral-*` ramp's lightness profile (
 | Sunset  | 55 (amber)         | 25 (orange)        | 50 (warm)            | warning → 92, danger → 16   | Warm, energetic                 |
 | Rose    | 350 (pink)         | 310 (magenta)      | 350 (warm)           | danger → 34                 | Soft, approachable              |
 | Neutral | 240/minimal chroma | 240/minimal chroma | grayscale (chroma 0) | —                           | Content-focused, no brand color |
+
+A sixth file, `ink.css`, is not a palette. It goes on top of one and paints everything you operate in the text colour, so that the secondary ramp is free to be a signal.
 
 ### Semantic Radius Tiers
 
