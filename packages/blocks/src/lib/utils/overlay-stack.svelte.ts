@@ -1,4 +1,4 @@
-import { untrack } from 'svelte';
+type Entry = { id: string; close: () => void };
 
 /**
  * Central registry for open overlays: Dialog, Drawer, the mobile Sidebar, a
@@ -50,27 +50,34 @@ import { untrack } from 'svelte';
  * ```
  */
 class OverlayStack {
-  /** Internal entry list. Reactive so consumers can derive UI from `depth`. */
-  private entries = $state<Array<{ id: string; close: () => void }>>([]);
+  /**
+   * The entries the writers build on. Plain, not `$state`: `unregister` runs in
+   * effect cleanups, where Svelte answers a read of state written in the same
+   * flush with its old value — an overlay that opens as another one closes
+   * would be dropped with it.
+   */
+  #current: readonly Entry[] = [];
+  /** What readers see: the same list, as a signal. */
+  private entries = $state.raw(this.#current);
+
+  #write(next: readonly Entry[]): void {
+    this.#current = next;
+    this.entries = next;
+  }
 
   /**
    * Register an open overlay. Returns an unregister function — store it as
    * the cleanup of an `$effect` so the entry is removed when the overlay
    * closes or the component unmounts.
-   *
-   * Reads of `entries` are wrapped in `untrack` so callers calling this from
-   * within an `$effect` don't accidentally subscribe to the entries list —
-   * otherwise the write below would re-trigger the calling effect on every
-   * registration, producing `effect_update_depth_exceeded`.
    */
   register(id: string, close: () => void): () => void {
-    this.entries = [...untrack(() => this.entries), { id, close }];
+    this.#write([...this.#current, { id, close }]);
     return () => this.unregister(id);
   }
 
   /** Remove an overlay from the stack without invoking its close callback. */
   unregister(id: string): void {
-    this.entries = untrack(() => this.entries).filter((e) => e.id !== id);
+    this.#write(this.#current.filter((e) => e.id !== id));
   }
 
   /**
