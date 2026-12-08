@@ -70,6 +70,7 @@ export const SEMANTIC_TOKENS: SemanticTokens = {
       {
         name: 'surface-selected',
         role: 'the ground of a selected item — the primary intent\'s tint, not a neutral step',
+        alias: 'primary-subtle',
         light: { ref: 'primary-50', l: 0.95 },
         dark: { ref: 'primary-900', l: 0.28 }
       },

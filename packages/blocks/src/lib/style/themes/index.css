@@ -14,8 +14,12 @@
  *   sunset.css   – Warm orange-amber palette (hue 55)
  *   rose.css     – Soft pink-rose palette (hue 350)
  *   neutral.css  – Desaturated grayscale for content-focused UIs
+ *   ink.css      – Controls, links and focus in the text colour; the one
+ *                  colour left is a signal, in the secondary ramp. Not a
+ *                  palette: it goes on top of one, and none of what follows
+ *                  applies to it.
  *
- * Each theme overrides three foundation ramps via Tailwind 4 @theme blocks:
+ * Each palette theme overrides three foundation ramps via Tailwind 4 @theme blocks:
  *
  *   --color-primary-*    the brand accent
  *   --color-secondary-*  the supporting accent

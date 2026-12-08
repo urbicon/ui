@@ -1,6 +1,16 @@
 <script lang="ts">
-  import { Alert, Badge, Button, Card, Checkbox, Separator, Toggle } from '@urbicon-ui/blocks';
+  import {
+    Alert,
+    Badge,
+    Button,
+    Card,
+    Checkbox,
+    Link,
+    Separator,
+    Toggle
+  } from '@urbicon-ui/blocks';
   import forestThemeSource from '@urbicon-ui/blocks/style/themes/forest.css?raw';
+  import inkTheme from '@urbicon-ui/blocks/style/themes/ink.css?raw';
   import neutralTheme from '@urbicon-ui/blocks/style/themes/neutral.css?raw';
   // The shipped themes themselves, not retyped excerpts — hand-copied palette
   // data drifted twice (a primary-only forest excerpt; Sunset/Rose chroma and
@@ -11,7 +21,12 @@
   import sunsetTheme from '@urbicon-ui/blocks/style/themes/sunset.css?raw';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
-  import { parseTheme, previewVars } from '#lib/theme-preview.js';
+  import {
+    generatePalette,
+    parseTheme,
+    previewVars,
+    rampDeclarations
+  } from '#lib/theme-preview.js';
   import { resolve } from '$app/paths';
 
   const description =
@@ -66,6 +81,24 @@
   const usageCode = $derived(
     `/* app.css */\n@import '@urbicon-ui/blocks/style/index.css';\n@import '@urbicon-ui/blocks/style/themes/${active.file}';`
   );
+
+  // ink.css plus a red signal ramp, the way an app would stack the two.
+  const signalStyle = previewVars([
+    ...rampDeclarations('secondary', generatePalette(25, 0.17)),
+    ...parseTheme(inkTheme).declarations.map((d): [string, string] => [d.name, d.value])
+  ]);
+
+  const signalCode = `/* app.css */
+@import '@urbicon-ui/blocks/style/index.css';
+@import '@urbicon-ui/blocks/style/themes/ink.css';
+
+@theme {
+  /* The signal. Nothing uses this ramp until you write it. */
+  --color-secondary-50: oklch(0.95 0.034 25);
+  --color-secondary-500: oklch(0.58 0.17 25);
+  --color-secondary-600: oklch(0.52 0.17 25);
+  /* … all stops 50–950 … */
+}`;
 
   const ownThemeImport = `/* app.css — your own file goes exactly where a shipped
    theme would, after the library base styles. */
@@ -256,6 +289,41 @@ html.add('dark');             // force dark; add('light') forces light`;
   </Section>
 
   <Separator class="my-12" />
+
+  <Section id="signal" title="One Color as a Signal" class="mb-12">
+    <p class="text-text-secondary mb-6 leading-relaxed">
+      Some products use their one color to say something: “new”, “overdue”, “a decision waits”. The
+      primary ramp is the wrong place for it, because primary also paints buttons, links and the
+      focus ring. Import
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">ink.css</code> and those
+      take the text color; your signal goes into the secondary ramp and shows only where you write
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">intent="secondary"</code>
+      or
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">text-secondary-text</code
+      >.
+    </p>
+    <Card class="border-border-subtle mb-6 shadow-[var(--blocks-shadow-md)]">
+      <div class="space-y-5 p-6" style={signalStyle}>
+        <div class="flex flex-wrap items-center gap-3">
+          <Link href="#signal">The harbour at night</Link>
+          <Badge intent="secondary" variant="soft" size="sm">New</Badge>
+        </div>
+        <div class="flex flex-wrap items-center gap-4">
+          <Button intent="primary">Subscribe</Button>
+          <Button intent="neutral" variant="outlined">Later</Button>
+          <Checkbox label="Weekly digest" checked />
+          <Toggle label="Notify me" checked />
+        </div>
+      </div>
+    </Card>
+    <CodeExample title="Ink plus a signal" code={signalCode} language="css" preview={false} />
+    <p class="text-text-secondary mt-6 leading-relaxed">
+      It is not a palette, so it combines with one: import Sunset first and ink second, and the
+      chassis stays warm.
+    </p>
+  </Section>
+
+  <Separator class="mb-12" />
 
   <Section id="create" title="Write Your Own Theme" class="mb-12">
     <p class="text-text-secondary mb-6 leading-relaxed">

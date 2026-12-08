@@ -166,7 +166,6 @@ describe('the closure covers what reads the ramps', () => {
       )
     ].map((m) => m[1]);
     expect(declared).toContain('--color-primary-hover');
-    expect(declared).toContain('--color-surface-selected');
     expect(declared).toContain('--color-chart-1');
     expect(declared).toContain('--color-chart-4');
     expect(declared.filter((name) => !closureNames.has(name))).toEqual([]);
@@ -176,6 +175,7 @@ describe('the closure covers what reads the ramps', () => {
     // Each of these is one hop further than the mirror ever reached.
     for (const [name, why] of [
       ['--color-text-on-primary', 'alias of a re-declared role'],
+      ['--color-surface-selected', 'alias of primary-subtle'],
       ['--color-interactive-hover', 'primary-derived in relative-colour syntax'],
       ['--blocks-shadow-scale-md', 'shadow tint → semantic shadow'],
       ['--blocks-shadow-md', 'semantic shadow → interaction alias'],
@@ -328,7 +328,10 @@ describe('neutralRamp mirrors foundation.css', () => {
 
 describe('parseTheme against the shipped themes', () => {
   const themesDir = resolve(styleDir, 'themes');
-  const themeFiles = readdirSync(themesDir).filter((f) => f.endsWith('.css') && f !== 'index.css');
+  // ink.css is no palette: it maps the primary roles onto whatever chassis is there.
+  const themeFiles = readdirSync(themesDir).filter(
+    (f) => f.endsWith('.css') && f !== 'index.css' && f !== 'ink.css'
+  );
   const usable = (value: string | undefined) =>
     typeof value === 'string' &&
     value.length > 0 &&

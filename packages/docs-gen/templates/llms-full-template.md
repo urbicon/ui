@@ -528,7 +528,9 @@ Import a theme CSS file after base styles to override the color palette:
 @import '@urbicon-ui/blocks/style/themes/ocean.css';
 ```
 
-Built-in themes: `ocean.css`, `forest.css`, `sunset.css`, `rose.css`, `neutral.css`.
+Built-in themes: `ocean.css`, `forest.css`, `sunset.css`, `rose.css`, `neutral.css`. On top of
+any of them, `ink.css` paints everything you operate in the text colour, for a product whose one
+colour is a signal; the signal goes into `--color-secondary-*`.
 
 Create custom themes with a `@theme` block:
 
