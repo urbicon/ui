@@ -60,7 +60,8 @@ These heuristics map common UI needs to the right Urbicon UI component:
 
 ## Layout
 
-- Content max-width: 720px for readability. Wider only for data-dense views (tables, dashboards).
+- Content max-width: 720px for a column of forms, cards and short text. Wider only for data-dense views (tables, dashboards).
+- Running text is narrower: 60–70 characters per line, which is about `max-w-[50ch]`. One `ch` is the width of a zero, and most letters are narrower, so `max-w-prose` (65ch) holds 77–90 characters, as many as 720px does at 19px. Put the width on the element that sets the text size; `ch` follows its own font.
 - Use `Sidebar` for large, hierarchical, or admin settings navigation; a small, flat single-save settings page can use `Tab` (peer sections within a page). See the `settings-page` pattern for the scale-based choice.
 - Group related content in `Card`s. Cards represent conceptual units, not individual items.
 - Sticky action bars (`Save`/`Cancel`) when forms exceed the viewport.
@@ -333,6 +334,15 @@ Translucent, layered, modern. Blurred backgrounds, glass surfaces.
   `backdrop-blur-*` through `class`/`slotClasses` on the components that need it. That is
   deliberate: a resting blur/glow token set was weighed in 2026-08 and not built, because
   shipping an aesthetic skin was decided against.
+
+### Editorial
+
+For products people read: a magazine, a news archive, a long report. Typography carries the page, not boxes.
+
+- **Foundation:** a serif for the text at 18–20px and a sans for controls, plus a display step for titles; a font with an `opsz` axis picks the right cut per size by itself. All radii near zero, pills included (`--radius-commit`, `--radius-modify`, `--radius-contain` and `--radius-bridge` to `var(--radius-xs)`). Nothing at rest has a shadow: in `:root`, set `--blocks-shadow-xs` and `--blocks-shadow-sm` to `0 0 #0000`. Not to `none`, which is invalid next to the focus ring in the same `box-shadow` and removes the ring too
+- **Semantic:** paper and ink, so a neutral ramp tinted to one temperature. Rules (`border-hairline`, `border-strong`) instead of Cards. Links in ink with their underline. If there is a colour, it is a signal: `themes/ink.css`
+- **Interaction:** quiet, no mint effects
+- **Composition:** 60–70 characters per line (about 50ch) and a margin column for date, notes and contents from `lg` up. Hierarchy by size and weight. Labels in italics or small caps, not in tracked capitals. `hyphens-auto` with a correct `lang`, `text-pretty` for paragraphs, `text-balance` for headings, `oldstyle-nums` in running text and `tabular-nums` in tables. See the `long-read` pattern
 
 ## Anti-Patterns
 
