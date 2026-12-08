@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.44.0](https://github.com/urbicon/ui/compare/v8.43.0...v8.44.0) - 2026-12-08
+
+### Bug Fixes
+- **blocks**: Keep an overlay in the stack when it opens as another one closes ([#635](https://github.com/urbicon/ui/issues/635))
+
+### Features
+- **blocks**: Add the ink theme for an accent that is a signal ([#637](https://github.com/urbicon/ui/issues/637))
+- **design**: Add the Editorial paradigm and the long-read pattern ([#638](https://github.com/urbicon/ui/issues/638))
+
+### Miscellaneous
+- **deps**: Raise every dependency to latest, svelte 5.60, jsdom 31 ([#636](https://github.com/urbicon/ui/issues/636))
+
 ## [8.43.0](https://github.com/urbicon/ui/compare/v8.42.1...v8.43.0) - 2026-12-07
 
 ### Bug Fixes
