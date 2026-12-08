@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/dom';
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { observeView } from '#lib/view/observe.svelte.js';
 import { createTableView, type TableViewSnapshot } from '#lib/view/view.svelte.js';
