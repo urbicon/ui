@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/dom';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { observeView } from '#lib/view/observe.svelte.js';
 import { createTableView, type TableViewSnapshot } from '#lib/view/view.svelte.js';
 import { installMemoryStorage, restoreStorage } from '../../../../../scripts/vitest-storage';
@@ -616,9 +616,22 @@ describe('Table — the view object, mounted', () => {
   // which is precisely why the assumed height and the rendered one could
   // disagree by 16px per row for as long as they did. So this pins the wiring
   // instead: change what a row measures, and the scroll spacer has to follow.
-  it('sizes the scroll spacer from the measured row height, not from a constant', () => {
+  it('sizes the scroll spacer from the measured row height, not from a constant', async () => {
     const restoreViewport = stubLayoutProp('clientHeight', 400);
     const restoreRow = stubLayoutProp('offsetHeight', 20);
+    // A browser reports to a new observer once, after the rows are laid out, and
+    // the first measurement may need that: the rows appear through an effect's
+    // write, so the DOM can still lack them when the measuring effect runs.
+    const observer = vi.spyOn(window, 'ResizeObserver').mockImplementation(
+      class {
+        constructor(private readonly report: ResizeObserverCallback) {}
+        observe() {
+          queueMicrotask(() => this.report([], this as unknown as ResizeObserver));
+        }
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver
+    );
     try {
       const items = Array.from({ length: 1000 }, (_, i) => ({
         id: i,
@@ -626,6 +639,7 @@ describe('Table — the view object, mounted', () => {
         amount: i
       }));
       const el = mountTable({ items, virtualized: true, virtualHeight: '400px' });
+      await tick();
 
       // 1000 rows measuring 20px each: the rows the window does not render are
       // 20px each in the spacer below it. The derived starting height (`h-10`,
@@ -634,6 +648,7 @@ describe('Table — the view object, mounted', () => {
       expect(rendered).toBeGreaterThan(0);
       expect(spacerHeights(el)).toEqual({ top: '0px', bottom: `${(1000 - rendered) * 20}px` });
     } finally {
+      observer.mockRestore();
       restoreRow();
       restoreViewport();
     }

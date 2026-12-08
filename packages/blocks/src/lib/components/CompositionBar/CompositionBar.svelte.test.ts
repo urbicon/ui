@@ -234,7 +234,8 @@ describe('CompositionBar (shares of the bar)', () => {
     const actual = renderedShares();
     expect(actual.map((part) => part.label)).toEqual(expected.map(([label]) => label));
     actual.forEach((part, i) => {
-      expect(part.share, part.label).toBeCloseTo(expected[i][1], 6);
+      // Three decimals: jsdom serializes a percentage with six significant digits.
+      expect(part.share, part.label).toBeCloseTo(expected[i][1], 3);
     });
   }
 

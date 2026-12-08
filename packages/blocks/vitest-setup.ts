@@ -1,3 +1,4 @@
+import '../../scripts/vitest-focus-visible';
 import '../../scripts/vitest-match-media';
 import '../../scripts/vitest-popover';
 

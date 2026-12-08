@@ -13,13 +13,11 @@
 //
 // The stub keeps the shown state in one attribute, and both readers derive from it:
 //
-// - the cascade: `OPEN_RULE` un-hides a shown `[popover]`. jsdom cascades UA and author rules
-//   by specificity alone, with no origins, so the rule has to reach the UA rule's (0,3,1); at
-//   equal specificity the later, author sheet wins. Not `!important`: that would also beat an
-//   inline `display: none`, which a browser lets hide even an open popover. Not `revert`
-//   either — jsdom has no origin to revert to, it computes the literal `revert`. A vitest
-//   document carries no other author sheet (component `<style>` blocks and imported CSS are
-//   not injected), so `block` is what Chromium computes there for an open `div` or `span`.
+// - the cascade: `OPEN_RULE` un-hides a shown `[popover]`; as an author rule it beats the UA
+//   one. Not `!important`: that would also beat an inline `display: none`, which a browser lets
+//   hide even an open popover. A vitest document carries no other author sheet (component
+//   `<style>` blocks and imported CSS are not injected), so `block` is what Chromium computes
+//   there for an open `div` or `span`.
 // - every selector method: `:popover-open` is rewritten to `OPEN_SELECTOR`, so the
 //   product's `matches(':popover-open')` guards (show only while hidden, hide only while
 //   shown) see the state the stub set. `getComputedStyle` matches rules through jsdom's own
@@ -32,7 +30,7 @@
 // too, and never an escaped or upper-case spelling.
 const SHOWN = 'data-vitest-popover-open';
 const OPEN_SELECTOR = `[popover][${SHOWN}]`;
-const OPEN_RULE = `${OPEN_SELECTOR}:not(dialog[open]) { display: block; }`;
+const OPEN_RULE = `${OPEN_SELECTOR} { display: block; }`;
 const POPOVER_OPEN = /:popover-open(?![\w-])/g;
 
 type SelectorMethod = (this: unknown, selectors: unknown) => unknown;
