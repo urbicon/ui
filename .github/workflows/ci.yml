@@ -267,7 +267,7 @@ jobs:
     # different rendering, which means every shot red on the next run.
     # `mcp-app-host` uses the tag as well, for the browser build alone.
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
     permissions:
       contents: read
     strategy:
@@ -323,7 +323,7 @@ jobs:
           # `PWTEST_SHARD_WEIGHTS=46:62:97:123 bunx playwright test --list --shard=1/4`
           # shows what a slice holds.
           #
-          # Undocumented: Playwright 1.64.1 reads it in lib/cli/testActions.js
+          # Undocumented: Playwright 1.65.2 reads it in lib/cli/testActions.js
           # and its sharding guide never names it. A version that drops it falls
           # back to equal counts without a word; nothing is skipped, shard 1 just
           # runs long again. After a bump, `PWTEST_SHARD_WEIGHTS=0:0:0:1 bunx
@@ -378,7 +378,7 @@ jobs:
     # Playwright fails loudly ("Executable doesn't exist") the moment the two
     # disagree. No pixel baselines here — only that build must match.
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
     permissions:
       contents: read
     steps:

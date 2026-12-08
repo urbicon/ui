@@ -1,3 +1,4 @@
+import '../../scripts/vitest-focus-visible';
 import '../../scripts/vitest-popover';
 
 // Global vitest setup for @urbicon-ui/table.
