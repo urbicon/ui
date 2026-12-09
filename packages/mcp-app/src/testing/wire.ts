@@ -6,9 +6,9 @@
  * shows `ui/message` with an object as `content`, the SDK's types
  * (`spec.types.ts`) an array of content blocks, and Claude rejects the object
  * with "Invalid params for ui/message: content: Invalid input: expected array,
- * received object" — the sentence `McpUiMessageRequestSchema` of 1.7.5
- * produces, and 2.0.4 produces it unchanged; `wire.test.ts` pins it. The peer
- * is pinned exactly for that reason.
+ * received object" — the sentence the pinned ext-apps schema
+ * `McpUiMessageRequestSchema` produces; `wire.test.ts` pins it. The peer is
+ * pinned exactly for that reason.
  */
 
 import * as sdk from '@modelcontextprotocol/core';

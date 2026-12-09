@@ -14,16 +14,25 @@ announced, see
 `@urbicon-ui/mcp-app/testing` and `/testing/host` now take their schemas from
 `@modelcontextprotocol/ext-apps` 2.0.4 and `@modelcontextprotocol/core` 2. ext-apps 2 is built on
 the split SDK 2 (`core`, `client`, `server`) instead of `@modelcontextprotocol/sdk` 1.x. Swap the
-test dependencies:
+test dependencies, but keep `@modelcontextprotocol/sdk` if your own code imports it:
 
 ```sh
 bun remove @modelcontextprotocol/sdk
-bun add -d @modelcontextprotocol/ext-apps@2.0.4 @modelcontextprotocol/core @modelcontextprotocol/client zod
+bun add -d @modelcontextprotocol/ext-apps@2.0.4 @modelcontextprotocol/core
 ```
 
-Keep `@modelcontextprotocol/sdk` if your own code imports it. `wireProblem` reports the same
-sentences: no method of 1.7.5 is missing, and `server/discover`, `subscriptions/listen` and
-`notifications/subscriptions/acknowledged` of MCP 2026-07-28 are now known as well.
+No method of 1.7.5 is missing, and `server/discover`, `subscriptions/listen` and
+`notifications/subscriptions/acknowledged` of MCP 2026-07-28 are now known as well. Where both
+versions reject a message, the sentence is the same. Four shapes that 1.7.5 rejected now pass,
+because the core schemas of 2026-07-28 allow them; a test that pins one of these rejections turns
+red:
+
+- `structuredContent` of any JSON value (an array, a string, `null`), in a `tools/call` result
+  and in `ui/notifications/tool-result`;
+- an `outputSchema` without `type: "object"`, in `tools/list` and in the `toolInfo` of the host
+  context;
+- any JSON value under `inputSchema.properties`, such as `{ "a": true }`;
+- `progressToken` and `io.modelcontextprotocol/related-task` of any type in a result's `_meta`.
 
 Grep for: `@modelcontextprotocol/ext-apps": "1.7.5"` in your `package.json`.
 

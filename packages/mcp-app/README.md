@@ -31,14 +31,14 @@ in Claude. It also ships in this package as [`./docs/WALKTHROUGH.md`](./docs/WAL
 ```sh
 bun add @urbicon-ui/mcp-app
 # only for @urbicon-ui/mcp-app/testing and /testing/host
-bun add -d @modelcontextprotocol/ext-apps@2.0.4 @modelcontextprotocol/core @modelcontextprotocol/client zod playwright-core
+bun add -d @modelcontextprotocol/ext-apps@2.0.4 @modelcontextprotocol/core playwright-core
 # only for @urbicon-ui/mcp-app/vite
 bun add -d vite
 ```
 
 The `ext-apps` peer is pinned exactly: `wireProblem` reports that version's schema sentences,
-and Claude's rejection of a malformed `ui/message` is its sentence word for word. `client` and
-`zod` are peers of `ext-apps` itself.
+and Claude's rejection of a malformed `ui/message` is its sentence word for word. bun installs
+`@modelcontextprotocol/client` and `zod`, peers of `ext-apps` itself, along with it.
 
 ## Server: the view catalog
 
