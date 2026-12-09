@@ -29,10 +29,13 @@ red:
 
 - `structuredContent` of any JSON value (an array, a string, `null`), in a `tools/call` result
   and in `ui/notifications/tool-result`;
-- an `outputSchema` without `type: "object"`, in `tools/list` and in the `toolInfo` of the host
-  context;
-- any JSON value under `inputSchema.properties`, such as `{ "a": true }`;
-- `progressToken` and `io.modelcontextprotocol/related-task` of any type in a result's `_meta`.
+- an `outputSchema` of any object shape, no `type: "object"` needed, in `tools/list` and in the
+  `toolInfo` of the host context;
+- a value of any JSON type under `inputSchema.properties` or `outputSchema.properties`, such as
+  `{ "a": true }`, in the same places;
+- `progressToken` and `io.modelcontextprotocol/related-task` of any type in an answer's
+  `result._meta`. A request's or notification's `params._meta` still rejects them,
+  `ui/notifications/tool-result` included.
 
 Grep for: `@modelcontextprotocol/ext-apps": "1.7.5"` in your `package.json`.
 
