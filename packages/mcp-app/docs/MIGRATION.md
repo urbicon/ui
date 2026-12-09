@@ -7,6 +7,26 @@ Entries are headed by the release that shipped the change — an 8.x minor until
 announced, see
 [VERSIONING.md § The pre-launch window](https://github.com/urbicon/ui/blob/main/docs/VERSIONING.md#the-pre-launch-window).
 
+## 8.45.0
+
+### `testing` checks against ext-apps 2 and the MCP SDK 2
+
+`@urbicon-ui/mcp-app/testing` and `/testing/host` now take their schemas from
+`@modelcontextprotocol/ext-apps` 2.0.4 and `@modelcontextprotocol/core` 2. ext-apps 2 is built on
+the split SDK 2 (`core`, `client`, `server`) instead of `@modelcontextprotocol/sdk` 1.x. Swap the
+test dependencies:
+
+```sh
+bun remove @modelcontextprotocol/sdk
+bun add -d @modelcontextprotocol/ext-apps@2.0.4 @modelcontextprotocol/core @modelcontextprotocol/client zod
+```
+
+Keep `@modelcontextprotocol/sdk` if your own code imports it. `wireProblem` reports the same
+sentences: no method of 1.7.5 is missing, and `server/discover`, `subscriptions/listen` and
+`notifications/subscriptions/acknowledged` of MCP 2026-07-28 are now known as well.
+
+Grep for: `@modelcontextprotocol/ext-apps": "1.7.5"` in your `package.json`.
+
 ## 8.42.0
 
 ### The dispatcher speaks MCP 2026-07-28, and only that

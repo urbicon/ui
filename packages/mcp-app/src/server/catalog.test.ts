@@ -80,15 +80,8 @@ function resourcesOf(outcome: Outcome | null): Record<string, unknown>[] {
 
 type SafeParser = { safeParse(value: unknown): { success: boolean } };
 
-/**
- * The host's schemas for `_meta.ui`. Exported at runtime, but under NodeNext
- * the extensionless re-export in ext-apps' `app-bridge.d.ts` resolves to
- * nothing, so the type does not name them.
- */
-const { McpUiToolMetaSchema, McpUiResourceMetaSchema } = apps as unknown as Record<
-  'McpUiToolMetaSchema' | 'McpUiResourceMetaSchema',
-  SafeParser
->;
+/** The host's schemas for `_meta.ui`. */
+const { McpUiToolMetaSchema, McpUiResourceMetaSchema } = apps;
 
 /** What a host's schema says about a `_meta.ui` — `null` when it passes. */
 function metaProblem(schema: SafeParser, ui: unknown) {

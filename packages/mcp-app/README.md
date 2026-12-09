@@ -24,20 +24,21 @@ in Claude. It also ships in this package as [`./docs/WALKTHROUGH.md`](./docs/WAL
 | `@urbicon-ui/mcp-app/server`       | Node, Bun          | —                                                                         | `createDispatcher`: the MCP endpoint; `createViewCatalog`: `_meta.ui` for tools, `resources/*` for the views |
 | `@urbicon-ui/mcp-app/view`         | the view (browser) | —                                                                         | `startView`, the bridge to the host, size and theme                                                          |
 | `@urbicon-ui/mcp-app/view/tools`   | the view (browser) | —                                                                         | `toolCaller` — the one module that sends `tools/call`                                                        |
-| `@urbicon-ui/mcp-app/testing`      | your test runner   | `@modelcontextprotocol/ext-apps` 1.7.5, `@modelcontextprotocol/sdk` ^1.29 | `wireProblem`: a message checked the way a host checks it; `clientRequest`: a request as a client sends it   |
+| `@urbicon-ui/mcp-app/testing`      | your test runner   | `@modelcontextprotocol/ext-apps` 2.0.4, `@modelcontextprotocol/core` ^2.4 | `wireProblem`: a message checked the way a host checks it; `clientRequest`: a request as a client sends it   |
 | `@urbicon-ui/mcp-app/testing/host` | Bun                | the two above, `playwright-core` ^1.62.1                                  | a test host after the spec, driven by Playwright against your server                                         |
 | `@urbicon-ui/mcp-app/vite`         | a build script     | `vite` ^8.3                                                               | `buildViews`: each view as one HTML file, fonts beside it                                                    |
 
 ```sh
 bun add @urbicon-ui/mcp-app
 # only for @urbicon-ui/mcp-app/testing and /testing/host
-bun add -d @modelcontextprotocol/ext-apps@1.7.5 @modelcontextprotocol/sdk playwright-core
+bun add -d @modelcontextprotocol/ext-apps@2.0.4 @modelcontextprotocol/core @modelcontextprotocol/client zod playwright-core
 # only for @urbicon-ui/mcp-app/vite
 bun add -d vite
 ```
 
 The `ext-apps` peer is pinned exactly: `wireProblem` reports that version's schema sentences,
-and Claude's rejection of a malformed `ui/message` is the 1.7.5 sentence word for word.
+and Claude's rejection of a malformed `ui/message` is its sentence word for word. `client` and
+`zod` are peers of `ext-apps` itself.
 
 ## Server: the view catalog
 
@@ -544,7 +545,7 @@ wireProblem({ jsonrpc: '2.0', id: 1, result: {} }, 'ping');
 
 Run it over every message a view sends in a test — this package does so for every message
 its bridge can send. A method no schema knows is a finding, not a pass. The schemas are the
-view-and-host wire of `ext-apps` 1.7.5 and the core of the MCP SDK 1.x; what a server answers
+view-and-host wire of `ext-apps` 2.0.4 and the core of the MCP SDK 2; what a server answers
 under 2026-07-28 is checked by the revision's own conformance suite, which this package runs
 against its fixture server (`test:conformance`).
 
