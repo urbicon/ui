@@ -11,7 +11,7 @@ mkdir notes && cd notes
 bun add @urbicon-ui/mcp-app @urbicon-ui/blocks svelte
 bun add -d vite @sveltejs/vite-plugin-svelte tailwindcss @tailwindcss/vite
 # only for the test at the end
-bun add -d @modelcontextprotocol/ext-apps@1.7.5 @modelcontextprotocol/sdk playwright-core
+bun add -d @modelcontextprotocol/ext-apps@2.0.4 @modelcontextprotocol/core playwright-core
 ```
 
 Every command on this page runs in the `notes` folder. `bun add` writes the `package.json`,

@@ -101,6 +101,24 @@ describe('wireProblem', () => {
     });
   });
 
+  test('structuredContent may be any JSON value, not only an object', () => {
+    // ext-apps 1.7.5 with the SDK 1.x rejected the array; a schema version that
+    // rejects it again changes what a consumer's server may answer, and shows here.
+    expect(
+      wireProblem(
+        { jsonrpc: '2.0', id: 6, result: { content: [], structuredContent: [1, 2] } },
+        'tools/call'
+      )
+    ).toBeNull();
+    expect(
+      wireProblem({
+        jsonrpc: '2.0',
+        method: 'ui/notifications/tool-result',
+        params: { content: [], structuredContent: 'plain' }
+      })
+    ).toBeNull();
+  });
+
   test('an error answer by the error envelope', () => {
     expect(
       wireProblem({ jsonrpc: '2.0', id: 7, error: { code: -32601, message: 'no' } })

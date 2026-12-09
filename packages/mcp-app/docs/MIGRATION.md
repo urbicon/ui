@@ -7,6 +7,38 @@ Entries are headed by the release that shipped the change — an 8.x minor until
 announced, see
 [VERSIONING.md § The pre-launch window](https://github.com/urbicon/ui/blob/main/docs/VERSIONING.md#the-pre-launch-window).
 
+## 8.45.0
+
+### `testing` checks against ext-apps 2 and the MCP SDK 2
+
+`@urbicon-ui/mcp-app/testing` and `/testing/host` now take their schemas from
+`@modelcontextprotocol/ext-apps` 2.0.4 and `@modelcontextprotocol/core` 2. ext-apps 2 is built on
+the split SDK 2 (`core`, `client`, `server`) instead of `@modelcontextprotocol/sdk` 1.x. Swap the
+test dependencies, but keep `@modelcontextprotocol/sdk` if your own code imports it:
+
+```sh
+bun remove @modelcontextprotocol/sdk
+bun add -d @modelcontextprotocol/ext-apps@2.0.4 @modelcontextprotocol/core
+```
+
+No method of 1.7.5 is missing, and `server/discover`, `subscriptions/listen` and
+`notifications/subscriptions/acknowledged` of MCP 2026-07-28 are now known as well. Where both
+versions reject a message, the sentence is the same. Four shapes that 1.7.5 rejected now pass,
+because the core schemas of 2026-07-28 allow them; a test that pins one of these rejections turns
+red:
+
+- `structuredContent` of any JSON value (an array, a string, `null`), in a `tools/call` result
+  and in `ui/notifications/tool-result`;
+- an `outputSchema` of any object shape, no `type: "object"` needed, in `tools/list` and in the
+  `toolInfo` of the host context;
+- a value of any JSON type under `inputSchema.properties` or `outputSchema.properties`, such as
+  `{ "a": true }`, in the same places;
+- `progressToken` and `io.modelcontextprotocol/related-task` of any type in an answer's
+  `result._meta`. A request's or notification's `params._meta` still rejects them,
+  `ui/notifications/tool-result` included.
+
+Grep for: `@modelcontextprotocol/ext-apps": "1.7.5"` in your `package.json`.
+
 ## 8.42.0
 
 ### The dispatcher speaks MCP 2026-07-28, and only that

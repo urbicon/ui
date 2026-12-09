@@ -1,17 +1,18 @@
 /**
  * The wire between view and host, checked the way a host checks it: with the
- * Zod schemas of `@modelcontextprotocol/ext-apps` and the MCP SDK.
+ * Zod schemas of `@modelcontextprotocol/ext-apps` and the MCP SDK's core.
  *
  * **The spec text is not the oracle here.** The spec (2026-01-26 and draft)
  * shows `ui/message` with an object as `content`, the SDK's types
  * (`spec.types.ts`) an array of content blocks, and Claude rejects the object
  * with "Invalid params for ui/message: content: Invalid input: expected array,
- * received object" — the sentence `McpUiMessageRequestSchema` of 1.7.5
- * produces, which `wire.test.ts` pins. The peer is pinned exactly for that
- * reason.
+ * received object" — the sentence the pinned ext-apps schema
+ * `McpUiMessageRequestSchema` produces; `wire.test.ts` pins it. The peer is
+ * pinned exactly for that reason.
  */
+
+import * as sdk from '@modelcontextprotocol/core';
 import * as apps from '@modelcontextprotocol/ext-apps/app-bridge';
-import * as sdk from '@modelcontextprotocol/sdk/types.js';
 import { INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND } from '../jsonrpc.ts';
 
 type Issue = { path: PropertyKey[]; message: string };
