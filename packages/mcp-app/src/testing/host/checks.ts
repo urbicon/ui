@@ -5,7 +5,7 @@
  */
 import { HOST_STYLES, type OpenHost, takeLines } from './open.ts';
 
-/** Claude's sentence for `ui/message` with `content` as an object — the 1.7.5 schema's. */
+/** Claude's sentence for `ui/message` with `content` as an object — the pinned ext-apps schema's. */
 const MESSAGE_OBJECT_SENTENCE =
   'Invalid params for ui/message: content: Invalid input: expected array, received object';
 
