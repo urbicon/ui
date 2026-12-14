@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.45.0](https://github.com/urbicon/ui/compare/v8.44.0...v8.45.0) - 2026-12-14
+
+### Breaking Changes
+- **mcp-app**: Check the wire against ext-apps 2 and the MCP SDK 2
+> **BREAKING:** the peers of `@urbicon-ui/mcp-app/testing` are `@modelcontextprotocol/ext-apps` 2.0.4 and `@modelcontextprotocol/core` ^2.4 instead of 1.7.5 and `@modelcontextprotocol/sdk`; docs/MIGRATION.md has the swap.
+
 ## [8.44.0](https://github.com/urbicon/ui/compare/v8.43.0...v8.44.0) - 2026-12-08
 
 ### Bug Fixes
