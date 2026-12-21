@@ -9,12 +9,11 @@ export default mergeConfig(
       environment: 'node',
       include: ['src/**/*.{test,spec}.{ts,svelte}'],
       globals: true,
-      // The audit-scanner suites load real compilers — `typescript` in
-      // `ts-walker.ts`, `svelte/compiler` in `svelte-ast.ts` — through the lazy
-      // imports the scanner ships with (both are dev-only and must stay out of
-      // consumer bundles). Vitest isolates modules per file, so each scanning
-      // suite pays that cold start inside its first test's clock. Comfortable on
-      // a laptop, a timeout on the 4-core deploy host.
+      // The audit-scanner suites load the real compiler — `svelte/compiler` in
+      // `svelte-ast.ts` — through the lazy import the scanner ships with (it is
+      // dev-only and must stay out of consumer bundles). Vitest isolates modules
+      // per file, so each scanning suite pays that cold start inside its first
+      // test's clock. Comfortable on a laptop, a timeout on the 4-core deploy host.
       //
       // A `setupFiles` warm-up was tried first and made it worse: it ran in a
       // `beforeAll` for all twelve files in the package — including the ones that

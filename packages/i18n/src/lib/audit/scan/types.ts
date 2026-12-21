@@ -3,8 +3,8 @@
  *
  * A scan walks source files for translation-key *usage* — every way a key is
  * referenced — so the reconciler can decide which defined keys are unused. The
- * shapes here are AST-agnostic: the TypeScript walker and the Svelte walker both
- * emit into a {@link UsageScan}.
+ * shapes here are AST-agnostic: every scanned source, `.svelte` or `.ts`/`.js`,
+ * emits into a {@link UsageScan}.
  */
 
 export interface KeyUsageSite {

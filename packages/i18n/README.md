@@ -406,7 +406,7 @@ urbicon i18n audit src/ --translations src/lib/translations  # parity + unused +
 urbicon i18n unused --dynamic-keys 'errors.*' --json         # just the scan, allowlisting dynamic key families
 ```
 
-It gates (exit 1) on parity errors + used-but-undefined; unused keys and hardcoded strings are advisory (`--strict` gates them too). The pure scanner core — `scanSources`, `findUnusedKeys`, `findHardcodedStrings` — is on the `@urbicon-ui/i18n/audit` subpath for programmatic use, with `typescript` + `svelte` as optional peers it lazily imports. See the [CI gate template](https://github.com/urbicon/ui/blob/main/packages/design/templates/ci-github.yml).
+It gates (exit 1) on parity errors, used-but-undefined keys and any source it cannot parse; unused keys and hardcoded strings are advisory (`--strict` gates them too). It reads `.svelte`, `.ts` and `.js` sources, not `.tsx`/`.jsx`. The pure scanner core — `scanSources`, `findUnusedKeys`, `findHardcodedStrings` — is on the `@urbicon-ui/i18n/audit` subpath for programmatic use; it parses every source with a lazily imported `svelte/compiler` and needs no TypeScript install. See the [CI gate template](https://github.com/urbicon/ui/blob/main/packages/design/templates/ci-github.yml).
 
 ## Development
 

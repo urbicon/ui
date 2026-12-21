@@ -11,9 +11,10 @@
  * `auditTranslations` / `scanSources` + `findUnusedKeys` / `findHardcodedStrings`.
  *
  * Gate (exit 1): translation-parity ERRORS + used-but-undefined keys — the
- * correctness failures. Unused keys, hardcoded strings and parity warnings are
- * advisory (reported, gate only under `--strict`), mirroring `validate`'s
- * correctness-gates / craft-is-advisory split.
+ * correctness failures — and every source a check could not parse, which would
+ * otherwise read as a clean file. Unused keys, hardcoded strings and parity
+ * warnings are advisory (reported, gate only under `--strict`), mirroring
+ * `validate`'s correctness-gates / craft-is-advisory split.
  *
  * A configured translations dir that loads no locale bundle fails any run that
  * needs bundles, and `parity` / `unused` are skipped then — why per check: the
@@ -33,6 +34,7 @@ import { EXIT, printError } from '../output.js';
 
 type AuditModule = typeof import('@urbicon-ui/i18n/audit');
 type Locale = import('@urbicon-ui/i18n/audit').Locale;
+type ScanError = import('@urbicon-ui/i18n/audit').ScanSourcesResult['errors'][number];
 
 const CHECKS = ['parity', 'unused', 'hardcoded', 'audit'] as const;
 type Check = (typeof CHECKS)[number];
@@ -220,6 +222,9 @@ async function loadBundleGroups(
   return { groups, errors, complete };
 }
 
+const parseFailure = ({ file, line, message }: ScanError): string =>
+  `  ✗ could not parse ${file}${line === undefined ? '' : `:${line}`}: ${message}`;
+
 interface Outcome {
   /** Lines for the human report. */
   lines: string[];
@@ -297,8 +302,7 @@ async function runUnused(
     runtimeUsedKeys
   });
 
-  const lines: string[] = [];
-  for (const error of scanErrors) lines.push(`  ! could not parse ${error.file}: ${error.message}`);
+  const lines = scanErrors.map(parseFailure);
   for (const finding of report.usedButUndefined) {
     lines.push(
       `  ✗ used but undefined: ${finding.key} (${finding.sites[0]?.file}:${finding.sites[0]?.line})`
@@ -310,7 +314,7 @@ async function runUnused(
   // Errors gate; unused keys are advisory cleanup.
   return {
     lines,
-    errors: report.usedButUndefined.length,
+    errors: report.usedButUndefined.length + scanErrors.length,
     warnings: report.unused.length,
     json: {
       unused: report.unused,
@@ -329,6 +333,7 @@ async function runHardcoded(
 ): Promise<Outcome> {
   const lines: string[] = [];
   const all: unknown[] = [];
+  const scanErrors: ScanError[] = [];
   let warnings = 0;
   for (const source of sources) {
     if (!source.file.endsWith('.svelte')) continue;
@@ -343,10 +348,14 @@ async function runHardcoded(
         lines.push(`  ! hardcoded ${where}: "${f.text}" (${f.file}:${f.line})`);
       }
     } catch (error) {
-      lines.push(`  ! could not parse ${source.file}: ${(error as Error).message}`);
+      // A svelte/compiler CompileError names its line in `start.line`.
+      const line = (error as { start?: { line?: number } }).start?.line;
+      const failure = { file: source.file, line, message: (error as Error).message };
+      scanErrors.push(failure);
+      lines.push(parseFailure(failure));
     }
   }
-  return { lines, errors: 0, warnings, json: { findings: all } };
+  return { lines, errors: scanErrors.length, warnings, json: { findings: all, scanErrors } };
 }
 
 /** Whether `path` is a directory (the only thing a source positional may be). */

@@ -216,6 +216,10 @@ urbicon i18n hardcoded src/ --strict                         # gate the advisory
 | `unused`    | defined keys referenced nowhere (`confirmed`/`suspect`) + keys used-but-undefined   | used-but-undefined gates; unused advisory |
 | `hardcoded` | literal UI copy in `.svelte` markup that bypassed i18n                              | advisory (gate with `--strict`)           |
 
+Sources are `.svelte`, `.ts` and `.js` files (`.tsx`/`.jsx` are not scanned), and a source a
+check cannot parse fails the run: its keys would otherwise be missing from a report that reads
+clean.
+
 Config via `i18n.audit.json` / `--config` + flags (`--translations`, `--dynamic-keys`,
 `--ignore-keys`, `--ignore-strings`, `--base-locale`); `--json` for CI. A `--translations`
 dir that loads no locale bundle (missing, without an `en.ts`/`de.ts`/…, or whose locale files

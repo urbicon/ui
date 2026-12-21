@@ -8,8 +8,12 @@ interface I18nJson {
   ok: boolean;
   bundleErrors: string[];
   parity?: { findings: { code: string; locale: string }[] };
-  unused?: { unused: { key: string; tier: string }[]; usedButUndefined: { key: string }[] };
-  hardcoded?: { findings: { text: string }[] };
+  unused?: {
+    unused: { key: string; tier: string }[];
+    usedButUndefined: { key: string }[];
+    scanErrors: { file: string; line?: number }[];
+  };
+  hardcoded?: { findings: { text: string }[]; scanErrors: { file: string; line?: number }[] };
 }
 
 describe('urbicon i18n', () => {
@@ -247,6 +251,36 @@ describe('urbicon i18n', () => {
     expect(json.hardcoded?.findings.some((f) => f.text === 'Throwaway fixture copy')).toBe(false);
     // …while the regular App.svelte copy still is (the scanner ran, it just skipped the dir).
     expect(json.hardcoded?.findings.some((f) => f.text === 'Close the dialog')).toBe(true);
+  });
+
+  it('fails the run on a source a check cannot parse, not only reporting it', async () => {
+    await writeFile(join(dir, 'src', 'broken.ts'), 'const a = 1;\nconst = ;\n');
+    expect(await run('unused', { json: true })).toBe(1);
+    expect(lastJson().unused?.scanErrors).toEqual([
+      expect.objectContaining({ file: expect.stringContaining('broken.ts'), line: 2 })
+    ]);
+    log.mockClear();
+    expect(await run('unused')).toBe(1);
+    expect(textOutput()).toMatch(/✗ could not parse \S*broken\.ts:2: Unexpected token/);
+    await rm(join(dir, 'src', 'broken.ts'));
+
+    // `hardcoded` parses .svelte on its own and gates the same way.
+    await writeFile(join(dir, 'src', 'Broken.svelte'), '{#each}\n');
+    log.mockClear();
+    expect(await run('hardcoded', { json: true })).toBe(1);
+    expect(lastJson().hardcoded?.scanErrors).toEqual([
+      expect.objectContaining({ file: expect.stringContaining('Broken.svelte'), line: 1 })
+    ]);
+  });
+
+  it('leaves .tsx/.jsx unscanned — the scanner reads no JSX', async () => {
+    const view = `export const V = () => <b>{t('only.in.jsx')}</b>;\n`;
+    await writeFile(join(dir, 'src', 'View.tsx'), view);
+    await writeFile(join(dir, 'src', 'View.jsx'), view);
+    expect(await run('unused', { json: true })).toBe(0);
+    const json = lastJson();
+    expect(json.unused?.scanErrors).toEqual([]);
+    expect(json.unused?.usedButUndefined).toEqual([]);
   });
 
   it('rejects a mistyped check instead of auditing a path that does not exist', async () => {

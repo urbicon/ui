@@ -1,11 +1,14 @@
 /**
- * Svelte usage walker. `svelte/compiler.parse` (lazily imported) yields one AST
- * whose Root holds the module/instance scripts (estree) *and* the template, so a
- * single iterative walk reaches every translate call — script-level and inside
- * markup expressions — with original-source offsets for accurate line numbers.
+ * Usage walker over the `svelte/compiler` AST (lazily imported). A `.svelte`
+ * source parses as itself: its Root holds the module/instance scripts (estree)
+ * *and* the template, so a single iterative walk reaches every translate call —
+ * script-level and inside markup expressions. A `.ts`/`.js` source parses as the
+ * body of a `<script lang="ts">`, and only that Program is walked. The scan needs
+ * syntax, never types, so no TypeScript install is involved. Offsets are the
+ * original source's lines either way.
  *
- * On top of the estree handling (mirroring the TypeScript walker) it understands
- * the `<T key="…">` component, the markup form of a translation render-call.
+ * On top of the estree handling it understands the `<T key="…">` component, the
+ * markup form of a translation render-call.
  */
 
 import {
@@ -157,29 +160,31 @@ function extractTComponentKey(component: AstNode): ExtractedKey[] {
   return out;
 }
 
-export async function scanSvelte(
-  code: string,
+function walkUsage(
+  root: unknown,
   file: string,
-  options: ScanOptions = {}
-): Promise<UsageScan> {
-  const parse = await loadParse();
-  const ast = parse(code, { modern: true });
+  lineAt: (offset: number) => number,
+  contextAt: (line: number) => string,
+  options: ScanOptions
+): UsageScan {
   const bindings = createBindings(options.functionNames);
-  const lineAt = makeLineAt(code);
-  const contextAt = makeContextAt(code);
   const siteAt = (offset: number | undefined): KeyUsageSite => {
     const line = lineAt(offset ?? 0);
     return { file, line, context: contextAt(line) };
   };
 
   // Pass 1 — bindings.
-  walkAst(ast, (node) => {
+  walkAst(root, (node) => {
     if (node.type === 'VariableDeclarator') bindDeclarator(node, bindings);
   });
 
   // Pass 2 — usage + literal harvest.
   const scan = createScan();
-  walkAst(ast, (node) => {
+  // Template literal *types* (`sidebar${Capitalize<Slot>}`): they name strings at
+  // compile time and build no key at runtime, so they yield no dynamic prefix.
+  // `walkAst` visits a node before its children, so the mark precedes the visit.
+  const typeTemplates = new WeakSet<AstNode>();
+  walkAst(root, (node) => {
     if (node.type === 'Literal') {
       const value = asString(node.value);
       if (value !== undefined) scan.literalPool.add(value);
@@ -188,12 +193,15 @@ export async function scanSvelte(
       // `<code>a.b.c</code>`) are Text, not Literal nodes — harvest for the loose layer.
       const text = asString(node.data)?.trim();
       if (text) scan.literalPool.add(text);
+    } else if (node.type === 'TSLiteralType') {
+      const literal = asNode(node.literal);
+      if (literal?.type === 'TemplateLiteral') typeTemplates.add(literal);
     } else if (node.type === 'TemplateLiteral') {
       const quasis = asNodes(node.quasis);
       if (asNodes(node.expressions).length === 0) {
         const cooked = cookedOf(quasis[0]);
         if (cooked !== undefined) scan.literalPool.add(cooked);
-      } else {
+      } else if (!typeTemplates.has(node)) {
         // Static head of any template literal → a dynamic prefix, so config-built
         // keys (`col.${id}.label`) rendered elsewhere are shielded from "unused".
         const head = cookedOf(quasis[0]);
@@ -211,4 +219,41 @@ export async function scanSvelte(
     }
   });
   return scan;
+}
+
+export async function scanSvelte(
+  code: string,
+  file: string,
+  options: ScanOptions = {}
+): Promise<UsageScan> {
+  const parse = await loadParse();
+  const ast = parse(code, { modern: true });
+  return walkUsage(ast, file, makeLineAt(code), makeContextAt(code), options);
+}
+
+/**
+ * A `.ts`/`.js` source as a component whose only content is its script. Each
+ * change keeps every line where it was, so a line in the wrapper is the same line
+ * in the source: the source starts on the opening tag's line, a `#!` line —
+ * legal only at offset 0, where the source no longer starts — is blanked to
+ * spaces, and `</script`, which would end the script early, becomes `<\/script`:
+ * the same value in a string, template or string-literal type, inert in a comment.
+ */
+function wrapScript(code: string): string {
+  const body = code
+    .replace(/^#![^\n]*/, (line) => ' '.repeat(line.length))
+    .replace(/<\/(script)/gi, '<\\/$1');
+  return `<script lang="ts">${body}\n</script>`;
+}
+
+export async function scanScript(
+  code: string,
+  file: string,
+  options: ScanOptions = {}
+): Promise<UsageScan> {
+  const parse = await loadParse();
+  const wrapped = wrapScript(code);
+  // Only the Program: the wrapper's own markup (`lang="ts"`) is not the source's.
+  const program = parse(wrapped, { modern: true }).instance?.content;
+  return walkUsage(program, file, makeLineAt(wrapped), makeContextAt(code), options);
 }
