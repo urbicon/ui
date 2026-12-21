@@ -4,9 +4,6 @@ The [Svelte CLI](https://svelte.dev/docs/cli) community add-on for
 [Urbicon UI](https://ui.urbicon.de) — one command from an empty directory (or an
 existing SvelteKit project) to a working, styled setup.
 
-> **Beta.** Built on the [community add-on API](https://svelte.dev/docs/cli/community)
-> that sv 1 made official; this package tracks its `sv` peer range.
-
 ## Usage
 
 ```bash
@@ -17,9 +14,15 @@ bunx sv create my-app --add @urbicon-ui
 bunx sv add @urbicon-ui
 ```
 
-Any package manager works (`npx sv …` likewise); non-interactive runs (CI,
-agents) should pre-answer Tailwind's plugin prompt:
-`bunx sv add tailwindcss=plugins:none @urbicon-ui`.
+Any package manager works (`npx sv …` likewise). The add-on asks no questions
+and answers the plugin question of the Tailwind add-on it pulls in. Without a
+terminal (CI, agents) sv stops only at its own checks: pass `--no-download-check`
+to confirm the community add-on, and `--no-git-check` as well if the working
+tree has uncommitted changes:
+
+```bash
+bunx sv add @urbicon-ui --no-download-check
+```
 
 **Requires SvelteKit** — the add-on declines a non-Kit project. The library does
 not: `@urbicon-ui/blocks` imports neither `$app/*` nor `@sveltejs/kit` and runs
@@ -36,10 +39,10 @@ automatically as a dependency.
 - Adds `@urbicon-ui/blocks` (dependency) and `@urbicon-ui/design` (devDependency)
   as a caret range floored at the release this add-on shipped with — all
   `@urbicon-ui/*` packages version in lockstep.
-- Adds `@import '@urbicon-ui/blocks/style/index.css';` to the app stylesheet,
-  after Tailwind. That single import carries the design tokens **and** the
-  `@source` directives that make Tailwind generate the components' classes — no
-  consumer-side `@source` needed.
+- Adds `@import '@urbicon-ui/blocks/style/index.css';` to the stylesheet the
+  root layout loads (`src/routes/layout.css`), after Tailwind. That single
+  import carries the design tokens **and** the `@source` directives that make
+  Tailwind generate the components' classes — no consumer-side `@source` needed.
 - Points you at the next step:
 
 ```bash
@@ -53,6 +56,7 @@ one-shot scaffolder cannot be.
 ## Local development
 
 ```bash
+bun run test    # unit tests + the add-on run in projects from sv's own templates
 bun run build   # bundles src/index.ts → dist/index.mjs (sv stays external)
 cd /path/to/test-project
 bunx sv add file:/path/to/packages/sv --no-git-check
