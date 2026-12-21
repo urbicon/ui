@@ -16,7 +16,6 @@
   } from '@urbicon-ui/docs';
   import type { PlaygroundHostProps } from '#lib/playground-host.js';
   import { componentData } from './api';
-  import playgroundSource from './Playground.svelte?raw';
 
   let { size, showHeader = false, slotClasses, class: className }: PlaygroundHostProps = $props();
 
@@ -58,7 +57,6 @@
 
 <PlaygroundConfigurator
   componentName="Button"
-  source={playgroundSource}
   {propDocs}
   {variantKeys}
   {size}

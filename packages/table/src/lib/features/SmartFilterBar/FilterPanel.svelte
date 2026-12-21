@@ -9,6 +9,7 @@
     useBlocksI18n
   } from '@urbicon-ui/blocks';
   import { tick } from 'svelte';
+  import { SvelteMap } from 'svelte/reactivity';
   import { useTableI18n } from '#lib';
   import { getTableContext } from '#lib/stores/TableStore.svelte.js';
   import type { FilterOperator } from '#lib/types/tableTypes.js';
@@ -146,34 +147,35 @@
    */
   const canAdd = $derived(entries.some((entry) => entry.editable));
 
-  let filterStates = $state<
-    Record<
-      string,
-      {
-        selectedOperator: FilterOperator;
-        inputValue: string;
-        quickValueSearch: string;
-        showQuickValues: boolean;
-      }
-    >
-  >({});
+  /**
+   * One section's add form. The template writes its fields one at a time —
+   * `bind:value`, the Enter handler, the quick-value toggle — so each is a
+   * signal of its own rather than a key in a `$state` object, which only a deep
+   * proxy would track.
+   */
+  class FilterForm {
+    selectedOperator = $state<FilterOperator>('contains');
+    inputValue = $state('');
+    showQuickValues = $state(false);
+
+    constructor(operator: FilterOperator) {
+      this.selectedOperator = operator;
+    }
+  }
+
+  const filterStates = new SvelteMap<string, FilterForm>();
 
   $effect.pre(() => {
     filterOptions.forEach((option) => {
       // No form, no form state — a read-only section has nothing to seed.
       if (!option.editable) return;
-      if (!filterStates[option.key]) {
-        filterStates[option.key] = {
-          // Seed with the column's own first operator, not a hardcoded
-          // `contains`: number and date columns do not offer `contains` at all
-          // (see OPERATORS_BY_TYPE), so the bound value sat outside its own
-          // option list — pick a date, press Enter without touching the select,
-          // and the filter ran as a substring match.
-          selectedOperator: option.operators[0]?.value ?? 'contains',
-          inputValue: '',
-          quickValueSearch: '',
-          showQuickValues: false
-        };
+      if (!filterStates.has(option.key)) {
+        // Seed with the column's own first operator, not a hardcoded
+        // `contains`: number and date columns do not offer `contains` at all
+        // (see OPERATORS_BY_TYPE), so the bound value sat outside its own
+        // option list — pick a date, press Enter without touching the select,
+        // and the filter ran as a substring match.
+        filterStates.set(option.key, new FilterForm(option.operators[0]?.value ?? 'contains'));
       }
     });
   });
@@ -198,7 +200,7 @@
   }
 
   function handleApplyFilter(optionKey: string, value?: string) {
-    const state = filterStates[optionKey];
+    const state = filterStates.get(optionKey);
     if (!state) return;
 
     const filterValue = value || state.inputValue;
@@ -220,7 +222,7 @@
       // (columns prop swapped) must not commit the value its vanished input
       // still holds.
       if (!option.editable) return;
-      const state = filterStates[option.key];
+      const state = filterStates.get(option.key);
       if (state?.inputValue.trim()) {
         handleApplyFilter(option.key);
       }
@@ -333,7 +335,7 @@
             quick-value scan are the wrong things to offer there.
           -->
           {#if option.editable}
-            {const state = $derived(filterStates[option.key])}
+            {const state = $derived(filterStates.get(option.key))}
             {#if state}
               <div class={styles.filterRow()}>
                 <div class={styles.operatorSelect()}>

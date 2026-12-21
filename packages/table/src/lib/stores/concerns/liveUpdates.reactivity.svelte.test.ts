@@ -176,6 +176,27 @@ describe('useLiveUpdates reactivity', () => {
     });
   });
 
+  it('a second update for the same row reaches a reader of the pending buffer', () => {
+    const cleanup = $effect.root(() => {
+      const live = useLiveUpdates(makeLiveState(), noopLiveHooks);
+
+      let changes: unknown;
+      $effect(() => {
+        changes = live.pendingUpdates[0]?.changes;
+      });
+
+      live.pushUpdate(1, { name: 'Alice v2' });
+      flushSync();
+      expect(changes).toEqual({ name: 'Alice v2' });
+
+      // Same id, same buffer length: only the entry itself changes.
+      live.pushUpdate(1, { age: 31 });
+      flushSync();
+      expect(changes).toEqual({ name: 'Alice v2', age: 31 });
+    });
+    cleanup();
+  });
+
   it('a push alone never mutates items — apply is deferred', () => {
     const cleanup = $effect.root(() => {
       const state = makeLiveState();

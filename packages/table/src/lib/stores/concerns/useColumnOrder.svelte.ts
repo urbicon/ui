@@ -9,7 +9,7 @@ import type { TableState } from './types';
  * @param state - Shared table state (reads `columns` for initial order).
  */
 export function useColumnOrder(state: TableState) {
-  let columnOrder = $state<string[]>([]);
+  let columnOrder = $state.raw<string[]>([]);
 
   /** Columns sorted by the current order. Falls back to original order for unknown ids. */
   const orderedColumns = $derived.by((): Column[] => {

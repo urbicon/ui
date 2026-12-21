@@ -380,7 +380,7 @@ export class GuideController {
   readonly #dev: boolean;
 
   // ── Tour state ──────────────────────────────────────────
-  #activeTour = $state<GuideTour | null>(null);
+  #activeTour = $state.raw<GuideTour | null>(null);
   #stepIndex = $state(0);
   // $state so the `paused` getter stays reactive even if the id is ever rotated
   // independently of #activeTour (today they always change in lockstep).

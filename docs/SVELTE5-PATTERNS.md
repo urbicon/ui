@@ -19,6 +19,7 @@ Mandatory best practices for the Urbicon UI codebase. This file is the detailed 
 | Stores from `svelte/store` for component state                                                                        | `class { … = $state(...) }`                                            | 🟠       |
 | `setContext('string', …)` (≥ 5.40)                                                                                    | `createContext<T>()`                                                   | 🟠       |
 | `$state(new Map())` / `$state(new Set())`                                                                             | `new SvelteMap(...)` / `new SvelteSet(...)` from `svelte/reactivity`   | 🟠       |
+| Plain `$state` holding an object or array, or an in-place write into one (`list.push(x)`)                             | `$state.raw` + reassignment (see below)                                | 🟠       |
 | Index as key in `{#each}`                                                                                             | Stable unique key (ID, ISO date, slug)                                 | 🟠       |
 | State sync via `$effect` (`foo = bar` inside the effect)                                                              | `$derived` — **including when the value has other writers**, see below | 🟠       |
 | `bind:this` + `$effect` only to decorate/measure an element                                                           | `{@attach …}` — no ref, no null guard, teardown built in               | 🟠       |
@@ -80,6 +81,37 @@ Never use `Math.random()`, `Date.now()`, or a module-global `let counter = 0` fo
 | `onMount + window-resize-listener` | `import { innerWidth, innerHeight } from 'svelte/reactivity/window'`                                                              |
 
 Role models in the repo: `Tab.svelte` (`SvelteMap`), `Calendar.svelte` (`SvelteMap`), `Sidebar.svelte` + `Pagination.svelte` (`MediaQuery`, instance-local — deliberately chosen over the module-global `svelte/reactivity/window`).
+
+### Objects and arrays in state — `$state.raw`, changed by reassignment
+
+The packages ship uncompiled `.svelte` and `.svelte.ts`, so the consumer's compiler decides what a `$state` in them means, and Svelte 6 changes that meaning: plain `$state(…)` becomes shallow, the way `$state.raw` is today, and `$state.deep(…)` becomes the deep form ([sveltejs/svelte#19750](https://github.com/sveltejs/svelte/pull/19750)). A plain `$state` holding an object or an array therefore means one thing under Svelte 5 and another under Svelte 6. An in-place write such as `list.push(x)` or `form.value = v` re-renders under the first and silently stops re-rendering under the second.
+
+**Rule:** a `$state` whose type admits a plain object or array is declared `$state.raw` and changed by reassignment. That includes `$state<T | null>(null)` when an object is assigned to it later.
+
+```ts
+let items = $state.raw<Item[]>([]);
+items = [...items, item]; // not items.push(item)
+
+let cells = $state.raw<string[]>(toCells(value));
+cells = cells.with(i, char); // not cells[i] = char
+
+let tooltip = $state.raw({ x: 0, y: 0, visible: false });
+tooltip = { ...tooltip, visible: false }; // not tooltip.visible = false
+```
+
+Where reassignment would read worse than the write it replaces:
+
+| The state                                      | Holds it as                                                      | Role model                                                                          |
+| ---------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| A collection written key by key                | `SvelteMap` / `SvelteSet`                                        | `translations` in `packages/i18n/src/lib/i18n/registry.svelte.ts`                   |
+| A record written field by field (`bind:value`) | A class with one `$state` field per field                        | `FilterForm` in `packages/table/src/lib/features/SmartFilterBar/FilterPanel.svelte` |
+| A store object with writable fields            | One signal per field behind a `get`/`set` pair, the object plain | `createTableState` in `packages/table/src/lib/stores/TableStore.svelte.ts`          |
+
+Plain `$state` stays for primitives and for class instances that are replaced whole, never mutated (elements, a `File`, a `Date` or `Set` that is only ever reassigned): Svelte proxies only plain objects and arrays, so both compilers read those alike. A class instance that is mutated is a `SvelteDate`, `SvelteSet`, `SvelteMap` or `SvelteURL`, as the [collections table](#reactive-collections-from-sveltereactivity) above says. `$state.deep` is not used: it needs Svelte 5.63 or later in every consumer, and none of the cases above reads better with it.
+
+`$state.raw` holds the assigned value itself — `selected === options[0]` holds, where a proxy breaks it — and pays for no proxy. It also shares that value with whoever assigned it, so a receiver whose state must not move with the caller's object copies it on the way in (`ownSort` and `ownFilters` in `packages/table/src/lib/view/view.svelte.ts` keep `view.defaults` out of reach of an edit to the live axis).
+
+The compile-time check is upstream's planned warning on a plain `$state` given a literal object or array (step 2 of the plan in [sveltejs/svelte#19750](https://github.com/sveltejs/svelte/pull/19750)), which `check --fail-on-warnings` enforces once it ships; until then the grep under [Code smells](#code-smells-grep-targets) is the check. `experimental.explicitDeepState` (step 3), turned on here, makes only this repo's own compile shallow, so the test suites measure what a Svelte 6 consumer gets; it changes no consumer's build and reports nothing by itself. When Svelte 6 deprecates `$state.raw`, the declarations become plain `$state` by a rename.
 
 ### Context — `createContext<T>()`, no string keys
 
@@ -259,21 +291,28 @@ $effect(() => { void query; selectedIndex = 0; });
 let selectedIndex = $derived.by(() => { query; return 0; });
 ```
 
-**4. The value lives in a shared store.** A `$state({ … })` bucket **cannot hold a derivation** — that, not carelessness, is why a provider ends up mirroring every prop in an effect. Hand the store getters instead of values; a getter inside a `$state` literal stays reactive _and_ is visible during SSR:
+**4. The value lives in a shared store.** A `$state({ … })` bucket **cannot hold a derivation** — that, not carelessness, is why a provider ends up mirroring every prop in an effect. Hand the store getters instead of values. A getter reads its signals itself, so it stays reactive _and_ is visible during SSR without a `$state` around the object; a field the store also writes is a signal behind a `get`/`set` pair ([objects and arrays in state](#objects-and-arrays-in-state--stateraw-changed-by-reassignment)):
 
 ```ts
 // ❌ the bucket must be filled from outside, so it needs ~14 effects
 const state = $state({ mode: 'client', selectionMode: 'none' });
 
 // ✅ nothing to fill
-const state = $state({
+let showSummary = $state(false);
+const state = {
   get mode() {
     return props.mode;
   },
   get selectionMode() {
     return props.selectionMode;
+  },
+  get showSummary() {
+    return showSummary;
+  },
+  set showSummary(next: boolean) {
+    showSummary = next;
   }
-});
+};
 ```
 
 A getter-only field throws on assignment, so a field with a **second** writer (live updates, remote data) needs a real `$derived` class field rather than a hand-written `get`/`set` pair — a hand-built `override ?? prop` getter never re-seeds, while `$derived` does it for free.
@@ -345,6 +384,11 @@ rg "setContext\(['\"]" packages/
 
 # 3. Reactive Map/Set without SvelteMap/SvelteSet (🟠)
 rg "\\\$state\(new (Map|Set)\(" packages/
+
+# 3b. Plain $state holding a literal object or array (🟠) — expect 1 hit, a comment in
+#     TableStore.svelte.ts. Catches a literal initializer only: `$state<T[]>(fn())`,
+#     `$state<T | null>(null)` and a nested type argument (`$state<Array<T>>([])`) need a read.
+rg '\$state(<[^>]*>)?\(\s*[\[{]' packages/*/src -g '!*.test.*' -g '!**/__fixtures__/**'
 
 # 4. class:foo directives (🟡)
 rg "class:[a-z][a-zA-Z]*=" packages/

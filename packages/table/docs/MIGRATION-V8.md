@@ -11,7 +11,8 @@ Nothing about columns, cells, selection, virtualization, styling or snippets cha
 ## Already on 8.0?
 
 8.1.0 tightened four things 8.0 shipped with, 8.7.0 deleted two CSS files that never did anything,
-and 8.35.0 stopped parsing consumer strings in `CustomCell` and `EmptyState` as HTML.
+8.35.0 stopped parsing consumer strings in `CustomCell` and `EmptyState` as HTML, and 8.46.0
+stopped re-rendering in-place edits of the view's filters and sort.
 All the 8.1.0 API changes are quick, and TypeScript names every call site that has to move. In
 plain JavaScript there is no compiler to do that, so the two changes that alter a _shape_ —
 the dropped array arm and the required `processing` — throw on the first render with a
@@ -215,6 +216,22 @@ of reaching the DOM. Pass your own icon as a snippet:
 ```
 
 The table itself never passes `icon`, so a `<Table>` renders its empty state as before.
+
+**`view.filters`, `view.sort` and `state.summaryConfigs` change by assignment (8.46.0).** The
+table now holds them in `$state.raw`, because Svelte 6 makes `$state` shallow and the package
+ships uncompiled. An in-place edit (`view.filters.push(f)`, `view.sort.direction = 'desc'`)
+re-renders nothing and reaches no URL or storage binding, and nothing reports it. Before, the
+state proxy re-rendered it, but the bindings already missed it. Assign a new value instead of
+mutating, or call the action:
+
+```ts
+view.filters = [...view.filters, filter]; // or ctx.addFilter(filter)
+view.sort = { column: 'name', direction: 'desc' }; // or ctx.setSort(…)
+ctx.setSummaryConfigs([...ctx.state.summaryConfigs, config]);
+```
+
+TypeScript does not catch an in-place edit, so grep for `.filters.`, `.sort.` and
+`summaryConfigs.` on a view or a context.
 
 ## The shape of the change
 

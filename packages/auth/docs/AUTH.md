@@ -374,6 +374,17 @@ silently; `config.email.locale` naming one warns **once per locale** through
 rather than a default — but it still sends, in English: a wiring slip must not
 block a password-reset mail.
 
+### Breaking in 8.46.0
+
+**The client stores' objects change through the store, not in place.** `createAuthStore().user`
+and `createNotificationStore().notifications` are now held in `$state.raw`, because Svelte 6
+makes `$state` shallow and the package ships uncompiled. An in-place edit
+(`auth.user.name = name`, `store.notifications.push(n)`) no longer re-renders anything, and
+nothing reports it. Before, the state proxy picked it up. Assign through the store instead of
+mutating: `store.add(n)` for a notification, and `auth.checkStatus()` to reload the user after
+you change it on the server. The components only ever used the store's actions, so they behave
+as before.
+
 ### Breaking in 8.24.0
 
 8.24.0 never reached npm — its release run failed — so an app installing from

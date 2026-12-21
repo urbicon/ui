@@ -11,8 +11,9 @@ import { fileURLToPath } from 'node:url';
  * nothing all print "every pattern fence type-checks". So this drives the real
  * script over a fixture corpus (`EXAMPLES_LINT_PATTERNS_DIR`) and asserts both
  * directions — a fence naming a component the library does not export comes
- * back red at its DOCUMENT line, and a fence that compiles comes back green
- * with the corpus named in the report.
+ * back red at its DOCUMENT line, and so does the deprecation warning of its
+ * `<svelte:options immutable />`, a code that does not end in `_deprecated`;
+ * a fence that compiles comes back green with the corpus named in the report.
  *
  * It runs the whole gate, so it costs a full gate run per case — eight
  * svelte-check passes, 2.5 min for both cases on a 4-core box (`time bun test
@@ -43,7 +44,7 @@ function lineOf(corpus: string, file: string, needle: string): number {
 }
 
 describe('examples-lint pattern corpus', () => {
-  it('reports a fence importing a component the library does not export', () => {
+  it('reports a fence importing a component the library does not export, and a deprecation', () => {
     const { status, stdout, stderr } = run('red');
 
     expect(stdout).toContain('1 svelte fence(s)');
@@ -52,6 +53,9 @@ describe('examples-lint pattern corpus', () => {
     // at the import's own line in the Markdown document, not in the temp file
     const line = lineOf('red', 'broken-pattern.md', 'NotAComponent');
     expect(stderr).toContain(`svelte fence #1 line ${line}:`);
+    // a warning, and counted although its code does not end in `_deprecated`
+    const optionsLine = lineOf('red', 'broken-pattern.md', '<svelte:options immutable');
+    expect(stderr).toContain(`svelte fence #1 line ${optionsLine}: options_deprecated_immutable`);
     expect(status).toBe(1);
   }, 180_000);
 

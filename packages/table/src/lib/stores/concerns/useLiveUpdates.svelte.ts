@@ -54,8 +54,8 @@ export interface LiveUpdateHooks {
  * @param hooks - Cross-concern wiring (see {@link LiveUpdateHooks}).
  */
 export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
-  let inserts = $state<TableItem[]>([]);
-  let updates = $state<PendingUpdate[]>([]);
+  let inserts = $state.raw<TableItem[]>([]);
+  let updates = $state.raw<PendingUpdate[]>([]);
   // Mutated in place — a plain `let` holding a SvelteSet is NOT reactive when the
   // instance is swapped (the reassignment isn't a signal write), so `counts` /
   // `hasPending` would go stale on delete-only pushes.
@@ -113,8 +113,10 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
     // Merge with existing pending update for the same ID
     const existing = updates.findIndex((u) => u.id === id);
     if (existing >= 0) {
-      updates[existing] = { id, changes: { ...updates[existing].changes, ...changes } };
-      updates = [...updates]; // trigger reactivity
+      updates = updates.with(existing, {
+        id,
+        changes: { ...updates[existing].changes, ...changes }
+      });
     } else {
       updates = [...updates, { id, changes }];
     }

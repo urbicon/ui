@@ -54,9 +54,11 @@
  * What the compiler structurally does not see: an interactive element nested in
  * a component's children (`<a>` inside a `TabItem`) — a component boundary is
  * opaque to it — and a `?? 0` on a never-nullish `findIndex`. Of svelte-check's
- * warnings only Svelte's deprecations (`*_deprecated`) count, in both corpora — a
- * snippet that teaches `{@const}` or `class:` is wrong even though it compiles;
- * a11y warnings do not count.
+ * warnings only Svelte's deprecations count — every code with `deprecated` as
+ * one of its words, `const_tag_deprecated` as well as
+ * `options_deprecated_immutable` — in both corpora: a snippet that teaches
+ * `{@const}` or `class:` is wrong even though it compiles; a11y warnings do
+ * not count.
  *
  * The corpus is only checked if it reaches the host package, so the run counts
  * the fences it WROTE there and fails when that number is not the number it
@@ -325,7 +327,7 @@ async function runCheck(pkg: string): Promise<Diagnostic[]> {
     try {
       const d = JSON.parse(line.slice(brace));
       const counts =
-        d.type === 'ERROR' || (d.type === 'WARNING' && /_deprecated$/.test(String(d.code)));
+        d.type === 'ERROR' || (d.type === 'WARNING' && /(^|_)deprecated(_|$)/.test(String(d.code)));
       if (counts && d.filename?.includes('__examples-lint__')) out.push(d);
     } catch {
       /* progress lines are not JSON */
