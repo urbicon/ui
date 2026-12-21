@@ -12,15 +12,19 @@
  *
  * A browser-dispatched reset (a reset button) drains microtasks between
  * listeners, so the work waits a task while the dispatch is still running.
+ * Work still waiting when the component unmounts (a form's `onreset` removing
+ * it) or `element()` changes is dropped.
  */
 export function useFormReset(element: () => Element | undefined, onReset: () => () => void): void {
   $effect(() => {
     const form = element()?.closest('form');
     if (!form) return;
+    let live = true;
 
     const handleReset = (event: Event) => {
       const afterReset = onReset();
       queueMicrotask(function afterDispatch() {
+        if (!live) return;
         if (event.eventPhase !== Event.NONE) {
           setTimeout(afterDispatch);
           return;
@@ -30,6 +34,9 @@ export function useFormReset(element: () => Element | undefined, onReset: () => 
     };
 
     form.addEventListener('reset', handleReset, { capture: true });
-    return () => form.removeEventListener('reset', handleReset, { capture: true });
+    return () => {
+      live = false;
+      form.removeEventListener('reset', handleReset, { capture: true });
+    };
   });
 }

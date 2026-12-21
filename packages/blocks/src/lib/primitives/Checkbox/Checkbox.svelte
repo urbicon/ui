@@ -121,6 +121,17 @@
   // Mint targets the directional box (the visual checkbox), not the enclosing
   // <label> that also wraps the text — a hover/scale effect belongs to the
   // control surface, mirroring SegmentItem/Button.
+  // `defaultChecked` follows `checked`, so a form reset (Kit's after a
+  // successful remote form submit) restores the box to the state it holds and
+  // keeps it, as the other form blocks keep their value. Svelte's binding then
+  // writes that default back here. Such a write is the reset's and is dropped:
+  // when the form's `onreset` has set `checked`, the default Svelte reads back
+  // can still be the old one, and taking it would undo that write.
+  function acceptChecked(next: boolean) {
+    if (next === inputRef?.defaultChecked) return;
+    checked = next;
+  }
+
   function handleChange(event: Event & { currentTarget: EventTarget & HTMLInputElement }) {
     if (disabled) return;
     if (indeterminate) indeterminate = false;
@@ -159,7 +170,8 @@
       type="checkbox"
       {name}
       {value}
-      bind:checked
+      bind:checked={() => checked, acceptChecked}
+      defaultChecked={checked}
       {disabled}
       {required}
       class="peer sr-only"

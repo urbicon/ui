@@ -5,6 +5,7 @@
   import { getBlocksConfig, useThemeProps } from '#lib/provider/index.js';
   import { setWrapperCascade } from '#lib/provider/wrapper-cascade.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { getTierContext } from '#lib/utils/tier-context.js';
   import type { NumberInputProps } from './index';
   import { type NumberInputSlots, numberInputVariants } from './numberinput.variants';
@@ -36,7 +37,9 @@
     hideStepper = false,
     disabled = false,
     readonly = false,
-    name,
+    name: nameProp,
+    field,
+    error: errorProp,
     onValueChange,
     rightIcon: userRightIcon,
     // Out of the bag too, so the handlers below run them after their own
@@ -83,6 +86,17 @@
     return styles?.[slotName]({ class: overrides }) ?? overrides;
   }
 
+  // What the hidden input posts and the remote field's `set()` receives: only a
+  // real number, since `NaN` would post the string "NaN".
+  const posted = $derived(value != null && Number.isFinite(value) ? value : undefined);
+  const remote = useRemoteField(
+    'NumberInput',
+    () => ({ field, type: 'number', name: nameProp }),
+    () => posted
+  );
+  const name = $derived(remote.name);
+  const error = $derived(errorProp ?? remote.issue);
+
   // Tracks focus so the wheel handler only steers a focused field (scrolling the
   // page over an unfocused one must not change it). Set by the input's focus/blur.
   let focused = $state(false);
@@ -90,7 +104,20 @@
   // Display mirrors `value` (derived) but is overridden with the raw text while
   // typing, so intermediate states — a trailing separator, a lone leading `-` —
   // survive until blur. Same override pattern as CurrencyInput.
-  let display = $derived(value == null ? '' : formatNumber(value));
+  const formatted = $derived(value == null ? '' : formatNumber(value));
+  let display = $derived(formatted);
+
+  // `formatted` is also the text field's default text, which a form reset (Kit's
+  // after a successful remote form submit) restores, so the reset keeps the
+  // number, in an edit form too. Svelte's binding then writes that default text
+  // back into `acceptText`, read as the element holds it.
+  let textEl: HTMLInputElement | undefined;
+  const holdTextEl = (node: HTMLInputElement) => {
+    textEl = node;
+    return () => {
+      textEl = undefined;
+    };
+  };
 
   function decimalsOf(n: number): number {
     if (!Number.isFinite(n)) return 0;
@@ -161,11 +188,20 @@
   }
 
   // Every write to the field's text, a keystroke or not: Input restoring a
-  // `persistKey` entry or a `<form>` reset writes the bound text without an
-  // `input` event, and left to `handleInput` alone the field would show one
-  // number while `value`, `aria-valuenow` and the hidden `name` input held
-  // another.
+  // `persistKey` entry writes the bound text without an `input` event, and
+  // left to `handleInput` alone the field would show one number while `value`,
+  // `aria-valuenow` and the hidden `name` input held another.
+  //
+  // A write of the element's default text is a form reset's, and the number it
+  // spells is already held, unless the form's `onreset` set another one, which
+  // in async mode reaches the default text only after Svelte's binding has
+  // read the old one back. Either way the number stays as it is and shows
+  // formatted.
   function acceptText(raw: string) {
+    if (raw === textEl?.defaultValue) {
+      display = formatted;
+      return;
+    }
     const parsed = parseNumber(raw);
     if (parsed !== value) {
       value = parsed;
@@ -251,6 +287,7 @@
   {variant}
   {size}
   {intent}
+  {error}
   tier={effectiveTier}
   type="text"
   inputmode="decimal"
@@ -259,6 +296,8 @@
   aria-valuemin={min}
   aria-valuemax={max}
   bind:value={() => display, acceptText}
+  defaultValue={formatted}
+  {@attach holdTextEl}
   oninput={composeHandlers(handleInput, oninputProp)}
   onfocus={composeHandlers(handleFocus, onfocusProp)}
   onblur={composeHandlers(handleBlur, onblurProp)}
@@ -268,5 +307,5 @@
 />
 
 {#if name}
-  <input type="hidden" {name} value={value ?? ''} />
+  <input type="hidden" {name} value={posted ?? ''} />
 {/if}

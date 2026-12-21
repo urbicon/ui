@@ -400,7 +400,7 @@ describe('CurrencyInput (writes that are not keystrokes)', () => {
     ).toBe('');
   });
 
-  it('a form reset takes the value with the text', async () => {
+  it('a form reset keeps the amount and its text', async () => {
     const onValueChange = vi.fn();
     const form = document.createElement('form');
     document.body.appendChild(form);
@@ -415,8 +415,11 @@ describe('CurrencyInput (writes that are not keystrokes)', () => {
     flushSync();
     await settle();
 
-    expect(input().value).toBe('');
-    expect(onValueChange).toHaveBeenLastCalledWith(null);
+    expect(input().value).toBe('1,234.56');
+    expect(
+      document.querySelector<HTMLInputElement>('input[type="hidden"][name="price"]')?.value
+    ).toBe('123456');
+    expect(onValueChange).not.toHaveBeenCalled();
   });
 
   it('reads text it did not see being typed against the amount it holds', async () => {

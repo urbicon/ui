@@ -260,8 +260,9 @@ describe('NumberInput (restProps)', () => {
 
 describe('NumberInput (writes that are not keystrokes)', () => {
   // A restored `persistKey` entry and a form reset write the bound text without
-  // an `input` event — the number has to follow the text, or the field shows
-  // one number and submits another.
+  // an `input` event. A restored entry moves the number with the text; a reset
+  // writes the number's own text back and keeps it. Either way the field shows
+  // the number it submits.
   afterEach(() => {
     // Unmounting flushes a pending save into the installed storage.
     dispose?.();
@@ -290,7 +291,7 @@ describe('NumberInput (writes that are not keystrokes)', () => {
     expect(storage.getItem('urbicon_qty_v1')).toBe('"8"');
   });
 
-  it('moves the number with a form reset', async () => {
+  it('keeps the number through a form reset', async () => {
     const form = document.createElement('form');
     document.body.append(form);
     const onValueChange = vi.fn();
@@ -301,22 +302,24 @@ describe('NumberInput (writes that are not keystrokes)', () => {
     dispose = () => unmount(instance);
     flushSync();
 
-    spin().value = '12';
+    spin().value = '012';
     fireEvent.input(spin());
     flushSync();
     expect(onValueChange).toHaveBeenLastCalledWith(12);
 
     form.reset();
-    // Svelte applies a reset one microtask after the event.
-    await Promise.resolve();
-    flushSync();
+    // Svelte reads the reset text back a microtask after the event and checks
+    // the field a tick later, a task in async mode.
+    for (let turn = 0; turn < 2; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      flushSync();
+    }
 
-    // A field mounted on the client has no `value` attribute to reset to, so it
-    // empties — and the number with it.
+    // The text the user typed goes, as a native field's would; the number stays.
     const hidden = document.querySelector('input[type="hidden"]') as HTMLInputElement;
-    expect(spin().value).toBe('');
-    expect(spin().hasAttribute('aria-valuenow')).toBe(false);
-    expect(hidden.value).toBe('');
-    expect(onValueChange).toHaveBeenLastCalledWith(null);
+    expect(spin().value).toBe('12');
+    expect(spin().getAttribute('aria-valuenow')).toBe('12');
+    expect(hidden.value).toBe('12');
+    expect(onValueChange).toHaveBeenCalledTimes(1);
   });
 });

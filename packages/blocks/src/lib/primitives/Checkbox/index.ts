@@ -38,7 +38,12 @@ import type { CheckboxSlots, CheckboxVariants } from './checkbox.variants';
 export interface CheckboxProps
   extends Omit<CheckboxVariants, 'error' | 'checked' | 'indeterminate'>,
     Omit<HTMLInputAttributes, 'type' | 'size' | 'checked' | 'class' | 'children'> {
-  /** Current checked state. Supports two-way binding via `bind:checked`. */
+  /**
+   * Current checked state. Supports two-way binding via `bind:checked`. A
+   * reset of the surrounding form (Kit's default after a successful remote
+   * form submit) keeps it; to clear it on reset, set `checked` to `false` from
+   * the form's `onreset`.
+   */
   checked?: boolean;
 
   /**
@@ -82,8 +87,9 @@ export interface CheckboxProps
    * message; an explicit `error` wins, `""` included. The state reaches the
    * field's `set()` on every change after mount, a programmatic `checked`
    * included; a `set()` from your code does not reach the checkbox, so write
-   * `checked` instead. With `field` set, `name` is ignored, with a warning in
-   * development.
+   * `checked` instead. A form reset keeps the state, so Kit's reset after a
+   * successful submit reads it back into `value()`. With `field` set, `name`
+   * is ignored, with a warning in development.
    */
   field?: RemoteBooleanField;
 

@@ -7,6 +7,7 @@
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { useFormField } from '#lib/utils/index.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { SliderProps } from './index';
   import { type SliderVariants, sliderVariants } from './slider.variants';
@@ -26,13 +27,16 @@
     showValue = false,
     formatValue,
     marks,
-    error,
+    error: errorProp,
     helper,
     intent = theme.intent ?? 'primary',
     size = theme.size ?? 'md',
     variant = theme.variant ?? 'default',
     disabled = false,
     name,
+    field,
+    minField,
+    maxField,
     validRange,
     recommendedRange,
     outOfValidRangeIntent = 'danger',
@@ -54,6 +58,43 @@
   const InsideValidOnlyIcon = resolveIcon('alertCircle', AlertCircleIconDefault);
   const OutsideValidIcon = resolveIcon('danger', DangerCircleIconDefault);
 
+  const singleValue = $derived(typeof value === 'number' ? value : 0);
+  const rangeValue = $derived(
+    Array.isArray(value) ? (value as [number, number]) : ([0, 0] as [number, number])
+  );
+
+  // Each field binds only in the mode that posts it.
+  const remoteSingle = useRemoteField(
+    'Slider',
+    () => ({ field: range ? undefined : field, type: 'number', name: range ? undefined : name }),
+    () => singleValue
+  );
+  const remoteMin = useRemoteField(
+    'Slider',
+    () => ({
+      field: range ? minField : undefined,
+      type: 'number',
+      name: range && name ? `${name}_min` : undefined
+    }),
+    () => rangeValue[0]
+  );
+  const remoteMax = useRemoteField(
+    'Slider',
+    () => ({
+      field: range ? maxField : undefined,
+      type: 'number',
+      name: range && name ? `${name}_max` : undefined
+    }),
+    () => rangeValue[1]
+  );
+
+  // All three are read, not short-circuited: Kit warns in development about
+  // every issue no `issues()` call returned, and the max's shows once the min's is gone.
+  const fieldIssue = $derived(
+    [remoteSingle.issue, remoteMin.issue, remoteMax.issue].find((m) => m !== undefined)
+  );
+  const error = $derived(errorProp ?? fieldIssue);
+
   // ARIA wiring is shared with every form primitive — see `useFormField`.
   // Slider additionally injects a `statusId` into describedBy when the
   // current value enters a constrained zone (see hasRangeConstraints below).
@@ -74,11 +115,6 @@
   let startThumbRef = $state<HTMLDivElement>();
   let endThumbRef = $state<HTMLDivElement>();
   let dragging = $state<'single' | 'start' | 'end' | null>(null);
-
-  const singleValue = $derived(typeof value === 'number' ? value : 0);
-  const rangeValue = $derived(
-    Array.isArray(value) ? (value as [number, number]) : ([0, 0] as [number, number])
-  );
 
   const rangeSpan = $derived(max - min || 1);
 
@@ -556,13 +592,14 @@
     {/if}
   </div>
 
-  {#if name}
-    {#if range}
-      <input type="hidden" name="{name}_min" value={rangeValue[0]} />
-      <input type="hidden" name="{name}_max" value={rangeValue[1]} />
-    {:else}
-      <input type="hidden" {name} value={singleValue} />
-    {/if}
+  {#if remoteSingle.name}
+    <input type="hidden" name={remoteSingle.name} value={singleValue} />
+  {/if}
+  {#if remoteMin.name}
+    <input type="hidden" name={remoteMin.name} value={rangeValue[0]} />
+  {/if}
+  {#if remoteMax.name}
+    <input type="hidden" name={remoteMax.name} value={rangeValue[1]} />
   {/if}
 
   {#if hasRangeConstraints}

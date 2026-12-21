@@ -2,6 +2,7 @@ import type { Snippet } from 'svelte';
 import type { HTMLAttributes, HTMLInputAttributes } from 'svelte/elements';
 import type { MintProp } from '#lib/mint/index.js';
 import type { InteractiveTier } from '#lib/utils/index.js';
+import type { RemoteSelectField } from '#lib/utils/remote-field.svelte.js';
 import type {
   RadioGroupSlots,
   RadioGroupVariants,
@@ -31,11 +32,32 @@ export interface RadioGroupProps
   /** RadioItem children to render inside the group. */
   children: Snippet;
 
-  /** Currently selected value. Supports two-way binding via `bind:value`. */
+  /**
+   * Currently selected value. Supports two-way binding via `bind:value`. A reset
+   * of the surrounding form (Kit's default after a successful remote form
+   * submit) keeps it, and the radio under it stays checked; to clear the group
+   * on reset, set `value` to `undefined` from the form's `onreset`.
+   */
   value?: string;
 
   /** Shared `name` attribute for all radio inputs. Auto-generated if omitted. */
   name?: string;
+
+  /**
+   * A SvelteKit remote form field to post the choice to (`form.fields.plan`),
+   * for a schema that types it as a string or as an enum of the items' values.
+   * Every radio takes the field's name, so the checked one posts its value;
+   * nothing checked posts nothing, which the server receives as `undefined`.
+   * `required` blocks an empty submit as it does with `name`. `error` defaults
+   * to the field's first issue message; an explicit `error` wins, `""`
+   * included. The choice reaches the field's `set()` on every change after
+   * mount, so its `value()` and `dirty()` follow the group; a `set()` from your
+   * code does not reach the group, so write `value` instead. A form reset keeps
+   * the choice, so Kit's reset after a successful submit reads it back into
+   * `value()`. With `field` set, `name` is ignored, with a warning in
+   * development.
+   */
+  field?: RemoteSelectField;
 
   /** Stack direction for the radio items. @default 'vertical' */
   orientation?: 'horizontal' | 'vertical';

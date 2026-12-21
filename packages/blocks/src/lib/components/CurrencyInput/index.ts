@@ -71,6 +71,9 @@ export interface CurrencyInputProps
   /**
    * Current monetary value in **minor units** (e.g. cents).
    * Use `null` for "no value entered yet"; the input renders empty.
+   * A reset of the surrounding form (Kit's default after a successful remote
+   * form submit) keeps it; to clear the field on reset, set `value` from the
+   * form's `onreset`.
    * @default null
    */
   value?: number | null;
@@ -138,8 +141,10 @@ export interface CurrencyInputProps
    * first issue message; an explicit `error` wins, `""` included. The amount
    * reaches the field's `set()` on every change after mount, so its `value()`
    * and `dirty()` follow the input; a `set()` from your code does not reach the
-   * input, so write `value` instead. With `field` set, `name` is ignored, with a
-   * warning in development.
+   * input, so write `value` instead. A form reset keeps the amount, so Kit's
+   * reset after a successful submit reads it back into `value()` and leaves
+   * `dirty()` false. With `field` set, `name` is ignored, with a warning in
+   * development.
    */
   field?: RemoteNumberField;
 

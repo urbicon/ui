@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from 'svelte/elements';
 import type { MintProp } from '#lib/mint/index.js';
+import type { RemoteNumberField } from '#lib/utils/remote-field.svelte.js';
 import type { SliderSlots, SliderVariants } from './slider.variants';
 
 /** A labelled tick mark on the slider track. */
@@ -128,6 +129,42 @@ export interface SliderProps
 
   /** Shared `name` for hidden inputs for form submission. */
   name?: string;
+
+  /**
+   * A SvelteKit remote form field to post the value to (`form.fields.volume`),
+   * for a schema that types it as a number; ignored with `range`, which takes
+   * {@link SliderProps.minField} and {@link SliderProps.maxField}. The hidden
+   * input takes the field's name, so the server receives a number. `error`
+   * defaults to the field's first issue message; an explicit `error` wins, `""`
+   * included. The value reaches the field's `set()` on every change after
+   * mount, so its `value()` and `dirty()` follow the slider; a `set()` from your
+   * code does not reach the slider, so write `value` instead. A form reset
+   * keeps the value, so Kit's reset after a successful submit reads it back
+   * into `value()`. With `field` set, `name` is ignored, with a warning in
+   * development.
+   */
+  field?: RemoteNumberField;
+
+  /**
+   * With `range`, a SvelteKit remote form field for the lower thumb
+   * (`form.fields.minPrice`), for a schema that types it as a number. Its
+   * hidden input takes the field's name instead of `{name}_min`. `error`
+   * defaults to this field's first issue message, then
+   * {@link SliderProps.maxField}'s; an explicit `error` wins, `""` included.
+   * The lower value reaches the field's `set()` on every change after mount; a
+   * `set()` from your code does not reach the slider, so write `value` instead.
+   * A form reset keeps the range. Ignored without `range`. With `minField` set,
+   * `name` is ignored for the lower thumb, with a warning in development.
+   */
+  minField?: RemoteNumberField;
+
+  /**
+   * With `range`, a SvelteKit remote form field for the upper thumb
+   * (`form.fields.maxPrice`), the upper half's {@link SliderProps.minField}:
+   * its hidden input takes the field's name instead of `{name}_max`, and its
+   * first issue message is the `error` when the min field has none.
+   */
+  maxField?: RemoteNumberField;
 
   /** Fires after the value changes. Receives the new value. */
   onValueChange?: (value: number | [number, number]) => void;

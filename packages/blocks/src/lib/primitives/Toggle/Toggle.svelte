@@ -109,6 +109,24 @@
   // Mint targets the directional switch track, not the enclosing <label> that
   // also wraps the text — a hover/scale effect belongs to the control surface,
   // mirroring SegmentItem/Button.
+  // `defaultChecked` follows `checked`, so a form reset (Kit's after a
+  // successful remote form submit) restores the switch to the state it holds
+  // and keeps it, as the other form blocks keep their value. Svelte's binding
+  // then writes that default back here. Such a write is the reset's and is
+  // dropped: when the form's `onreset` has set `checked`, the default Svelte
+  // reads back can still be the old one, and taking it would undo that write.
+  let box: HTMLInputElement | undefined;
+  const holdBox = (node: HTMLInputElement) => {
+    box = node;
+    return () => {
+      box = undefined;
+    };
+  };
+  function acceptChecked(next: boolean) {
+    if (next === box?.defaultChecked) return;
+    checked = next;
+  }
+
   function handleChange() {
     if (disabled) return;
     onCheckedChange?.(checked);
@@ -136,7 +154,9 @@
       role="switch"
       {name}
       {value}
-      bind:checked
+      bind:checked={() => checked, acceptChecked}
+      defaultChecked={checked}
+      {@attach holdBox}
       {disabled}
       {required}
       class="peer sr-only"

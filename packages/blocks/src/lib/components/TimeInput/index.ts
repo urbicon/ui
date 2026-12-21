@@ -1,5 +1,6 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
+import type { RemoteTextField } from '#lib/utils/remote-field.svelte.js';
 import type { TimeInputSlots, TimeInputVariants } from './time-input.variants';
 
 /**
@@ -79,6 +80,10 @@ export interface TimeInputProps
    * `string`-typed consumer that can only write `""`), remount the field with
    * `{#key}`. A `null` you pass at mount renders empty and stays `null` until
    * the user edits. Supports `bind:value`.
+   *
+   * A reset of the surrounding form (Kit's default after a successful remote
+   * form submit) keeps the value and what the segments show; to clear the field
+   * on reset, set `value` to `undefined` from the form's `onreset`.
    */
   value?: string | null | undefined;
   /** Display the hour as 12-hour with an AM/PM segment. The value stays 24-hour. @default '24h' */
@@ -168,6 +173,20 @@ export interface TimeInputProps
    * submission; it submits `""` while the field is empty or half-typed.
    */
   name?: string;
+
+  /**
+   * A SvelteKit remote form field to post the time to (`form.fields.start`), for
+   * a schema that types it as a string. The hidden input takes the field's name
+   * and posts the canonical 24-hour `HH:MM` (`HH:MM:SS` with `withSeconds`),
+   * `""` while the field is empty or half-typed. `error` defaults to the field's
+   * first issue message; an explicit `error` wins, `""` included. The posted
+   * string reaches the field's `set()` on every change after mount, so its
+   * `value()` and `dirty()` follow the segments; a `set()` from your code does
+   * not reach the field, so write `value` instead. A form reset keeps the time,
+   * so Kit's reset after a successful submit reads it back into `value()`. With
+   * `field` set, `name` is ignored, with a warning in development.
+   */
+  field?: RemoteTextField;
 
   /** Extra classes merged onto the root wrapper. */
   class?: string;

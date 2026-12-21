@@ -96,6 +96,10 @@
     just the first) keeps that true when items are conditional. Until
     2026-08-18 the group's `required` drew an asterisk and set aria-required
     and nothing stopped an empty submit.
+
+    `defaultChecked` follows `checked`: a form reset (Kit's after a successful
+    remote form submit) restores each radio to its default, so the reset keeps
+    the choice the indicator shows instead of unchecking the radio under it.
   -->
   <input
     {...restProps}
@@ -104,6 +108,7 @@
     name={ctx.name}
     {value}
     checked={isChecked}
+    defaultChecked={isChecked}
     disabled={isDisabled}
     required={ctx.required}
     class="peer sr-only"
