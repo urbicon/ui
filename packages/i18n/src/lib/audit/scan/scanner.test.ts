@@ -83,6 +83,12 @@ describe('scanSource — TypeScript', () => {
     await expect(scanSource('const a = <div />;', 'App.tsx')).rejects.toThrow('not JSX');
     await expect(scanSource('const a = <div />;', 'App.jsx')).rejects.toThrow('not JSX');
   });
+
+  it('rejects a declaration file, which holds no runtime code', async () => {
+    const declaration = 'export const X: string;\nexport function f(): void;';
+    await expect(scanSource(declaration, 'types.d.ts')).rejects.toThrow('declaration file');
+    await expect(scanSource(declaration, 'types.d.mts')).rejects.toThrow('declaration file');
+  });
 });
 
 describe('scanSource — Svelte', () => {
@@ -162,6 +168,37 @@ describe('scanSource — false-positive hardening (review regressions)', () => {
     expect(scan.literalPool.has('user.name')).toBe(true);
     expect(scan.literalPool.has('build.target')).toBe(true);
     expect(findUnusedKeys(['user.name', 'build.target'], scan).unused).toEqual([]);
+  });
+
+  it('does not take a private method call (`this.#t`) for a `t` call', async () => {
+    const code = `class Store {
+      #t(key) { return key; }
+      #exists(key) { return false; }
+      label() { return this.#exists('store.probe') ? '' : this.#t('store.label'); }
+    }`;
+    const scan = await scanSource(code, 'store.ts');
+    expect(scan.staticKeys.has('store.label')).toBe(false);
+    expect(scan.probeKeys.has('store.probe')).toBe(false);
+    expect(scan.opaqueSites).toEqual([]);
+  });
+
+  it('binds a destructured translate function that has a default', async () => {
+    const scan = await scanSource(
+      `const { t: tr = fallback } = useI18n(); tr('with.default');`,
+      'x.ts'
+    );
+    expect(scan.staticKeys.has('with.default')).toBe(true);
+  });
+
+  it('binds a translate function read through optional chaining', async () => {
+    const scan = await scanSource(`const tr = useI18n()?.t; tr('chained.key');`, 'x.ts');
+    expect(scan.staticKeys.has('chained.key')).toBe(true);
+  });
+
+  it('takes a prefix from a template literal without substitutions on the left of +', async () => {
+    const scan = await scanSource('const { t } = useI18n(); t(`menu.` + item);', 'x.ts');
+    expect(scan.dynamicPrefixes.map((p) => p.prefix)).toContain('menu.');
+    expect(scan.opaqueSites).toEqual([]);
   });
 
   it('shields config-built template keys via the static template head', async () => {

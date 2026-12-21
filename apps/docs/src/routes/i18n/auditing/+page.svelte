@@ -147,6 +147,15 @@ const report = findUnusedKeys(collectDeepKeys(enBundle), scan, {
       <strong>hardcoded</strong> UI copy in markup. Run it under Bun (it loads <code>.ts</code> locale
       bundles).
     </p>
+    <p class="text-text-secondary mb-4">
+      It parses <code>.ts</code> and <code>.js</code> the way <code>svelte/compiler</code> reads
+      <code>&lt;script lang="ts"&gt;</code>, which rejects some valid TypeScript:
+      <code>using</code>/<code>await using</code>, <code>import defer</code>, <code>const</code>
+      type parameters in method signatures and function types, an anonymous
+      <code>export default abstract class</code>, and <code>a ? (b) : c =&gt; d</code>. A file it
+      cannot parse fails the run; list such a file under <code>"ignoreFiles"</code> in
+      <code>i18n.audit.json</code> to leave it out.
+    </p>
     <CodeExample code={cliCode} language="bash" preview={false} />
     <p class="text-text-secondary mt-4 mb-4">
       It gates (exit 1) on the correctness failures: parity errors, used-but-undefined keys, and any

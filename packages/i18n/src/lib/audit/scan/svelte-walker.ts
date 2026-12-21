@@ -47,28 +47,43 @@ function unwrap(node: AstNode | undefined): AstNode | undefined {
   return current;
 }
 
+/** The value of a string literal or of a template literal without substitutions. */
+function staticString(node: AstNode | undefined): string | undefined {
+  if (node?.type === 'Literal') return asString(node.value);
+  if (node?.type === 'TemplateLiteral' && asNodes(node.expressions).length === 0) {
+    return cookedOf(asNodes(node.quasis)[0]);
+  }
+  return undefined;
+}
+
 function extractFromArg(raw: AstNode | undefined): ExtractedKey[] {
   const node = unwrap(raw);
   if (!node) return [{ kind: 'opaque' }];
-  if (node.type === 'Literal') {
-    const value = asString(node.value);
-    return value !== undefined ? [{ kind: 'static', value }] : [{ kind: 'opaque' }];
-  }
+  const value = staticString(node);
+  if (value !== undefined) return [{ kind: 'static', value }];
   if (node.type === 'TemplateLiteral') {
-    const head = cookedOf(asNodes(node.quasis)[0]) ?? '';
-    if (asNodes(node.expressions).length === 0) return [{ kind: 'static', value: head }];
+    const head = cookedOf(asNodes(node.quasis)[0]);
     return head ? [{ kind: 'prefix', prefix: head }] : [{ kind: 'opaque' }];
   }
   if (node.type === 'ConditionalExpression') {
     return [...extractFromArg(asNode(node.consequent)), ...extractFromArg(asNode(node.alternate))];
   }
   if (node.type === 'BinaryExpression' && node.operator === '+') {
-    const left = unwrap(asNode(node.left));
-    const value = left?.type === 'Literal' ? asString(left.value) : undefined;
+    const left = staticString(unwrap(asNode(node.left)));
     // An empty static part (`'' + x`) is no prefix — `''` would shield every key.
-    return value ? [{ kind: 'prefix', prefix: value }] : [{ kind: 'opaque' }];
+    return left ? [{ kind: 'prefix', prefix: left }] : [{ kind: 'opaque' }];
   }
   return [{ kind: 'opaque' }];
+}
+
+/**
+ * The property name of `x.name`. A computed `x[name]` has none, and neither has a
+ * private `x.#name`: estree drops the `#`, so `this.#t` would otherwise read as `t`.
+ */
+function memberName(member: AstNode): string | undefined {
+  if (member.type !== 'MemberExpression' || member.computed === true) return undefined;
+  const property = asNode(member.property);
+  return property?.type === 'Identifier' ? asString(property.name) : undefined;
 }
 
 /** The rightmost callee name of a call (`x.useTranslate()` → `useTranslate`). */
@@ -76,10 +91,7 @@ function calleeName(call: AstNode): string | undefined {
   const callee = asNode(call.callee);
   if (!callee) return undefined;
   if (callee.type === 'Identifier') return asString(callee.name);
-  if (callee.type === 'MemberExpression' && callee.computed !== true) {
-    return asString(asNode(callee.property)?.name);
-  }
-  return undefined;
+  return memberName(callee);
 }
 
 function factoryCallName(node: AstNode | undefined): string | undefined {
@@ -89,7 +101,9 @@ function factoryCallName(node: AstNode | undefined): string | undefined {
 }
 
 function bindDeclarator(node: AstNode, bindings: Bindings): void {
-  const init = asNode(node.init);
+  const raw = asNode(node.init);
+  // `useI18n()?.t` parses as a ChainExpression around the member access.
+  const init = raw?.type === 'ChainExpression' ? asNode(raw.expression) : raw;
   if (!init) return;
   const id = asNode(node.id);
   if (factoryCallName(init)) {
@@ -100,7 +114,10 @@ function bindDeclarator(node: AstNode, bindings: Bindings): void {
       for (const prop of asNodes(id.properties)) {
         if (prop.type !== 'Property') continue;
         const method = asString(asNode(prop.key)?.name);
-        const local = asString(asNode(prop.value)?.name);
+        // `{ t: tr = fallback }` puts the local name on the AssignmentPattern's left.
+        const value = asNode(prop.value);
+        const target = value?.type === 'AssignmentPattern' ? asNode(value.left) : value;
+        const local = asString(target?.name);
         if (!method || !local) continue;
         if (isProbeMethod(method)) bindings.probe.add(local);
         else if (isRenderMethod(method)) bindings.render.add(local);
@@ -109,8 +126,8 @@ function bindDeclarator(node: AstNode, bindings: Bindings): void {
     return;
   }
   // `const t = useI18n().t`
-  if (init.type === 'MemberExpression' && init.computed !== true && id?.type === 'Identifier') {
-    const method = asString(asNode(init.property)?.name);
+  if (init.type === 'MemberExpression' && id?.type === 'Identifier') {
+    const method = memberName(init);
     const local = asString(id.name);
     if (method && local && isKeyMethod(method) && factoryCallName(asNode(init.object))) {
       if (isProbeMethod(method)) bindings.probe.add(local);
@@ -129,8 +146,8 @@ function classifyCall(call: AstNode, bindings: Bindings): { isProbe: boolean } |
     if (bindings.probe.has(name)) return { isProbe: true };
     return null;
   }
-  if (callee.type === 'MemberExpression' && callee.computed !== true) {
-    const name = asString(asNode(callee.property)?.name);
+  if (callee.type === 'MemberExpression') {
+    const name = memberName(callee);
     if (name && isRenderMethod(name)) return { isProbe: false };
     if (name && isProbeMethod(name)) return { isProbe: true };
   }

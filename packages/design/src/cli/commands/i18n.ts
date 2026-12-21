@@ -58,6 +58,8 @@ const MAX_DEPTH = 24;
 
 interface I18nAuditConfig {
   sources: string[];
+  /** Source files to leave out, as reported (relative to the cwd): exact, or a trailing `*`. */
+  ignoreFiles?: string[];
   translations: string[];
   functionNames?: string[];
   dynamicKeys?: string[];
@@ -115,6 +117,13 @@ async function loadConfig(flags: Flags, sourceDirs: string[]): Promise<I18nAudit
     if (!Array.isArray(list) || list.some((entry) => typeof entry !== 'string')) {
       throw new Error(`"${key}" in ${candidate} must be a list of directories.`);
     }
+  }
+  const ignoreFiles: unknown = merged.ignoreFiles;
+  if (
+    ignoreFiles !== undefined &&
+    (!Array.isArray(ignoreFiles) || ignoreFiles.some((entry) => typeof entry !== 'string'))
+  ) {
+    throw new Error(`"ignoreFiles" in ${candidate} must be a list of file paths.`);
   }
   // The flag cannot be empty (`listFlag` folds an empty value to the default),
   // so an empty list can only come from the config file. Loading zero dirs would
@@ -222,8 +231,22 @@ async function loadBundleGroups(
   return { groups, errors, complete };
 }
 
-const parseFailure = ({ file, line, message }: ScanError): string =>
-  `  ✗ could not parse ${file}${line === undefined ? '' : `:${line}`}: ${message}`;
+/**
+ * One report line per failure. Svelte's messages end in a `\n<docs url>` line,
+ * kept inline here. A `.svelte` file is built by the same svelte/compiler, so its
+ * rejection is the file's; a script source it rejects may be valid TypeScript the
+ * parser does not read, so that line says whose parser failed and how to leave
+ * the file out.
+ */
+function parseFailure({ file, line, message }: ScanError): string {
+  const [first, ...rest] = message.split('\n');
+  const text = rest.length ? `${first} (${rest.join(' ').trim()})` : first;
+  const where = `${file}${line === undefined ? '' : `:${line}`}`;
+  if (file.endsWith('.svelte')) return `  ✗ could not parse ${where}: ${text}`;
+  const hatch =
+    'if the file is valid TypeScript, leave it out with "ignoreFiles" in i18n.audit.json';
+  return `  ✗ the scanner's parser rejected ${where}: ${text}; ${hatch}`;
+}
 
 interface Outcome {
   /** Lines for the human report. */
@@ -431,8 +454,13 @@ export async function runI18n(positionals: string[], flags: Flags): Promise<numb
       printError('"sources" is empty — name at least one source directory to scan.');
       return EXIT.USAGE;
     }
+    const isIgnored = audit.makeGlobMatcher(config.ignoreFiles);
     const perDir = await Promise.all(
-      config.sources.map((dir) => collectFiles(resolve(dir), ['.ts', '.js', '.svelte']))
+      config.sources.map(async (dir) =>
+        (await collectFiles(resolve(dir), ['.ts', '.js', '.svelte'])).filter(
+          (file) => !isIgnored(label(file))
+        )
+      )
     );
     const hole = perDir.findIndex((files) => files.length === 0);
     if (hole !== -1) {

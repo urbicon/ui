@@ -9,11 +9,14 @@ import { scanScript, scanSvelte } from './svelte-walker';
 import type { ScanOptions, UsageScan } from './types';
 
 const SCRIPT_FILE = /\.[cm]?[jt]s$/;
+const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 
 /**
  * Scan one source's text for translation-key usage. Reads `.svelte` and
- * `.ts`/`.js` (with their `.m`/`.c` forms); anything else — JSX included, which
- * the Svelte parser does not read — rejects instead of scanning as something else.
+ * `.ts`/`.js` (with their `.m`/`.c` forms); anything else rejects instead of
+ * scanning as something else — JSX, which the Svelte parser does not read, and
+ * declaration files, whose bodiless forms (`export const X: T;`) it does not read
+ * either.
  */
 export async function scanSource(
   code: string,
@@ -21,6 +24,9 @@ export async function scanSource(
   options: ScanOptions = {}
 ): Promise<UsageScan> {
   if (file.endsWith('.svelte')) return scanSvelte(code, file, options);
+  if (DECLARATION_FILE.test(file)) {
+    throw new Error(`cannot scan ${file}: a declaration file holds no runtime code to scan`);
+  }
   if (SCRIPT_FILE.test(file)) return scanScript(code, file, options);
   throw new Error(`cannot scan ${file}: the scanner reads .svelte, .ts and .js sources, not JSX`);
 }

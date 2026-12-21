@@ -13,7 +13,10 @@ export default mergeConfig(
       // `svelte-ast.ts` — through the lazy import the scanner ships with (it is
       // dev-only and must stay out of consumer bundles). Vitest isolates modules
       // per file, so each scanning suite pays that cold start inside its first
-      // test's clock. Comfortable on a laptop, a timeout on the 4-core deploy host.
+      // test's clock. The 5s default timed out on the 4-core deploy host, under
+      // the whole monorepo's tests in parallel, while the scanner still loaded
+      // `typescript` as well; whether `svelte/compiler` alone fits in 5s there is
+      // unmeasured, so the budget stays.
       //
       // A `setupFiles` warm-up was tried first and made it worse: it ran in a
       // `beforeAll` for all twelve files in the package — including the ones that

@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runI18n } from './i18n.js';
 
@@ -261,7 +261,15 @@ describe('urbicon i18n', () => {
     ]);
     log.mockClear();
     expect(await run('unused')).toBe(1);
-    expect(textOutput()).toMatch(/✗ could not parse \S*broken\.ts:2: Unexpected token/);
+    // A script source may be valid TypeScript the parser does not read: the line
+    // says whose parser failed, keeps svelte's docs link on it, names the way out.
+    const [failure, ...others] = textOutput()
+      .split('\n')
+      .filter((line: string) => line.includes('broken.ts'));
+    expect(others).toEqual([]);
+    expect(failure).toMatch(
+      /✗ the scanner's parser rejected \S*broken\.ts:2: Unexpected token \(https:\/\/svelte\.dev\/e\/js_parse_error\); .*"ignoreFiles" in i18n\.audit\.json/
+    );
     await rm(join(dir, 'src', 'broken.ts'));
 
     // `hardcoded` parses .svelte on its own and gates the same way.
@@ -271,6 +279,47 @@ describe('urbicon i18n', () => {
     expect(lastJson().hardcoded?.scanErrors).toEqual([
       expect.objectContaining({ file: expect.stringContaining('Broken.svelte'), line: 1 })
     ]);
+    log.mockClear();
+    expect(await run('hardcoded')).toBe(1);
+    expect(textOutput()).toMatch(
+      /✗ could not parse \S*Broken\.svelte:1: Expected whitespace \(https:\/\/svelte\.dev\/e\/expected_whitespace\)/
+    );
+  });
+
+  it('leaves out the files "ignoreFiles" names, by exact path or trailing *', async () => {
+    const server = join(dir, 'src', 'server');
+    await mkdir(server);
+    await writeFile(join(server, 'res.ts'), 'using r = getRes();\n'); // valid TS, parser gap
+    await writeFile(join(dir, 'src', 'gap.ts'), 'import defer * as ns from "./x";\n');
+    await writeFile(join(dir, 'src', 'kept.ts'), `t('kept.only.here');\n`);
+    const config = join(dir, 'i18n.audit.json');
+    const write = (ignoreFiles: unknown) =>
+      writeFile(
+        config,
+        JSON.stringify({
+          sources: [join(dir, 'src')],
+          translations: [join(dir, 'src', 'lib', 'translations')],
+          ignoreFiles
+        })
+      );
+    const rel = (path: string) => relative(process.cwd(), path).split(sep).join('/');
+
+    await write([]);
+    expect(await runI18n(['unused'], { config, json: true })).toBe(1);
+    expect(lastJson().unused?.scanErrors.map((e) => e.file)).toHaveLength(2);
+
+    log.mockClear();
+    await write([rel(join(dir, 'src', 'gap.ts')), `${rel(server)}/*`]);
+    expect(await runI18n(['unused'], { config, json: true })).toBe(1);
+    const json = lastJson();
+    expect(json.unused?.scanErrors).toEqual([]);
+    // Only the two files are out: the key used in kept.ts is still seen.
+    expect(json.unused?.usedButUndefined.map((u) => u.key)).toEqual(['kept.only.here']);
+
+    err.mockClear();
+    await write('src/gap.ts');
+    expect(await runI18n(['unused'], { config })).toBe(2);
+    expect(errorOutput()).toContain('"ignoreFiles" in');
   });
 
   it('leaves .tsx/.jsx unscanned — the scanner reads no JSX', async () => {

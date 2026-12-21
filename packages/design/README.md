@@ -218,7 +218,15 @@ urbicon i18n hardcoded src/ --strict                         # gate the advisory
 
 Sources are `.svelte`, `.ts` and `.js` files (`.tsx`/`.jsx` are not scanned), and a source a
 check cannot parse fails the run: its keys would otherwise be missing from a report that reads
-clean.
+clean. A `.ts`/`.js` file is parsed the way `svelte/compiler` reads `<script lang="ts">`, which
+rejects some valid TypeScript: `using`/`await using`, `import defer`, `const` type parameters
+in method signatures and function types, an anonymous `export default abstract class`, and
+`a ? (b) : c => d`. Leave such a file out with `"ignoreFiles"`.
+
+In `i18n.audit.json`, `"sources"` lists the directories to scan (default `["src"]`, replaced by
+directories given on the command line) and `"ignoreFiles"` the source files to leave out, written
+as the report prints them (relative to the working directory), exact or with a trailing `*`
+(`"src/lib/server/*"`).
 
 Config via `i18n.audit.json` / `--config` + flags (`--translations`, `--dynamic-keys`,
 `--ignore-keys`, `--ignore-strings`, `--base-locale`); `--json` for CI. A `--translations`
