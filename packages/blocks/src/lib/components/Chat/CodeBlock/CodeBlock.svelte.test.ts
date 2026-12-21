@@ -51,6 +51,13 @@ async function flush() {
   flushSync();
 }
 
+// Fakes the revert timer and nothing else: under `experimental.async`, `tick()`
+// resolves on the next animation frame or zero-delay timeout, so with every
+// timer faked `flush()` would never return.
+function fakeRevertTimer() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+}
+
 // The copy control is icon-only — its accessible name IS its state label, which
 // is why the matcher covers all three phases.
 const copyButton = () => screen.getByRole('button', { name: /^(copy|copied|copy failed)$/i });
@@ -66,7 +73,7 @@ describe('CodeBlock (component interaction)', () => {
   });
 
   it('swaps icon + label to the copied state and reverts after 2s', async () => {
-    vi.useFakeTimers();
+    fakeRevertTimer();
     render();
 
     const btn = copyButton();
@@ -114,7 +121,7 @@ describe('CodeBlock (component interaction)', () => {
    * outcome — and still never falsely confirms.
    */
   it('reports a failed clipboard write instead of looking untouched', async () => {
-    vi.useFakeTimers();
+    fakeRevertTimer();
     writeText.mockRejectedValueOnce(new Error('denied'));
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const onCopy = vi.fn();

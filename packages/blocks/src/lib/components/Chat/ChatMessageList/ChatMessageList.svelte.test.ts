@@ -214,6 +214,70 @@ describe('ChatMessageList — stick engine', () => {
   });
 });
 
+describe('ChatMessageList — prepend anchoring', () => {
+  // 100 px per rendered message, plus whatever `grown` adds below them, so a
+  // prepend changes scrollHeight the way layout would.
+  function measureByMessages(viewport: HTMLElement, grown = () => 0) {
+    Object.defineProperty(viewport, 'scrollHeight', {
+      configurable: true,
+      get: () => 100 * viewport.querySelectorAll('[data-testid="msg"]').length + grown()
+    });
+    Object.defineProperty(viewport, 'clientHeight', { value: 200, configurable: true });
+  }
+
+  const recent = () => ['e', 'f', 'g', 'h', 'i'].map((id) => msg(id));
+  const older = () => ['b', 'c', 'd'].map((id) => msg(id));
+
+  it('moves the view down by the height the older messages add above it', () => {
+    const reactive = $state({ messages: recent() });
+    const { target } = mountList(reactive);
+    const viewport = viewportOf(target);
+    measureByMessages(viewport);
+    userScroll(viewport, 300);
+    userScroll(viewport, 100);
+
+    flushSync(() => {
+      reactive.messages = [...older(), ...reactive.messages];
+    });
+
+    expect(viewport.scrollTop).toBe(400);
+  });
+
+  it('counts content that grew without a scroll, as its resize reports it', () => {
+    const resizeCallbacks: Array<() => void> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resizeCallbacks.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    try {
+      let grown = 0;
+      const reactive = $state({ messages: recent() });
+      const { target } = mountList(reactive);
+      const viewport = viewportOf(target);
+      measureByMessages(viewport, () => grown);
+      userScroll(viewport, 300);
+      userScroll(viewport, 100);
+      flushSync();
+
+      grown = 50;
+      for (const callback of resizeCallbacks) callback();
+      flushSync(() => {
+        reactive.messages = [...older(), ...reactive.messages];
+      });
+
+      expect(viewport.scrollTop).toBe(400);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('ChatMessageList — screen-reader announcements', () => {
   it('announces generation start and the completed text once', () => {
     const reactive = $state({

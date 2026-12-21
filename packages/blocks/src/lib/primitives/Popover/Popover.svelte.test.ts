@@ -303,9 +303,8 @@ describe('Popover (manual-mode dismiss matrix)', () => {
 
 describe('Popover (motion contract)', () => {
   it('does not flash open on mount when a transition duration applies', () => {
-    // Guards the prevOpenForExit tracker: without it, the bind:this
-    // assignment re-runs the exit-lag effect on mount and a closed-by-default
-    // popover would render its children for one lag duration.
+    // A closed-by-default popover has rendered no open, so there is no exit
+    // to lag.
     vi.useFakeTimers();
     try {
       renderPopover({ style: 'transition-duration: 0.2s' });
@@ -381,6 +380,85 @@ describe('Popover (motion contract)', () => {
       // 200ms transition + 50ms buffer → gone after the lag elapses.
       vi.advanceTimersByTime(300);
       flushSync();
+      expect(isOpen()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the same children through the exit lag instead of mounting them again', () => {
+    vi.useFakeTimers();
+    try {
+      renderPopover({ style: 'transition-duration: 0.2s' });
+      fireEvent.click(trigger());
+      flushSync();
+      const child = screen.getByTestId('pop-content');
+
+      fireEvent.click(trigger());
+      flushSync();
+
+      expect(screen.getByTestId('pop-content')).toBe(child);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('mounts no children for an open that closes again before it renders', () => {
+    vi.useFakeTimers();
+    try {
+      // A `$state` props object reaches the component unspread, so two writes
+      // without a flush between them land in one flush.
+      const props = $state<PopoverProps>({
+        children: content(),
+        trigger: triggerSnippet(),
+        style: 'transition-duration: 0.2s',
+        open: false
+      });
+      const instance = mount(Popover, { target: document.body, props });
+      dispose = () => unmount(instance);
+      flushSync();
+      props.open = true;
+      flushSync();
+      props.open = false;
+      flushSync();
+      vi.advanceTimersByTime(300);
+      flushSync();
+      expect(isOpen()).toBe(false);
+
+      props.open = true;
+      props.open = false;
+      flushSync();
+
+      expect(isOpen()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('mounts no children for an unrendered open after a close that had no lag', () => {
+    vi.useFakeTimers();
+    try {
+      const props = $state<PopoverProps>({
+        children: content(),
+        trigger: triggerSnippet(),
+        style: '',
+        open: false
+      });
+      const instance = mount(Popover, { target: document.body, props });
+      dispose = () => unmount(instance);
+      flushSync();
+      props.open = true;
+      flushSync();
+      props.open = false;
+      flushSync();
+      expect(isOpen()).toBe(false);
+
+      props.style = 'transition-duration: 0.2s';
+      flushSync();
+      props.open = true;
+      props.open = false;
+      flushSync();
+
       expect(isOpen()).toBe(false);
     } finally {
       vi.useRealTimers();
