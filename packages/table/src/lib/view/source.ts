@@ -133,9 +133,7 @@ export interface ServerManagedSource {
  * `source` for rows plus how they arrive and who processes them.
  */
 export type TableSource<T = TableItem> =
-  | ClientItemsSource<T>
-  | ServerManualSource<T>
-  | ServerManagedSource;
+  ClientItemsSource<T> | ServerManualSource<T> | ServerManagedSource;
 
 /**
  * Who processes the rows, with the server side split by who drives the fetch.

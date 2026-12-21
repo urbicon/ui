@@ -521,7 +521,7 @@
       <div role="row" class={slot('dayHeaderRow')}>
         <span role="columnheader" aria-colindex={1} class={slot('corner', stickyColumn)}></span>
         {#each dayList as date, dayIndex (toIso(date))}
-          {@const info = dayContext(date, dayIndex)}
+          {const info = $derived(dayContext(date, dayIndex))}
           <!-- `aria-current="date"` reads the controller's raw `isToday`, so the
                visual `highlightToday` preference never costs the semantic pointer
                — the rule Calendar's today paths and DateGridScaffold follow. -->
@@ -582,7 +582,7 @@
             </span>
 
             {#each dayList as date, dayIndex (toIso(date))}
-              {@const c = cellContext(lane, laneIndex, date, dayIndex)}
+              {const c = $derived(cellContext(lane, laneIndex, date, dayIndex))}
               <div
                 role="gridcell"
                 data-lane={laneIndex}

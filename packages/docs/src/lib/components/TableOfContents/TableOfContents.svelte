@@ -120,8 +120,8 @@
   </p>
   <nav class={slot('nav')} aria-label={tocTitle}>
     {#each navigationItems as item (item.id)}
-      {@const isActive = active === item.id}
-      {@const showChildren = shouldShowChildren(item)}
+      {const isActive = $derived(active === item.id)}
+      {const showChildren = $derived(shouldShowChildren(item))}
       <!-- Table-of-contents anchors navigate within the current route via
            `#hash`; `resolve()` only applies to SvelteKit route paths and
            would flag false positives for every TOC entry. -->
@@ -135,7 +135,7 @@
 
       {#if showChildren}
         {#each item.children as child (child.id)}
-          {@const childIsActive = active === child.id}
+          {const childIsActive = $derived(active === child.id)}
           <a
             href={child.href}
             aria-current={childIsActive ? 'location' : undefined}

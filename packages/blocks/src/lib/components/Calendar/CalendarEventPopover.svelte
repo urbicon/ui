@@ -15,7 +15,9 @@
 
 <div class={slot('eventPopover')}>
   {#each events as event (event.id)}
-    {@const category = event.categoryId ? ctx.getCategoryById(event.categoryId) : undefined}
+    {const category = $derived(
+      event.categoryId ? ctx.getCategoryById(event.categoryId) : undefined
+    )}
     <button
       type="button"
       class={slot('eventPopoverItem')}

@@ -278,9 +278,7 @@ export interface SyntheticColumn<T> extends BaseColumn<T> {
  * ```
  */
 export type Column<T = TableItem> =
-  | DataColumnString<T>
-  | DataColumnFunction<T>
-  | SyntheticColumn<T>;
+  DataColumnString<T> | DataColumnFunction<T> | SyntheticColumn<T>;
 
 /**
  * Filter for table rows.
@@ -331,12 +329,7 @@ export interface Filter {
  * Supported filter operators
  */
 export type FilterOperator =
-  | 'contains'
-  | 'equals'
-  | 'startsWith'
-  | 'endsWith'
-  | 'greaterThan'
-  | 'lessThan';
+  'contains' | 'equals' | 'startsWith' | 'endsWith' | 'greaterThan' | 'lessThan';
 
 /**
  * Result a server source resolves with — the return shape of `source.query`,

@@ -719,12 +719,14 @@
         {/snippet}
 
         {#snippet arrayRow(typedItem: TItem, checkGutter: boolean)}
-          {@const itemId = resolveId(typedItem)}
-          {@const itemLabel = resolveLabel(typedItem)}
-          {@const itemDisabled = resolveDisabled(typedItem)}
-          {@const itemChildren = resolveChildren(typedItem)}
-          {@const itemIcon = resolveIconForItem(typedItem)}
-          {@const opt = typeof typedItem === 'object' ? (typedItem as MenuObjectOption) : null}
+          {const itemId = $derived(resolveId(typedItem))}
+          {const itemLabel = $derived(resolveLabel(typedItem))}
+          {const itemDisabled = $derived(resolveDisabled(typedItem))}
+          {const itemChildren = $derived(resolveChildren(typedItem))}
+          {const itemIcon = $derived(resolveIconForItem(typedItem))}
+          {const opt = $derived(
+            typeof typedItem === 'object' ? (typedItem as MenuObjectOption) : null
+          )}
 
           {#if itemChildren && itemChildren.length > 0}
             <MenuSubmenu
@@ -779,7 +781,7 @@
         {:else}
           {#each arrayGroups as group (group.key)}
             {#if group.section}
-              {@const groupGutter = group.entries.some(entryIsCheckable)}
+              {const groupGutter = $derived(group.entries.some(entryIsCheckable))}
               <MenuSection label={resolveSectionLabel(group.section)}>
                 {#each group.entries as entry (entry.key)}
                   {@render arrayEntry(entry, groupGutter)}

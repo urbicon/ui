@@ -531,14 +531,16 @@
         </div>
         <div class={slot('controlsGrid')}>
           {#each visibleControls as control (control.key)}
-            {@const description = getControlDescription(control)}
+            {const description = $derived(getControlDescription(control))}
             <!-- The hint div only exists while helpVisible is on, so the
                aria-describedby reference must appear/disappear with it —
                a dangling idref is an a11y validation error. -->
-            {@const hintId = helpVisible && description ? `${ctlId(control.key)}-hint` : undefined}
-            {@const items = control.items ?? []}
-            {@const isEnum = control.type === 'dropdown' || control.type === 'select'}
-            {@const isSegment = isEnum && items.length <= 4 && items.length > 0}
+            {const hintId = $derived(
+              helpVisible && description ? `${ctlId(control.key)}-hint` : undefined
+            )}
+            {const items = $derived(control.items ?? [])}
+            {const isEnum = $derived(control.type === 'dropdown' || control.type === 'select')}
+            {const isSegment = $derived(isEnum && items.length <= 4 && items.length > 0)}
             <!-- Which element the caption addresses depends on what the branch
                renders. `<label for>` only works against a *labelable* element
                (input / button / select / textarea) — pointing it at a
@@ -550,14 +552,17 @@
                  • SegmentGroup / Slider → no labelable element exists; the
                    caption becomes a plain `<div>` carrying `<span id>` and the
                    widget references it via `aria-labelledby`. -->
-            {@const usesGroupLabel =
-              isSegment || control.type === 'slider' || control.type === 'range'}
-            {@const labelId = `${ctlId(control.key)}-label`}
-            {@const labelFor = usesGroupLabel
-              ? undefined
-              : isEnum
-                ? `${ctlId(control.key)}-trigger`
-                : ctlId(control.key)}
+            {const usesGroupLabel = $derived(
+              isSegment || control.type === 'slider' || control.type === 'range'
+            )}
+            {const labelId = $derived(`${ctlId(control.key)}-label`)}
+            {const labelFor = $derived(
+              usesGroupLabel
+                ? undefined
+                : isEnum
+                  ? `${ctlId(control.key)}-trigger`
+                  : ctlId(control.key)
+            )}
             <div class={slot('controlItem')}>
               {#if labelFor}
                 <!-- biome-ignore lint/a11y/noLabelWithoutControl: the text comes from {@render controlCaption}, which the rule does not read -->

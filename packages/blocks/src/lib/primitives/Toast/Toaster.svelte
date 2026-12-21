@@ -220,7 +220,7 @@
   {...restProps}
 >
   {#each visibleToasts as toast (toast.id)}
-    {@const IntentIcon = INTENT_ICON_MAP[toast.intent] ?? INTENT_ICON_MAP.neutral}
+    {const IntentIcon = $derived(INTENT_ICON_MAP[toast.intent] ?? INTENT_ICON_MAP.neutral)}
     <div
       class={slot('toast', toast.intent)}
       role="alert"

@@ -165,8 +165,9 @@
 {/snippet}
 
 {#snippet attachmentChip(part: AttachmentPart)}
-  {@const linkCheck =
-    part.url != null ? checkLinkUrl(part.url, urlPolicy) : ({ ok: false } as const)}
+  {const linkCheck = $derived(
+    part.url != null ? checkLinkUrl(part.url, urlPolicy) : ({ ok: false } as const)
+  )}
   {#if linkCheck.ok}
     <a
       class={cls('attachment')}

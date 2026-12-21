@@ -287,7 +287,7 @@
     <ToolEmptyNote reason={emptyKey} />
   {:else}
     {#each filterOptions as option (option.key)}
-      {@const columnFilters = getActiveFiltersForColumn(option.key)}
+      {const columnFilters = $derived(getActiveFiltersForColumn(option.key))}
 
       <div class={styles.section()}>
         <div class="flex items-center justify-between">
@@ -333,7 +333,7 @@
             quick-value scan are the wrong things to offer there.
           -->
           {#if option.editable}
-            {@const state = filterStates[option.key]}
+            {const state = $derived(filterStates[option.key])}
             {#if state}
               <div class={styles.filterRow()}>
                 <div class={styles.operatorSelect()}>
@@ -372,7 +372,7 @@
                    used to run once per section on every render, undeclared keys
                    included. -->
               {#if option.dataType === 'text'}
-                {@const uniqueValues = getUniqueValues(option.key)}
+                {const uniqueValues = $derived(getUniqueValues(option.key))}
                 {#if uniqueValues.length > 0}
                   <div class="space-y-2">
                     <Button
@@ -387,7 +387,9 @@
                     {#if state.showQuickValues}
                       <div class={styles.quickValues()}>
                         {#each uniqueValues.slice(0, 20) as value (value)}
-                          {@const isActive = hasFilterForColumn(option.key, 'contains', value)}
+                          {const isActive = $derived(
+                            hasFilterForColumn(option.key, 'contains', value)
+                          )}
                           <Button
                             variant={isActive ? 'filled' : 'outlined'}
                             size="xs"

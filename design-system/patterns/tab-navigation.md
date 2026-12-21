@@ -77,7 +77,7 @@ The tab bar is navigation, so it is a `<nav>` of anchors. The browser gets real 
     class="before:bg-border-subtle relative flex gap-1 overflow-x-auto py-[calc(var(--blocks-focus-ring-width)+var(--blocks-focus-ring-offset))] before:absolute before:inset-x-0 before:bottom-[calc(var(--blocks-focus-ring-width)+var(--blocks-focus-ring-offset))] before:z-0 before:h-px before:content-['']"
   >
     {#each tabs as tab (tab.href)}
-      {@const active = isCurrent(tab.href, tab.exact)}
+      {const active = $derived(isCurrent(tab.href, tab.exact))}
       <Link
         variant="standalone"
         href={tab.href}

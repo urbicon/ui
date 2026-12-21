@@ -127,7 +127,7 @@
   codeGenerator={threadSnippet}
 >
   {#snippet children(values)}
-    {@const thread = threadFor(String(values.role ?? 'assistant'))}
+    {const thread = $derived(threadFor(String(values.role ?? 'assistant')))}
     <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
       {#each thread as message (message.id)}
         <ChatMessage

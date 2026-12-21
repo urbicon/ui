@@ -179,7 +179,7 @@
                  rule Calendar's five today paths follow. Planner had no date
                  pointer at all before, the largest a11y gap between the two. -->
             {#each week as date (toIso(date))}
-              {@const info = ctx.dayCellInfo(date)}
+              {const info = $derived(ctx.dayCellInfo(date))}
               <div
                 role="gridcell"
                 data-date={info.isoDate}

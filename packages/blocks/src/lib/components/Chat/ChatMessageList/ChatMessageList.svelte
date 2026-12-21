@@ -273,7 +273,7 @@
     {:else}
       <div bind:this={contentRef} class={slot('content')} role="log" aria-live="off">
         {#each messages as msg, i (msg.id)}
-          {@const isLast = i === messages.length - 1}
+          {const isLast = $derived(i === messages.length - 1)}
           {#if messageSnippet}
             {@render messageSnippet({ message: msg, index: i, isLast })}
           {:else}

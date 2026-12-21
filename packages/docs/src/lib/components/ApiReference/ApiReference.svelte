@@ -191,7 +191,7 @@
     <!-- Type names documented by a TypesReference on this page become in-page
          links; every other token stays plain text. Written tight (no newlines
          between segments) so the expression renders without stray whitespace. -->
-    {@const segments = typeSegments(item.type)}
+    {const segments = $derived(typeSegments(item.type))}
     <code class={slot('typeCode')}
       >{#each segments as segment, i (`${segment.text}-${i}`)}{#if segment.linked}<a
             href="#type-{segment.text}"
@@ -236,7 +236,7 @@
       size="sm"
     >
       {#snippet cell(rawItem, value, column)}
-        {@const item = rawItem as unknown as ApiProp}
+        {const item = $derived(rawItem as unknown as ApiProp)}
         {#if column.id === 'name'}
           <div class={slot('nameCell')}>
             <code
@@ -308,7 +308,7 @@
            the generated data for every prop and used to be visible nowhere —
            the badge said a prop was inherited, never from what. -->
       {#snippet expandedRowContent(rawItem)}
-        {@const item = rawItem as unknown as ApiProp}
+        {const item = $derived(rawItem as unknown as ApiProp)}
         <div class={slot('expandedPanel')}>
           <pre class={slot('signature')}><code>{signatureOf(item)}</code></pre>
 

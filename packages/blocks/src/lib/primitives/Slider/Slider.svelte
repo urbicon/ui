@@ -543,7 +543,7 @@
 
     {#if marks}
       {#each marks as mark (mark.value)}
-        {@const pos = ((mark.value - min) / rangeSpan) * 100}
+        {const pos = $derived(((mark.value - min) / rangeSpan) * 100)}
         {#if mark.label}
           <span
             class={unstyled ? (slotClasses?.mark ?? '') : styles.mark({ class: slotClasses?.mark })}

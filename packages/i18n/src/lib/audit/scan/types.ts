@@ -39,6 +39,4 @@ export interface ScanOptions {
  * several; an unresolvable argument yields `opaque`.
  */
 export type ExtractedKey =
-  | { kind: 'static'; value: string }
-  | { kind: 'prefix'; prefix: string }
-  | { kind: 'opaque' };
+  { kind: 'static'; value: string } | { kind: 'prefix'; prefix: string } | { kind: 'opaque' };

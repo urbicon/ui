@@ -11,10 +11,7 @@ interface LocalTypesExtractionInput {
 }
 
 type SupportedTypeDeclaration =
-  | ts.InterfaceDeclaration
-  | ts.TypeAliasDeclaration
-  | ts.EnumDeclaration
-  | ts.ClassDeclaration;
+  ts.InterfaceDeclaration | ts.TypeAliasDeclaration | ts.EnumDeclaration | ts.ClassDeclaration;
 
 /** Hard ceilings for the imported-types pass so a hub file like #lib/utils
  *  can never flood a component's type reference. */

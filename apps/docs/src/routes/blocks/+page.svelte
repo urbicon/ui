@@ -492,7 +492,7 @@ Tokens switch light and dark automatically:
   {/snippet}
 
   {#snippet chapterHead(index: number)}
-    {@const chapter = chapters[index]}
+    {const chapter = $derived(chapters[index])}
     <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pt-14 pb-4">
       <h2
         id="{chapter.slug}-title"

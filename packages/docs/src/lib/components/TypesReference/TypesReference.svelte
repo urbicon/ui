@@ -262,14 +262,15 @@
         size="sm"
       >
         {#snippet expandedRowContent(item)}
-          {@const t = (types || []).find((x) => x.name === (item.name as string))}
+          {const t = $derived((types || []).find((x) => x.name === (item.name as string)))}
           {#if t}
-            {@const code =
+            {const code = $derived(
               t.type === 'type'
                 ? `type ${t.name} = ${t.definition}`
-                : `${t.type} ${t.name} {\n${t.definition}\n}`}
-            {@const values = t.type === 'type' ? extractLiteralValues(t.definition) : []}
-            {@const usedBy = usersOf(t)}
+                : `${t.type} ${t.name} {\n${t.definition}\n}`
+            )}
+            {const values = $derived(t.type === 'type' ? extractLiteralValues(t.definition) : [])}
+            {const usedBy = $derived(usersOf(t))}
 
             <div id={`type-${t.name}`} class={slot('expandedPanel')}>
               <pre class={slot('codeBlock')}><code>{code}</code></pre>

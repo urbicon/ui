@@ -28,10 +28,13 @@ Mandatory best practices for the Urbicon UI codebase. This file is the detailed 
 | `<svelte:self>`                                                                                                       | `import Self from './ThisComponent.svelte'`                            | 🟡       |
 | `use:action`                                                                                                          | `{@attach …}`                                                          | 🟡       |
 | `class:foo={bar}`                                                                                                     | Array/object in `class={[...]}`                                        | 🟡       |
+| `{@const x = y}`                                                                                                      | `{const x = $derived(y)}` — a declaration tag (≥ 5.56)                 | 🟡       |
 | `onMount + addEventListener('window', …)`                                                                             | `<svelte:window onkeydown={…}>`                                        | 🟡       |
 | `onMount + matchMedia(…)`                                                                                             | `new MediaQuery('(...)')` from `svelte/reactivity`                     | 🟡       |
 | `console.log($state(...))`                                                                                            | `$inspect(...)` or `$state.snapshot(...)`                              | 🟡       |
 | Late-init singleton (`export const x = new ReactiveClass()`) dereferenced from another module at **module eval** time | Side effect on first use + hoisted lazy getter (see below)             | 🟠       |
+
+The compiler enforces the table where it can. Every workspace that compiles `.svelte` forces runes mode for its own components (`compilerOptions.runes` in its `vite.config.ts`; dependencies keep the compiler's inference), so `export let`, `$:`, `$$props` and the other legacy-only syntax fail to compile. `check` runs `svelte-check --fail-on-warnings`, which turns the constructs Svelte deprecates in runes mode red too: `{@const}`, `class:`, `use:`, `on:`, `<slot>`, `<svelte:fragment>`, `<svelte:component>` and `<svelte:self>`.
 
 ## Positive Patterns (do!)
 
@@ -84,16 +87,18 @@ Role models in the repo: `Tab.svelte` (`SvelteMap`), `Calendar.svelte` (`SvelteM
 // foo.context.ts
 import { createContext } from 'svelte';
 
-export const fooContext = createContext<{
+const [getFooContext, setFooContext] = createContext<{
   selected: string;
   select: (id: string) => void;
-}>('foo'); // optional debug name
+}>(); // a third element, `has`, tells whether an ancestor set it
+
+export { getFooContext, setFooContext };
 
 // compound parent:
-fooContext.set(value);
+setFooContext(value);
 
 // compound child:
-const ctx = fooContext.get();
+const ctx = getFooContext();
 ```
 
 `setContext('string-key', …)` / `getContext('string-key')` are forbidden:
@@ -120,7 +125,7 @@ Role models: `Tab/tab.context.ts`, `Accordion/accordion.context.ts`, `Stepper/st
 ```ts
 // menu.context.ts — compound, throws without a parent
 import { createContext } from 'svelte';
-export const menuContext = createContext<MenuContextValue>('menu');
+export const [getMenuContext, setMenuContext] = createContext<MenuContextValue>();
 
 // buttonGroup.context.ts — opt-in, undefined without a parent
 import { createOptionalContext } from '#lib/utils/optional-context.js';

@@ -12,11 +12,13 @@
 -->
 <ChartFrame height={200} ariaLabel="Weekly values" class="max-w-md">
   {#snippet children({ innerWidth, innerHeight })}
-    {@const max = Math.max(...data)}
-    {@const points = data.map((v, i) => ({
-      x: (i / (data.length - 1)) * innerWidth,
-      y: innerHeight - (v / max) * innerHeight
-    }))}
+    {const max = $derived(Math.max(...data))}
+    {const points = $derived(
+      data.map((v, i) => ({
+        x: (i / (data.length - 1)) * innerWidth,
+        y: innerHeight - (v / max) * innerHeight
+      }))
+    )}
     <line x1="0" y1={innerHeight} x2={innerWidth} y2={innerHeight} class="stroke-border-default" />
     <polyline
       points={points.map((p) => `${p.x},${p.y}`).join(' ')}

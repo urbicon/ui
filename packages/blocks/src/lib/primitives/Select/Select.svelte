@@ -703,8 +703,8 @@
                 {group.label}
               </div>
               {#each groupRows[i] as { option, position, cursor } (option.value)}
-                {@const isActive = cursor >= 0 && cursor === activeIndex}
-                {@const isSel = isOptionSelected(option)}
+                {const isActive = $derived(cursor >= 0 && cursor === activeIndex)}
+                {const isSel = $derived(isOptionSelected(option))}
                 <!--
                   ARIA Listbox pattern: options are explicitly NOT in the
                   tab order. Activation happens through the trigger
@@ -746,8 +746,8 @@
           {/each}
         {:else}
           {#each rows as { option, position, cursor } (option.value)}
-            {@const isActive = cursor >= 0 && cursor === activeIndex}
-            {@const isSel = isOptionSelected(option)}
+            {const isActive = $derived(cursor >= 0 && cursor === activeIndex)}
+            {const isSel = $derived(isOptionSelected(option))}
             <!-- Options stay out of the tab order — see ARIA Listbox note above. -->
             <!-- svelte-ignore a11y_interactive_supports_focus -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->

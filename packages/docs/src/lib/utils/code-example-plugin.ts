@@ -73,7 +73,7 @@ export function codeExamplePlugin(options: CodeExampleOptions = {}) {
 function collectInsertions(source: string, id: string, debug: boolean): Insertion[] {
   let ast: unknown;
   try {
-    ast = parse(source, { modern: true, filename: id });
+    ast = parse(source, { modern: true });
   } catch (error) {
     // The Svelte plugin will report the real syntax error right after us; warn
     // anyway so a parse failure never looks like "extraction just did nothing".

@@ -59,9 +59,9 @@
   values={defaultValuesOf(controls)}
 >
   {#snippet children(values)}
-    {@const { children: label, ...rest } = values}
+    {const { children: label, ...rest } = $derived(values)}
     {#if rest.variant === 'dot'}
-      {@const { counter: _c, removable: _r, interactive: _i, ...dotProps } = rest}
+      {const { counter: _c, removable: _r, interactive: _i, ...dotProps } = $derived(rest)}
       <Badge {...dotProps} />
     {:else}
       <Badge {...rest}>{label}</Badge>

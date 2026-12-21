@@ -9,6 +9,12 @@ export default defineConfig({
     tailwindcss(),
     sveltekit({
       preprocess: [vitePreprocess()],
+      compilerOptions: {
+        // Runes mode for this repo's components, so legacy syntax fails to compile;
+        // dependencies keep the compiler's inference. Svelte 6 makes runes the default.
+        runes: ({ filename }) =>
+          filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+      },
       // adapter-auto: das Studio läuft ausschließlich über `vite dev`. Es braucht
       // einen Serverprozess (API-Key, Werkzeug-Loop, Vite-Build je Version) und
       // ist ausdrücklich nicht für ein Deploy gedacht — siehe README.

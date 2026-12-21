@@ -131,8 +131,8 @@
               style="grid-template-columns: repeat({ctx.showWeekNumbers ? 8 : 7}, minmax(0, 1fr));"
             >
               {#each line.segments as seg (`${seg.eventId}-${weekIdx}`)}
-                {@const event = eventById.get(seg.eventId)}
-                {@const colOffset = ctx.showWeekNumbers ? 1 : 0}
+                {const event = $derived(eventById.get(seg.eventId))}
+                {const colOffset = $derived(ctx.showWeekNumbers ? 1 : 0)}
                 {#if event}
                   <CalendarMultiDayBar
                     {event}

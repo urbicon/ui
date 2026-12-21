@@ -412,7 +412,7 @@
         <!-- `highlightToday` used to gate only the cell date below, never this
              header number — so switching the marker off still left today bold
              and primary-coloured at the top of the week column. -->
-        {@const markToday = highlightToday && controller.isToday(info.date)}
+        {const markToday = $derived(highlightToday && controller.isToday(info.date))}
         <span class={['tabular-nums', markToday && 'text-primary-text font-bold']}>
           {info.date.getDate()}
         </span>
@@ -422,8 +422,8 @@
 {/snippet}
 
 {#snippet gridCell(info: DayCellInfo)}
-  {@const p = plannerCellContext(info)}
-  {@const state = cellState(p)}
+  {const p = $derived(plannerCellContext(info))}
+  {const state = $derived(cellState(p))}
   <div class={slot('cell', state)}>
     <!-- Weekday + date. Month and range show it always; the week view only
          while its rows are stacked, which `view.week.cellHeader` decides. -->

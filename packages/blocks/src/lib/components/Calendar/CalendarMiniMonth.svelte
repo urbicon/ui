@@ -168,13 +168,13 @@
 </div>
 
 {#snippet miniDay(date: Date)}
-  {@const inMonth = date.getMonth() === miniMonth}
-  {@const isToday = isSameDay(date, ctx.today)}
-  {@const markToday = isToday && ctx.highlightToday}
-  {@const isSelected = ctx.isDateSelected(date)}
-  {@const hasEvents = ctx.getEventsForDate(date).length > 0}
-  {@const isMiniFirstDay = isSameDay(date, miniGrid[0][0])}
-  {@const isFocusedMini = focusedMiniDate ? isSameDay(date, focusedMiniDate) : false}
+  {const inMonth = $derived(date.getMonth() === miniMonth)}
+  {const isToday = $derived(isSameDay(date, ctx.today))}
+  {const markToday = $derived(isToday && ctx.highlightToday)}
+  {const isSelected = $derived(ctx.isDateSelected(date))}
+  {const hasEvents = $derived(ctx.getEventsForDate(date).length > 0)}
+  {const isMiniFirstDay = $derived(isSameDay(date, miniGrid[0][0]))}
+  {const isFocusedMini = $derived(focusedMiniDate ? isSameDay(date, focusedMiniDate) : false)}
   <button
     type="button"
     class="{slot('miniCalendarDay')}

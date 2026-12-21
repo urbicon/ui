@@ -149,7 +149,7 @@
   {/if}
 
   {#if isResizable && eventEl}
-    {@const dayColumnEl = getDayColumnEl()}
+    {const dayColumnEl = $derived(getDayColumnEl())}
     {#if dayColumnEl}
       <div
         class="absolute right-0 bottom-0 left-0 h-1.5 cursor-row-resize rounded-b-md hover:bg-white/30"

@@ -76,11 +76,13 @@
         ariaLabel="Weekly values"
       >
         {#snippet children({ innerWidth, innerHeight })}
-          {@const max = Math.max(...demo)}
-          {@const pts = demo.map((v, i) => ({
-            x: (i / (demo.length - 1)) * innerWidth,
-            y: innerHeight - (v / max) * innerHeight
-          }))}
+          {const max = $derived(Math.max(...demo))}
+          {const pts = $derived(
+            demo.map((v, i) => ({
+              x: (i / (demo.length - 1)) * innerWidth,
+              y: innerHeight - (v / max) * innerHeight
+            }))
+          )}
           <!-- value axis + baseline make the margins visible -->
           <line x1="0" y1="0" x2="0" y2={innerHeight} class="stroke-border-subtle" />
           <line
