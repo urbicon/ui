@@ -256,13 +256,19 @@
   }
 
   // Every write to the field arrives here, and a keystroke is only one of them:
-  // Input's own clear button, a `<form>` reset, a restored `persistKey` and text
-  // typed into the field before hydration all write the bound text without ever
-  // raising an `input` event this component can read. Left alone, each of them
-  // changes what the field says without changing what it holds — a cleared field
-  // that still submits the old amount. So the text is read back as the amount it
+  // Input's own clear button, a restored `persistKey` and text typed into the
+  // field before hydration all write the bound text without ever raising an
+  // `input` event this component can read. Left alone, each of them changes
+  // what the field says without changing what it holds — a cleared field that
+  // still submits the old amount. So the text is read back as the amount it
   // spells, once the keystroke path has had its chance: that one knows the caret
   // and which key produced the edit, and is the better reading wherever it runs.
+  //
+  // A `<form>` reset writes here too, with the field's default text, which is
+  // the amount's own text (the `defaultValue` below): the reset keeps the
+  // amount, as Kit's reset after a successful remote form submit must in an edit
+  // form, and changes nothing a `set()` would report. An amount the form's
+  // `onreset` sets wins over it, in async mode too.
   //
   // Deferred by a TASK, not a microtask. A browser drains microtasks *between*
   // event listeners, so a microtask here lands before this component's own
@@ -312,6 +318,7 @@
   type="text"
   inputmode="decimal"
   bind:value={() => displayText, acceptText}
+  defaultValue={canonical(value)}
   onbeforeinput={composeHandlers(handleBeforeInput, onbeforeinputProp)}
   oninput={composeHandlers(handleInput, oninputProp)}
   onblur={composeHandlers(handleBlur, onblurProp)}

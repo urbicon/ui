@@ -293,3 +293,26 @@ describe('RadioGroup (required)', () => {
     expect(radio('Large').required).toBe(true);
   });
 });
+
+describe('RadioGroup (form reset)', () => {
+  // A form reset restores each radio to its default checkedness. The checked
+  // radio is the one under the indicator, after a reset as before it.
+  it('keeps the chosen radio checked, the one the indicator shows', async () => {
+    const user = userEvent.setup();
+    const form = document.createElement('form');
+    document.body.append(form);
+    const instance = mount(RadioHarness, { target: form, props: { name: 'size', value: 'small' } });
+    dispose = () => unmount(instance);
+    flushSync();
+    await user.click(radio('Medium'));
+
+    form.reset();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync();
+
+    expect(radio('Medium').checked).toBe(true);
+    expect(new FormData(form).get('size')).toBe('medium');
+    const indicator = radio('Medium').parentElement?.querySelector('[data-state]');
+    expect(indicator?.getAttribute('data-state')).toBe('checked');
+  });
+});

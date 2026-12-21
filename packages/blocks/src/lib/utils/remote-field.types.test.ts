@@ -3,9 +3,14 @@ import type { CurrencyInputProps } from '#lib/components/CurrencyInput/index.js'
 import type { DatePickerProps, DateRangePickerProps } from '#lib/components/DatePicker/index.js';
 import type { FileUploadProps } from '#lib/components/FileUpload/index.js';
 import type { LocaleSwitcherProps } from '#lib/components/LocaleSwitcher/index.js';
+import type { NumberInputProps } from '#lib/components/NumberInput/index.js';
+import type { PinInputProps } from '#lib/components/PinInput/index.js';
+import type { TimeInputProps } from '#lib/components/TimeInput/index.js';
 import type { CheckboxProps } from '#lib/primitives/Checkbox/index.js';
 import type { ComboboxMultipleProps, ComboboxSingleProps } from '#lib/primitives/Combobox/index.js';
+import type { RadioGroupProps } from '#lib/primitives/RadioGroup/index.js';
 import type { SelectMultipleProps, SelectSingleProps } from '#lib/primitives/Select/index.js';
+import type { SliderProps } from '#lib/primitives/Slider/index.js';
 import type { ToggleProps } from '#lib/primitives/Toggle/index.js';
 import type { RemoteForm } from '$app/server';
 
@@ -52,6 +57,14 @@ describe('remote field prop types', () => {
       const checkbox: CheckboxProps['field'] = fields.subscribe;
       const roles: SelectMultipleProps['field'] = fields.roles;
       const terms: CheckboxProps['field'] = fields.terms;
+      const quantity: NumberInputProps['field'] = fields.amount;
+      const code: PinInputProps['field'] = fields.label;
+      const time: TimeInputProps['field'] = fields.due;
+      const volume: SliderProps['field'] = fields.amount;
+      const low: SliderProps['minField'] = fields.amount;
+      const high: SliderProps['maxField'] = fields.amount;
+      const plan: RadioGroupProps['field'] = fields.country;
+      const planText: RadioGroupProps['field'] = fields.label;
       return [
         currency,
         date,
@@ -66,7 +79,15 @@ describe('remote field prop types', () => {
         toggle,
         checkbox,
         roles,
-        terms
+        terms,
+        quantity,
+        code,
+        time,
+        volume,
+        low,
+        high,
+        plan,
+        planText
       ];
     };
     expect(accepted).toBeTypeOf('function');
@@ -88,7 +109,33 @@ describe('remote field prop types', () => {
       const toggle: ToggleProps['field'] = fields.label;
       // @ts-expect-error a text field cannot carry files
       const file: FileUploadProps['field'] = fields.label;
-      return [currency, select, single, many, date, toggle, file];
+      // @ts-expect-error a string field would receive Kit's `n:` number coercion
+      const quantity: NumberInputProps['field'] = fields.label;
+      // @ts-expect-error a number field cannot take the code's text
+      const code: PinInputProps['field'] = fields.amount;
+      // @ts-expect-error a boolean field is not a time string
+      const time: TimeInputProps['field'] = fields.subscribe;
+      // @ts-expect-error a string field would receive Kit's `n:` number coercion
+      const low: SliderProps['minField'] = fields.label;
+      // @ts-expect-error a radio group posts one value, not an array
+      const plan: RadioGroupProps['field'] = fields.tags;
+      // @ts-expect-error a number field cannot take a radio's string
+      const planNumber: RadioGroupProps['field'] = fields.amount;
+      return [
+        currency,
+        select,
+        single,
+        many,
+        date,
+        toggle,
+        file,
+        quantity,
+        code,
+        time,
+        low,
+        plan,
+        planNumber
+      ];
     };
     expect(rejected).toBeTypeOf('function');
   });

@@ -6,6 +6,14 @@ export const FAKE_FORM_ID = 'f1';
 /** The field path in a name `as()` gave out: `n:amount/f1` → `amount`. */
 const pathOf = (name: string) => name.replace(/^[nb]:/, '').replace(/(\[\])?\/[^/]*$/, '');
 
+/** A posted string in the type its name's prefix asks for, as `coerce_form_value` reads it. */
+function coerce(name: string, value: string | null): unknown {
+  if (name.startsWith('n:'))
+    return value === '' || value === null ? undefined : Number.parseFloat(value);
+  if (name.startsWith('b:')) return value === 'on';
+  return value;
+}
+
 /**
  * A stand-in for a remote form's client state, `form.fields` and the listeners
  * its `{...form}` attaches, after `client/remote-functions/form.svelte.js` in
@@ -19,7 +27,8 @@ const pathOf = (name: string) => name.replace(/^[nb]:/, '').replace(/(\[\])?\/[^
  * - `attach(form)` adds what `handle_input` and `handle_reset` do: an `input`
  *   event of a named control stores what that control holds, and one `tick()`
  *   after a `reset` the form's controls are read back and dirty is cleared.
- *   `tick()` outside async mode, as in this suite, is a microtask.
+ *   Both coerce by the name's prefix, as Kit does. `tick()` is a microtask
+ *   outside async mode and a task inside it.
  */
 export function fakeRemoteForm() {
   let input = $state.raw<Record<string, unknown>>({});
@@ -37,12 +46,12 @@ export function fakeRemoteForm() {
     const entries: Record<string, unknown[]> = {};
     const arrays = new Set<string>();
     for (const control of form.querySelectorAll<HTMLInputElement>('input[name]')) {
-      if (control.type === 'checkbox' && !control.checked) continue;
+      if ((control.type === 'checkbox' || control.type === 'radio') && !control.checked) continue;
       const path = pathOf(control.name);
       if (control.name.includes('[]/')) arrays.add(path);
       entries[path] ??= [];
       if (control.type === 'file') entries[path].push(...Array.from(control.files ?? []));
-      else entries[path].push(control.value);
+      else entries[path].push(coerce(control.name, control.value));
     }
     return Object.fromEntries(
       Object.entries(entries).map(([path, values]) => [path, arrays.has(path) ? values : values[0]])
@@ -80,8 +89,10 @@ export function fakeRemoteForm() {
       const control = event.target as HTMLInputElement;
       if (!control.name) return;
       const path = pathOf(control.name);
-      if (control.type !== 'file') store(path, control.value);
-      else if (control.name.includes('[]/')) store(path, Array.from(control.files ?? []));
+      if (control.type !== 'file') {
+        const unchecked = control.type === 'checkbox' && !control.checked;
+        store(path, coerce(control.name, unchecked ? null : control.value));
+      } else if (control.name.includes('[]/')) store(path, Array.from(control.files ?? []));
       else store(path, control.files?.[0]);
     });
     form.addEventListener('reset', async () => {

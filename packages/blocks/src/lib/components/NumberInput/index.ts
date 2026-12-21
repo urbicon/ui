@@ -1,5 +1,6 @@
 import type { Snippet } from 'svelte';
 import type { InputProps } from '#lib/primitives/Input/index.js';
+import type { RemoteNumberField } from '#lib/utils/remote-field.svelte.js';
 import type { NumberInputSlots } from './numberinput.variants';
 
 /**
@@ -40,7 +41,12 @@ export interface NumberInputProps
   // attaches itself (input/focus/blur/keydown/wheel) stay in: a consumer's runs after
   // NumberInput's own.
   extends Omit<InputProps, 'value' | 'type' | 'inputmode' | 'clearable' | 'onClear' | 'children'> {
-  /** Current numeric value. `null` when the field is empty. Supports `bind:value`. */
+  /**
+   * Current numeric value. `null` when the field is empty. Supports `bind:value`.
+   * A reset of the surrounding form (Kit's default after a successful remote
+   * form submit) keeps it; to clear the field on reset, set `value` from the
+   * form's `onreset`.
+   */
   value?: number | null;
   // Redeclared from InputProps so the inheritance is a documented contract
   // rather than an accident of the Omit list.
@@ -99,6 +105,19 @@ export interface NumberInputProps
   hideStepper?: boolean;
   /** Shared `name` for a hidden input for native form submission. */
   name?: string;
+  /**
+   * A SvelteKit remote form field to post the number to (`form.fields.quantity`),
+   * for a schema that types it as a number. The hidden input takes the field's
+   * name, so the server receives a number and an empty field as `undefined`.
+   * `error` defaults to the field's first issue message; an explicit `error`
+   * wins, `""` included. The number reaches the field's `set()` on every change
+   * after mount, so its `value()` and `dirty()` follow the input; a `set()` from
+   * your code does not reach the input, so write `value` instead. A form reset
+   * keeps the number, so Kit's reset after a successful submit reads it back
+   * into `value()`. With `field` set, `name` is ignored, with a warning in
+   * development.
+   */
+  field?: RemoteNumberField;
   /** Fires after the value changes (typing, stepper, Arrow, wheel, or clamp). */
   onValueChange?: (value: number | null) => void;
   /** A custom right-side adornment. Overrides the stepper — pair with `hideStepper` or provide your own controls. */

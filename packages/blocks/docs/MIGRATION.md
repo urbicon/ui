@@ -11,6 +11,30 @@ Only this package. The table's v8 view-state rewrite has its own guide,
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change),
 and ships in the `@urbicon-ui/table` tarball.
 
+## 8.47.0
+
+### CurrencyInput, NumberInput, Checkbox and Toggle keep their value through a form reset
+
+A form reset used to empty CurrencyInput and NumberInput and to uncheck Checkbox and Toggle. They
+now keep their value, as Select, Combobox and the date pickers already did in 8.46.0. PinInput,
+TimeInput, Slider and RadioGroup follow the same rule. This covers the reset SvelteKit runs after a
+successful remote form submit, so an edit form keeps showing what it saved. It also covers a reset
+button, which no longer clears these blocks, and nothing reports the change. To clear one on
+reset, write its `value` (`checked` for Checkbox and Toggle) from the form's `onreset`:
+
+```svelte
+<form onreset={() => ((amount = null), (subscribe = false))}>
+  <CurrencyInput label="Amount" bind:value={amount} />
+  <Checkbox label="Subscribe" bind:checked={subscribe} />
+  <button type="reset">Clear</button>
+</form>
+```
+
+Grep for `type="reset"`, `.reset()` and `onreset` in forms that hold these blocks, and for forms
+that spread a remote form (`<form {...createOrder}>`): SvelteKit resets those after every
+successful submit, so a create form no longer clears these blocks for the next entry. FileUpload
+still empties with a reset.
+
 ## 8.46.0
 
 ### Objects the library hands out change by assignment, not in place

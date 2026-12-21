@@ -204,10 +204,12 @@
   $effect(mirrorFiles);
 
   // A form reset empties the native input, as it does any file input, and
-  // takes the list with it. An assignment to `files` or `file` from the
-  // consumer's own `reset` listener wins instead, and since the reset has
-  // emptied the native input by then, the input and the field take that list
-  // again.
+  // takes the list with it. The form reads the emptied input back itself, so
+  // the field is not handed the empty list: after a reset button the read can
+  // come first, and a `set()` after it would mark the field dirty again. An
+  // assignment to `files` or `file` from the consumer's own `reset` listener
+  // wins instead, and since the reset has emptied the native input by then,
+  // the input and the field take that list again.
   useFormReset(
     () => inputEl,
     () => {
@@ -219,6 +221,7 @@
         } else if (files.length > 0) {
           revokeIntakePreviews(files);
           files = [];
+          remote.adopt();
           onFilesChange?.(files);
         }
       };

@@ -4,6 +4,7 @@
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext } from '#lib/utils/index.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { PinInputProps } from './index';
   import { type PinInputVariants, pinInputVariants } from './pin-input.variants';
@@ -32,10 +33,11 @@
     required = false,
     label,
     helper,
-    error,
+    error: errorProp,
     onValueChange,
     onComplete,
-    name,
+    name: nameProp,
+    field,
     class: className = '',
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
@@ -50,6 +52,14 @@
 
   const blocksConfig = getBlocksConfig();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);
+
+  const remote = useRemoteField(
+    'PinInput',
+    () => ({ field, type: 'text', name: nameProp }),
+    () => value ?? ''
+  );
+  const name = $derived(remote.name);
+  const error = $derived(errorProp ?? remote.issue);
 
   const propsId = $props.id();
   const fieldId = $derived(idProp ?? `pininput-${propsId}`);
@@ -321,10 +331,14 @@
           {separator}
         </span>
       {/if}
+      <!-- A cell's default text is its character, so a form reset (Kit's after a
+           successful remote form submit) puts back what the cells hold and keeps
+           the code, which the hidden input never stopped posting. -->
       <input
         bind:this={inputs[i]}
         id={i === 0 ? fieldId : undefined}
         value={cells[i]}
+        defaultValue={cells[i]}
         type={mask ? 'password' : 'text'}
         inputmode={type === 'numeric' ? 'numeric' : 'text'}
         autocomplete={i === 0 ? 'one-time-code' : 'off'}

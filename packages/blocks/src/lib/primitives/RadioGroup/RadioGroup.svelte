@@ -2,6 +2,7 @@
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { RadioGroupProps } from './index';
   import { setRadioGroupContext } from './radioGroup.context';
@@ -14,6 +15,7 @@
     children,
     value = $bindable(),
     name: nameProp,
+    field,
     orientation = 'vertical',
     size = theme.size ?? 'md',
     intent = theme.intent ?? 'primary',
@@ -21,7 +23,7 @@
     tier,
     disabled = false,
     required = false,
-    error,
+    error: errorProp,
     helper,
     label,
     onValueChange,
@@ -41,8 +43,18 @@
   const tierCtx = getTierContext();
   const effectiveTier = $derived(tier ?? tierCtx?.tier ?? theme.tier ?? 'commit');
 
+  // Kit's `as('radio', option)` names one option; `as('select')` gives the
+  // same name, for the group, without one. Nothing checked posts nothing, so
+  // `undefined` is what the field receives then.
+  const remote = useRemoteField(
+    'RadioGroup',
+    () => ({ field, type: 'select', name: nameProp }),
+    () => value
+  );
+  const error = $derived(errorProp ?? remote.issue);
+
   const propsId = $props.id();
-  const name = $derived(nameProp ?? `radio-${propsId}`);
+  const name = $derived(remote.name ?? `radio-${propsId}`);
 
   const blocksConfig = getBlocksConfig();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);

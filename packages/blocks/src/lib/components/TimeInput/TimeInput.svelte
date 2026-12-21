@@ -6,6 +6,7 @@
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext } from '#lib/utils/index.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { TimeInputProps } from './index';
   import { type TimeInputVariants, timeInputVariants } from './time-input.variants';
@@ -34,10 +35,11 @@
     showIcon = true,
     label,
     helper,
-    error,
+    error: errorProp,
     icon,
     onValueChange,
-    name,
+    name: nameProp,
+    field,
     class: className = '',
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
@@ -53,6 +55,14 @@
 
   const blocksConfig = getBlocksConfig();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);
+
+  const remote = useRemoteField(
+    'TimeInput',
+    () => ({ field, type: 'text', name: nameProp }),
+    () => value ?? ''
+  );
+  const name = $derived(remote.name);
+  const error = $derived(errorProp ?? remote.issue);
 
   const propsId = $props.id();
   const fieldId = $derived(idProp ?? `timeinput-${propsId}`);
@@ -588,10 +598,14 @@
       </span>
     {/if}
 
+    <!-- Each segment's default text is its own text, so a form reset (Kit's after
+         a successful remote form submit) puts back what the segments hold and
+         keeps the time, which the hidden input never stopped posting. -->
     <input
       bind:this={hourEl}
       id={fieldId}
       value={hourStr}
+      defaultValue={hourStr}
       type="text"
       inputmode="numeric"
       maxlength="2"
@@ -623,6 +637,7 @@
     <input
       bind:this={minuteEl}
       value={minuteText}
+      defaultValue={minuteText}
       type="text"
       inputmode="numeric"
       maxlength="2"
@@ -656,6 +671,7 @@
       <input
         bind:this={secondEl}
         value={secondText}
+        defaultValue={secondText}
         type="text"
         inputmode="numeric"
         maxlength="2"

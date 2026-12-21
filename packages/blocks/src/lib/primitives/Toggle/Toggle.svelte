@@ -2,6 +2,7 @@
   import { mintAttachment, useBlocksI18n } from '#lib';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
@@ -109,8 +110,30 @@
   // Mint targets the directional switch track, not the enclosing <label> that
   // also wraps the text — a hover/scale effect belongs to the control surface,
   // mirroring SegmentItem/Button.
-  function handleChange() {
+  // `defaultChecked` follows `checked`, so a form reset (Kit's after a
+  // successful remote form submit) restores the switch to the state it holds
+  // and keeps it, as the other form blocks keep their value. Svelte's binding
+  // then writes that default back here. A write while the reset is in flight
+  // is the reset's and is dropped: when the form's `onreset` has set
+  // `checked`, the default Svelte reads back can still be the old one, and
+  // taking it would undo that write.
+  let box: HTMLInputElement | undefined;
+  const holdBox = (node: HTMLInputElement) => {
+    box = node;
+    return () => {
+      box = undefined;
+    };
+  };
+  const formReset = useFormReset(() => box);
+  function acceptChecked(next: boolean) {
+    if (formReset.resetting()) return;
+    checked = next;
+  }
+
+  function handleChange(event: Event & { currentTarget: EventTarget & HTMLInputElement }) {
     if (disabled) return;
+    // From the input, as in Checkbox: the binding's setter can drop a write.
+    checked = event.currentTarget.checked;
     onCheckedChange?.(checked);
   }
 </script>
@@ -136,7 +159,9 @@
       role="switch"
       {name}
       {value}
-      bind:checked
+      bind:checked={() => checked, acceptChecked}
+      defaultChecked={checked}
+      {@attach holdBox}
       {disabled}
       {required}
       class="peer sr-only"

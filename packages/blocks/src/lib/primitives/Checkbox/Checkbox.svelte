@@ -6,6 +6,7 @@
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { type CheckboxVariants, checkboxVariants } from '#lib/primitives/index.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
@@ -121,6 +122,19 @@
   // Mint targets the directional box (the visual checkbox), not the enclosing
   // <label> that also wraps the text — a hover/scale effect belongs to the
   // control surface, mirroring SegmentItem/Button.
+  // `defaultChecked` follows `checked`, so a form reset (Kit's after a
+  // successful remote form submit) restores the box to the state it holds and
+  // keeps it, as the other form blocks keep their value. Svelte's binding then
+  // writes that default back here. A write while the reset is in flight is the
+  // reset's and is dropped: when the form's `onreset` has set `checked`, the
+  // default Svelte reads back can still be the old one, and taking it would
+  // undo that write.
+  const formReset = useFormReset(() => inputRef);
+  function acceptChecked(next: boolean) {
+    if (formReset.resetting()) return;
+    checked = next;
+  }
+
   function handleChange(event: Event & { currentTarget: EventTarget & HTMLInputElement }) {
     if (disabled) return;
     if (indeterminate) indeterminate = false;
@@ -159,7 +173,8 @@
       type="checkbox"
       {name}
       {value}
-      bind:checked
+      bind:checked={() => checked, acceptChecked}
+      defaultChecked={checked}
       {disabled}
       {required}
       class="peer sr-only"

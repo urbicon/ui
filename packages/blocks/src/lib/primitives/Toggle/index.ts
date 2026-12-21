@@ -38,7 +38,13 @@ import type { ToggleSlots, ToggleVariants } from './toggle.variants';
 export interface ToggleProps
   extends Omit<ToggleVariants, 'checked' | 'error'>,
     Omit<HTMLInputAttributes, 'type' | 'size' | 'checked' | 'class' | 'children'> {
-  /** Current on/off state. Supports two-way binding via `bind:checked`. */
+  /**
+   * Current on/off state. Supports two-way binding via `bind:checked`. A
+   * reset of the surrounding form (Kit's default after a successful remote
+   * form submit) keeps it; to switch it off on reset, set `checked` to
+   * `false` from the form's `onreset`.
+   * @summary Whether the switch is on.
+   */
   checked?: boolean;
 
   /** Text label displayed to the right of the toggle track. */
@@ -74,8 +80,9 @@ export interface ToggleProps
    * message; an explicit `error` wins, `""` included. The state reaches the
    * field's `set()` on every change after mount, a programmatic `checked`
    * included; a `set()` from your code does not reach the toggle, so write
-   * `checked` instead. With `field` set, `name` is ignored, with a warning in
-   * development.
+   * `checked` instead. A form reset keeps the state, so Kit's reset after a
+   * successful submit reads it back into `value()`. With `field` set, `name`
+   * is ignored, with a warning in development.
    */
   field?: RemoteBooleanField;
 

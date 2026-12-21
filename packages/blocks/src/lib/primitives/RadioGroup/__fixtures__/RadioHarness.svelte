@@ -10,6 +10,8 @@
   type Item = { value: string; label: string; disabled?: boolean };
 
   let {
+    // Bound through, so a test that passes `value` with a setter sees the group's writes.
+    value = $bindable(),
     items = [
       { value: 'small', label: 'Small' },
       { value: 'medium', label: 'Medium' },
@@ -23,7 +25,7 @@
   }: Partial<RadioGroupProps> & { items?: Item[]; itemProps?: Partial<RadioItemProps> } = $props();
 </script>
 
-<RadioGroup {...groupProps}>
+<RadioGroup bind:value {...groupProps}>
   {#each items as item (item.value)}
     <RadioItem value={item.value} label={item.label} disabled={item.disabled} {...itemProps} />
   {/each}

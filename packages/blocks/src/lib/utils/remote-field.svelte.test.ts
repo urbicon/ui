@@ -5,9 +5,14 @@ import CurrencyInput from '#lib/components/CurrencyInput/CurrencyInput.svelte';
 import DatePicker from '#lib/components/DatePicker/DatePicker.svelte';
 import DateRangePicker from '#lib/components/DatePicker/DateRangePicker.svelte';
 import FileUpload from '#lib/components/FileUpload/FileUpload.svelte';
+import NumberInput from '#lib/components/NumberInput/NumberInput.svelte';
+import PinInput from '#lib/components/PinInput/PinInput.svelte';
+import TimeInput from '#lib/components/TimeInput/TimeInput.svelte';
 import Checkbox from '#lib/primitives/Checkbox/Checkbox.svelte';
 import Combobox from '#lib/primitives/Combobox/Combobox.svelte';
+import RadioHarness from '#lib/primitives/RadioGroup/__fixtures__/RadioHarness.svelte';
 import Select from '#lib/primitives/Select/Select.svelte';
+import Slider from '#lib/primitives/Slider/Slider.svelte';
 import Toggle from '#lib/primitives/Toggle/Toggle.svelte';
 import { fakeRemoteField, fakeRemoteForm } from './__fixtures__/fake-remote-field.svelte';
 import { createIntakeEntry } from './file-intake';
@@ -84,14 +89,23 @@ async function settle() {
   flushSync();
 }
 
+// What `new FormData(form)` takes from the inputs of one name: an unchecked
+// radio or checkbox posts nothing.
 const posted = (name: string) =>
-  [...document.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)].map((el) => el.value);
+  [...document.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)]
+    .filter((el) => (el.type !== 'radio' && el.type !== 'checkbox') || el.checked)
+    .map((el) => el.value);
 const alertText = () => document.querySelector('[role="alert"]')?.textContent?.trim();
 const invalidCount = () => document.querySelectorAll('[aria-invalid="true"]').length;
 
 const OPTIONS = [
   { label: 'Germany', value: 'de' },
   { label: 'France', value: 'fr' }
+];
+
+const PLANS = [
+  { label: 'Free', value: 'free' },
+  { label: 'Pro', value: 'pro' }
 ];
 
 interface Case {
@@ -195,6 +209,56 @@ const CASES: Case[] = [
     plainValue: ['yes'],
     change: { checked: false },
     set: false
+  },
+  {
+    title: 'NumberInput posts the number under n:',
+    component: NumberInput,
+    path: 'qty',
+    name: 'n:qty/f1',
+    props: { value: 3 },
+    value: ['3'],
+    change: { value: 7 },
+    set: 7
+  },
+  {
+    title: 'PinInput posts the code',
+    component: PinInput,
+    path: 'code',
+    name: 'code/f1',
+    props: { value: '1234', length: 4 },
+    value: ['1234'],
+    change: { value: '12' },
+    set: '12'
+  },
+  {
+    title: 'TimeInput posts the canonical time',
+    component: TimeInput,
+    path: 'start',
+    name: 'start/f1',
+    props: { value: '09:30' },
+    value: ['09:30'],
+    change: { value: '10:15' },
+    set: '10:15'
+  },
+  {
+    title: 'Slider posts the single value under n:',
+    component: Slider,
+    path: 'volume',
+    name: 'n:volume/f1',
+    props: { value: 40, label: 'Volume' },
+    value: ['40'],
+    change: { value: 60 },
+    set: 60
+  },
+  {
+    title: 'RadioGroup posts the checked value under one name',
+    component: RadioHarness,
+    path: 'plan',
+    name: 'plan/f1',
+    props: { items: PLANS, value: 'pro', label: 'Plan' },
+    value: ['pro'],
+    change: { value: 'free' },
+    set: 'free'
   },
   {
     title: 'FileUpload under maxFiles={1} names a single-file input',
@@ -339,6 +403,86 @@ describe('field prop', () => {
       flushSync();
       expect(startField.sets).toEqual(['']);
       expect(endField.sets).toEqual(['']);
+    });
+  });
+
+  describe('Slider range', () => {
+    it('posts each thumb under its own field', () => {
+      render(Slider, {
+        range: true,
+        value: [20, 80],
+        minField: fakeRemoteField('lo'),
+        maxField: fakeRemoteField('hi')
+      });
+      expect(posted('n:lo/f1')).toEqual(['20']);
+      expect(posted('n:hi/f1')).toEqual(['80']);
+      expect(document.querySelectorAll('input[type="hidden"]')).toHaveLength(2);
+    });
+
+    it("shows the min field's issue first, the max field's without one", () => {
+      const minField = fakeRemoteField('lo');
+      const maxField = fakeRemoteField('hi');
+      render(Slider, { range: true, value: [20, 80], minField, maxField });
+
+      maxField.setIssues([{ message: 'High end at most 90' }]);
+      flushSync();
+      expect(alertText()).toBe('High end at most 90');
+
+      minField.setIssues([{ message: 'Low end at least 10' }]);
+      flushSync();
+      expect(alertText()).toBe('Low end at least 10');
+    });
+
+    it('keeps {name}_min / {name}_max without fields', () => {
+      render(Slider, { range: true, value: [20, 80], name: 'price' });
+      expect(posted('price_min')).toEqual(['20']);
+      expect(posted('price_max')).toEqual(['80']);
+    });
+
+    it('hands both thumbs to their fields after a change', () => {
+      const minField = fakeRemoteField('lo');
+      const maxField = fakeRemoteField('hi');
+      const props = render(Slider, { range: true, value: [20, 80], minField, maxField });
+      props.value = [30, 70];
+      flushSync();
+      expect(minField.sets).toEqual([30]);
+      expect(maxField.sets).toEqual([70]);
+    });
+
+    it('posts and shows nothing of a field whose mode is off', () => {
+      const field = fakeRemoteField('volume');
+      const minField = fakeRemoteField('lo');
+      field.setIssues([{ message: 'Single only' }]);
+      minField.setIssues([{ message: 'Range only' }]);
+      const props = render(Slider, { range: true, value: [20, 80], field, minField });
+      expect(posted('n:volume/f1')).toEqual([]);
+      expect(alertText()).toBe('Range only');
+
+      props.range = false;
+      props.value = 50;
+      flushSync();
+      expect(posted('n:lo/f1')).toEqual([]);
+      expect(posted('n:volume/f1')).toEqual(['50']);
+      expect(alertText()).toBe('Single only');
+      expect(minField.sets).toEqual([]);
+    });
+  });
+
+  describe('RadioGroup', () => {
+    it('names every radio for the field, so only the checked one posts', () => {
+      render(RadioHarness, { items: PLANS, value: 'free', field: fakeRemoteField('plan') });
+      const radios = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+      expect(radios.map((radio) => radio.name)).toEqual(['plan/f1', 'plan/f1']);
+      expect(posted('plan/f1')).toEqual(['free']);
+    });
+
+    it('hands nothing checked to the field as undefined', () => {
+      const field = fakeRemoteField('plan');
+      const props = render(RadioHarness, { items: PLANS, value: 'free', field });
+      props.value = undefined;
+      flushSync();
+      expect(posted('plan/f1')).toEqual([]);
+      expect(field.sets).toEqual([undefined]);
     });
   });
 
@@ -701,5 +845,451 @@ describe('a form reset', () => {
     expect(picker.names).toEqual(['kept.pdf']);
     expect(field.value()).toEqual(c.held(kept));
     expect(field.dirty()).toBe(false);
+  });
+});
+
+/**
+ * A reset as a reset button dispatches it. A browser runs microtasks after
+ * each listener of an event it dispatches itself, while the event is still in
+ * dispatch, so work that waits for the dispatch to end (`eventPhase` back at
+ * NONE) waits a task, behind what the listeners queued as microtasks: Kit's
+ * read-back outside async mode. jsdom runs no microtask before the dispatch is
+ * over, so here the event reports a phase until the microtasks it queued have
+ * run.
+ */
+function resetAsByButton(form: HTMLFormElement) {
+  let dispatching = true;
+  window.addEventListener(
+    'reset',
+    (event) => {
+      Object.defineProperty(event, 'eventPhase', {
+        get: () => (dispatching ? Event.AT_TARGET : Event.NONE)
+      });
+    },
+    { capture: true, once: true }
+  );
+  form.reset();
+  queueMicrotask(() => {
+    dispatching = false;
+  });
+}
+
+const resets = [
+  { dispatch: 'form.reset()', reset: (form: HTMLFormElement) => form.reset() },
+  { dispatch: 'a reset button', reset: resetAsByButton }
+];
+
+describe('a FileUpload reset', () => {
+  it.each(resets)(
+    'empties the list on $dispatch without marking the field dirty again',
+    async ({ dispatch, reset }) => {
+      const { kit, form, mountIn } = inForm();
+      const field = kit.field('attachments');
+      const props = bound({ field, files: [] as unknown[] });
+      mountIn(FileUpload, props);
+      const picker = pickableFiles(form.querySelector('input[type="file"]') as HTMLInputElement);
+      picker.pick(new File(['%PDF'], 'a.pdf', { type: 'application/pdf' }));
+      expect(field.dirty()).toBe(true);
+
+      reset(form);
+      await settle();
+
+      expect(props.files).toEqual([]);
+      expect(picker.names).toEqual([]);
+      expect(field.dirty()).toBe(false);
+      // After a reset button outside async mode, Kit reads the form before the
+      // browser empties the file input, so `value()` keeps the old list there,
+      // as it does for a native file input spread with `as('file multiple')`.
+      // The fake reads after jsdom's reset and cannot show that.
+      if (dispatch === 'form.reset()') expect(field.value()).toEqual([]);
+    }
+  );
+
+  it("drops its work when the form's onreset unmounts the upload", async () => {
+    const { form } = inForm();
+    const onFilesChange = vi.fn();
+    const instance = mount(FileUpload, { target: form, props: { onFilesChange } });
+    dispose = () => unmount(instance);
+    flushSync();
+    const picker = pickableFiles(form.querySelector('input[type="file"]') as HTMLInputElement);
+    picker.pick(new File(['%PDF'], 'a.pdf', { type: 'application/pdf' }));
+    expect(onFilesChange).toHaveBeenCalledOnce();
+    form.addEventListener('reset', () => {
+      dispose?.();
+      dispose = undefined;
+    });
+
+    form.reset();
+    await settle();
+
+    expect(onFilesChange).toHaveBeenCalledOnce();
+  });
+});
+
+const typeText = (input: HTMLInputElement, text: string) => {
+  input.value = text;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  flushSync();
+};
+const visibleInputs = (form: HTMLFormElement) => [
+  ...form.querySelectorAll<HTMLInputElement>('input:not([type="hidden"])')
+];
+const thumbsNow = (form: HTMLFormElement) =>
+  [...form.querySelectorAll('[role="slider"]')].map((thumb) => thumb.getAttribute('aria-valuenow'));
+const pressOnThumb = (form: HTMLFormElement, key: string) => {
+  const thumb = form.querySelector('[role="slider"]') as HTMLElement;
+  thumb.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  flushSync();
+};
+
+interface KeeperCase {
+  title: string;
+  component: Component<any>;
+  /** Field prop → field path. */
+  fields: Record<string, string>;
+  props: Record<string, unknown>;
+  /** A change after mount, by the user where jsdom can type it. */
+  edit: (form: HTMLFormElement, props: Record<string, unknown>) => void;
+  /** What the control shows, read off the DOM. */
+  shown: (form: HTMLFormElement) => unknown;
+  /** After the edit: shown, posted (input name → values), held (path → `value()`), bound. */
+  edited: {
+    shown: unknown;
+    posted: Record<string, string[]>;
+    held: Record<string, unknown>;
+    value: unknown;
+  };
+  /** What the form's `onreset` writes to clear the control, and what that leaves. */
+  cleared: {
+    value: unknown;
+    shown: unknown;
+    posted: Record<string, string[]>;
+    held: Record<string, unknown>;
+  };
+}
+
+const KEEPERS: KeeperCase[] = [
+  {
+    title: 'NumberInput',
+    component: NumberInput,
+    fields: { field: 'qty' },
+    props: { value: 5, label: 'Quantity' },
+    edit: (form) => typeText(textInput(form), '12'),
+    shown: (form) => textInput(form).value,
+    edited: { shown: '12', posted: { 'n:qty/f1': ['12'] }, held: { qty: 12 }, value: 12 },
+    cleared: { value: null, shown: '', posted: { 'n:qty/f1': [''] }, held: { qty: undefined } }
+  },
+  {
+    title: 'CurrencyInput',
+    component: CurrencyInput,
+    fields: { field: 'amount' },
+    props: { value: 1234, locale: 'en-US', label: 'Amount' },
+    edit: (_form, props) => {
+      props.value = 5000;
+      flushSync();
+    },
+    shown: (form) => textInput(form).value,
+    edited: {
+      shown: '50.00',
+      posted: { 'n:amount/f1': ['5000'] },
+      held: { amount: 5000 },
+      value: 5000
+    },
+    cleared: {
+      value: null,
+      shown: '',
+      posted: { 'n:amount/f1': [''] },
+      held: { amount: undefined }
+    }
+  },
+  {
+    title: 'PinInput',
+    component: PinInput,
+    fields: { field: 'code' },
+    props: { value: '', length: 4, label: 'Code' },
+    edit: (form) => {
+      for (const [i, digit] of [...'1234'].entries()) typeText(visibleInputs(form)[i], digit);
+    },
+    shown: (form) => visibleInputs(form).map((cell) => cell.value),
+    edited: {
+      shown: ['1', '2', '3', '4'],
+      posted: { 'code/f1': ['1234'] },
+      held: { code: '1234' },
+      value: '1234'
+    },
+    cleared: { value: '', shown: ['', '', '', ''], posted: { 'code/f1': [''] }, held: { code: '' } }
+  },
+  {
+    title: 'TimeInput',
+    component: TimeInput,
+    fields: { field: 'start' },
+    props: { value: undefined, label: 'Start' },
+    edit: (form) => {
+      const [hour, minute] = visibleInputs(form);
+      typeText(hour, '09');
+      typeText(minute, '30');
+    },
+    shown: (form) => visibleInputs(form).map((segment) => segment.value),
+    edited: {
+      shown: ['09', '30'],
+      posted: { 'start/f1': ['09:30'] },
+      held: { start: '09:30' },
+      value: '09:30'
+    },
+    cleared: {
+      value: undefined,
+      shown: ['', ''],
+      posted: { 'start/f1': [''] },
+      held: { start: '' }
+    }
+  },
+  {
+    title: 'RadioGroup',
+    component: RadioHarness,
+    fields: { field: 'plan' },
+    props: { items: PLANS, value: 'free', label: 'Plan' },
+    edit: (form) => {
+      form.querySelector<HTMLInputElement>('input[value="pro"]')?.click();
+      flushSync();
+    },
+    // The checked radio, which posts, and the row whose indicator shows checked.
+    shown: (form) => ({
+      radio: form.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value ?? null,
+      indicator:
+        [...form.querySelectorAll('label')]
+          .find((row) => row.querySelector('[data-state="checked"]'))
+          ?.querySelector('input')?.value ?? null
+    }),
+    edited: {
+      shown: { radio: 'pro', indicator: 'pro' },
+      posted: { 'plan/f1': ['pro'] },
+      held: { plan: 'pro' },
+      value: 'pro'
+    },
+    cleared: {
+      value: undefined,
+      shown: { radio: null, indicator: null },
+      posted: { 'plan/f1': [] },
+      held: { plan: undefined }
+    }
+  },
+  {
+    title: 'Slider',
+    component: Slider,
+    fields: { field: 'volume' },
+    props: { value: 40, label: 'Volume' },
+    edit: (form) => pressOnThumb(form, 'ArrowRight'),
+    shown: thumbsNow,
+    edited: { shown: ['41'], posted: { 'n:volume/f1': ['41'] }, held: { volume: 41 }, value: 41 },
+    cleared: { value: 0, shown: ['0'], posted: { 'n:volume/f1': ['0'] }, held: { volume: 0 } }
+  },
+  {
+    title: 'Slider range',
+    component: Slider,
+    fields: { minField: 'lo', maxField: 'hi' },
+    props: { range: true, value: [20, 80], label: 'Price' },
+    edit: (form) => pressOnThumb(form, 'ArrowRight'),
+    shown: thumbsNow,
+    edited: {
+      shown: ['21', '80'],
+      posted: { 'n:lo/f1': ['21'], 'n:hi/f1': ['80'] },
+      held: { lo: 21, hi: 80 },
+      value: [21, 80]
+    },
+    cleared: {
+      value: [0, 100],
+      shown: ['0', '100'],
+      posted: { 'n:lo/f1': ['0'], 'n:hi/f1': ['100'] },
+      held: { lo: 0, hi: 100 }
+    }
+  }
+];
+
+/**
+ * Mounts a control bound to fields of a fake remote form. `beforeMount` adds
+ * listeners where a consumer's `<form onreset>` sits: on the form, ahead of
+ * the control's own.
+ */
+function mountKeeper(
+  c: KeeperCase,
+  beforeMount?: (form: HTMLFormElement, props: Record<string, unknown>) => void
+) {
+  const { kit, form, mountIn } = inForm();
+  const fieldProps = Object.fromEntries(
+    Object.entries(c.fields).map(([prop, path]) => [prop, kit.field(path)])
+  );
+  const props = bound({ ...c.props, ...fieldProps });
+  beforeMount?.(form, props);
+  mountIn(c.component, props);
+  return { kit, form, props };
+}
+
+function expectPostedAndHeld(
+  kit: ReturnType<typeof fakeRemoteForm>,
+  expected: { posted: Record<string, string[]>; held: Record<string, unknown> }
+) {
+  for (const [name, values] of Object.entries(expected.posted)) {
+    expect(posted(name)).toEqual(values);
+  }
+  for (const [path, value] of Object.entries(expected.held)) {
+    expect(kit.field(path).value()).toEqual(value);
+    expect(kit.field(path).dirty()).toBe(false);
+  }
+}
+
+describe('a form reset of a number, text or choice field', () => {
+  it.each(KEEPERS.flatMap((c) => resets.map((r) => ({ ...c, ...r }))))(
+    'keeps the $title value on $dispatch: shown, posted, held and bound alike',
+    async (c) => {
+      const { kit, form, props } = mountKeeper(c);
+      c.edit(form, props);
+      expect(c.shown(form)).toEqual(c.edited.shown);
+      expect(props.value).toEqual(c.edited.value);
+
+      c.reset(form);
+      await settle();
+
+      expect(c.shown(form)).toEqual(c.edited.shown);
+      expect(props.value).toEqual(c.edited.value);
+      expectPostedAndHeld(kit, c.edited);
+    }
+  );
+
+  it.each(KEEPERS.flatMap((c) => resets.map((r) => ({ ...c, ...r }))))(
+    "lets the form's onreset clear $title on $dispatch: shown, posted, held and bound alike",
+    async (c) => {
+      const { kit, form, props } = mountKeeper(c, (target, consumer) => {
+        target.addEventListener('reset', () => {
+          consumer.value = c.cleared.value;
+        });
+      });
+      c.edit(form, props);
+
+      c.reset(form);
+      await settle();
+
+      expect(props.value).toEqual(c.cleared.value);
+      expect(c.shown(form)).toEqual(c.cleared.shown);
+      expectPostedAndHeld(kit, c.cleared);
+    }
+  );
+});
+
+const CHECKS = [
+  { title: 'Checkbox', component: Checkbox },
+  { title: 'Toggle', component: Toggle }
+];
+const checkResets = CHECKS.flatMap((c) =>
+  resets.flatMap((r) => [
+    { ...c, ...r, withField: true, mode: 'with a field' },
+    { ...c, ...r, withField: false, mode: 'with a name' }
+  ])
+);
+
+/**
+ * Mounts a checkbox in a form with a fake remote form attached, bound to its
+ * field or posting under a plain name.
+ */
+function mountCheck(
+  c: (typeof checkResets)[number],
+  beforeMount?: (form: HTMLFormElement, props: Record<string, unknown>) => void,
+  checked = false
+) {
+  const { kit, form, mountIn } = inForm();
+  const field = kit.field('subscribe');
+  const props = bound({
+    label: 'Subscribe',
+    checked,
+    ...(c.withField ? { field } : { name: 'subscribe' })
+  });
+  beforeMount?.(form, props);
+  mountIn(c.component, props);
+  const box = form.querySelector('input[type="checkbox"]') as HTMLInputElement;
+  return { field, form, props, box, name: c.withField ? 'b:subscribe/f1' : 'subscribe' };
+}
+
+describe('a form reset of a checkbox', () => {
+  it.each(checkResets)(
+    'keeps the $title checked on $dispatch, $mode: bound, native and posted alike',
+    async (c) => {
+      const { field, form, props, box, name } = mountCheck(c);
+      box.click();
+      flushSync();
+      expect(props.checked).toBe(true);
+
+      c.reset(form);
+      await settle();
+
+      expect(props.checked).toBe(true);
+      expect(box.checked).toBe(true);
+      expect(posted(name)).toEqual(['on']);
+      if (c.withField) {
+        expect(field.value()).toBe(true);
+        expect(field.dirty()).toBe(false);
+      }
+    }
+  );
+
+  // The user flips the box, then the form's `onreset` writes the other state:
+  // unchecking a box the user checked, or checking one the user unchecked.
+  it.each(checkResets.flatMap((c) => [true, false].map((to) => ({ ...c, to }))))(
+    "lets the form's onreset set the $title to $to on $dispatch, $mode: bound, native and posted alike",
+    async (c) => {
+      const { field, form, props, box, name } = mountCheck(
+        c,
+        (target, consumer) => {
+          target.addEventListener('reset', () => {
+            consumer.checked = c.to;
+          });
+        },
+        c.to
+      );
+      box.click();
+      flushSync();
+      expect(props.checked).toBe(!c.to);
+
+      c.reset(form);
+      await settle();
+
+      expect(props.checked).toBe(c.to);
+      expect(box.checked).toBe(c.to);
+      expect(posted(name)).toEqual(c.to ? ['on'] : []);
+      if (c.withField) {
+        expect(field.value()).toBe(c.to ? true : undefined);
+        expect(field.dirty()).toBe(false);
+      }
+    }
+  );
+});
+
+// Svelte writes `defaultChecked` only at its next flush, so a second click
+// before it leaves the box at its stale default: a user's change, not a
+// reset's write.
+describe('two clicks on a Toggle before a flush', () => {
+  it.each([
+    { mode: 'bound, with a field', bind: true, withField: true },
+    { mode: 'bound, with a name', bind: true, withField: false },
+    { mode: 'unbound, with a name', bind: false, withField: false }
+  ])('leave it off, $mode', async ({ bind, withField }) => {
+    const { kit, form, mountIn } = inForm();
+    const field = kit.field('gift');
+    const initial = {
+      label: 'Gift',
+      checked: false,
+      ...(withField ? { field } : { name: 'gift' })
+    };
+    const props = bind ? bound(initial) : initial;
+    mountIn(Toggle, props);
+    const box = form.querySelector('input[type="checkbox"]') as HTMLInputElement;
+
+    box.click();
+    box.click();
+    await settle();
+
+    expect(box.checked).toBe(false);
+    expect(box.getAttribute('aria-checked')).toBe('false');
+    expect(posted(withField ? 'b:gift/f1' : 'gift')).toEqual([]);
+    if (bind) expect(props.checked).toBe(false);
+    if (withField) expect(field.value()).toBe(false);
   });
 });

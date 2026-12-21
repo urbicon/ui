@@ -1,4 +1,5 @@
 import type { HTMLAttributes } from 'svelte/elements';
+import type { RemoteTextField } from '#lib/utils/remote-field.svelte.js';
 import type { PinInputSlots, PinInputVariants } from './pin-input.variants';
 
 /**
@@ -58,7 +59,12 @@ export interface PinInputProps
     // attributes reach the root. `aria-describedby` stays in and is merged
     // rather than spread, so a consumer hint adds to the error/helper chain.
     Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'id' | 'aria-label'> {
-  /** Current value — the concatenated cell characters. Supports `bind:value`. */
+  /**
+   * Current value — the concatenated cell characters. Supports `bind:value`. A
+   * reset of the surrounding form (Kit's default after a successful remote form
+   * submit) keeps it and what the cells show; to clear the cells on reset, set
+   * `value` to `""` from the form's `onreset`.
+   */
   value?: string;
   /** Number of cells. @default 6 */
   length?: number;
@@ -135,6 +141,19 @@ export interface PinInputProps
 
   /** Shared `name` for a hidden input, for native form submission. */
   name?: string;
+
+  /**
+   * A SvelteKit remote form field to post the code to (`form.fields.code`), for
+   * a schema that types it as a string. The hidden input takes the field's name
+   * and posts the code, `""` while the cells are empty. `error` defaults to the
+   * field's first issue message; an explicit `error` wins, `""` included. The
+   * code reaches the field's `set()` on every change after mount, so its
+   * `value()` and `dirty()` follow the cells; a `set()` from your code does not
+   * reach the cells, so write `value` instead. A form reset keeps the code, so
+   * Kit's reset after a successful submit reads it back into `value()`. With
+   * `field` set, `name` is ignored, with a warning in development.
+   */
+  field?: RemoteTextField;
 
   /** Extra classes merged onto the root element. */
   class?: string;

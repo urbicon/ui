@@ -42,9 +42,30 @@ export const checkout = form(
 
   const SCHEMA_TYPES = [
     {
+      block: 'NumberInput',
+      type: 'number',
+      receives: 'The number; an empty field arrives as undefined.'
+    },
+    {
       block: 'CurrencyInput',
       type: 'number',
       receives: 'The amount in minor units; an empty field arrives as undefined.'
+    },
+    {
+      block: 'Slider',
+      type: 'number, twice with range',
+      receives: 'The value; with range, one number per thumb, through minField and maxField.'
+    },
+    {
+      block: 'PinInput',
+      type: 'string',
+      receives: 'The code; empty cells arrive as an empty string.'
+    },
+    {
+      block: 'TimeInput',
+      type: 'string',
+      receives:
+        'HH:MM, or HH:MM:SS with withSeconds; an empty or half-typed time arrives as an empty string.'
     },
     {
       block: 'DatePicker',
@@ -60,6 +81,11 @@ export const checkout = form(
       block: 'Select, Combobox',
       type: 'string, or string[] with multiple',
       receives: 'The selected value; an empty multiple selection arrives as undefined.'
+    },
+    {
+      block: 'RadioGroup',
+      type: 'string, or an enum of the item values',
+      receives: 'The checked value; nothing checked arrives as undefined.'
     },
     {
       block: 'Checkbox, Toggle',
@@ -187,6 +213,15 @@ export const checkout = form(
       </tbody>
     </table>
   </div>
+
+  <p class="text-text-secondary mt-6 text-sm leading-relaxed">
+    Kit resets the form after a successful submit. Every block but FileUpload keeps its value
+    through a form reset, so what was saved stays on screen and the field reads it back with
+    <code class="text-text-primary">dirty()</code> false. To empty a block, write its
+    <code class="text-text-primary">value</code> (<code class="text-text-primary">checked</code>
+    for Checkbox and Toggle) from the form's <code class="text-text-primary">onreset</code>.
+    FileUpload empties with the reset.
+  </p>
 
   <p class="text-text-secondary mt-6 mb-6 text-sm leading-relaxed">
     An <code class="text-text-primary">error</code> you pass yourself wins over the field's issue.

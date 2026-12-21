@@ -59,6 +59,13 @@ export interface RemoteFieldBinding {
    * component then did not keep.
    */
   push(): void;
+  /**
+   * Takes the posted value as the field's without calling `field.set()`: for a
+   * change the form reads back itself, such as a reset emptying a file input.
+   * Kit's reset reads the form and then clears `dirty()`, and a `set()` after
+   * that read would mark the field dirty again.
+   */
+  adopt(): void;
 }
 
 interface RemoteFieldInputs<Value, Type extends string> {
@@ -132,6 +139,9 @@ export function useRemoteField<Value, Type extends string>(
       const value = untrack(posted);
       last = { value };
       write(value);
+    },
+    adopt() {
+      last = { value: untrack(posted) };
     }
   };
 }
