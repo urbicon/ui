@@ -231,19 +231,25 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     if (options.closeOnBackdropClick()) requestClose();
   }
 
-  // The end of a close: the `<dialog>` leaves the top layer, the lock is
-  // released and focus goes back to where it was before the open — and only
-  // then `onClosed`, so a focus move inside it is the last one. An outro that a
-  // reopen interrupts never ends (Svelte deactivates it), so neither runs for
-  // it. A destroy while open, or during the outro, never gets here either:
-  // onDestroy below releases the lock, focus is not returned and `onClosed`
-  // does not fire.
+  // The end of a close: the `<dialog>` leaves the top layer, the lock and the
+  // stack entry are released and focus goes back to where it was before the
+  // open — and only then `onClosed`, so a focus move inside it is the last
+  // one. An outro that a reopen interrupts never ends (Svelte deactivates it),
+  // so neither runs for it. A destroy while open, or during the outro, never
+  // gets here either: onDestroy below releases the lock, focus is not returned
+  // and `onClosed` does not fire.
   function handleOutroEnd() {
     closeDialogModal(options.dialog(), previouslyFocused, releaseScrollLock);
     releaseScrollLock = undefined;
     visible = false;
     previouslyFocused = null;
+    releaseStackEntry();
     options.onClosed()?.();
+    // An `open = true` inside `onClosed` lands before the registration effect
+    // has seen the close: `registered` settles on its old value, the effect
+    // does not re-run, and the reopened surface would be missing from the
+    // stack.
+    if (options.open()) holdStackEntry();
   }
 
   $effect(() => {
@@ -265,16 +271,30 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     }
   });
 
+  // The instance's one stack entry. `handleOutroEnd` releases it itself
+  // rather than leaving that to the effect cleanup below: a zero-duration
+  // outro ends, `onClosed` included, inside the flush that closes and ahead of
+  // that cleanup. Whichever of the two comes second finds nothing to release.
+  let releaseEntry: (() => void) | undefined;
+
+  function holdStackEntry() {
+    releaseEntry ??= overlayStack.register(overlayId, requestClose);
+  }
+
+  function releaseStackEntry() {
+    releaseEntry?.();
+    releaseEntry = undefined;
+  }
+
   // Through a derived: a close that `onClose` vetoes writes `open` false and
   // back to true before any flush, the derived settles on the value it had,
   // and the effect does not re-run — so a veto never moves the entry to the
-  // top of the stack. `.pre`: in the flush that closes, its cleanup runs ahead
-  // of the template's effects, so the entry is gone before the outro starts,
-  // and a zero-duration outro ends — `onClosed` included — inside that flush.
+  // top of the stack.
   const registered = $derived(options.open());
-  $effect.pre(() => {
+  $effect(() => {
     if (!registered) return;
-    return overlayStack.register(overlayId, requestClose);
+    holdStackEntry();
+    return releaseStackEntry;
   });
 
   onDestroy(() => {

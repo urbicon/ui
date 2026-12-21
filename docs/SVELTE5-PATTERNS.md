@@ -34,7 +34,7 @@ Mandatory best practices for the Urbicon UI codebase. This file is the detailed 
 | `console.log($state(...))`                                                                                            | `$inspect(...)` or `$state.snapshot(...)`                              | 🟡       |
 | Late-init singleton (`export const x = new ReactiveClass()`) dereferenced from another module at **module eval** time | Side effect on first use + hoisted lazy getter (see below)             | 🟠       |
 
-The compiler enforces the table where it can. Every workspace that compiles `.svelte` forces runes mode for its own components (`compilerOptions.runes` in its `vite.config.ts`; dependencies keep the compiler's inference), so `export let`, `$:`, `$$props` and the other legacy-only syntax fail to compile. `check` runs `svelte-check --fail-on-warnings`, which turns the constructs Svelte deprecates in runes mode red too: `{@const}`, `class:`, `use:`, `on:`, `<slot>`, `<svelte:fragment>`, `<svelte:component>` and `<svelte:self>`.
+The compiler enforces the table where it can. Every workspace that compiles `.svelte` forces runes mode for its own components (`compilerOptions.runes`: the packages take it from `scripts/svelte-compiler-options.ts`, the apps set it in their `vite.config.ts`; dependencies keep the compiler's inference), so `export let`, `$:`, `$$props` and the other legacy-only syntax fail to compile. `check` runs `svelte-check --fail-on-warnings`, which turns the constructs Svelte deprecates in runes mode red too: `{@const}`, `class:`, `use:`, `on:`, `<slot>`, `<svelte:fragment>`, `<svelte:component>` and `<svelte:self>`.
 
 ## Positive Patterns (do!)
 
@@ -279,6 +279,10 @@ const state = $state({
 A getter-only field throws on assignment, so a field with a **second** writer (live updates, remote data) needs a real `$derived` class field rather than a hand-written `get`/`set` pair — a hand-built `override ?? prop` getter never re-seeds, while `$derived` does it for free.
 
 **What stays an effect:** consumer callbacks, DEV validation, network/abort/timers, focus and overlay lifecycle, and latches (`hasBeenActive`, `reachedStep`) — a value with memory cannot be an expression without hiding a side effect in a getter.
+
+### Do not rely on effect order within one flush
+
+Under `experimental.async`, which remote functions require and Svelte 6 makes the only mode, `{#if}` and `{#each}` blocks update before the `$effect.pre` of the same flush runs, and a zero-duration outro ends, `onoutroend` included, inside that update; attribute and text updates still wait for it (measured, Svelte 5.63). So an `$effect.pre` neither sees the DOM from before a block update nor gets its cleanup in ahead of one: do the work where the change is handled, as the modal surface releases its overlay-stack entry in its own `onoutroend` handler (`packages/blocks/src/lib/internal/modal-surface.svelte.ts`). `SVELTE_ASYNC=1 bun run test` compiles the packages' components in that mode, and CI runs it on every PR.
 
 ### Observing an external source — `createSubscriber`
 

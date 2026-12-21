@@ -216,6 +216,37 @@ jobs:
       - name: Unit tests (every package's `test` script, one after another)
         run: bun run test
 
+  test-async:
+    # The same unit suites with the packages' components compiled under
+    # `experimental.async` (scripts/svelte-compiler-options.ts), the mode remote
+    # functions require and the only one Svelte 6 has. A suite that compiles no
+    # component runs exactly as in `test`. That costs about half a minute here
+    # and spares a list of the packages that do compile them, which a new one
+    # would silently miss.
+    #
+    # Its own job, not a step in `test`, as a timing decision: the component
+    # suites are most of `test`'s unit-test step, and running them twice there
+    # would take `test` past the slowest e2e shard (run 50704211014: `test`
+    # 4m05s, 2m55s of it the suites of blocks, table, auth, docs and i18n; the
+    # slowest shard 6m09s). Beside it, the cost is one more install and build.
+    # Compare a recent run's job times with
+    # `curl -s https://api.github.com/repos/urbicon/ui/actions/runs/<id>/jobs`,
+    # the suites' with `gh run view <id> --log --job <test-job-id> | grep Duration`.
+    name: Test (async mode)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      # The suites resolve the workspace packages through their dist/; see `test`.
+      - run: bun run build:ts
+      - name: Unit tests, components compiled with experimental.async
+        run: bun run test
+        env:
+          SVELTE_ASYNC: '1'
+
   e2e:
     # Independent of `build` — each job installs + builds its own workspace, so
     # gating would just serialise two identical installs without sharing the
@@ -482,7 +513,7 @@ jobs:
   # never block a PR here — only the release bump gates on it.
   ci-green:
     name: CI green
-    needs: [lint, typecheck, gates, test, e2e, mcp-app-host, build]
+    needs: [lint, typecheck, gates, test, test-async, e2e, mcp-app-host, build]
     if: always()
     runs-on: ubuntu-latest
     # Reports nothing, reads nothing, checks nothing out.

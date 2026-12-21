@@ -924,6 +924,26 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(onClosed).toHaveBeenCalledOnce();
     });
 
+    it('is back on top of the overlay stack when onClosed reopens it', async () => {
+      const reopen: { harness?: Harness } = {};
+      const harness = renderHarness({
+        transitionDuration: 0,
+        onClosed: () => reopen.harness?.setOpen(true)
+      });
+      reopen.harness = harness;
+      await settleFocus();
+      const depthOpen = overlayStack.depth;
+      const topOpen = overlayStack.topId;
+      expect(topOpen).toMatch(new RegExp(`^${name.toLowerCase()}-`));
+
+      await userEvent.setup().keyboard('{Escape}');
+      flushSync();
+
+      expect(harness.getOpen()).toBe(true);
+      expect(overlayStack.depth).toBe(depthOpen);
+      expect(overlayStack.topId).toBe(topOpen);
+    });
+
     it('ignores the close event of its own outro-end close() when onClosed has reopened it', async () => {
       const onClose = vi.fn();
       const reopen: { harness?: Harness } = {};
