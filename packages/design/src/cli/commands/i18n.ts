@@ -89,8 +89,14 @@ function listFlag(flags: Flags, key: string): string[] | undefined {
   return items.length ? items : undefined;
 }
 
-/** Resolve config: explicit `--config`, else `i18n.audit.json`, else defaults; flags win. */
-async function loadConfig(flags: Flags, sourceDirs: string[]): Promise<I18nAuditConfig> {
+/**
+ * Resolve config: explicit `--config`, else `i18n.audit.json`, else defaults; flags win.
+ * `file` is the config in use whether or not it exists: where an `ignoreFiles` entry goes.
+ */
+async function loadConfig(
+  flags: Flags,
+  sourceDirs: string[]
+): Promise<{ config: I18nAuditConfig; file: string }> {
   let fileConfig: Partial<I18nAuditConfig> = {};
   const explicit = stringFlag(flags, 'config');
   const candidate = explicit ?? 'i18n.audit.json';
@@ -133,7 +139,7 @@ async function loadConfig(flags: Flags, sourceDirs: string[]): Promise<I18nAudit
       `"translations" in ${candidate} is empty — name at least one locale-bundle dir.`
     );
   }
-  return merged;
+  return { config: merged, file: candidate };
 }
 
 /** Recursively collect files with one of `extensions` under `dir`, skipping junk. */
@@ -160,6 +166,47 @@ async function collectFiles(dir: string, extensions: string[], depth = 0): Promi
     }
   }
   return files;
+}
+
+interface IgnoredFiles {
+  /** Per source dir, the files left to scan. */
+  kept: string[][];
+  /** The files `ignoreFiles` left out, as printed. */
+  ignored: string[];
+  /** The entries that matched no collected file. */
+  stale: string[];
+}
+
+/**
+ * Apply `ignoreFiles` to the collected files, matched as printed. Each entry is
+ * matched on its own so one that matched nothing can be reported: unreported, it
+ * would leave out a file added at that path later.
+ */
+function applyIgnoreFiles(
+  audit: AuditModule,
+  entries: string[] | undefined,
+  perDir: string[][]
+): IgnoredFiles {
+  const matchers = [...new Set(entries)].map((entry) => ({
+    entry,
+    matches: audit.makeGlobMatcher([entry])
+  }));
+  const used = new Set<string>();
+  const ignored = new Set<string>();
+  const kept = perDir.map((files) =>
+    files.filter((file) => {
+      const name = label(file);
+      const hits = matchers.filter(({ matches }) => matches(name));
+      for (const { entry } of hits) used.add(entry);
+      if (hits.length) ignored.add(name);
+      return hits.length === 0;
+    })
+  );
+  return {
+    kept,
+    ignored: [...ignored].sort(),
+    stale: matchers.map(({ entry }) => entry).filter((entry) => !used.has(entry))
+  };
 }
 
 interface BundleGroup {
@@ -235,16 +282,15 @@ async function loadBundleGroups(
  * One report line per failure. Svelte's messages end in a `\n<docs url>` line,
  * kept inline here. A `.svelte` file is built by the same svelte/compiler, so its
  * rejection is the file's; a script source it rejects may be valid TypeScript the
- * parser does not read, so that line says whose parser failed and how to leave
- * the file out.
+ * parser does not read, so that line says whose parser failed and which config
+ * leaves the file out.
  */
-function parseFailure({ file, line, message }: ScanError): string {
+function parseFailure({ file, line, message }: ScanError, configFile: string): string {
   const [first, ...rest] = message.split('\n');
   const text = rest.length ? `${first} (${rest.join(' ').trim()})` : first;
   const where = `${file}${line === undefined ? '' : `:${line}`}`;
   if (file.endsWith('.svelte')) return `  ✗ could not parse ${where}: ${text}`;
-  const hatch =
-    'if the file is valid TypeScript, leave it out with "ignoreFiles" in i18n.audit.json';
+  const hatch = `if the file is valid TypeScript or JavaScript, leave it out with "ignoreFiles" in ${configFile}`;
   return `  ✗ the scanner's parser rejected ${where}: ${text}; ${hatch}`;
 }
 
@@ -304,7 +350,8 @@ async function runUnused(
   config: I18nAuditConfig,
   groups: BundleGroup[],
   sources: { file: string; code: string }[],
-  runtimeUsedKeys: string[] | undefined
+  runtimeUsedKeys: string[] | undefined,
+  configFile: string
 ): Promise<Outcome> {
   const defined = new Set<string>();
   for (const group of groups) {
@@ -325,7 +372,7 @@ async function runUnused(
     runtimeUsedKeys
   });
 
-  const lines = scanErrors.map(parseFailure);
+  const lines = scanErrors.map((failure) => parseFailure(failure, configFile));
   for (const finding of report.usedButUndefined) {
     lines.push(
       `  ✗ used but undefined: ${finding.key} (${finding.sites[0]?.file}:${finding.sites[0]?.line})`
@@ -352,7 +399,8 @@ async function runUnused(
 async function runHardcoded(
   audit: AuditModule,
   config: I18nAuditConfig,
-  sources: { file: string; code: string }[]
+  sources: { file: string; code: string }[],
+  configFile: string
 ): Promise<Outcome> {
   const lines: string[] = [];
   const all: unknown[] = [];
@@ -375,7 +423,7 @@ async function runHardcoded(
       const line = (error as { start?: { line?: number } }).start?.line;
       const failure = { file: source.file, line, message: (error as Error).message };
       scanErrors.push(failure);
-      lines.push(parseFailure(failure));
+      lines.push(parseFailure(failure, configFile));
     }
   }
   return { lines, errors: scanErrors.length, warnings, json: { findings: all, scanErrors } };
@@ -423,8 +471,11 @@ export async function runI18n(positionals: string[], flags: Flags): Promise<numb
   }
 
   let config: I18nAuditConfig;
+  let configFile: string;
   try {
-    config = await loadConfig(flags, dirArgs);
+    const loaded = await loadConfig(flags, dirArgs);
+    config = loaded.config;
+    configFile = label(resolve(loaded.file));
   } catch (error) {
     printError((error as Error).message);
     return EXIT.USAGE;
@@ -445,35 +496,35 @@ export async function runI18n(positionals: string[], flags: Flags): Promise<numb
   }
 
   // Sources are needed for unused + hardcoded; load once. Every source dir must
-  // yield a file: one that yields none — missing, empty, or holding only files
-  // the walk skips — reports every key used from it as unused and exits 0.
-  // `parity` reads no sources.
+  // yield a file: one that yields none — missing, empty, holding only files the
+  // walk skips, or only files `ignoreFiles` leaves out — reports every key used
+  // from it as unused and exits 0. `parity` reads no sources.
   let sources: { file: string; code: string }[] = [];
+  let ignore: IgnoredFiles | undefined;
   if (wantsUnused || wantsHardcoded) {
     if (config.sources.length === 0) {
       printError('"sources" is empty — name at least one source directory to scan.');
       return EXIT.USAGE;
     }
-    const isIgnored = audit.makeGlobMatcher(config.ignoreFiles);
-    const perDir = await Promise.all(
-      config.sources.map(async (dir) =>
-        (await collectFiles(resolve(dir), ['.ts', '.js', '.svelte'])).filter(
-          (file) => !isIgnored(label(file))
-        )
-      )
+    const found = await Promise.all(
+      config.sources.map((dir) => collectFiles(resolve(dir), ['.ts', '.js', '.svelte']))
     );
-    const hole = perDir.findIndex((files) => files.length === 0);
+    ignore = applyIgnoreFiles(audit, config.ignoreFiles, found);
+    const hole = ignore.kept.findIndex((files) => files.length === 0);
     if (hole !== -1) {
       const dir = resolve(config.sources[hole] ?? '');
+      const left = found[hole]?.length ?? 0;
       printError(
-        (await isDirectory(dir))
-          ? `no source file to scan under "${dir}".`
-          : `cannot read source directory "${dir}".`
+        left > 0
+          ? `no source file to scan under "${dir}": "ignoreFiles" in ${configFile} leaves out all ${left} file(s) in it.`
+          : (await isDirectory(dir))
+            ? `no source file to scan under "${dir}".`
+            : `cannot read source directory "${dir}".`
       );
       return EXIT.USAGE;
     }
     sources = await Promise.all(
-      perDir
+      ignore.kept
         .flat()
         .map(async (file) => ({ file: label(file), code: await readFile(file, 'utf-8') }))
     );
@@ -511,10 +562,17 @@ export async function runI18n(positionals: string[], flags: Flags): Promise<numb
   }
   if (wantsUnused) {
     if (bundlesComplete)
-      sections.unused = await runUnused(audit, config, groups, sources, runtimeUsedKeys);
+      sections.unused = await runUnused(
+        audit,
+        config,
+        groups,
+        sources,
+        runtimeUsedKeys,
+        configFile
+      );
     else skipped.push('unused');
   }
-  if (wantsHardcoded) sections.hardcoded = await runHardcoded(audit, config, sources);
+  if (wantsHardcoded) sections.hardcoded = await runHardcoded(audit, config, sources, configFile);
 
   const totalErrors = Object.values(sections).reduce((sum, s) => sum + s.errors, 0);
   const totalWarnings = Object.values(sections).reduce((sum, s) => sum + s.warnings, 0);
@@ -532,6 +590,8 @@ export async function runI18n(positionals: string[], flags: Flags): Promise<numb
           check,
           strict,
           bundleErrors,
+          ignoredFiles: ignore?.ignored ?? [],
+          staleIgnoreFiles: ignore?.stale ?? [],
           ...Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, v.json]))
         },
         null,
@@ -550,11 +610,20 @@ export async function runI18n(positionals: string[], flags: Flags): Promise<numb
     if (section.lines.length === 0) console.log('  ✓ no findings');
     else for (const line of section.lines) console.log(line);
   }
+  // A file left out is as visible as a finding: unlisted, its keys would be
+  // missing from a report that reads clean.
+  const shownIgnore = config.ignoreFiles?.length ? ignore : undefined;
+  if (shownIgnore) {
+    console.log('\nignoreFiles:');
+    for (const file of shownIgnore.ignored) console.log(`  ≋ ${file}`);
+    for (const entry of shownIgnore.stale) console.log(`  ≋ "${entry}" — matched nothing (stale?)`);
+  }
   // The error line goes last so the summary that counts it is adjacent.
   for (const error of bundleErrors) printError(error);
+  const ignoreNote = shownIgnore ? `, ${shownIgnore.ignored.length} file(s) ignored` : '';
   const bundleNote = bundleErrors.length ? `, ${bundleErrors.length} bundle error(s)` : '';
   console.log(
-    `\n${totalErrors} error(s), ${totalWarnings} advisory finding(s)${bundleNote}${strict ? ' (--strict: advisory gates)' : ''}.`
+    `\n${totalErrors} error(s), ${totalWarnings} advisory finding(s)${ignoreNote}${bundleNote}${strict ? ' (--strict: advisory gates)' : ''}.`
   );
   if (failed) console.log('FAIL.');
   return failed ? EXIT.FAIL : EXIT.OK;

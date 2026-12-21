@@ -154,7 +154,8 @@ const report = findUnusedKeys(collectDeepKeys(enBundle), scan, {
       type parameters in method signatures and function types, an anonymous
       <code>export default abstract class</code>, and <code>a ? (b) : c =&gt; d</code>. A file it
       cannot parse fails the run; list such a file under <code>"ignoreFiles"</code> in
-      <code>i18n.audit.json</code> to leave it out.
+      <code>i18n.audit.json</code> to leave it out. A trailing <code>*</code> matches every path with
+      that prefix, subdirectories included.
     </p>
     <CodeExample code={cliCode} language="bash" preview={false} />
     <p class="text-text-secondary mt-4 mb-4">

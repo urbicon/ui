@@ -203,7 +203,9 @@ Commands — judgment (is what you built right):
                         is a usage error (2). Scans .svelte, .ts and .js, not JSX;
                         .ts/.js parse as svelte/compiler reads <script lang="ts">,
                         which rejects some valid TypeScript (using, import defer,
-                        …); list such a file under "ignoreFiles" in the config.
+                        …); list such a file under "ignoreFiles" in the config,
+                        as the report prints it. A trailing * matches every path
+                        with that prefix, subdirectories included.
 
 Commands — memory (what this project already decided):
   context               Print the project's design.manifest.md summary. Warns when
