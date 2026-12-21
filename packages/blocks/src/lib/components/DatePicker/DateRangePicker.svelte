@@ -268,7 +268,11 @@
   // The text is derived from the draft and the range, and keystrokes reach the
   // draft through `handleInput`. Any other write (a form reset restoring the
   // input's default text) is dropped, and the binding's read-back puts the
-  // derived text back into the input.
+  // derived text back into the input. `handleInput` listens in the capture
+  // phase, ahead of the binding's listener: a browser runs microtasks between
+  // a keystroke's listeners, so the read-back, one `tick()` after the binding's
+  // listener, can come before a bubbling handler and type the old text over
+  // the keystroke.
   function dropTextWrite() {}
 
   function discardDraft() {
@@ -427,7 +431,7 @@
     slotClasses={dualIconClasses
       ? { base: dualIconClasses.padding, iconContainer: dualIconClasses.container }
       : undefined}
-    oninput={handleInput}
+    oninputcapture={handleInput}
     onfocus={handleFocus}
     aria-haspopup="dialog"
     autocomplete="off"
