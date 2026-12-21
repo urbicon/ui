@@ -43,6 +43,7 @@ export interface CheckboxProps
    * reset of the surrounding form (Kit's default after a successful remote
    * form submit) keeps it; to clear it on reset, set `checked` to `false` from
    * the form's `onreset`.
+   * @summary Whether the box is checked.
    */
   checked?: boolean;
 

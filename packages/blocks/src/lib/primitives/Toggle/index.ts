@@ -43,6 +43,7 @@ export interface ToggleProps
    * reset of the surrounding form (Kit's default after a successful remote
    * form submit) keeps it; to switch it off on reset, set `checked` to
    * `false` from the form's `onreset`.
+   * @summary Whether the switch is on.
    */
   checked?: boolean;
 
