@@ -64,8 +64,8 @@ return dispatcher.handle(request, caller);
 ```
 
 The route keeps the caller's credentials, before `handle`. Reading the body, a body too large
-to read (adapter-node's 413 past `BODY_SIZE_LIMIT`), the parse error and the `202` for a
-notification move into `handle`.
+to read (adapter-node's 413 past `BODY_SIZE_LIMIT`; under adapter-bun, Bun sends its own empty
+413 instead), the parse error and the `202` for a notification move into `handle`.
 
 Gone from `@urbicon-ui/mcp-app/server`:
 

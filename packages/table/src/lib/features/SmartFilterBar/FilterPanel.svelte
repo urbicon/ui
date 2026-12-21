@@ -370,9 +370,9 @@
                 </div>
               </div>
 
-              <!-- The scan walks every row, so it stays inside both gates: it
-                   used to run once per section on every render, undeclared keys
-                   included. -->
+              <!-- The scan walks every row, so it stays inside both gates:
+                   outside them it would run once per section on every render,
+                   undeclared keys included. -->
               {#if option.dataType === 'text'}
                 {const uniqueValues = $derived(getUniqueValues(option.key))}
                 {#if uniqueValues.length > 0}

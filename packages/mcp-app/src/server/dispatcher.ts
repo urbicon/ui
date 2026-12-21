@@ -206,7 +206,8 @@ const FINAL_PERIOD = /\.$/;
  * Whether reading the body failed because it is too large — SvelteKit's
  * adapter-node throws an error with `status` 413 when `BODY_SIZE_LIMIT` is
  * exceeded, and `Content-length of 600992 exceeds limit of 524288 bytes.` as
- * its message.
+ * its message. Under adapter-bun no such body gets here: Bun answers it with
+ * an empty 413 itself (see README.md § Server: the dispatcher).
  */
 function tooLarge(error: unknown): error is Error {
   return error instanceof Error && (error as { status?: unknown }).status === 413;

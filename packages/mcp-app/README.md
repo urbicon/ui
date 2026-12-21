@@ -264,6 +264,12 @@ The status of each answer:
 
 Any other failure to read the body is thrown: it is no answer the client could act on.
 
+Under `@sveltejs/adapter-bun` no request reaches the 413 row: Bun answers a body past
+`BODY_SIZE_LIMIT` itself, with an empty 413 and no JSON-RPC error. It does so before the route
+runs when `Content-Length` is past the limit, and for a chunked body once more than the limit
+has arrived before the route answered, whether the route reads the body or not (adapter-bun
+1.0.3 on Bun 1.5.0, measured on 21 December 2026).
+
 **Clients of 2025.** A client that knows only `initialize` gets the `-32022` above, which
 names the revision it would have to speak. The MCP SDK's clients from 2.0 on speak
 2026-07-28 when asked to (`versionNegotiation`): in mode `auto` they ask `server/discover`

@@ -356,11 +356,10 @@ export class TableView {
    * Reactive full snapshot — reads (and therefore tracks) all six axes.
    *
    * The two composite axes are copied, so the returned object earns its name:
-   * a snapshot that writes through to the live view is not one. The copy used
-   * to sit in `viewToQuery`, which meant it only protected consumers who went
-   * through that projection — `observeView(view, cb)` handed the callback the
-   * view's own `filters` array, and a `cb` that sorted it in place was
-   * reordering view state. Moving it here covers every caller.
+   * a snapshot that writes through to the live view is not one. The copy is
+   * made here, where every reader gets it: `observeView(view, cb)` hands its
+   * callback this snapshot, so a `cb` that sorts `filters` in place reorders
+   * its own copy, not view state.
    *
    * Shallow on purpose: the filter entries are three-string value objects
    * nothing edits in place, and a deep clone per snapshot would be paid on
