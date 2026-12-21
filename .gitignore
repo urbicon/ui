@@ -79,6 +79,8 @@ bun.lockb
 
 # Test artifacts
 test-results/
+# sv/testing scaffolds its projects here (packages/sv)
+.test-output/
 e2e/test-results/
 playwright-report/
 playwright/.cache/

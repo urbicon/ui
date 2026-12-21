@@ -52,13 +52,7 @@
   "main": "dist/index.js",
   "sideEffects": false,
   "peerDependencies": {
-    "svelte": "catalog:",
-    "typescript": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "typescript": {
-      "optional": true
-    }
+    "svelte": "catalog:"
   },
   "scripts": {
     "dev": "svelte-package --watch",

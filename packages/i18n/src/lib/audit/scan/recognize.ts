@@ -1,7 +1,7 @@
 /**
- * AST-agnostic recognition heuristics + small source helpers shared by both
- * walkers. The crux of B1 (which calls are translation calls) lives here so the
- * TypeScript and Svelte walkers stay thin.
+ * AST-agnostic recognition heuristics + small source helpers for the usage
+ * walker. The crux of B1 (which calls are translation calls) lives here so the
+ * walker stays thin.
  */
 
 import type { ExtractedKey, KeyUsageSite, UsageScan } from './types';

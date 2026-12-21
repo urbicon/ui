@@ -38,8 +38,8 @@ urbicon i18n audit src/ --translations src/lib/translations
 urbicon i18n unused --dynamic-keys 'errors.*,filter.operators.*' --json
 urbicon i18n hardcoded src/ --strict   # gate the advisory lint too`;
 
-  const scannerCode = `// The CLI is the filesystem front end over this pure core. typescript +
-// svelte are optional peers, lazily imported only when a scan runs.
+  const scannerCode = `// The CLI is the filesystem front end over this pure core. It parses
+// .svelte, .ts and .js with svelte/compiler, imported only when a scan runs.
 import { scanSources, findUnusedKeys, collectDeepKeys } from '@urbicon-ui/i18n/audit';
 
 const { scan } = await scanSources(files); // files: { file, code }[]
@@ -86,7 +86,8 @@ const report = findUnusedKeys(collectDeepKeys(enBundle), scan, {
         </li>
         <li>
           The <strong>source scanner</strong> is the dev-only <code>@urbicon-ui/i18n/audit</code>
-          subpath (<code>typescript</code> + <code>svelte</code> as optional, lazily-imported peers).
+          subpath. It parses with a lazily imported <code>svelte/compiler</code> and needs no TypeScript
+          install.
         </li>
         <li>
           <code>urbicon i18n</code> (in <code>@urbicon-ui/design</code>) is the filesystem front end
@@ -137,7 +138,8 @@ const report = findUnusedKeys(collectDeepKeys(enBundle), scan, {
 
   <Section id="scanning" title="3. Unused keys & hardcoded strings">
     <p class="text-text-secondary mb-4">
-      <code>urbicon i18n</code> scans your sources (binding-aware, so it follows arbitrarily-named
+      <code>urbicon i18n</code> scans your <code>.svelte</code>, <code>.ts</code> and
+      <code>.js</code> sources (binding-aware, so it follows arbitrarily-named
       <code>useFooI18n()</code> aliases, member calls, and <code>&lt;T key&gt;</code>). It reports
       <strong>unused</strong> keys (defined but referenced nowhere — <code>confirmed</code> when no
       opaque dynamic call could be hiding them, else <code>suspect</code>),
@@ -145,12 +147,23 @@ const report = findUnusedKeys(collectDeepKeys(enBundle), scan, {
       <strong>hardcoded</strong> UI copy in markup. Run it under Bun (it loads <code>.ts</code> locale
       bundles).
     </p>
+    <p class="text-text-secondary mb-4">
+      It parses <code>.ts</code> and <code>.js</code> the way <code>svelte/compiler</code> reads
+      <code>&lt;script lang="ts"&gt;</code>, which rejects some valid TypeScript:
+      <code>using</code>/<code>await using</code>, <code>import defer</code>, <code>const</code>
+      type parameters in method signatures and function types, an anonymous
+      <code>export default abstract class</code>, and <code>a ? (b) : c =&gt; d</code>. A file it
+      cannot parse fails the run; list such a file under <code>"ignoreFiles"</code> in
+      <code>i18n.audit.json</code> to leave it out. A trailing <code>*</code> matches every path with
+      that prefix, subdirectories included.
+    </p>
     <CodeExample code={cliCode} language="bash" preview={false} />
     <p class="text-text-secondary mt-4 mb-4">
-      It gates (exit 1) on parity errors and used-but-undefined keys — the correctness failures.
-      Unused keys and hardcoded strings are advisory (add <code>--strict</code> to gate them too), mirroring
-      the design gate's correctness-vs-craft split. The same scanning core is importable for programmatic
-      use:
+      It gates (exit 1) on the correctness failures: parity errors, used-but-undefined keys, and any
+      source it cannot parse. Unused keys and hardcoded strings are advisory (add <code
+        >--strict</code
+      > to gate them too), mirroring the design gate's correctness-vs-craft split. The same scanning core
+      is importable for programmatic use:
     </p>
     <CodeExample code={scannerCode} language="typescript" preview={false} />
     <p class="text-text-tertiary mt-3 text-xs">

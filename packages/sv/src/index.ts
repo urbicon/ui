@@ -12,8 +12,9 @@
  * and re-runnable on upgrades, which a one-shot scaffolder cannot be — so the
  * add-on hands over via next steps instead of duplicating it.
  *
- * Status: beta — built on the community add-on API sv 1 made official; this
- * package tracks the add-on API of its `sv` peer range.
+ * The `sv` peer floor, 1.9, is the first release that knows `name`; the
+ * preferred options handed to `dependsOn` need 1.6. `real-project.test.ts` runs
+ * this file in projects scaffolded from sv's own templates.
  */
 
 import { readFileSync } from 'node:fs';
@@ -36,6 +37,10 @@ const VERSION = (
 
 export default defineAddon({
   id: 'urbicon-ui',
+  // sv shows `name` only before an add-on's own questions (this one has none)
+  // and in its list of official add-ons; the community picker shows the npm
+  // name. Left out, sv derives "Urbicon Ui" from the id.
+  name: 'Urbicon UI',
   shortDescription: 'Svelte 5 + Tailwind 4 components on a token-based design system',
   homepage: 'https://ui.urbicon.de',
   options: {},
@@ -51,18 +56,22 @@ export default defineAddon({
     // layout, which sv's own tailwindcss add-on wires up, while a non-Kit
     // project owns its entry (`main.js`) and no add-on touches it. Writing an
     // `@import` into a stylesheet nobody loads fails silently — worse than
-    // declining. Beta scope; lifting this needs a non-Kit template test, not
-    // just deleting the guard. The manual path is documented instead.
+    // declining. Lifting this needs a non-Kit template test, not just deleting
+    // the guard. The manual path is documented instead.
     if (!isKit) unsupported('Requires SvelteKit');
-    dependsOn('tailwindcss');
+    // Answers the plugin question of the tailwindcss add-on sv pulls in, so
+    // `sv add @urbicon-ui` asks nothing of its own — without a terminal sv
+    // aborts at any open question. A user who selects tailwindcss themselves
+    // still gets asked: sv ignores preferred options then.
+    dependsOn('tailwindcss', { plugins: [] });
   },
 
   run: ({ sv, file }) => {
     sv.dependency('@urbicon-ui/blocks', `^${VERSION}`);
     // The urbicon CLI: version-pinned design knowledge + the validate/init loop.
     sv.devDependency('@urbicon-ui/design', `^${VERSION}`);
-    // `file.stylesheet` is sv's canonical app stylesheet — `src/app.css`, or
-    // `src/routes/layout.css` in newer templates.
+    // `file.stylesheet` is the sheet the tailwindcss add-on writes and the root
+    // layout imports; in a Kit project sv resolves it to `<routes>/layout.css`.
     sv.file(file.stylesheet, addBlocksImport);
   },
 

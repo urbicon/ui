@@ -70,7 +70,7 @@ bunx urbicon init               # wire the project into the design loop
 block, the hook entry and the CI workflow it writes all run `bunx urbicon …`, which resolves
 against that install.
 
-> Starting from scratch? The [`@urbicon-ui/sv`](https://github.com/urbicon/ui/blob/main/packages/sv/README.md) add-on (beta) does the mechanical
+> Starting from scratch? The [`@urbicon-ui/sv`](https://github.com/urbicon/ui/blob/main/packages/sv/README.md) add-on does the mechanical
 > setup in one line — `bunx sv create my-app --add @urbicon-ui` installs blocks + this CLI and
 > wires the Tailwind stylesheet — and then hands over to `urbicon init --hook` below.
 
@@ -194,9 +194,9 @@ Exit codes — designed for hooks and CI:
 
 `--skip-heuristics` runs only the deterministic rules (no distribution notes). For `i18n`, a
 translations dir that loads nothing also fails the run (`1`), not a usage error. A source dir with
-no file to scan (missing, or with no `.ts`, `.js` or `.svelte` file outside tests, `.d.ts` files
-and skipped folders), or an empty `sources` list, is a usage error (`2`) for `unused`, `hardcoded`
-and `audit`; `parity` reads no sources.
+no file to scan (missing, with no `.ts`, `.js` or `.svelte` file outside tests, `.d.ts` files
+and skipped folders, or with every such file left out by `"ignoreFiles"`), or an empty `sources`
+list, is a usage error (`2`) for `unused`, `hardcoded` and `audit`; `parity` reads no sources.
 
 ### i18n
 
@@ -215,6 +215,20 @@ urbicon i18n hardcoded src/ --strict                         # gate the advisory
 | `parity`    | missing/extra keys, empty values, `{{param}}` drift, malformed/incomplete `_plural` | errors gate                               |
 | `unused`    | defined keys referenced nowhere (`confirmed`/`suspect`) + keys used-but-undefined   | used-but-undefined gates; unused advisory |
 | `hardcoded` | literal UI copy in `.svelte` markup that bypassed i18n                              | advisory (gate with `--strict`)           |
+
+Sources are `.svelte`, `.ts` and `.js` files (`.tsx`/`.jsx` are not scanned), and a source a
+check cannot parse fails the run: its keys would otherwise be missing from a report that reads
+clean. A `.ts`/`.js` file is parsed the way `svelte/compiler` reads `<script lang="ts">`, which
+rejects some valid TypeScript: `using`/`await using`, `import defer`, `const` type parameters
+in method signatures and function types, an anonymous `export default abstract class`, and
+`a ? (b) : c => d`. Leave such a file out with `"ignoreFiles"`.
+
+In `i18n.audit.json`, `"sources"` lists the directories to scan (default `["src"]`, replaced by
+directories given on the command line) and `"ignoreFiles"` the source files to leave out, written
+as the report prints them, relative to the working directory (`"src/lib/server/db.ts"`). A trailing
+`*` matches every path with that prefix, subdirectories included. The report lists every file
+`"ignoreFiles"` left out and marks an entry that matched nothing as stale (`--json` carries
+`ignoredFiles` and `staleIgnoreFiles`).
 
 Config via `i18n.audit.json` / `--config` + flags (`--translations`, `--dynamic-keys`,
 `--ignore-keys`, `--ignore-strings`, `--base-locale`); `--json` for CI. A `--translations`

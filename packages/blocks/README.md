@@ -4,7 +4,7 @@ Svelte 5 UI component library with Tailwind CSS 4 — zero runtime dependencies,
 
 ## Installation
 
-In a SvelteKit project the [`sv` add-on](https://www.npmjs.com/package/@urbicon-ui/sv) (beta) installs the packages and wires the stylesheet in one step — from an empty directory or inside an existing app:
+In a SvelteKit project the [`sv` add-on](https://www.npmjs.com/package/@urbicon-ui/sv) installs the packages and wires the stylesheet in one step — from an empty directory or inside an existing app:
 
 ```bash
 bunx sv create my-app --add @urbicon-ui   # new project
