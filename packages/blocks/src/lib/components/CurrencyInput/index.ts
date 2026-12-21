@@ -1,4 +1,5 @@
 import type { InputProps } from '#lib/primitives/Input/index.js';
+import type { RemoteNumberField } from '#lib/utils/remote-field.svelte.js';
 
 /**
  * Where the currency symbol appears relative to the input field.
@@ -128,6 +129,19 @@ export interface CurrencyInputProps
    * server-side schema parsing).
    */
   name?: string;
+
+  /**
+   * A SvelteKit remote form field to post the amount to (`form.fields.amount`),
+   * for a schema that types the amount as a number. The hidden input takes the
+   * field's name, so the server receives the integer minor-unit amount as a
+   * number and an empty field as `undefined`. `error` defaults to the field's
+   * first issue message; an explicit `error` wins, `""` included. The amount
+   * reaches the field's `set()` on every change after mount, so its `value()`
+   * and `dirty()` follow the input; a `set()` from your code does not reach the
+   * input, so write `value` instead. With `field` set, `name` is ignored, with a
+   * warning in development.
+   */
+  field?: RemoteNumberField;
 
   /**
    * BCP 47 locale used for formatting (`Intl.NumberFormat`). Controls the

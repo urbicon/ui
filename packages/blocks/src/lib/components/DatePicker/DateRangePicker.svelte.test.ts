@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DateRange } from '.';
+import { typeAsBrowser } from './__fixtures__/browser-input';
 import DateRangePickerHarness from './__fixtures__/DateRangePickerHarness.svelte';
 
 // Interaction layer for DateRangePicker — the range-specific paths its sibling
@@ -407,6 +408,25 @@ describe('DateRangePicker (committing a typed draft)', () => {
     const submitted = (half: string) =>
       document.querySelector<HTMLInputElement>(`input[type="hidden"][name="stay_${half}"]`)?.value;
     expect([submitted('start'), submitted('end')]).toEqual(['2026-03-10', '2026-03-20']);
+  });
+});
+
+describe('DateRangePicker (a keystroke as a browser delivers it)', () => {
+  it('commits a typed range into the bound value once focus leaves the picker', async () => {
+    renderPicker({ value: { start: new Date(2026, 8, 3), end: new Date(2026, 8, 5) } });
+    const after = document.createElement('button');
+    document.body.append(after);
+
+    input().focus();
+    await typeAsBrowser(input(), '01.09.2026 – 05.09.2026');
+    expect(input().value).toBe('01.09.2026 – 05.09.2026');
+    after.focus();
+    flushSync();
+
+    expect([rangeState().dataset.start, rangeState().dataset.end]).toEqual([
+      '2026-09-01',
+      '2026-09-05'
+    ]);
   });
 });
 

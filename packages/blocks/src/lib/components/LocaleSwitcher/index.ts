@@ -42,6 +42,7 @@ export interface LocaleSwitcherProps
     | 'label'
     | 'helper'
     | 'error'
+    | 'field'
   > {
   /** Show flag emoji alongside locale name. @default false */
   showFlag?: boolean;

@@ -1,6 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 import type { MintProp } from '#lib/mint/index.js';
+import type { RemoteMultiSelectField, RemoteSelectField } from '#lib/utils/remote-field.svelte.js';
 import type { SelectSlots, SelectVariants } from './select.variants';
 
 /**
@@ -364,6 +365,23 @@ export interface SelectSingleProps<T extends SelectValue = string> extends Selec
   onValueChange?: (value: T | null) => void;
 
   /**
+   * A SvelteKit remote form field to post the choice to (`form.fields.country`).
+   * Single choice takes a string field: the hidden input takes the field's
+   * name and posts the value, `""` while nothing is selected. With
+   * `multiple` it takes a string-array field: one hidden input per value
+   * carries the field's name, so the server receives a `string[]`, and an
+   * empty selection posts nothing, which the server receives as `undefined`
+   * (give the schema a default of `[]`).
+   * `required` blocks an empty submit as it does with `name`. `error` defaults to the field's
+   * first issue message; an explicit `error` wins, `""` included. The posted
+   * value reaches the field's `set()` on every change after mount, so its
+   * `value()` and `dirty()` follow the Select; a `set()` from your code does
+   * not reach the Select, so write `value` instead. With `field` set, `name` is
+   * ignored, with a warning in development.
+   */
+  field?: RemoteSelectField;
+
+  /**
    * Render an explicit "no value" option as the first row of the listbox.
    * Selecting it sets the bound value to `null`. When `value` is `null`,
    * the trigger displays this label instead of the placeholder.
@@ -399,6 +417,24 @@ export interface SelectMultipleProps<T extends SelectValue = string> extends Sel
 
   /** Fires after the selection changes. Receives the new array. */
   onValueChange?: (value: T[]) => void;
+
+  // The single arm's text again: the generated docs keep one arm's JSDoc per prop name.
+  /**
+   * A SvelteKit remote form field to post the choice to (`form.fields.country`).
+   * Single choice takes a string field: the hidden input takes the field's
+   * name and posts the value, `""` while nothing is selected. With
+   * `multiple` it takes a string-array field: one hidden input per value
+   * carries the field's name, so the server receives a `string[]`, and an
+   * empty selection posts nothing, which the server receives as `undefined`
+   * (give the schema a default of `[]`).
+   * `required` blocks an empty submit as it does with `name`. `error` defaults to the field's
+   * first issue message; an explicit `error` wins, `""` included. The posted
+   * value reaches the field's `set()` on every change after mount, so its
+   * `value()` and `dirty()` follow the Select; a `set()` from your code does
+   * not reach the Select, so write `value` instead. With `field` set, `name` is
+   * ignored, with a warning in development.
+   */
+  field?: RemoteMultiSelectField;
 
   /** Disallowed in multi mode — clearing empties the array. */
   nullOption?: never;

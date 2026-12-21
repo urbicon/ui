@@ -14,6 +14,7 @@
     useFloatingPanel,
     useFormField
   } from '#lib/utils/index.js';
+  import { type RemoteField, useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import { type ComboboxVariants, comboboxVariants } from './combobox.variants';
   import type { ComboboxOption, ComboboxProps } from './index';
@@ -39,7 +40,7 @@
     placeholder = 'Search…',
     label,
     helper,
-    error,
+    error: errorProp,
     required = false,
     filter,
     allowCustom,
@@ -53,7 +54,8 @@
     size = theme.size ?? 'md',
     clearable = false,
     disabled = false,
-    name,
+    name: nameProp,
+    field,
     noResultsText = 'No results found',
     onValueChange,
     open = $bindable(false),
@@ -82,6 +84,20 @@
 
   const tierCtx = getTierContext();
   const effectiveTier = $derived(tier ?? tierCtx?.tier ?? theme.tier ?? 'modify');
+
+  // The arms type `field` by `multiple`; one binding serves both.
+  const remote = useRemoteField(
+    'Combobox',
+    () => ({
+      field: field as
+        RemoteField<string | string[] | undefined, 'select' | 'select multiple'> | undefined,
+      type: multiple ? 'select multiple' : 'select',
+      name: nameProp
+    }),
+    () => posted
+  );
+  const name = $derived(remote.name);
+  const error = $derived(errorProp ?? remote.issue);
 
   // ARIA wiring is shared with every form primitive — see `useFormField`.
   const propsId = $props.id();
@@ -207,6 +223,15 @@
       }
       return { label: String(v), value: v } satisfies ComboboxOption<T>;
     })
+  );
+
+  // What the hidden inputs post and the remote field's `set()` receives.
+  const posted = $derived(
+    multiple
+      ? selectedTags.map((opt) => String(opt.value))
+      : value === null || value === undefined
+        ? ''
+        : String(value)
   );
 
   const isSelected = (opt: ComboboxOption<T>): boolean =>
@@ -838,18 +863,14 @@
     {/if}
 
     {#if name}
-      {#if multiple}
+      {#if typeof posted !== 'string'}
         <!-- One hidden input per selected value, so the form payload shape is
              consistent (zero-or-more) regardless of how many tags are picked. -->
-        {#each selectedTags as opt, i (`${String(opt.value)}-${i}`)}
-          <input type="hidden" {name} value={String(opt.value)} />
+        {#each posted as v, i (`${v}-${i}`)}
+          <input type="hidden" {name} value={v} />
         {/each}
       {:else}
-        <input
-          type="hidden"
-          {name}
-          value={value === null || value === undefined ? '' : String(value)}
-        />
+        <input type="hidden" {name} value={posted} />
       {/if}
     {/if}
 

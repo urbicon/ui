@@ -13,6 +13,8 @@
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { coerceToDate, toDateInputValue } from '#lib/utils/date.js';
+  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { DatePickerProps } from '.';
   import { formatDateInput, isDateAllowed, parseDateInput } from './datepicker.engine';
@@ -65,7 +67,8 @@
     mint = 'none',
     defaultMonth,
     defaultYear,
-    name,
+    name: nameProp,
+    field,
     valueFormat = 'date',
     class: className = '',
     unstyled: unstyledProp = false,
@@ -128,8 +131,26 @@
     return valueFormat === 'iso' ? dateValue.toISOString() : toDateInputValue(dateValue);
   });
 
+  const remote = useRemoteField(
+    'DatePicker',
+    () => ({ field, type: 'text', name: nameProp }),
+    () => hiddenValue
+  );
+  const name = $derived(remote.name);
+
+  // A form reset keeps the value: a hidden input's value is its `value`
+  // attribute, which a reset leaves alone, so the hidden input keeps posting
+  // it. The typed draft and its parse error go, as a native input's typed text
+  // does, and the text shows the value again.
+  useFormReset(
+    () => triggerEl,
+    () => discardDraft
+  );
+
   const effectivePlaceholder = $derived(placeholder ?? bt('datepicker.placeholder'));
-  const effectiveError = $derived(error ?? parseError);
+  // The parse error outranks the field's issue: it is about what the field
+  // shows now, the issue about what was last validated.
+  const effectiveError = $derived(error ?? parseError ?? remote.issue);
 
   // `datePickerVariants` has no axes — the root is a positioning context — so
   // this object feeds `resolveSlotClasses` alone, not a tv() call. Its keys are
@@ -233,6 +254,21 @@
     userDraft = (e.currentTarget as HTMLInputElement).value;
     if (parseError) parseError = undefined;
   }
+
+  function discardDraft() {
+    userDraft = null;
+    parseError = undefined;
+  }
+
+  // The text is derived from the draft and the value, and keystrokes reach the
+  // draft through `handleInput`. Any other write (a form reset restoring the
+  // input's default text) is dropped, and the binding's read-back puts the
+  // derived text back into the input. `handleInput` listens in the capture
+  // phase, ahead of the binding's listener: a browser runs microtasks between
+  // a keystroke's listeners, so the read-back, one `tick()` after the binding's
+  // listener, can come before a bubbling handler and type the old text over
+  // the keystroke.
+  function dropTextWrite() {}
 
   function handleFocus() {
     // A draft held while focus was in the calendar or on a button survives the way back.
@@ -353,7 +389,7 @@
 >
   <Input
     {unstyled}
-    value={inputValue}
+    bind:value={() => inputValue, dropTextWrite}
     {label}
     error={effectiveError}
     {helper}
@@ -366,7 +402,7 @@
     slotClasses={dualIconClasses
       ? { base: dualIconClasses.padding, iconContainer: dualIconClasses.container }
       : undefined}
-    oninput={handleInput}
+    oninputcapture={handleInput}
     onfocus={handleFocus}
     aria-labelledby={ariaLabelledby}
     aria-describedby={ariaDescribedby}

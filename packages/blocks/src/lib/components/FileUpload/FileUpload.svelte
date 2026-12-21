@@ -22,6 +22,8 @@
     partitionIntake,
     revokeIntakePreviews
   } from '#lib/utils/file-intake.js';
+  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
+  import { type RemoteField, useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import { type FileUploadVariants, fileUploadVariants } from './fileUpload.variants';
   import type { FileUploadFile, FileUploadProps, FileUploadSlotName } from './index';
@@ -54,7 +56,8 @@
     preventDocumentDrop = true,
     disabled = false,
     required = false,
-    name,
+    name: nameProp,
+    field,
     files = $bindable([]),
     file = $bindable<File | null>(null),
     onFileAccept,
@@ -98,6 +101,21 @@
   const showDropzone = $derived(!maxFilesReached || files.length === 0);
   const effectiveMultiple = $derived(multiple || maxFiles > 1);
   const acceptString = $derived(Array.isArray(accept) ? accept.join(',') : (accept ?? ''));
+
+  // The list reaches the field on each change: a drop and a paste change it
+  // without an `input` event, and a pick's `input` event carries the files
+  // picked, not the list they are added to.
+  const remote = useRemoteField(
+    'FileUpload',
+    () => ({
+      field: field as RemoteField<File | File[] | undefined, 'file' | 'file multiple'> | undefined,
+      type: effectiveMultiple ? 'file multiple' : 'file',
+      name: nameProp
+    }),
+    () => (effectiveMultiple ? files.map((entry) => entry.file) : files[0]?.file)
+  );
+  const name = $derived(remote.name);
+  const invalid = $derived(ariaInvalid ?? (remote.issue ? 'true' : undefined));
 
   const regionName = $derived(restProps['aria-label'] ?? bt('accessibility.fileUpload'));
   // Internal id first, the consumer's last (COMPONENT-API-CONVENTIONS § restProps ordering);
@@ -177,12 +195,35 @@
   // FormData submits — not just files picked through the file dialog.
   // Assigning `inputEl.files` programmatically does not fire `change`,
   // so this never re-enters `handleInputChange`.
-  $effect(() => {
+  function mirrorFiles() {
     if (!inputEl) return;
     const dt = new DataTransfer();
     for (const entry of files) dt.items.add(entry.file);
     inputEl.files = dt.files;
-  });
+  }
+  $effect(mirrorFiles);
+
+  // A form reset empties the native input, as it does any file input, and
+  // takes the list with it. An assignment to `files` or `file` from the
+  // consumer's own `reset` listener wins instead, and since the reset has
+  // emptied the native input by then, the input and the field take that list
+  // again.
+  useFormReset(
+    () => inputEl,
+    () => {
+      const before = { files, file };
+      return () => {
+        if (files !== before.files || file !== before.file) {
+          mirrorFiles();
+          remote.push();
+        } else if (files.length > 0) {
+          revokeIntakePreviews(files);
+          files = [];
+          onFilesChange?.(files);
+        }
+      };
+    }
+  );
 
   $effect(() => {
     const filesHead = files[0]?.file ?? null;
@@ -281,11 +322,15 @@
 
   // ── Input Handler ──────────────────────────────────────────────────────────
 
+  // A pick replaces the input's files with the files picked, and its `input`
+  // event has handed those to a remote form. Accepted or rejected, the list
+  // goes back into both, so the input, the list and the field agree.
   function handleInputChange(e: Event) {
     const target = e.target as HTMLInputElement;
     const selected = Array.from(target.files ?? []);
     if (selected.length > 0) processFiles(selected);
-    target.value = '';
+    mirrorFiles();
+    remote.push();
   }
 
   // ── Paste Handler ──────────────────────────────────────────────────────────
@@ -398,7 +443,7 @@
     tabindex={showDropzone ? undefined : -1}
     aria-labelledby={ariaLabelledby}
     aria-describedby={describedBy}
-    aria-invalid={ariaInvalid}
+    aria-invalid={invalid}
     aria-required={ariaRequired}
     aria-disabled={showDropzone ? undefined : 'true'}
   />

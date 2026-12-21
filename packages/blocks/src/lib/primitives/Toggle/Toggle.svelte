@@ -3,6 +3,7 @@
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { ToggleProps } from './index';
   import { type ToggleVariants, toggleVariants } from './toggle.variants';
@@ -16,15 +17,16 @@
     checked = $bindable(false),
     label,
     helper,
-    error,
+    error: errorProp,
     tier,
     size = theme.size ?? 'md',
     intent = theme.intent ?? 'primary',
     variant = theme.variant ?? 'default',
     disabled = false,
     required = false,
-    name,
-    value = 'on',
+    name: nameProp,
+    field,
+    value: valueProp = 'on',
     id: idProp,
     mint = 'none',
     onCheckedChange,
@@ -36,6 +38,16 @@
     'aria-label': ariaLabel,
     ...restProps
   }: ToggleProps = $props();
+
+  // Kit's `b:` prefix reads a checked box as `true` only when it posts `on`.
+  const remote = useRemoteField(
+    'Toggle',
+    () => ({ field, type: 'checkbox', name: nameProp }),
+    () => checked
+  );
+  const name = $derived(remote.name);
+  const value = $derived(field ? 'on' : valueProp);
+  const error = $derived(errorProp ?? remote.issue);
 
   // ARIA wiring is shared with every form primitive — see `useFormField`.
   const propsId = $props.id();

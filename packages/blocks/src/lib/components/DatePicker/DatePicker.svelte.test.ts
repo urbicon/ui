@@ -3,6 +3,8 @@ import { fireEvent, screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DatePickerProps } from '.';
+import { typeAsBrowser } from './__fixtures__/browser-input';
 import DatePicker from './DatePicker.svelte';
 
 // Interaction layer for DatePicker — the input↔date parse/commit wiring plus the popover-calendar
@@ -481,6 +483,37 @@ describe('DatePicker (committing a typed draft)', () => {
     flushSync();
     expect(onValueChange).toHaveBeenCalledTimes(1);
     expect(hidden()?.value).toBe('2026-03-20');
+  });
+});
+
+describe('DatePicker (a keystroke as a browser delivers it)', () => {
+  it('commits a typed ISO date into a bound value once focus leaves the picker', async () => {
+    let value = $state<DatePickerProps['value']>(new Date(2026, 8, 3));
+    const instance = mount(DatePicker, {
+      target: document.body,
+      props: {
+        locale: 'de-DE',
+        get value() {
+          return value;
+        },
+        set value(next) {
+          value = next;
+        }
+      }
+    });
+    dispose = () => unmount(instance);
+    const after = document.createElement('button');
+    document.body.append(after);
+    flushSync();
+
+    input().focus();
+    await typeAsBrowser(input(), '2026-09-01');
+    expect(input().value).toBe('2026-09-01');
+    after.focus();
+    flushSync();
+
+    expect(value).toEqual(new Date(2026, 8, 1));
+    expect(input().value).toBe('01.09.2026');
   });
 });
 

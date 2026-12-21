@@ -7,6 +7,7 @@
   import { type CheckboxVariants, checkboxVariants } from '#lib/primitives/index.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { CheckboxProps } from './index';
 
@@ -21,15 +22,16 @@
     indeterminate = $bindable(false),
     label,
     helper,
-    error,
+    error: errorProp,
     tier,
     size = theme.size ?? 'md',
     intent = theme.intent ?? 'primary',
     variant = theme.variant ?? 'outlined',
     disabled = false,
     required = false,
-    name,
-    value = 'on',
+    name: nameProp,
+    field,
+    value: valueProp = 'on',
     id: idProp,
     mint = 'none',
     onCheckedChange,
@@ -45,6 +47,16 @@
   // ButtonGroup) → the theme → 'modify' default (checkbox is an input-tap surface).
   const tierCtx = getTierContext();
   const effectiveTier = $derived(tier ?? tierCtx?.tier ?? theme.tier ?? 'modify');
+
+  // Kit's `b:` prefix reads a checked box as `true` only when it posts `on`.
+  const remote = useRemoteField(
+    'Checkbox',
+    () => ({ field, type: 'checkbox', name: nameProp }),
+    () => checked
+  );
+  const name = $derived(remote.name);
+  const value = $derived(field ? 'on' : valueProp);
+  const error = $derived(errorProp ?? remote.issue);
 
   // ARIA wiring is shared with every form primitive — see `useFormField`.
   const propsId = $props.id();

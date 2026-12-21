@@ -62,6 +62,18 @@ export {
   type OverlayMotionOverride
 } from './overlay-tokens';
 export * from './persistent-state.svelte';
+// Types only: the binding behind them is internal to the components.
+export type {
+  RemoteBooleanField,
+  RemoteField,
+  RemoteFieldIssue,
+  RemoteFileField,
+  RemoteFilesField,
+  RemoteMultiSelectField,
+  RemoteNumberField,
+  RemoteSelectField,
+  RemoteTextField
+} from './remote-field.svelte';
 export { edgeEnabledIndex, nextEnabledIndex } from './roving';
 export {
   getTierContext,

@@ -4,6 +4,7 @@
   import { useThemeProps } from '#lib/provider/index.js';
   import { setWrapperCascade } from '#lib/provider/wrapper-cascade.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { getTierContext } from '#lib/utils/tier-context.js';
   import {
     applyEdit,
@@ -30,7 +31,9 @@
     currency = 'EUR',
     symbolPosition = 'suffix',
     precision = 2,
-    name,
+    name: nameProp,
+    field,
+    error: errorProp,
     onValueChange,
     leftIcon: userLeftIcon,
     rightIcon: userRightIcon,
@@ -59,6 +62,14 @@
       return slotClasses;
     }
   });
+
+  const remote = useRemoteField(
+    'CurrencyInput',
+    () => ({ field, type: 'number', name: nameProp }),
+    () => (value != null && Number.isFinite(value) ? value : undefined)
+  );
+  const name = $derived(remote.name);
+  const error = $derived(errorProp ?? remote.issue);
 
   const i18n = useI18n();
 
@@ -296,6 +307,7 @@
   {variant}
   {size}
   {intent}
+  {error}
   tier={effectiveTier}
   type="text"
   inputmode="decimal"
