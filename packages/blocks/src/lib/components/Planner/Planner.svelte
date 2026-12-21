@@ -409,9 +409,9 @@
     <span class="inline-flex items-center justify-center gap-1">
       {info.weekday}
       {#if isWeek && info.date}
-        <!-- `highlightToday` used to gate only the cell date below, never this
-             header number — so switching the marker off still left today bold
-             and primary-coloured at the top of the week column. -->
+        <!-- `highlightToday` gates this header number as well as the cell date
+             below: with the marker off, nothing at the top of the week column
+             shows today bold and primary-coloured either. -->
         {const markToday = $derived(highlightToday && controller.isToday(info.date))}
         <span class={['tabular-nums', markToday && 'text-primary-text font-bold']}>
           {info.date.getDate()}

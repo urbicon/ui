@@ -305,8 +305,8 @@
       <!-- The disclosure carries what the row cannot: the declaration line, the
            description in full (the cell clamps it at two lines), the complete
            literal union, and where the prop is declared. That last one is in
-           the generated data for every prop and used to be visible nowhere —
-           the badge said a prop was inherited, never from what. -->
+           the generated data for every prop and shown nowhere else — the badge
+           says a prop is inherited, never from what. -->
       {#snippet expandedRowContent(rawItem)}
         {const item = $derived(rawItem as unknown as ApiProp)}
         <div class={slot('expandedPanel')}>

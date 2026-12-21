@@ -139,10 +139,10 @@ describe('extractChildMarkup', () => {
       expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['title']);
     });
 
-    // The four cases below all used to be false alarms: an identifier scan had
-    // to special-case syntax, locals and the standard library, and still got
-    // `x`/`y`/`v`/`i` wrong. Checking against the playground's own declarations
-    // makes each one a non-question.
+    // The `ignores …` cases below are false alarms for an identifier scan: it
+    // has to special-case syntax, locals and the standard library, and still
+    // gets `x`/`y`/`v`/`i` wrong. Checking against the playground's own
+    // declarations makes each one a non-question.
     it('ignores block bindings and property names', () => {
       const source = playground(
         `    <List>

@@ -1,10 +1,10 @@
 /**
  * The code view — the input slice the `'code'`-scoped deterministic rules scan
  * (see {@link RuleScope} in types.ts). It resolves the "quoting ≠ violating"
- * problem: the class-utility rules used to regex the whole file, so a docs or
+ * problem: a class-utility rule that regexes the whole file fails a docs or
  * marketing page that *shows* an anti-pattern in prose (`✗ [raw-tailwind-color]
  * \`bg-green-500\`` as rendered linter output, `focus:ring-2` in a paragraph)
- * failed the gate exactly like a page that commits it.
+ * exactly like a page that commits it.
  *
  * The view is a same-length string (offsets and line numbers identical to the
  * source) in which only class-bearing content survives:

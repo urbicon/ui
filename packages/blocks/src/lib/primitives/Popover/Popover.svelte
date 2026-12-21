@@ -110,16 +110,16 @@
 
   // ── Exit-motion lag ────────────────────────────────────────
   //
-  // Closing used to tear three things down in one flush: `open` flips, the
-  // children block unmounts, and `useFloatingPanel` hides the panel. The CSS
-  // exit transition (see `popoverMotion` in popover.variants.ts) keeps the
+  // Without a lag, closing tears three things down in one flush: `open` flips,
+  // the children block unmounts, and `useFloatingPanel` hides the panel. The
+  // CSS exit transition (see `popoverMotion` in popover.variants.ts) keeps the
   // *panel element* painted via `allow-discrete`, but the children must
   // outlive `open` or the panel fades out empty. `exitLagMs` lags the teardown
   // by the panel's actual computed transition duration — read from the live
   // style so per-instance props, theme token overrides, and reduced motion all
   // shorten it automatically. A zero duration (jsdom/node tests, browsers
-  // without the CSS, `unstyled` without rebuilt motion) tears down
-  // synchronously: exactly the pre-motion behaviour.
+  // without the CSS, `unstyled` without rebuilt motion) is no lag: all three
+  // go in the flush that closes.
   //
   // The lag is a derived of `open`, so the `{#if panelVisible}` below reads it
   // in the same flush that renders `open === false`. Set from an effect, it
@@ -127,9 +127,8 @@
   // experimental.async, and mount them again for the fade (SVELTE5-PATTERNS.md
   // § Do not rely on effect order within one flush). `openSeen` is a latch,
   // set once an open has rendered and cleared by a close, when its lag ends or
-  // at once if it has none: a popover
-  // closed at mount, or opened and closed again before a flush, has nothing on
-  // screen to fade.
+  // at once if it has none: a popover closed at mount, or opened and closed
+  // again before a flush, has nothing on screen to fade.
   const EXIT_MOTION_BUFFER_MS = 50;
   let openSeen = $state(false);
   $effect(() => {

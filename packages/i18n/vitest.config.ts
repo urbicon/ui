@@ -18,11 +18,11 @@ export default mergeConfig(
       // `typescript` as well; whether `svelte/compiler` alone fits in 5s there is
       // unmeasured, so the budget stays.
       //
-      // A `setupFiles` warm-up was tried first and made it worse: it ran in a
-      // `beforeAll` for all twelve files in the package — including the ones that
-      // never touch the scanner — and `testTimeout` does not cover hooks, so it
-      // simply moved the failure to the 10s hook default. One budget, applied
-      // where the work happens, is both simpler and faster.
+      // A `setupFiles` warm-up makes it worse: it runs in a `beforeAll` for every
+      // test file in the package — including the ones that never touch the
+      // scanner — and `testTimeout` does not cover hooks, so it only moves the
+      // failure to the 10s hook default. One budget, applied where the work
+      // happens, is both simpler and faster.
       testTimeout: 30_000
     },
     // `reactivity.svelte.test.ts` drives real `$effect`s. Two knobs have to be
