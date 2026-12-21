@@ -271,10 +271,14 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     }
   });
 
-  // The instance's one stack entry. `handleOutroEnd` releases it itself
-  // rather than leaving that to the effect cleanup below: a zero-duration
-  // outro ends, `onClosed` included, inside the flush that closes and ahead of
-  // that cleanup. Whichever of the two comes second finds nothing to release.
+  // The instance's one stack entry, released on three paths. `handleOutroEnd`
+  // releases it itself rather than leaving that to the effect cleanup below: a
+  // zero-duration outro ends, `onClosed` included, inside the flush that
+  // closes and ahead of that cleanup. The destroy releases it too: after a
+  // running outro, an `onClosed` that reopens takes a new entry ahead of the
+  // effect, and an unmount in the same flush removes the effect before it has
+  // run again to own that entry. Whichever path comes later finds nothing to
+  // release.
   let releaseEntry: (() => void) | undefined;
 
   function holdStackEntry() {
@@ -303,6 +307,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     // (already released in handleOutroEnd) or a never-opened instance make
     // this a no-op — it can never free another overlay's lock.
     releaseScrollLock?.();
+    releaseStackEntry();
     disarmEscapeFallback?.();
   });
 

@@ -13,7 +13,6 @@
     appendedCount,
     classifyTransition,
     type ListIdSnapshot,
-    type ListTransition,
     resolveScrollIntent
   } from './chat-scroll';
   import type { ChatMessageListProps } from './index';
@@ -80,6 +79,17 @@
   let newCount = $state(0);
   let lastScrollTop = 0;
 
+  // The content height from the viewport's top edge to its end, as of the last
+  // scroll, resize or transition. A prepend adds height above that edge only,
+  // so `scrollHeight - tailHeight` is the scrollTop that keeps the same content
+  // at that edge.
+  let tailHeight = 0;
+
+  function recordTailHeight() {
+    const el = viewportRef;
+    if (el) tailHeight = el.scrollHeight - el.scrollTop;
+  }
+
   const showJumpButton = $derived(!stuck && messages.length > 0);
 
   function scrollNow(behavior: ScrollBehavior = 'instant') {
@@ -114,19 +124,21 @@
     };
     const intent = resolveScrollIntent(snapshot, lastScrollTop);
     lastScrollTop = snapshot.scrollTop;
+    recordTailHeight();
     if (intent === 'stick') setStuck(true);
     else if (intent === 'unstick') setStuck(false);
   }
 
   // Follow growing content (streaming tokens) and viewport resizes while
-  // stuck. Content growth below the fold never fires scroll events, so the
-  // engine observes sizes instead.
+  // stuck, and record the tail height either way. Content growth below the
+  // fold never fires scroll events, so the engine observes sizes instead.
   $effect(() => {
     const viewport = viewportRef;
     const content = contentRef;
     if (!viewport || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => {
       if (stuck) scrollNow();
+      recordTailHeight();
     });
     ro.observe(viewport);
     if (content) ro.observe(content);
@@ -134,47 +146,27 @@
   });
 
   // ── List transitions (append / prepend / replace) ────────────────────────
-  // The pre-effect classifies the change and snapshots the scroll metrics
-  // BEFORE the DOM updates; the post-effect applies the matching correction
-  // after. Plain (non-reactive) carriers hand the verdict across the pair.
+  // Classified from the ids and corrected after the DOM has updated. Nothing
+  // here may read the layout from before the update: under experimental.async
+  // the `{#each}` has inserted the new messages before an `$effect.pre` runs
+  // (SVELTE5-PATTERNS.md § Do not rely on effect order within one flush).
   let prevIds: ListIdSnapshot = { firstId: undefined, lastId: undefined, length: 0 };
-  let pendingTransition: ListTransition = 'none';
-  let pendingPrependHeight = 0;
-  let pendingPrependTop = 0;
-  let pendingAppended = 0;
 
-  $effect.pre(() => {
+  $effect(() => {
+    // Length and boundary ids rather than the array reference: an in-place
+    // `messages.push(m)`, the idiomatic Svelte-5 stream append, changes the
+    // length but not the reference.
     const next: ListIdSnapshot = {
       firstId: messages[0]?.id,
       lastId: messages[messages.length - 1]?.id,
       length: messages.length
     };
     const transition = classifyTransition(prevIds, next);
-    pendingTransition = transition;
-    if (transition === 'append') pendingAppended = appendedCount(prevIds.length, next.length);
-    if (transition === 'prepend' && viewportRef) {
-      pendingPrependHeight = viewportRef.scrollHeight;
-      pendingPrependTop = viewportRef.scrollTop;
-    }
+    const appended = transition === 'append' ? appendedCount(prevIds.length, next.length) : 0;
     prevIds = next;
-  });
-
-  $effect(() => {
-    // Subscribe to the SAME signals as the pre-effect (length + boundary ids),
-    // not just the array reference: an in-place `messages.push(m)` — the
-    // idiomatic Svelte-5 stream append — changes length but not the reference,
-    // and `void messages` alone would miss it (review finding, P2 wave).
-    void messages.length;
-    void messages[0]?.id;
-    void messages[messages.length - 1]?.id;
-    const transition = pendingTransition;
-    pendingTransition = 'none';
 
     if (transition === 'prepend' && viewportRef) {
-      // Keep the previously visible message visually still: shift scrollTop
-      // by exactly the height the prepended history added above it.
-      const delta = viewportRef.scrollHeight - pendingPrependHeight;
-      viewportRef.scrollTop = pendingPrependTop + delta;
+      viewportRef.scrollTop = viewportRef.scrollHeight - tailHeight;
       lastScrollTop = viewportRef.scrollTop;
     } else if (transition === 'initial' || transition === 'replace') {
       // A conversation opens (or resets) at its newest message.
@@ -182,8 +174,9 @@
       scrollNow();
     } else if (transition === 'append') {
       if (stuck) scrollNow();
-      else newCount += pendingAppended;
+      else newCount += appended;
     }
+    recordTailHeight();
   });
 
   // ── Screen-reader strategy ───────────────────────────────────────────────

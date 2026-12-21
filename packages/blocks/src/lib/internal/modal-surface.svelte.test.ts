@@ -14,6 +14,7 @@ import { overlayStack } from '../utils/overlay-stack.svelte';
 import ModalFieldHarness from './__fixtures__/ModalFieldHarness.svelte';
 import { manualAnimations } from './__fixtures__/manual-animations';
 import NestedSurfaceHarness from './__fixtures__/NestedSurfaceHarness.svelte';
+import StepSurfaceHarness from './__fixtures__/StepSurfaceHarness.svelte';
 import SurfaceHarness from './__fixtures__/SurfaceHarness.svelte';
 
 // The modal-surface contract, run against each component in SURFACES — a new
@@ -942,6 +943,60 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(harness.getOpen()).toBe(true);
       expect(overlayStack.depth).toBe(depthOpen);
       expect(overlayStack.topId).toBe(topOpen);
+    });
+
+    // The outro runs here (100 ms): the reopen in `onClosed` then lands after
+    // the registration effect has let go of the entry, so the surface takes a
+    // new one, and the unmount in the same flush is the only release left.
+    describe('when onClosed reopens it and unmounts it in one flush', () => {
+      async function mountSteps(secondStep: boolean) {
+        const animations = manualAnimations();
+        disposers.push(animations.restore);
+        const depthBefore = overlayStack.depth;
+        const instance = mount(StepSurfaceHarness, {
+          target: document.body,
+          props: { surface: name, secondStep, transitionDuration: 100 }
+        });
+        disposers.push(() => {
+          unmount(instance);
+          // A leaked entry would sit above every later test's surface and
+          // take its Escape away.
+          while (overlayStack.depth > depthBefore) {
+            overlayStack.unregister(overlayStack.topId as string);
+          }
+        });
+        flushSync();
+        await animations.finish();
+        await settleFocus();
+        return { animations, depthBefore };
+      }
+
+      it('leaves only the next step on the overlay stack', async () => {
+        const { animations, depthBefore } = await mountSteps(true);
+
+        await userEvent.setup().keyboard('{Escape}');
+        await animations.finish();
+        await settleFocus();
+
+        expect(screen.getByRole('heading', { name: 'Step 2', hidden: true })).toBeTruthy();
+        expect(overlayStack.depth).toBe(depthBefore + 1);
+
+        await userEvent.setup().keyboard('{Escape}');
+        await animations.finish();
+
+        expect(document.querySelector('dialog')).toBeNull();
+        expect(overlayStack.depth).toBe(depthBefore);
+      });
+
+      it('leaves nothing on the overlay stack without a next step', async () => {
+        const { animations, depthBefore } = await mountSteps(false);
+
+        await userEvent.setup().keyboard('{Escape}');
+        await animations.finish();
+
+        expect(document.querySelector('dialog')).toBeNull();
+        expect(overlayStack.depth).toBe(depthBefore);
+      });
     });
 
     it('ignores the close event of its own outro-end close() when onClosed has reopened it', async () => {

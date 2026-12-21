@@ -114,45 +114,43 @@
   // children block unmounts, and `useFloatingPanel` hides the panel. The CSS
   // exit transition (see `popoverMotion` in popover.variants.ts) keeps the
   // *panel element* painted via `allow-discrete`, but the children must
-  // outlive `open` or the panel fades out empty. `exiting` lags the teardown
+  // outlive `open` or the panel fades out empty. `exitLagMs` lags the teardown
   // by the panel's actual computed transition duration — read from the live
   // style so per-instance props, theme token overrides, and reduced motion all
   // shorten it automatically. A zero duration (jsdom/node tests, browsers
   // without the CSS, `unstyled` without rebuilt motion) tears down
   // synchronously: exactly the pre-motion behaviour.
   //
-  // `$effect.pre` matters: the flag must be `true` in the SAME flush that
-  // renders `open === false`, otherwise the children unmount one frame before
-  // the lag starts. The `prevOpenForExit` tracker (non-reactive, seeded via
-  // `untrack` like `prevPopoverAttribute` below) keeps the effect keyed on real
-  // transitions — without it, the `bind:this` assignment would re-run the
-  // effect on mount and flash a closed-by-default popover open for one lag.
+  // The lag is a derived of `open`, so the `{#if panelVisible}` below reads it
+  // in the same flush that renders `open === false`. Set from an effect, it
+  // would land after that block has already unmounted the children under
+  // experimental.async, and mount them again for the fade (SVELTE5-PATTERNS.md
+  // § Do not rely on effect order within one flush). `openSeen` is a latch,
+  // set once an open has rendered and cleared when the lag ends: a popover
+  // closed at mount, or opened and closed again before a flush, has nothing on
+  // screen to fade.
   const EXIT_MOTION_BUFFER_MS = 50;
-  let exiting = $state(false);
-  let exitTimer: ReturnType<typeof setTimeout> | undefined;
-  let prevOpenForExit = untrack(() => open);
-  $effect.pre(() => {
-    if (open === prevOpenForExit) return;
-    prevOpenForExit = open;
-    if (open) {
-      clearTimeout(exitTimer);
-      exiting = false;
-      return;
-    }
-    const ms = maxTransitionDurationMs(untrack(() => popoverElement));
-    if (ms <= 0) return;
-    exiting = true;
-    exitTimer = setTimeout(() => {
-      exiting = false;
-    }, ms + EXIT_MOTION_BUFFER_MS);
+  let openSeen = $state(false);
+  $effect(() => {
+    if (open) openSeen = true;
+  });
+  const exitLagMs = $derived(
+    !open && openSeen ? maxTransitionDurationMs(untrack(() => popoverElement)) : 0
+  );
+  $effect(() => {
+    if (exitLagMs <= 0) return;
+    const timer = setTimeout(() => {
+      openSeen = false;
+    }, exitLagMs + EXIT_MOTION_BUFFER_MS);
+    return () => clearTimeout(timer);
   });
 
-  // While `exiting`, the panel is still fading: keep children mounted and (in
+  // During the lag the panel is still fading: keep children mounted and (in
   // the in-place modes) keep `display` un-hidden. `useFloatingPanel` stays on
   // the raw `open` on purpose — `hidePopover()` fires immediately and the
   // discrete transition carries the visual exit, so a re-open during the fade
   // reverses smoothly instead of waiting out the lag.
-  const panelVisible = $derived(open || exiting);
+  const panelVisible = $derived(open || exitLagMs > 0);
 
   // ── Floating UI positioning + native show/hide ─────────────
   //
@@ -547,12 +545,10 @@
     dismissedByTrigger = false;
   }
 
-  // Unmount cleanup for the imperative leftovers: a pending exit-lag timer
-  // and a still-armed disarm listener. Dependency-free → runs once,
-  // teardown on destroy.
+  // Unmount cleanup for a still-armed disarm listener. Dependency-free → runs
+  // once, teardown on destroy.
   $effect(() => {
     return () => {
-      clearTimeout(exitTimer);
       document.removeEventListener('pointerdown', disarmDismissedByTrigger, true);
     };
   });
