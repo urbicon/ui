@@ -58,7 +58,7 @@
   // Uncontrolled seed: capture only the initial `defaultValue`; later changes
   // must not clobber user interaction.
   // svelte-ignore state_referenced_locally
-  let internalValue = $state<string[]>(normalise(defaultValue));
+  let internalValue = $state.raw<string[]>(normalise(defaultValue));
 
   const openItems = $derived(value !== undefined ? normalise(value) : internalValue);
 

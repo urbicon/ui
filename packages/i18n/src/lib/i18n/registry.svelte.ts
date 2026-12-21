@@ -25,7 +25,7 @@ import { isLocaleSupported } from './types';
  * across SSR requests: there is no mutable per-request state here. The mutable
  * locale lives in the request-scoped {@link I18nState} context instead.
  *
- * The data fields stay reactive (`SvelteMap`/`SvelteSet`/`$state`) so that a
+ * The data fields stay reactive (`SvelteMap`/`SvelteSet`) so that a
  * package registering or a locale chunk loading *after* first render still
  * invalidates the `$derived` expressions that read them — but those mutations are
  * idempotent and identical for every request, so they cannot leak request state.
@@ -39,7 +39,10 @@ export class I18nRegistry {
   // chain. Written in the same call as the reactive packageTranslations entry, so
   // that entry's notification already covers it; a plain Map suffices.
   private packageBaseLocales = new Map<string, Locale>();
-  private translations = $state<Partial<Record<Locale, Translations>>>({});
+  // The global mirror, keyed by locale. Each entry is replaced, never edited
+  // (`addTranslations` merges into a new object), so the map's own per-key
+  // signal is all a reader needs.
+  private translations = new SvelteMap<Locale, Translations>();
   private loadedLocales = new SvelteSet<Locale>();
   private loadingLocales = new SvelteSet<Locale>();
 
@@ -205,10 +208,10 @@ export class I18nRegistry {
   }
 
   addTranslations(locale: Locale, translations: Translations): void {
-    if (!this.translations[locale]) {
-      this.translations[locale] = {};
-    }
-    this.translations[locale] = this.deepMerge(this.translations[locale], translations);
+    this.translations.set(
+      locale,
+      this.deepMerge(this.translations.get(locale) ?? {}, translations)
+    );
   }
 
   /**
@@ -287,7 +290,7 @@ export class I18nRegistry {
    */
   hasTranslations(locale: Locale): boolean {
     return (
-      !!this.translations[locale] ||
+      this.translations.has(locale) ||
       Array.from(this.packageTranslations.values()).some((pkg) => !!pkg[locale])
     );
   }
@@ -482,7 +485,7 @@ export class I18nRegistry {
   }
 
   private getTranslation(key: string, locale: Locale): string | undefined {
-    const entry = this.translations[locale];
+    const entry = this.translations.get(locale);
     if (entry) {
       const value = getDeepValue(entry, key);
       return typeof value === 'string' ? value : undefined;
@@ -518,8 +521,8 @@ export class I18nRegistry {
   getAvailableLocales(): Locale[] {
     // Local accumulator — not reactive state.
     const allLocales = new Set<Locale>();
-    Object.keys(this.translations).forEach((locale) => {
-      allLocales.add(locale as Locale);
+    this.translations.forEach((_, locale) => {
+      allLocales.add(locale);
     });
     this.packageTranslations.forEach((packageTrans) => {
       Object.keys(packageTrans).forEach((locale) => {

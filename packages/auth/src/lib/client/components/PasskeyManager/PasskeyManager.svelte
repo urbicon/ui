@@ -47,7 +47,7 @@
     aaguid: string;
   }
 
-  let passkeys = $state<PasskeyItem[]>([]);
+  let passkeys = $state.raw<PasskeyItem[]>([]);
   let loading = $state(true);
   let registering = $state(false);
   // Two failures with different reach, kept apart so neither can silently

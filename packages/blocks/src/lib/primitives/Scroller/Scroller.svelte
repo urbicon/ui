@@ -69,7 +69,7 @@
   // width can be overridden by a slot class). All of it starts empty, so the
   // server render and the first client paint agree — a row is an ordinary row
   // until the browser says otherwise.
-  let items = $state<ScrollerItemMetrics[]>([]);
+  let items = $state.raw<ScrollerItemMetrics[]>([]);
   let overflowing = $state(false);
   let scrollStart = $state(0);
   let scrollSize = $state(0);

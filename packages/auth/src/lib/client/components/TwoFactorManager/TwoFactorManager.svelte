@@ -50,7 +50,7 @@
   let code = $state('');
 
   // Backup-codes step
-  let backupCodes = $state<string[]>([]);
+  let backupCodes = $state.raw<string[]>([]);
 
   // Disable step
   let disablePassword = $state('');

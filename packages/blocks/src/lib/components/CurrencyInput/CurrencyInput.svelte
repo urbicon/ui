@@ -136,7 +136,7 @@
   // The draft holds that text for the value it belongs to; it lives no longer
   // than the edit does — a `value` that moves elsewhere drops it (below), and
   // so does leaving the field.
-  let draft = $state<{ for: number | null; text: string } | null>(null);
+  let draft = $state.raw<{ for: number | null; text: string } | null>(null);
 
   function canonical(amount: number | null): string {
     if (draft && draft.for === amount) return draft.text;

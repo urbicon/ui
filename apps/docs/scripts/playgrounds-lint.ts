@@ -228,7 +228,9 @@ for await (const rel of new Glob('{blocks,table,auth}/**/Playground.svelte').sca
     problems.push(
       `${rel}\n    The child markup refers to ${extracted.unresolved.join(', ')}, which the ` +
         `snippet does not declare — so it is dropped at runtime and the snippet stays empty. ` +
-        `Add them to \`codeSetup.consts\`/\`state\`, or rename the playground's binding to match one.`
+        `A script binding: add it to \`codeSetup.consts\`/\`state\`, or rename it to match one. ` +
+        `A snippet parameter never reaches a copied snippet: drop it from the children, or ` +
+        `remove \`source\` when a control already prints the content.`
     );
   }
 }

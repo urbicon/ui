@@ -324,7 +324,21 @@ export function createTableState(
   // prop-driven switches. The one derived value with an axis shape is
   // `effectiveGroupBy`, and it is here because several concerns need the
   // gated grouping and the gate must exist once.
-  const state: TableState = $state({
+  //
+  // A plain object, not `$state({ … })`: every writable field is an accessor
+  // over its own signal, so `state.x = …` is the setter's reassignment. As a
+  // data property it would be an in-place write into the bucket, which only
+  // a deep proxy notices — and whether `$state` makes one is the consumer's
+  // compiler's call (shallow from Svelte 6 on).
+  let expandedItemId = $state<string | number | null>(null);
+  let expandedItemIds = $state<Set<string | number>>(new SvelteSet());
+  let declaredGroupByKey = $state<string | null>(null);
+  let collapsedGroups = $state<Set<string>>(new SvelteSet());
+  let allGroupsExpanded = $state(true);
+  let summaryConfigs = $state.raw<SummaryConfig[]>([]);
+  let showSummary = $state(false);
+
+  const state: TableState = {
     get items() {
       return items;
     },
@@ -359,8 +373,18 @@ export function createTableState(
       errorSlot.value = next;
     },
 
-    expandedItemId: null as string | number | null,
-    expandedItemIds: new SvelteSet<string | number>(),
+    get expandedItemId() {
+      return expandedItemId;
+    },
+    set expandedItemId(next: string | number | null) {
+      expandedItemId = next;
+    },
+    get expandedItemIds() {
+      return expandedItemIds;
+    },
+    set expandedItemIds(next: Set<string | number>) {
+      expandedItemIds = next;
+    },
     get multiExpand() {
       return multiExpand;
     },
@@ -410,9 +434,24 @@ export function createTableState(
      * asked for this grouping, so it belongs in the menu whether or not it is
      * currently applied.
      */
-    declaredGroupByKey: null as string | null,
-    collapsedGroups: new SvelteSet<string>(),
-    allGroupsExpanded: true,
+    get declaredGroupByKey() {
+      return declaredGroupByKey;
+    },
+    set declaredGroupByKey(next: string | null) {
+      declaredGroupByKey = next;
+    },
+    get collapsedGroups() {
+      return collapsedGroups;
+    },
+    set collapsedGroups(next: Set<string>) {
+      collapsedGroups = next;
+    },
+    get allGroupsExpanded() {
+      return allGroupsExpanded;
+    },
+    set allGroupsExpanded(next: boolean) {
+      allGroupsExpanded = next;
+    },
     get groupOrder() {
       return groupOrder;
     },
@@ -420,8 +459,18 @@ export function createTableState(
       groupOrder = next;
     },
 
-    summaryConfigs: [] as SummaryConfig[],
-    showSummary: false,
+    get summaryConfigs() {
+      return summaryConfigs;
+    },
+    set summaryConfigs(next: SummaryConfig[]) {
+      summaryConfigs = next;
+    },
+    get showSummary() {
+      return showSummary;
+    },
+    set showSummary(next: boolean) {
+      showSummary = next;
+    },
     /**
      * The aggregations actually in force — `summaryConfigs` while
      * `showSummary` is true, nothing while it is not. The display-side
@@ -491,7 +540,7 @@ export function createTableState(
     set enableColumnVisibility(next: boolean) {
       enableColumnVisibility = next;
     }
-  });
+  };
 
   // ── Prefs (reads storage at construction, applies after hydration) ──
   const prefsStore = usePrefs(state, prefs);

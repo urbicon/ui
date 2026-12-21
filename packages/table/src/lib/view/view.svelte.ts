@@ -87,6 +87,15 @@ function axisEqual(axis: ViewAxis, a: unknown, b: unknown): boolean {
 }
 
 /**
+ * The composite axes hold the view's own copies. `$state.raw` keeps an
+ * assigned object as it is, so without the copy a live axis and whatever was
+ * assigned to it — `defaults`, a binding's parsed value, the consumer's array —
+ * would be one object, and an in-place edit of either would edit both.
+ */
+const ownSort = (sort: ViewSort | null): ViewSort | null => (sort === null ? null : { ...sort });
+const ownFilters = (filters: readonly Filter[]): Filter[] => filters.map((f) => ({ ...f }));
+
+/**
  * Collapse an axis' degenerate spellings onto the single one the rest of the
  * library recognises. See the call site in {@link TableView.#write}.
  */
@@ -119,7 +128,10 @@ function inComponentInit(): boolean {
  *
  * Two write surfaces, deliberately:
  * - **Fields** (`view.page = 3`) — the table's interaction handlers and
- *   consumer code. Counts as the reader's own change (`user`).
+ *   consumer code. Counts as the reader's own change (`user`). `sort` and
+ *   `filters` change by assignment too (`view.filters = [...view.filters, f]`):
+ *   an in-place edit of either is no write — it re-renders nothing and reaches
+ *   no binding.
  * - **{@link applyExternal}** — bindings applying a value. Never counts as
  *   the reader's change, so the storage binding can keep someone else's
  *   link out of storage.
@@ -133,10 +145,10 @@ export class TableView {
   readonly defaults: TableViewSnapshot;
 
   #search: string = $state('');
-  #sort: ViewSort | null = $state(null);
+  #sort: ViewSort | null = $state.raw(null);
   #page: number = $state(1);
   #pageSize: number = $state(10);
-  #filters: Filter[] = $state([]);
+  #filters: Filter[] = $state.raw([]);
   #groupBy: string | null = $state(null);
 
   /**
@@ -199,19 +211,10 @@ export class TableView {
       groupBy: defaults.groupBy || null
     };
     this.#search = this.defaults.search;
-    // No spread on `sort` here, deliberately, and it is not the asymmetry with
-    // `filters` below that it looks like: assigning to a `$state` field wraps
-    // the value in Svelte's proxy, whose writes land in its own signals rather
-    // than in the assigned object — so `view.sort.direction = 'asc'` leaves
-    // `defaults.sort` alone already (measured 2026-08-06, both ways: adding
-    // the spread changed no observable, including the serialized URL). The
-    // `filters` copy is not redundant for the same reason it is not here: an
-    // array literal that reaches BOTH slots would still be one array, and the
-    // spread is what `#filters` is seeded from.
-    this.#sort = this.defaults.sort;
+    this.#sort = ownSort(this.defaults.sort);
     this.#page = this.defaults.page;
     this.#pageSize = this.defaults.pageSize;
-    this.#filters = [...this.defaults.filters];
+    this.#filters = ownFilters(this.defaults.filters);
     this.#groupBy = this.defaults.groupBy;
   }
 
@@ -309,7 +312,7 @@ export class TableView {
         this.#search = value as string;
         break;
       case 'sort':
-        this.#sort = value as ViewSort | null;
+        this.#sort = ownSort(value as ViewSort | null);
         break;
       case 'page':
         this.#page = value as number;
@@ -318,7 +321,7 @@ export class TableView {
         this.#pageSize = value as number;
         break;
       case 'filters':
-        this.#filters = value as Filter[];
+        this.#filters = ownFilters(value as Filter[]);
         break;
       case 'groupBy':
         this.#groupBy = value as string | null;
@@ -363,14 +366,11 @@ export class TableView {
    * nothing edits in place, and a deep clone per snapshot would be paid on
    * every view change to guard against a write nobody makes.
    *
-   * The copy is not free of consequence, so: spreading the array reads the
-   * state proxy's length and indices, which widens what a reader of this
-   * method tracks. Measured — an effect over `void view.snapshot()` now also
-   * re-runs on an in-place `view.filters.push(…)`, where before it did not.
-   * That is a *more* honest dependency set (the snapshot's value really did
-   * change), and the bindings are unaffected: they track the axes through
-   * `readAxes`, and an in-place push still reaches neither the URL nor
-   * storage, because `#write` is what moves the origin bookkeeping.
+   * The axes are `$state.raw` fields, so a reader of this method tracks the six
+   * signals and nothing inside them: an in-place `view.filters.push(…)` re-runs
+   * no reader and reaches neither the URL nor storage. Assigning the axis is
+   * the write — it goes through `#write`, which also moves the origin
+   * bookkeeping.
    */
   snapshot(): TableViewSnapshot {
     return {

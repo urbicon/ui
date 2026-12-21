@@ -61,8 +61,11 @@ interface LoadResult<T> {
 }
 
 /**
- * Create a persistent state that automatically syncs with storage
- * Uses Svelte 5 $state() for reactivity
+ * Create a persistent state that automatically syncs with storage.
+ *
+ * Change it by assigning `value` (`p.value = [...p.value, item]`). The value is
+ * held as it was assigned, not wrapped in a proxy, so an in-place edit
+ * (`p.value.push(item)`) re-renders nothing and schedules no save.
  *
  * Besides `value`, the returned object exposes `hasStoredValue` — whether an
  * entry for this key exists in storage. That is what lets a consumer tell a
@@ -74,9 +77,12 @@ interface LoadResult<T> {
  * undone by the auto-save, and untouched state stays out of storage). Writing
  * the default *back* — clearing — is a real write and does create the entry.
  *
- * Values must round-trip through the configured `serialize`/`deserialize`;
- * `Set`/`Map` do not under the `JSON.stringify` default (they serialize to
- * `{}`), so pass converting functions or store plain arrays/objects.
+ * Values must round-trip through the configured `serialize`/`deserialize`, and
+ * so must `defaultValue`: where nothing is stored, and after `reset()`, `value`
+ * is a copy of it made through them, so an edit of `value` never reaches the
+ * default. `Set`/`Map` do not round-trip under the `JSON.stringify` default
+ * (they serialize to `{}`), so pass converting functions or store plain
+ * arrays/objects.
  *
  * The entry lives under `urbicon_<key>_v<version>`. On init, the entries the
  * same key holds under a lower version (`_v1` up to `_v<version − 1>`) are
@@ -112,9 +118,11 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
 
   if (storage && version > 1) removeOlderVersions(storage);
 
+  const defaultSerialized = trySerialize(defaultValue);
   // Initialize state with stored value or default
   const initial = loadFromStorage();
-  const state = $state({ value: initial.value, hasStored: initial.stored });
+  let current = $state.raw(initial.value);
+  let hasStored = $state(initial.stored);
   // A faithful mirror of what storage holds: the exact stored string, or `null`
   // when the key is absent (or unparseable). It must never claim the default is
   // stored when it is not — that would make the absent → stored-empty
@@ -130,13 +138,25 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
   // developer cannot fix. One line still reaches the author whose value
   // outgrew the quota, who is the only reader who can act on it.
   let warnedRefusal = false;
-  const defaultSerialized = trySerialize(defaultValue);
 
   function trySerialize(value: T): string | null {
     try {
       return serialize(value);
     } catch {
       return null;
+    }
+  }
+
+  // `current` keeps what it is given as it is, so handing out `defaultValue`
+  // itself would let an in-place edit of `value` change the consumer's default
+  // and survive `reset()`. A default the serializer cannot carry (it throws, or
+  // `JSON.stringify` returns `undefined`) is handed out as it is.
+  function freshDefault(): T {
+    if (typeof defaultSerialized !== 'string') return defaultValue;
+    try {
+      return deserialize(defaultSerialized);
+    } catch {
+      return defaultValue;
     }
   }
 
@@ -163,11 +183,11 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
   }
 
   function loadFromStorage(): LoadResult<T> {
-    if (!storage) return { value: defaultValue, stored: false, raw: null };
+    if (!storage) return { value: freshDefault(), stored: false, raw: null };
 
     try {
       const stored = storage.getItem(storageKey);
-      if (stored === null) return { value: defaultValue, stored: false, raw: null };
+      if (stored === null) return { value: freshDefault(), stored: false, raw: null };
 
       return { value: deserialize(stored), stored: true, raw: stored };
     } catch (error) {
@@ -178,7 +198,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
       // forever. The junk itself is left in place until something is actually
       // written (the first real write overwrites it); an untouched instance
       // does not clean it up, and does not need to — it reads as absent.
-      return { value: defaultValue, stored: false, raw: null };
+      return { value: freshDefault(), stored: false, raw: null };
     }
   }
 
@@ -215,7 +235,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
         return;
       }
       lastWritten = next;
-      state.hasStored = true;
+      hasStored = true;
     } catch (error) {
       console.warn(`Failed to save persistent state for key "${key}":`, error);
     }
@@ -229,7 +249,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
   // (never, if the owner went first). Without one this keeps scheduling, and
   // the timer writes the value even after the owner is destroyed.
   $effect(() => {
-    debouncedSave.schedule(state.value);
+    debouncedSave.schedule(current);
   });
 
   // No dependencies, so this never re-runs on a change. Its cleanup runs when
@@ -241,14 +261,14 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
 
   return {
     get value() {
-      return state.value;
+      return current;
     },
     set value(newValue: T) {
       // Mark the instance as written-to *before* the state change, so the
       // auto-save effect it triggers knows this is a deliberate value — that is
       // what lets clearing back to the default create an entry.
       touched = true;
-      state.value = newValue;
+      current = newValue;
     },
     /**
      * Whether storage currently holds an entry for this key: `true` when
@@ -259,7 +279,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
      * from an absent one.
      */
     get hasStoredValue() {
-      return state.hasStored;
+      return hasStored;
     },
     /**
      * Reset to the default value and clear storage. Where storage refuses the
@@ -275,13 +295,13 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
       // otherwise land after the reset — at the latest when the owner's
       // teardown flushes it — and restore what was just cleared.
       debouncedSave.cancel();
-      state.value = defaultValue;
+      current = freshDefault();
       // Retire the mirror only once the entry is actually gone. A refused
       // removal leaves the old value in storage, and claiming "nothing stored"
       // over it would make the very next `reload()` contradict this instance —
       // the same rule the write path follows, in the other direction.
       if (storage && !storage.removeItem(storageKey)) return;
-      state.hasStored = false;
+      hasStored = false;
       // Back to "nothing stored", and untouched again — so the auto-save
       // triggered by the assignment above does not immediately re-create the
       // key we just removed. A later write (including clearing) still lands.
@@ -296,7 +316,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
     forceSave() {
       // The waiting save holds a value no newer than this one.
       debouncedSave.cancel();
-      saveToStorage(state.value);
+      saveToStorage(current);
     },
     /**
      * Reload from storage. A save still waiting out the debounce is dropped,
@@ -305,8 +325,8 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
     reload() {
       debouncedSave.cancel();
       const next = loadFromStorage();
-      state.value = next.value;
-      state.hasStored = next.stored;
+      current = next.value;
+      hasStored = next.stored;
       lastWritten = next.raw;
       // The value now mirrors storage again; nothing here came from the
       // consumer, so an absent key stays absent until the next real write.

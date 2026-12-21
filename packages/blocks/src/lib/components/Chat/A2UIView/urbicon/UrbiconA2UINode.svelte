@@ -73,7 +73,7 @@
   let localBool = $state<boolean | undefined>(undefined);
   let localNum = $state<number | undefined>(undefined);
   let localStr = $state<string | undefined>(undefined);
-  let localList = $state<string[] | undefined>(undefined);
+  let localList = $state.raw<string[] | undefined>(undefined);
 
   const instance = $derived(node.instance);
   const nodeProps = $derived(instance?.props);

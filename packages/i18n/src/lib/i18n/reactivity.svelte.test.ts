@@ -8,12 +8,14 @@ import { I18nRegistry } from './registry.svelte';
  * Reactivity invariants of the split between registry data and the request-scoped
  * locale.
  *
- * Two independent reactive sources must keep `$derived` resolution live:
+ * Three independent reactive sources must keep `$derived` resolution live:
  *  - the registry's `SvelteMap` of package translations (re-resolve when a
- *    package registers more keys, e.g. a lazily-loaded sub-package), and
+ *    package registers more keys, e.g. a lazily-loaded sub-package),
+ *  - its locale-keyed map of global bundles (re-resolve when a global loader's
+ *    bundle arrives), and
  *  - the request-scoped `I18nState.locale` `$state` (re-resolve on `setLocale`).
  *
- * Both run inside `$effect.root` + `flushSync`, no component context — but they
+ * All run inside `$effect.root` + `flushSync`, no component context — but they
  * do need the DOM environment, which is why the docblock above is not optional.
  * Written without it, this file passed for months while running nothing: only
  * vitest's web transform mode consults `resolve.conditions`, so under the node
@@ -38,6 +40,28 @@ describe('reactivity', () => {
       flushSync();
       expect(seen).toBe('REGISTERED'); // derived re-ran on the SvelteMap mutation
     });
+    cleanup();
+  });
+
+  it('$derived(registry.translate(...)) re-computes when a lazily loaded bundle arrives', async () => {
+    // The global loader path writes only the locale-keyed bundle map — no
+    // package registers, so nothing else this read tracks would announce it.
+    const registry = new I18nRegistry();
+    registry.registerTranslationLoader('de', async () => ({ greeting: { hello: 'Hallo' } }));
+    let seen = '';
+    const cleanup = $effect.root(() => {
+      const label = $derived(registry.translate('greeting.hello', 'de', 'de'));
+      $effect(() => {
+        seen = label;
+      });
+    });
+
+    flushSync();
+    expect(seen).toBe('greeting.hello');
+
+    await registry.loadLocale('de');
+    flushSync();
+    expect(seen).toBe('Hallo');
     cleanup();
   });
 

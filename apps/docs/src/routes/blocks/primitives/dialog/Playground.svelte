@@ -59,7 +59,7 @@
   {controls}
   values={defaultValuesOf(controls)}
   codeSetup={{
-    imports: ["import { Dialog } from '@urbicon-ui/blocks';"],
+    imports: ["import { Button, Dialog } from '@urbicon-ui/blocks';"],
     state: { open: open },
     bind: ['open'],
     twoWay: ['open']
@@ -78,26 +78,13 @@
       closeOnEscape={values.closeOnEscape}
     >
       <p class="text-text-secondary text-sm">
-        {#if values.title}
-          This is the dialog body. Structured layout with header, body, and footer.
-        {:else}
-          This is a content-agnostic overlay. Adjust the controls to see how size, placement, and
-          dismissal behavior change.
-        {/if}
+        Adjust the controls to see how size, placement, and dismissal behavior change. A title adds
+        the header.
       </p>
-      {#if values.title}
-        {#snippet footer()}
-          <div class="flex justify-end gap-2">
-            <Button variant="ghost" onclick={() => (open = false)}>Cancel</Button>
-            <Button onclick={() => (open = false)}>Confirm</Button>
-          </div>
-        {/snippet}
-      {:else}
-        <div class="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onclick={() => (open = false)}>Cancel</Button>
-          <Button onclick={() => (open = false)}>Confirm</Button>
-        </div>
-      {/if}
+      <div class="mt-4 flex justify-end gap-2">
+        <Button variant="ghost" onclick={() => (open = false)}>Cancel</Button>
+        <Button onclick={() => (open = false)}>Confirm</Button>
+      </div>
     </Dialog>
   {/snippet}
 </PlaygroundConfigurator>
