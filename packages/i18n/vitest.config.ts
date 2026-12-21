@@ -18,20 +18,18 @@ export default mergeConfig(
       // `typescript` as well; whether `svelte/compiler` alone fits in 5s there is
       // unmeasured, so the budget stays.
       //
-      // A `setupFiles` warm-up was tried first and made it worse: it ran in a
-      // `beforeAll` for all twelve files in the package — including the ones that
-      // never touch the scanner — and `testTimeout` does not cover hooks, so it
-      // simply moved the failure to the 10s hook default. One budget, applied
-      // where the work happens, is both simpler and faster.
+      // A `setupFiles` warm-up makes it worse: it runs in a `beforeAll` for every
+      // test file in the package — including the ones that never touch the
+      // scanner — and `testTimeout` does not cover hooks, so it only moves the
+      // failure to the 10s hook default. One budget, applied where the work
+      // happens, is both simpler and faster.
       testTimeout: 30_000
     },
-    // `reactivity.svelte.test.ts` drives real `$effect`s. Two knobs have to be
-    // right for that and both fail silently: the file needs a
+    // `reactivity.svelte.test.ts` drives real `$effect`s and needs both its
     // `// @vitest-environment jsdom` docblock (only the web transform mode
-    // consults `resolve.conditions`), and the condition below has to exist at
-    // all — without it Svelte resolves to its *server* build, where `$effect`
-    // and `$effect.root` are no-ops that swallow the callback whole. Missing
-    // either one, the suite passed while asserting nothing. Same reasoning as
+    // consults `resolve.conditions`) and the condition below, without which
+    // Svelte resolves to its server build: without the docblock only its
+    // bundle test fails, without the condition all three do. Same reasoning as
     // packages/blocks and packages/table; scoped to test runs only.
     resolve: {
       conditions: ['browser']

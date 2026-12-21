@@ -17,11 +17,12 @@ import { I18nRegistry } from './registry.svelte';
  *
  * All run inside `$effect.root` + `flushSync`, no component context — but they
  * do need the DOM environment, which is why the docblock above is not optional.
- * Written without it, this file passed for months while running nothing: only
- * vitest's web transform mode consults `resolve.conditions`, so under the node
- * default Svelte resolved to its server build, where `$effect.root` is a no-op
- * that discards its callback unread. Sabotaging `setLocale` to `return false`
- * left both tests green. They fail now.
+ * Without it the file runs under vitest's node default, and only the web
+ * transform mode consults `resolve.conditions`: Svelte resolves to its server
+ * build, where `$effect.root` is a no-op that discards its callback unread. The
+ * two tests that assert inside that callback then pass with `setLocale`
+ * sabotaged to `return false`; only the bundle test, which asserts outside it,
+ * fails.
  */
 describe('reactivity', () => {
   it('$derived(registry.translate(...)) re-computes when a package registers', () => {
