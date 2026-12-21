@@ -154,8 +154,8 @@
 
 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
   {#each stats as stat (stat.label)}
-    {@const TrendIcon = stat.trend?.direction === 'up' ? ArrowUpIcon : ArrowDownIcon}
-    {@const Icon = stat.icon}
+    {const TrendIcon = $derived(stat.trend?.direction === 'up' ? ArrowUpIcon : ArrowDownIcon)}
+    {const Icon = $derived(stat.icon)}
     <!-- href renders the Card as an <a> with Card's own hover lift and focus
          ring. tier="bridge": the contain default reads as a bare corner at
          tile size. -->
@@ -251,8 +251,10 @@
       >
         <div class="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {#each stats as stat (stat.label)}
-            {@const TrendIcon = stat.trend?.direction === 'up' ? ArrowUpIcon : ArrowDownIcon}
-            {@const Icon = stat.icon}
+            {const TrendIcon = $derived(
+              stat.trend?.direction === 'up' ? ArrowUpIcon : ArrowDownIcon
+            )}
+            {const Icon = $derived(stat.icon)}
             <Card variant="elevated" tier="bridge" href={stat.href}>
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">

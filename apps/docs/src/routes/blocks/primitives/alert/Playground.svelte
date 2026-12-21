@@ -48,7 +48,7 @@
   values={defaultValuesOf(controls)}
 >
   {#snippet children(values)}
-    {@const { title, children: description, ...props } = values}
+    {const { title, children: description, ...props } = $derived(values)}
     <div class="w-full max-w-lg">
       <Alert {...props} {title}>
         {description}

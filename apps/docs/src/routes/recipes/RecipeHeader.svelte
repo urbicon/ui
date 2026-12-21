@@ -45,7 +45,7 @@
   <p class="font-meta text-text-tertiary flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-xs">
     <span class="tracking-[0.08em] uppercase">Built with</span>
     {#each meta.components as comp, i (comp)}
-      {@const href = componentLinks[comp]}
+      {const href = $derived(componentLinks[comp])}
       {#if i > 0}<span aria-hidden="true" class="text-text-quaternary select-none">·</span>{/if}
       <!-- No `?? '#'`: a name with no page is plain text, not a link that goes
            nowhere. `registry:lint` fails on an unresolvable name anyway, so

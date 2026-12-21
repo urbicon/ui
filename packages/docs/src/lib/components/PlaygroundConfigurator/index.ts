@@ -13,9 +13,7 @@ import type {
  * `codeDisplay`). The panel's `root` is reached through the own `codePanel` slot.
  */
 export type PlaygroundConfiguratorSlotName =
-  | PlaygroundConfiguratorSlots
-  | 'codeToolbar'
-  | 'codeDisplay';
+  PlaygroundConfiguratorSlots | 'codeToolbar' | 'codeDisplay';
 
 /**
  * Splits generated component props into hand-written descriptions (for tooltips)

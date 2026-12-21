@@ -158,10 +158,10 @@
     >
     <div class="grid w-full grid-cols-7 gap-px" aria-hidden="true">
       {#each mini.grid.flat() as date (date.toISOString())}
-        {@const inMonth = date.getMonth() === mini.month}
-        {@const events = ctx.getEventsForDate(date)}
-        {@const hasEvents = events.length > 0}
-        {@const markToday = isSameDay(date, ctx.today) && ctx.highlightToday}
+        {const inMonth = $derived(date.getMonth() === mini.month)}
+        {const events = $derived(ctx.getEventsForDate(date))}
+        {const hasEvents = $derived(events.length > 0)}
+        {const markToday = $derived(isSameDay(date, ctx.today) && ctx.highlightToday)}
         <span
           class="{slot('yearMiniDay')}
           {!inMonth ? 'invisible' : ''}

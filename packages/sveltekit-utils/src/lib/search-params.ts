@@ -15,8 +15,7 @@ export type ReadableUrl = Pick<URL, 'origin' | 'pathname'> & {
  * `URLSearchParams` whose repeated keys survive the merge.
  */
 export type SearchParamsPatch =
-  | URLSearchParams
-  | Record<string, string | string[] | null | undefined>;
+  URLSearchParams | Record<string, string | string[] | null | undefined>;
 
 /**
  * The address `url` has after `patch` — the pure core that

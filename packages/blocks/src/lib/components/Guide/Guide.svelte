@@ -544,7 +544,7 @@
             >
               <!-- Positional, stateless markers — never reordered, so the index is a stable key. -->
               {#each Array.from({ length: view.count }) as _, i (i)}
-                {@const active = i === view.index}
+                {const active = $derived(i === view.index)}
                 <span
                   class={resolveClassChain(
                     unstyled ? '' : styles.dot(),

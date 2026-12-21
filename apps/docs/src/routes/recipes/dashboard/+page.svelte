@@ -159,7 +159,7 @@
   {#snippet sidebar()}
     <nav aria-label="Dashboard sidebar" class="flex flex-col gap-1 p-3">
       {#each navItems as item (item.id)}
-        {@const Icon = item.icon}
+        {const Icon = $derived(item.icon)}
         <button
           type="button"
           onclick={() => (activeRoute = item.id)}
@@ -298,7 +298,7 @@
           {#snippet sidebar()}
             <nav aria-label="Dashboard sidebar" class="flex flex-col gap-1 p-3">
               {#each navItems as item (item.id)}
-                {@const Icon = item.icon}
+                {const Icon = $derived(item.icon)}
                 <button
                   type="button"
                   onclick={() => (activeRoute = item.id)}

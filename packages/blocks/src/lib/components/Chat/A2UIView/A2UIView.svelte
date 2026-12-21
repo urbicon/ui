@@ -281,9 +281,9 @@
   a custom catalog → its own), read off the render context `wiredFor` hands it.
 -->
 {#snippet renderNode(node: A2uiRenderNode, context: A2uiRenderContext)}
-  {@const wired = wiredFor(node, context)}
-  {@const Node = wired.nodeComponent}
-  {@const hidden = hiddenOf(node, wired)}
+  {const wired = $derived(wiredFor(node, context))}
+  {const Node = $derived(wired.nodeComponent)}
+  {const hidden = $derived(hiddenOf(node, wired))}
   {#if hidden === undefined}
     <Node {node} context={wired} renderChild={renderNode} />
   {:else}

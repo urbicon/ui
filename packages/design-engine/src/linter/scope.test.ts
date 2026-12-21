@@ -98,12 +98,12 @@ describe('code-view scoping — sensitivity (real violations still found)', () =
     expect(has(lintDesign(code).findings, 'deep-internal-import')).toBe(true);
   });
 
-  it('{@const} template expressions in text position', () => {
+  it.each([
+    ['declaration tag', "{const cls = $derived('bg-blue-500')}"],
+    ['{@const}', "{@const cls = 'bg-blue-500'}"]
+  ])('%s template expressions in text position', (_, tag) => {
     expect(
-      has(
-        lintDesign(`{#if x}{@const cls = 'bg-blue-500'}<div class={cls}>x</div>{/if}`).findings,
-        'raw-tailwind-color'
-      )
+      has(lintDesign(`{#if x}${tag}<div class={cls}>x</div>{/if}`).findings, 'raw-tailwind-color')
     ).toBe(true);
   });
 

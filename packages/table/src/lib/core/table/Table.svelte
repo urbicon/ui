@@ -300,10 +300,10 @@
 </TableProvider>
 
 {#snippet provider_content()}
-  {@const tableContext = getTableContext()}
-  {@const { state: tableState, view: tableView } = tableContext}
+  {const tableContext = $derived(getTableContext())}
+  {const { state: tableState, view: tableView } = $derived(tableContext)}
 
-  {@const tableStyles = tableContainerVariants(variantProps)}
+  {const tableStyles = $derived(tableContainerVariants(variantProps))}
 
   <div
     class={resolveSlotClass(

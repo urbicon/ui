@@ -24,8 +24,7 @@ export type PublicRoute = string | { path: string; exact: true };
  * `route.id` names the route SvelteKit resolved for the request.
  */
 export type PublicRoutes =
-  | readonly PublicRoute[]
-  | ((pathname: string, event: RequestEvent) => boolean);
+  readonly PublicRoute[] | ((pathname: string, event: RequestEvent) => boolean);
 
 /**
  * Which option a route list came from — what the construction-time messages

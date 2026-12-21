@@ -1462,7 +1462,7 @@
           <div class="stage">
             {#if specimen}
               {#await specimen.load() then module}
-                {@const Specimen = module.default}
+                {const Specimen = $derived(module.default)}
                 {#if specimen.interactive}
                   <Specimen size="sm" slotClasses={PLAYGROUND_SLOTS} />
                 {:else}
@@ -1631,7 +1631,7 @@
 </I18nProvider>
 
 {#snippet nameCell(item: unknown, value: unknown)}
-  {@const status = (item as HeroRow).status}
+  {const status = $derived((item as HeroRow).status)}
   <span class="name">{value}</span>{#if status !== 'shipped'}<span class="status">{status}</span
     >{/if}
 {/snippet}
@@ -1649,7 +1649,7 @@
 {/snippet}
 
 {#snippet statusCell(item: unknown)}
-  {@const s = (item as Arrival).status}
+  {const s = $derived((item as Arrival).status)}
   <Badge
     size="sm"
     variant="soft"

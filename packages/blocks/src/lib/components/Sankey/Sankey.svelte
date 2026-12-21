@@ -289,9 +289,9 @@
     <!-- Links first so nodes render on top -->
     <g class="sankey-links">
       {#each layout.links as link, idx (linkKey(link.source.id, link.target.id, link.index))}
-        {@const orig = links[link.index]}
-        {@const highlighted = isLinkHighlighted(link, idx)}
-        {@const dimmed = hovered !== null && !highlighted}
+        {const orig = $derived(links[link.index])}
+        {const highlighted = $derived(isLinkHighlighted(link, idx))}
+        {const dimmed = $derived(hovered !== null && !highlighted)}
         {#if linkContentSnippet}
           {@render linkContentSnippet(link as SankeyLaidOutLinkWithMeta)}
         {:else}
@@ -327,8 +327,8 @@
     <!-- Nodes -->
     <g class="sankey-nodes">
       {#each layout.nodes as node (node.id)}
-        {@const highlighted = isNodeHighlighted(node)}
-        {@const dimmed = hovered !== null && !highlighted}
+        {const highlighted = $derived(isNodeHighlighted(node))}
+        {const dimmed = $derived(hovered !== null && !highlighted)}
         <!-- biome-ignore lint/a11y/useSemanticElements: an SVG shape; an HTML button cannot live inside an svg -->
         <g
           tabindex="0"
@@ -356,7 +356,7 @@
               height={Math.max(0, node.y1 - node.y0)}
               rx="2"
             ></rect>
-            {@const labelOnRight = node.x0 < effectiveWidth / 2}
+            {const labelOnRight = $derived(node.x0 < effectiveWidth / 2)}
             <text
               class={unstyled
                 ? (slotClasses?.nodeLabel ?? '')
