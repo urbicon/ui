@@ -231,6 +231,39 @@ function addPatternNames(pattern: string, names: Set<string>): void {
   }
 }
 
+/** `code` with every comment turned into spaces (newlines kept); strings stay. */
+function blankComments(code: string): string {
+  let out = '';
+  for (let i = 0; i < code.length; i++) {
+    const past = skipNonCode(code, i);
+    if (past === i) {
+      out += code[i];
+      continue;
+    }
+    const literal = code.slice(i, past);
+    out += code[i] === '/' ? literal.replace(/[^\n]/g, ' ') : literal;
+    i = past - 1;
+  }
+  return out;
+}
+
+/**
+ * Every name a comment-free, comma-separated list of binding targets binds —
+ * a declaration tag's declarators or a snippet's parameters, each optionally
+ * typed and defaulted: `n: number = …`, `{ a, b }: T`.
+ */
+function addBindingNames(list: string, names: Set<string>): void {
+  // A type argument's comma (`m: Map<K, V> = …`) splits too, since `<` cannot
+  // be told from less-than here. The pieces after it usually bind nothing
+  // (`V>`), but a middle argument that is a bare name or a tuple does —
+  // `Foo<A, B, C>` binds `B`, `Record<K, [A, B]>` binds `A`. That over-reports,
+  // so the markup is dropped rather than printed with an undeclared name.
+  for (const target of splitTopLevel(list, ',')) {
+    // the type annotation follows the name and binds nothing
+    addPatternNames(splitTopLevel(splitTopLevel(target, '=')[0], ':')[0], names);
+  }
+}
+
 /**
  * Declaration-tag bindings (`{const …}`, `{let …}`) the snippet body makes
  * **before** the component tag.
@@ -248,14 +281,8 @@ function addPatternNames(pattern: string, names: Set<string>): void {
 function bindingsAboveTag(bodyBeforeTag: string): Set<string> {
   const names = new Set<string>();
   for (const tag of topLevelTags(bodyBeforeTag)) {
-    const m = /^\s*(?:const|let)\s+([\s\S]*?);?\s*$/.exec(tag);
-    if (!m) continue;
-    // A type argument's comma (`m: Map<K, V> = …`) splits too, since `<` cannot
-    // be told from less-than here; the piece after it (`V>`) binds nothing.
-    for (const declarator of splitTopLevel(m[1], ',')) {
-      // `n: number = …` — the type annotation follows the name and binds nothing
-      addPatternNames(splitTopLevel(splitTopLevel(declarator, '=')[0], ':')[0], names);
-    }
+    const m = /^\s*(?:const|let)\s+([\s\S]*?);?\s*$/.exec(blankComments(tag));
+    if (m) addBindingNames(m[1], names);
   }
   return names;
 }
@@ -293,7 +320,7 @@ export function extractChildMarkup(
 
   const snippetAt = source.indexOf('{#snippet children(');
   if (snippetAt < 0) return none;
-  const headerEnd = source.indexOf('}', snippetAt);
+  const headerEnd = closeOfBrace(source, snippetAt);
   const bodyEnd = source.lastIndexOf('{/snippet}');
   if (headerEnd < 0 || bodyEnd < headerEnd) return none;
   const body = source.slice(headerEnd + 1, bodyEnd);
@@ -310,8 +337,14 @@ export function extractChildMarkup(
   if (markup.trim() === '') return none;
 
   // Everything in scope for the markup that a copied snippet would not have:
-  // the playground's script, plus the bindings its snippet made above the tag.
+  // the playground's script, the snippet's own parameters (`values`) and the
+  // bindings it made above the tag.
   const outOfReach = scriptDeclarations(source);
+  const header = source.slice(snippetAt, headerEnd);
+  addBindingNames(
+    blankComments(header.slice(header.indexOf('(') + 1, header.lastIndexOf(')'))),
+    outOfReach
+  );
   for (const name of bindingsAboveTag(body.slice(0, tagAt))) outOfReach.add(name);
 
   const known = new Set(declared);

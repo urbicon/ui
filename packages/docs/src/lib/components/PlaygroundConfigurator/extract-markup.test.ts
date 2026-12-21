@@ -119,11 +119,24 @@ describe('extractChildMarkup', () => {
       expect(extractChildMarkup(source, 'Chat', ['playgroundMessages']).unresolved).toEqual([]);
     });
 
-    it('treats `values` as in scope — the generated tag carries those', () => {
+    it('flags the snippet parameter — the copied snippet has no `values`', () => {
+      // The generated opening tag turns the control values into props; markup
+      // that reads `values` itself refers to a name the copy never declares.
       const source = playground(`    <Button>
         {values.children}
       </Button>`);
-      expect(extractChildMarkup(source, 'Button').unresolved).toEqual([]);
+      expect(extractChildMarkup(source, 'Button').unresolved).toEqual(['values']);
+    });
+
+    it('flags a destructured snippet parameter', () => {
+      const source = `<PlaygroundConfigurator componentName="X">
+  {#snippet children({ title })}
+    <Alert>
+      {title}
+    </Alert>
+  {/snippet}
+</PlaygroundConfigurator>`;
+      expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['title']);
     });
 
     // The four cases below all used to be false alarms: an identifier scan had
@@ -207,6 +220,15 @@ describe('extractChildMarkup', () => {
 
     it('flags every declarator of a declaration tag, not just the first', () => {
       const source = playground(`    {const a = $derived(1), b = $derived(2)}
+    <Alert>
+      {b}
+    </Alert>`);
+      expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['b']);
+    });
+
+    it('reads past a comment between declarators', () => {
+      const source = playground(`    {const a = $derived(1), // the first
+      b = $derived(2)}
     <Alert>
       {b}
     </Alert>`);

@@ -6,14 +6,15 @@
   steht hier nur, was sich nicht ableiten lässt.
 
   Warum die Overrides unten: SidebarLayout ist eine Seiten-Hülle — `min-h-screen`
-  auf Wurzel und Hauptspalte, die eingebettete Sidebar `position: fixed`. In
-  einer Vorschaufläche würde beides ausbrechen. Die vier Overrides binden es an
-  den Rahmen, über die dokumentierte `slotClasses`-API der Komponente (die
-  Sidebar-Slots werden von SidebarLayout durchgereicht) — kein Nachbau, dieselbe
-  Komponente, die auch diese Doku-Seite trägt.
+  auf Wurzel und Hauptspalte, die eingebettete Sidebar und der Griff des
+  `toggle`-Snippets `position: fixed`. In einer Vorschaufläche würde all das
+  ausbrechen. Die Overrides binden es an den Rahmen, über die dokumentierte
+  `slotClasses`-API der Komponente (die Sidebar-Slots werden von SidebarLayout
+  durchgereicht) — kein Nachbau, dieselbe Komponente, die auch diese Doku-Seite
+  trägt.
 -->
 <script lang="ts">
-  import { MenuIcon, SidebarLayout } from '@urbicon-ui/blocks';
+  import { Button, MenuIcon, SidebarLayout } from '@urbicon-ui/blocks';
   import {
     defaultValuesOf,
     deriveControls,
@@ -36,7 +37,8 @@
     root: '!min-h-full !rounded-xl',
     main: '!min-h-full',
     sidebarPanel: '!absolute',
-    sidebarBackdrop: '!absolute'
+    sidebarBackdrop: '!absolute',
+    toggleRail: '!absolute'
   };
 
   const controls = deriveControls(componentData, {
@@ -62,7 +64,7 @@
   {controls}
   values={defaultValuesOf(controls)}
   codeSetup={{
-    imports: ["import { SidebarLayout } from '@urbicon-ui/blocks';"],
+    imports: ["import { Button, MenuIcon, SidebarLayout } from '@urbicon-ui/blocks';"],
     state: { open: false },
     consts: { NAV },
     twoWay: ['open']
@@ -103,15 +105,19 @@
           </nav>
         {/snippet}
 
-        {#snippet mobileHeader({ openSidebar })}
-          <button
-            type="button"
-            class="text-text-secondary hover:text-text-primary -m-2 p-2 transition-colors"
-            onclick={openSidebar}
-            aria-label="Open navigation"
+        {#snippet toggle(rail)}
+          <Button
+            variant="ghost"
+            size="sm"
+            {...rail.triggerProps}
+            onclick={rail.toggle}
+            aria-label={rail.open ? 'Close navigation' : 'Open navigation'}
           >
             <MenuIcon class="h-5 w-5" />
-          </button>
+          </Button>
+        {/snippet}
+
+        {#snippet mobileHeader()}
           <span class="text-text-primary text-sm font-semibold">Acme</span>
         {/snippet}
 
@@ -121,17 +127,6 @@
           sits underneath the rail. Below 1024px the rail becomes an overlay and this column reflows
           to full width.
         </p>
-        <!-- `collapsible` hides the rail on every viewport; without an opener in the
-             content, the mode is a dead end. -->
-        {#if values.mode === 'collapsible' && !open}
-          <button
-            type="button"
-            class="text-primary mt-4 text-sm hover:underline"
-            onclick={() => (open = true)}
-          >
-            Show sidebar
-          </button>
-        {/if}
       </SidebarLayout>
     </div>
   {/snippet}
