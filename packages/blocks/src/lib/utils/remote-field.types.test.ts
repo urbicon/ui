@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CurrencyInputProps } from '#lib/components/CurrencyInput/index.js';
 import type { DatePickerProps, DateRangePickerProps } from '#lib/components/DatePicker/index.js';
 import type { FileUploadProps } from '#lib/components/FileUpload/index.js';
+import type { LocaleSwitcherProps } from '#lib/components/LocaleSwitcher/index.js';
 import type { CheckboxProps } from '#lib/primitives/Checkbox/index.js';
 import type { ComboboxMultipleProps, ComboboxSingleProps } from '#lib/primitives/Combobox/index.js';
 import type { SelectMultipleProps, SelectSingleProps } from '#lib/primitives/Select/index.js';
@@ -88,6 +89,15 @@ describe('remote field prop types', () => {
       // @ts-expect-error a text field cannot carry files
       const file: FileUploadProps['field'] = fields.label;
       return [currency, select, single, many, date, toggle, file];
+    };
+    expect(rejected).toBeTypeOf('function');
+  });
+
+  it('keeps `field` off a component that is built on Select but posts no form value', () => {
+    const rejected = () => {
+      // @ts-expect-error LocaleSwitcher omits Select's form props, `field` among them
+      const localeSwitcher: LocaleSwitcherProps = { field: fields.label };
+      return localeSwitcher;
     };
     expect(rejected).toBeTypeOf('function');
   });

@@ -16,7 +16,8 @@ export interface RemoteFieldIssue {
  *   a remote form rejects every name it did not produce.
  * - `issues()`: the first message becomes the component's `error`.
  * - `set(value)`: called with the value the component posts, each time it
- *   changes after mount. The client form learns a value only from an `input`
+ *   changes after mount, and after a FileUpload pick whether the pick changed
+ *   it or not. The client form learns a value only from an `input`
  *   event of a named element or from `set()`, and a hidden input fires no
  *   events, so without the call `value()`, `dirty()` and `validate()` would
  *   not see the change. Reading back is not wired: a `set()` from app code
@@ -52,6 +53,12 @@ export interface RemoteFieldBinding {
   readonly name: string | undefined;
   /** The field's first issue message, `undefined` without a field or an issue. */
   readonly issue: string | undefined;
+  /**
+   * Hands the posted value to `field.set()` now, changed or not: for a named
+   * control whose `input` event reached the form with a value the component
+   * then did not keep.
+   */
+  push(): void;
 }
 
 interface RemoteFieldInputs<Value, Type extends string> {
@@ -61,6 +68,14 @@ interface RemoteFieldInputs<Value, Type extends string> {
   name: string | undefined;
 }
 
+/** Arrays element by element, everything else (a `File` included) by identity. */
+function samePosted(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, i) => Object.is(item, b[i]));
+  }
+  return Object.is(a, b);
+}
+
 /**
  * Binds a component to an optional remote form field. Call once at component
  * init; the component keeps `error` precedence itself (`errorProp ?? binding.issue`).
@@ -68,8 +83,10 @@ interface RemoteFieldInputs<Value, Type extends string> {
  * @param owner - Prefixes the DEV warning when both `name` and a field are given.
  * @param inputs - Reads the component's field and `name` props.
  * @param posted - Reads the value the component posts, in the field's type.
- *   Its changes reach `field.set()`; the first run is skipped, because Kit's
- *   `set()` marks the field touched and dirty and a mount is neither.
+ *   A change reaches `field.set()`; the value at mount and a value equal to the
+ *   last one do not, because Kit's `set()` marks the field touched and dirty
+ *   and compares by identity, so an equal array posted afresh (a Select's
+ *   `options` replaced by an equal copy) would count as an edit.
  */
 export function useRemoteField<Value, Type extends string>(
   owner: string,
@@ -91,16 +108,17 @@ export function useRemoteField<Value, Type extends string>(
   });
   const issue = $derived(inputs().field?.issues()?.[0]?.message);
 
-  let mounted = false;
+  // Untracked: Kit's `set()` reads the form's input state, which `set()`
+  // itself writes, so a tracked call would re-run the effect on its own write.
+  const write = (value: Value) => untrack(() => inputs().field?.set(value));
+
+  // Unset until the first run, which is the mount.
+  let last: { value: Value } | undefined;
   $effect(() => {
     const value = posted();
-    if (!mounted) {
-      mounted = true;
-      return;
-    }
-    // Untracked: Kit's `set()` reads the form's input state, which `set()`
-    // itself writes, so a tracked call would re-run this effect on its own write.
-    untrack(() => inputs().field?.set(value));
+    const previous = last;
+    last = { value };
+    if (previous && !samePosted(previous.value, value)) write(value);
   });
 
   return {
@@ -109,6 +127,11 @@ export function useRemoteField<Value, Type extends string>(
     },
     get issue() {
       return issue;
+    },
+    push() {
+      const value = untrack(posted);
+      last = { value };
+      write(value);
     }
   };
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
+  import { untrack } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import { Calendar } from '#lib/components/Calendar/index.js';
   import CalendarIconDefault from '#lib/icons/CalendarIcon.svelte';
@@ -13,6 +14,7 @@
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { coerceToDate, toDateInputValue } from '#lib/utils/date.js';
+  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { DatePickerProps } from '.';
@@ -137,6 +139,23 @@
   );
   const name = $derived(remote.name);
 
+  // A form reset returns the picker to the value it mounted with, as it returns
+  // a native input to its `value` attribute; the hidden input, which a reset
+  // leaves alone, follows the value.
+  const mountedValue = untrack(() => value);
+  useFormReset(
+    () => triggerEl,
+    () => {
+      userDraft = null;
+      parseError = undefined;
+      const initial = coerceToDate(mountedValue);
+      if (initial?.getTime() !== dateValue?.getTime()) {
+        value = mountedValue;
+        onValueChange?.(initial);
+      }
+    }
+  );
+
   const effectivePlaceholder = $derived(placeholder ?? bt('datepicker.placeholder'));
   // The parse error outranks the field's issue: it is about what the field
   // shows now, the issue about what was last validated.
@@ -244,6 +263,12 @@
     userDraft = (e.currentTarget as HTMLInputElement).value;
     if (parseError) parseError = undefined;
   }
+
+  // The text is derived from the draft and the value, and keystrokes reach the
+  // draft through `handleInput`. Any other write (a form reset restoring the
+  // input's default text) is dropped, and the binding's read-back puts the
+  // derived text back into the input.
+  function dropTextWrite() {}
 
   function handleFocus() {
     // A draft held while focus was in the calendar or on a button survives the way back.
@@ -364,7 +389,7 @@
 >
   <Input
     {unstyled}
-    value={inputValue}
+    bind:value={() => inputValue, dropTextWrite}
     {label}
     error={effectiveError}
     {helper}

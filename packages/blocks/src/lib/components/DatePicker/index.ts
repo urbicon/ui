@@ -74,6 +74,8 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    * via {@link DatePickerProps.onValueChange}. When both `bind:value` and
    * `onValueChange` are wired, both fire on every user-driven change —
    * pick one to drive side-effects (saves, analytics) to avoid duplicates.
+   * A reset of the surrounding form (Kit's default after a successful remote
+   * form submit) returns it to the value the picker mounted with.
    */
   value?: Date | string | null;
 
@@ -265,7 +267,11 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
  * ```
  */
 export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
-  /** Currently selected date range. Supports bind:value. */
+  /**
+   * Currently selected date range. Supports bind:value. A reset of the
+   * surrounding form (Kit's default after a successful remote form submit)
+   * returns it to the range the picker mounted with.
+   */
   value?: DateRange;
 
   // === Display ===

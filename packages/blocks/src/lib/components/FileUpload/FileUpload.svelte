@@ -22,6 +22,7 @@
     partitionIntake,
     revokeIntakePreviews
   } from '#lib/utils/file-intake.js';
+  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { type RemoteField, useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import { type FileUploadVariants, fileUploadVariants } from './fileUpload.variants';
@@ -101,8 +102,9 @@
   const effectiveMultiple = $derived(multiple || maxFiles > 1);
   const acceptString = $derived(Array.isArray(accept) ? accept.join(',') : (accept ?? ''));
 
-  // The native input carries the files, but a drop, a paste and a rejected pick
-  // change them without an `input` event, so the list reaches the field too.
+  // The list reaches the field on each change: a drop and a paste change it
+  // without an `input` event, and a pick's `input` event carries the files
+  // picked, not the list they are added to.
   const remote = useRemoteField(
     'FileUpload',
     () => ({
@@ -193,12 +195,25 @@
   // FormData submits — not just files picked through the file dialog.
   // Assigning `inputEl.files` programmatically does not fire `change`,
   // so this never re-enters `handleInputChange`.
-  $effect(() => {
+  function mirrorFiles() {
     if (!inputEl) return;
     const dt = new DataTransfer();
     for (const entry of files) dt.items.add(entry.file);
     inputEl.files = dt.files;
-  });
+  }
+  $effect(mirrorFiles);
+
+  // A form reset empties the native input, as it does any file input, and
+  // takes the list with it.
+  useFormReset(
+    () => inputEl,
+    () => {
+      if (files.length === 0) return;
+      revokeIntakePreviews(files);
+      files = [];
+      onFilesChange?.(files);
+    }
+  );
 
   $effect(() => {
     const filesHead = files[0]?.file ?? null;
@@ -297,11 +312,15 @@
 
   // ── Input Handler ──────────────────────────────────────────────────────────
 
+  // A pick replaces the input's files with the files picked, and its `input`
+  // event has handed those to a remote form. Accepted or rejected, the list
+  // goes back into both, so the input, the list and the field agree.
   function handleInputChange(e: Event) {
     const target = e.target as HTMLInputElement;
     const selected = Array.from(target.files ?? []);
     if (selected.length > 0) processFiles(selected);
-    target.value = '';
+    mirrorFiles();
+    remote.push();
   }
 
   // ── Paste Handler ──────────────────────────────────────────────────────────

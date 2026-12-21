@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
+  import { untrack } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import type { CalendarSelection, DateRange } from '#lib/components/Calendar/index.js';
   import { Calendar } from '#lib/components/Calendar/index.js';
@@ -14,6 +15,7 @@
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { toDateInputValue } from '#lib/utils/date.js';
+  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { DateRangePickerProps } from '.';
@@ -264,6 +266,30 @@
     if (parseError) parseError = undefined;
   }
 
+  // The text is derived from the draft and the range, and keystrokes reach the
+  // draft through `handleInput`. Any other write (a form reset restoring the
+  // input's default text) is dropped, and the binding's read-back puts the
+  // derived text back into the input.
+  function dropTextWrite() {}
+
+  // A form reset returns the picker to the range it mounted with, as it returns
+  // a native input to its `value` attribute; the hidden inputs, which a reset
+  // leaves alone, follow the range.
+  const mountedValue = untrack(() => value);
+  useFormReset(
+    () => triggerEl,
+    () => {
+      userDraft = null;
+      parseError = undefined;
+      const changed =
+        mountedValue && value ? !rangesEqual(mountedValue, value) : mountedValue !== value;
+      if (changed) {
+        value = mountedValue;
+        onValueChange?.(mountedValue);
+      }
+    }
+  );
+
   function handleFocus() {
     // A draft held while focus was in the calendar or on a button survives the way back.
     userDraft ??= formattedValue;
@@ -393,7 +419,7 @@
 >
   <Input
     {unstyled}
-    value={inputValue}
+    bind:value={() => inputValue, dropTextWrite}
     {label}
     error={effectiveError}
     {helper}
