@@ -107,11 +107,11 @@ Where reassignment would read worse than the write it replaces:
 | A record written field by field (`bind:value`) | A class with one `$state` field per field                        | `FilterForm` in `packages/table/src/lib/features/SmartFilterBar/FilterPanel.svelte` |
 | A store object with writable fields            | One signal per field behind a `get`/`set` pair, the object plain | `createTableState` in `packages/table/src/lib/stores/TableStore.svelte.ts`          |
 
-Plain `$state` stays for primitives and class instances (`Date`, `Set`, `URL`, elements): Svelte proxies only plain objects and arrays, so both compilers read those alike. `$state.deep` is not used: it needs Svelte 5.63 or later in every consumer, and none of the cases above reads better with it.
+Plain `$state` stays for primitives and for class instances that are replaced whole, never mutated (elements, a `File`, a `Date` or `Set` that is only ever reassigned): Svelte proxies only plain objects and arrays, so both compilers read those alike. A class instance that is mutated is a `SvelteDate`, `SvelteSet`, `SvelteMap` or `SvelteURL`, as the [collections table](#reactive-collections-from-sveltereactivity) above says. `$state.deep` is not used: it needs Svelte 5.63 or later in every consumer, and none of the cases above reads better with it.
 
 `$state.raw` holds the assigned value itself — `selected === options[0]` holds, where a proxy breaks it — and pays for no proxy. It also shares that value with whoever assigned it, so a receiver whose state must not move with the caller's object copies it on the way in (`ownSort` and `ownFilters` in `packages/table/src/lib/view/view.svelte.ts` keep `view.defaults` out of reach of an edit to the live axis).
 
-When Svelte ships `experimental.explicitDeepState`, turning it on here makes this rule compiler-checked; when Svelte 6 deprecates `$state.raw`, the declarations become plain `$state` by a rename.
+The compile-time check is upstream's planned warning on a plain `$state` given a literal object or array (step 2 of the plan in [sveltejs/svelte#19750](https://github.com/sveltejs/svelte/pull/19750)), which `check --fail-on-warnings` enforces once it ships; until then the grep under [Code smells](#code-smells-grep-targets) is the check. `experimental.explicitDeepState` (step 3), turned on here, makes only this repo's own compile shallow, so the test suites measure what a Svelte 6 consumer gets; it changes no consumer's build and reports nothing by itself. When Svelte 6 deprecates `$state.raw`, the declarations become plain `$state` by a rename.
 
 ### Context — `createContext<T>()`, no string keys
 
@@ -380,6 +380,11 @@ rg "setContext\(['\"]" packages/
 
 # 3. Reactive Map/Set without SvelteMap/SvelteSet (🟠)
 rg "\\\$state\(new (Map|Set)\(" packages/
+
+# 3b. Plain $state holding a literal object or array (🟠) — expect 1 hit, a comment in
+#     TableStore.svelte.ts. Catches a literal initializer only: `$state<T[]>(fn())`,
+#     `$state<T | null>(null)` and a nested type argument (`$state<Array<T>>([])`) need a read.
+rg '\$state(<[^>]*>)?\(\s*[\[{]' packages/*/src -g '!*.test.*' -g '!**/__fixtures__/**'
 
 # 4. class:foo directives (🟡)
 rg "class:[a-z][a-zA-Z]*=" packages/

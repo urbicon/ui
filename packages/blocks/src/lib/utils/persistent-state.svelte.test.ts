@@ -167,6 +167,25 @@ describe('value', () => {
     expect(window.localStorage.getItem('urbicon_ps_inplace_v1')).toBe('["quiet","kept"]');
     cleanup();
   });
+
+  it('hands out a copy of the default, so an in-place edit neither changes it nor survives reset()', () => {
+    const defaultValue = ['d'];
+    const { result, cleanup } = withRoot(() =>
+      createPersistentState({ key: 'ps_default_copy', defaultValue })
+    );
+
+    result.value.push('leak');
+    result.reset();
+    expect(defaultValue).toEqual(['d']);
+    expect(result.value).toEqual(['d']);
+
+    // The same for the value `reset()` hands out.
+    result.value.push('again');
+    result.reset();
+    expect(defaultValue).toEqual(['d']);
+    expect(result.value).toEqual(['d']);
+    cleanup();
+  });
 });
 
 describe('write dedup', () => {

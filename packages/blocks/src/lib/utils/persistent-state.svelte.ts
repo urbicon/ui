@@ -77,9 +77,12 @@ interface LoadResult<T> {
  * undone by the auto-save, and untouched state stays out of storage). Writing
  * the default *back* — clearing — is a real write and does create the entry.
  *
- * Values must round-trip through the configured `serialize`/`deserialize`;
- * `Set`/`Map` do not under the `JSON.stringify` default (they serialize to
- * `{}`), so pass converting functions or store plain arrays/objects.
+ * Values must round-trip through the configured `serialize`/`deserialize`, and
+ * so must `defaultValue`: where nothing is stored, and after `reset()`, `value`
+ * is a copy of it made through them, so an edit of `value` never reaches the
+ * default. `Set`/`Map` do not round-trip under the `JSON.stringify` default
+ * (they serialize to `{}`), so pass converting functions or store plain
+ * arrays/objects.
  *
  * The entry lives under `urbicon_<key>_v<version>`. On init, the entries the
  * same key holds under a lower version (`_v1` up to `_v<version − 1>`) are
@@ -115,6 +118,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
 
   if (storage && version > 1) removeOlderVersions(storage);
 
+  const defaultSerialized = trySerialize(defaultValue);
   // Initialize state with stored value or default
   const initial = loadFromStorage();
   let current = $state.raw(initial.value);
@@ -134,13 +138,25 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
   // developer cannot fix. One line still reaches the author whose value
   // outgrew the quota, who is the only reader who can act on it.
   let warnedRefusal = false;
-  const defaultSerialized = trySerialize(defaultValue);
 
   function trySerialize(value: T): string | null {
     try {
       return serialize(value);
     } catch {
       return null;
+    }
+  }
+
+  // `current` keeps what it is given as it is, so handing out `defaultValue`
+  // itself would let an in-place edit of `value` change the consumer's default
+  // and survive `reset()`. A default the serializer cannot carry (it throws, or
+  // `JSON.stringify` returns `undefined`) is handed out as it is.
+  function freshDefault(): T {
+    if (typeof defaultSerialized !== 'string') return defaultValue;
+    try {
+      return deserialize(defaultSerialized);
+    } catch {
+      return defaultValue;
     }
   }
 
@@ -167,11 +183,11 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
   }
 
   function loadFromStorage(): LoadResult<T> {
-    if (!storage) return { value: defaultValue, stored: false, raw: null };
+    if (!storage) return { value: freshDefault(), stored: false, raw: null };
 
     try {
       const stored = storage.getItem(storageKey);
-      if (stored === null) return { value: defaultValue, stored: false, raw: null };
+      if (stored === null) return { value: freshDefault(), stored: false, raw: null };
 
       return { value: deserialize(stored), stored: true, raw: stored };
     } catch (error) {
@@ -182,7 +198,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
       // forever. The junk itself is left in place until something is actually
       // written (the first real write overwrites it); an untouched instance
       // does not clean it up, and does not need to — it reads as absent.
-      return { value: defaultValue, stored: false, raw: null };
+      return { value: freshDefault(), stored: false, raw: null };
     }
   }
 
@@ -279,7 +295,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
       // otherwise land after the reset — at the latest when the owner's
       // teardown flushes it — and restore what was just cleared.
       debouncedSave.cancel();
-      current = defaultValue;
+      current = freshDefault();
       // Retire the mirror only once the entry is actually gone. A refused
       // removal leaves the old value in storage, and claiming "nothing stored"
       // over it would make the very next `reload()` contradict this instance —

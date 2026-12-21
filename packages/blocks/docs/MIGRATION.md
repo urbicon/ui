@@ -15,13 +15,13 @@ and ships in the `@urbicon-ui/table` tarball.
 
 ### Objects the library hands out change by assignment, not in place
 
-The library now holds every object and array in `$state.raw`, because Svelte 6 makes `$state`
+The library no longer holds objects and arrays in a deep `$state`, because Svelte 6 makes `$state`
 shallow and these packages ship uncompiled. Editing one it hands out in place no longer
 re-renders anything, and nothing reports it. Before, the state proxy picked such an edit up.
 Assign a new value instead of mutating:
 
 ```ts
-prefs.value.push(item); // re-rendered and saved before; now does neither
+prefs.value.push(item); // re-rendered before (but was never saved); now does neither
 prefs.value = [...prefs.value, item];
 ```
 
@@ -29,7 +29,10 @@ This affects `createPersistentState(…).value`, `toaster.toasts` and `GuideCont
 A toast is added through `toaster.add()`. TypeScript does not catch an in-place edit, so grep
 for `createPersistentState`, `toaster.toasts` and `activeTour`, and check every write through
 them. The stored value is now the object you assigned, not a proxy of it, so
-`prefs.value === assigned` holds.
+`prefs.value === assigned` holds. Where nothing is stored, and after `reset()`, `prefs.value` is a
+copy of `defaultValue` made through `serialize`/`deserialize`, so the default has to round-trip the
+way a stored value always had to: with the default `JSON.stringify`/`JSON.parse`, a `Date` default
+comes back as a string and a `Set` as `{}`.
 
 ## 8.41.0
 

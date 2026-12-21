@@ -83,12 +83,17 @@
   const inputs: (HTMLInputElement | undefined)[] = [];
   let wasComplete = $state(false);
 
-  // External value / length / filter changes re-seed the buffer. Writing back a
-  // normalized `value` keeps an out-of-range or unsanitized prop honest without
-  // firing onValueChange (the parent set it deliberately).
+  // Re-seeds the buffer when it disagrees with the props: a different normalized
+  // join (an external value, a filter change) or a different cell count (a
+  // `length` change). Only then: a user's own edit writes a `value` whose join
+  // already matches, and re-seeding on it would close the gaps of a partly
+  // filled row, which rules out an overridable `$derived` from `value`.
+  // Writing back a normalized `value` keeps an out-of-range or unsanitized prop
+  // honest without firing onValueChange (the parent set it deliberately).
   $effect(() => {
     const normalized = toCells(value ?? '').join('');
-    if (normalized !== untrack(() => cells.join(''))) {
+    const buffered = untrack(() => cells);
+    if (normalized !== buffered.join('') || buffered.length !== length) {
       cells = toCells(normalized);
     }
     if (normalized !== (value ?? '')) {
