@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.46.0](https://github.com/urbicon/ui/compare/v8.45.0...v8.46.0) - 2026-12-21
+
+### Breaking Changes
+- **i18n**: Parse .ts sources without TypeScript and fail the audit on unparseable files
+> **BREAKING:** scanSource and scanSources from @urbicon-ui/i18n/audit reject .tsx/.jsx, declaration files (.d.ts) and any extension other than .svelte and .ts/.js (with .mts, .cts, .mjs, .cjs); the urbicon CLI never scanned JSX or .d.ts.
+- **blocks,table,i18n,auth**: Hold object state in $state.raw so Svelte 6 means the same
+> **BREAKING:** an in-place edit of an object the library hands out no longer re-renders. That covers createPersistentState().value, toaster.toasts, GuideController.activeTour, view.filters, view.sort, state.summaryConfigs and the auth stores' user and notifications. Assign a new value or call the store's action instead of mutating. The migration notes in blocks, table and auth list each one.
+
+### Bug Fixes
+- **docs**: Read every declaration-tag binding, skip braces in strings and comments, and flag the snippet parameter
+- **blocks**: Release the modal stack entry before onClosed and test every suite in async mode
+
+### Documentation
+- Note adapter-bun's own 413 and the check exemption, and drop history from comments
+
+### Features
+- **sv**: Name the add-on, answer the Tailwind question, test it in real projects
+- **blocks**: Bind form components to SvelteKit remote form fields through a field prop
+
+### Refactoring
+- Move {@const} to declaration tags and fail check on Svelte warnings
+
 ## [8.45.0](https://github.com/urbicon/ui/compare/v8.44.0...v8.45.0) - 2026-12-14
 
 ### Breaking Changes
