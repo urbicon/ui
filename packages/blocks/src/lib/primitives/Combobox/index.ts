@@ -1,6 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 import type { MintProp } from '#lib/mint/index.js';
+import type { RemoteMultiSelectField, RemoteSelectField } from '#lib/utils/remote-field.svelte.js';
 import type { SelectValue } from '../Select/index';
 import type { ComboboxSlots, ComboboxVariants } from './combobox.variants';
 
@@ -254,6 +255,21 @@ export interface ComboboxSingleProps<T extends SelectValue = string> extends Com
   value?: T | null;
   /** Fires after the selected value changes. Receives the new value or `null` on clear. */
   onValueChange?: (value: T | null) => void;
+  /**
+   * A SvelteKit remote form field to post the choice to (`form.fields.city`).
+   * Single choice takes a string field: the hidden input takes the field's
+   * name and posts the value (a custom one under `allowCustom` included),
+   * `""` while nothing is selected. With `multiple` it takes a string-array
+   * field: one hidden input per value carries the field's name, so the server
+   * receives a `string[]`, and an empty selection posts nothing, which the
+   * server receives as `undefined` (give the schema a default of `[]`). `error` defaults to the field's
+   * first issue message; an explicit `error` wins, `""` included. The posted
+   * value reaches the field's `set()` on every change after mount, so its
+   * `value()` and `dirty()` follow the Combobox; a `set()` from your code does
+   * not reach the Combobox, so write `value` instead. With `field` set, `name` is
+   * ignored, with a warning in development.
+   */
+  field?: RemoteSelectField;
 
   // Multi-only props are declared `never` here so the discriminated union keeps
   // a uniform key set (the arms differ only in type) — without this TypeScript
@@ -282,6 +298,22 @@ export interface ComboboxMultipleProps<T extends SelectValue = string>
   value?: T[];
   /** Fires after the selection changes. Receives the new array. */
   onValueChange?: (value: T[]) => void;
+  // The single arm's text again: the generated docs keep one arm's JSDoc per prop name.
+  /**
+   * A SvelteKit remote form field to post the choice to (`form.fields.city`).
+   * Single choice takes a string field: the hidden input takes the field's
+   * name and posts the value (a custom one under `allowCustom` included),
+   * `""` while nothing is selected. With `multiple` it takes a string-array
+   * field: one hidden input per value carries the field's name, so the server
+   * receives a `string[]`, and an empty selection posts nothing, which the
+   * server receives as `undefined` (give the schema a default of `[]`). `error` defaults to the field's
+   * first issue message; an explicit `error` wins, `""` included. The posted
+   * value reaches the field's `set()` on every change after mount, so its
+   * `value()` and `dirty()` follow the Combobox; a `set()` from your code does
+   * not reach the Combobox, so write `value` instead. With `field` set, `name` is
+   * ignored, with a warning in development.
+   */
+  field?: RemoteMultiSelectField;
   /**
    * Cap the number of selected values. Once reached, options that aren't already
    * selected become non-selectable (and are skipped by keyboard navigation) until

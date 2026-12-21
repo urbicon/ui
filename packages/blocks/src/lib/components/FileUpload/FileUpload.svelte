@@ -22,6 +22,7 @@
     partitionIntake,
     revokeIntakePreviews
   } from '#lib/utils/file-intake.js';
+  import { type RemoteField, useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import { type FileUploadVariants, fileUploadVariants } from './fileUpload.variants';
   import type { FileUploadFile, FileUploadProps, FileUploadSlotName } from './index';
@@ -54,7 +55,8 @@
     preventDocumentDrop = true,
     disabled = false,
     required = false,
-    name,
+    name: nameProp,
+    field,
     files = $bindable([]),
     file = $bindable<File | null>(null),
     onFileAccept,
@@ -98,6 +100,20 @@
   const showDropzone = $derived(!maxFilesReached || files.length === 0);
   const effectiveMultiple = $derived(multiple || maxFiles > 1);
   const acceptString = $derived(Array.isArray(accept) ? accept.join(',') : (accept ?? ''));
+
+  // The native input carries the files, but a drop, a paste and a rejected pick
+  // change them without an `input` event, so the list reaches the field too.
+  const remote = useRemoteField(
+    'FileUpload',
+    () => ({
+      field: field as RemoteField<File | File[] | undefined, 'file' | 'file multiple'> | undefined,
+      type: effectiveMultiple ? 'file multiple' : 'file',
+      name: nameProp
+    }),
+    () => (effectiveMultiple ? files.map((entry) => entry.file) : files[0]?.file)
+  );
+  const name = $derived(remote.name);
+  const invalid = $derived(ariaInvalid ?? (remote.issue ? 'true' : undefined));
 
   const regionName = $derived(restProps['aria-label'] ?? bt('accessibility.fileUpload'));
   // Internal id first, the consumer's last (COMPONENT-API-CONVENTIONS § restProps ordering);
@@ -398,7 +414,7 @@
     tabindex={showDropzone ? undefined : -1}
     aria-labelledby={ariaLabelledby}
     aria-describedby={describedBy}
-    aria-invalid={ariaInvalid}
+    aria-invalid={invalid}
     aria-required={ariaRequired}
     aria-disabled={showDropzone ? undefined : 'true'}
   />

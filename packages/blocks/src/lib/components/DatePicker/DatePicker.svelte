@@ -13,6 +13,7 @@
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { coerceToDate, toDateInputValue } from '#lib/utils/date.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { DatePickerProps } from '.';
   import { formatDateInput, isDateAllowed, parseDateInput } from './datepicker.engine';
@@ -65,7 +66,8 @@
     mint = 'none',
     defaultMonth,
     defaultYear,
-    name,
+    name: nameProp,
+    field,
     valueFormat = 'date',
     class: className = '',
     unstyled: unstyledProp = false,
@@ -128,8 +130,17 @@
     return valueFormat === 'iso' ? dateValue.toISOString() : toDateInputValue(dateValue);
   });
 
+  const remote = useRemoteField(
+    'DatePicker',
+    () => ({ field, type: 'text', name: nameProp }),
+    () => hiddenValue
+  );
+  const name = $derived(remote.name);
+
   const effectivePlaceholder = $derived(placeholder ?? bt('datepicker.placeholder'));
-  const effectiveError = $derived(error ?? parseError);
+  // The parse error outranks the field's issue: it is about what the field
+  // shows now, the issue about what was last validated.
+  const effectiveError = $derived(error ?? parseError ?? remote.issue);
 
   // `datePickerVariants` has no axes — the root is a positioning context — so
   // this object feeds `resolveSlotClasses` alone, not a tv() call. Its keys are

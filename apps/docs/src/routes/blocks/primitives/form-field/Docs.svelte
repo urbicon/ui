@@ -2,6 +2,77 @@
   import { FormField } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
+
+  const remoteCode = `import { form } from '$app/server';
+import { z } from 'zod';
+
+export const checkout = form(
+  z.object({
+    // CurrencyInput posts cents, as a number
+    amount: z.number().min(100),
+    country: z.enum(['de', 'fr']),
+    // an empty multiple Select posts nothing, so the array needs a default
+    tags: z.array(z.string()).default([]),
+    // so does an unchecked Checkbox
+    newsletter: z.boolean().default(false)
+  }),
+  async (data) => {
+    // data.amount: number, data.tags: string[], data.newsletter: boolean
+  }
+);`;
+
+  const pageCode = `<script lang="ts">
+  import { Checkbox, CurrencyInput, Select } from '@urbicon-ui/blocks';
+  import { checkout } from './checkout.remote';
+
+  const countries = [
+    { label: 'Germany', value: 'de' },
+    { label: 'France', value: 'fr' }
+  ];
+  const tags = [/* … your options … */];
+<\/script>
+
+<form {...checkout}>
+  <CurrencyInput label="Amount" field={checkout.fields.amount} />
+  <Select label="Country" options={countries} field={checkout.fields.country} />
+  <Select label="Tags" multiple options={tags} field={checkout.fields.tags} />
+  <Checkbox label="Send me the newsletter" field={checkout.fields.newsletter} />
+  <button>Pay</button>
+</form>`;
+
+  const SCHEMA_TYPES = [
+    {
+      block: 'CurrencyInput',
+      type: 'number',
+      receives: 'The amount in minor units; an empty field arrives as undefined.'
+    },
+    {
+      block: 'DatePicker',
+      type: 'string',
+      receives: 'YYYY-MM-DD, or a full ISO timestamp with valueFormat="iso".'
+    },
+    {
+      block: 'DateRangePicker',
+      type: 'string, twice',
+      receives: 'One string per half, through startField and endField.'
+    },
+    {
+      block: 'Select, Combobox',
+      type: 'string, or string[] with multiple',
+      receives: 'The selected value; an empty multiple selection arrives as undefined.'
+    },
+    {
+      block: 'Checkbox, Toggle',
+      type: 'boolean',
+      receives: 'true when checked; unchecked arrives as undefined.'
+    },
+    {
+      block: 'FileUpload',
+      type: 'File with maxFiles={1}, otherwise File[]',
+      receives:
+        'The files the upload holds. The form needs enctype="multipart/form-data", and FileUpload shows no message, so render field.issues() beside it.'
+    }
+  ];
 </script>
 
 <Section marker id="examples" title="Examples">
@@ -75,6 +146,76 @@
       </FormField>
     </CodeExample>
   </div>
+</Section>
+
+<Section marker id="remote-forms" title="SvelteKit remote forms">
+  <p class="text-text-secondary mb-6 text-sm leading-relaxed">
+    A remote <code class="text-text-primary">form()</code> accepts only the names its
+    <code class="text-text-primary">fields</code> hand out, and throws on a
+    <code class="text-text-primary">name</code> you write yourself. Pass the field to a form block
+    as <code class="text-text-primary">field</code>: the block posts under the field's name, in the
+    type your schema expects, and shows the field's first issue as its
+    <code class="text-text-primary">error</code>.
+  </p>
+
+  <div class="space-y-8">
+    <CodeExample title="checkout.remote.ts" code={remoteCode} language="ts" preview={false} />
+    <CodeExample title="Checkout.svelte" code={pageCode} language="svelte" preview={false} />
+  </div>
+
+  <p class="text-text-secondary mt-6 mb-4 text-sm leading-relaxed">
+    Each block posts one schema type:
+  </p>
+
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-sm">
+      <thead class="text-text-tertiary">
+        <tr>
+          <th class="py-2 pr-4 font-medium">Block</th>
+          <th class="py-2 pr-4 font-medium">Schema type</th>
+          <th class="py-2 font-medium">What the server receives</th>
+        </tr>
+      </thead>
+      <tbody class="text-text-secondary">
+        {#each SCHEMA_TYPES as row (row.block)}
+          <tr class="border-border-subtle border-t">
+            <td class="py-2 pr-4"><code class="text-text-primary">{row.block}</code></td>
+            <td class="py-2 pr-4"><code>{row.type}</code></td>
+            <td class="py-2">{row.receives}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+
+  <p class="text-text-secondary mt-6 mb-6 text-sm leading-relaxed">
+    An <code class="text-text-primary">error</code> you pass yourself wins over the field's issue.
+    The field follows the block and not the other way round: to change a value from your code, write
+    the block's <code class="text-text-primary">value</code> (<code class="text-text-primary"
+      >checked</code
+    >, <code class="text-text-primary">files</code>), because
+    <code class="text-text-primary">field.set()</code> does not reach it. Around a native control in
+    a <code class="text-text-primary">FormField</code>, spread the field onto the control and hand
+    its first issue to <code class="text-text-primary">error</code>:
+  </p>
+
+  <CodeExample
+    title="A native control"
+    code={`<FormField
+  label="Nickname"
+  error={profile.fields.nickname.issues()?.[0]?.message}
+>
+  {#snippet children({ id, describedBy })}
+    <input
+      {id}
+      {...profile.fields.nickname.as('text')}
+      aria-describedby={describedBy}
+    />
+  {/snippet}
+</FormField>`}
+    language="svelte"
+    preview={false}
+  />
 </Section>
 
 <Section marker id="customization" title="Customization">

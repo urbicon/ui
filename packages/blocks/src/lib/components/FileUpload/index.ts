@@ -1,6 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 import type { MintProp } from '#lib/mint/index.js';
+import type { RemoteFileField, RemoteFilesField } from '#lib/utils/remote-field.svelte.js';
 import type { FileUploadSlots, FileUploadVariants } from './fileUpload.variants';
 
 // ── Error Codes & File Wrapper ────────────────────────────────────────────────
@@ -152,6 +153,22 @@ export interface FileUploadProps
    * `{name}` in the FormData payload.
    */
   name?: string;
+  /**
+   * A SvelteKit remote form field to post the files to (`form.fields.attachments`).
+   * Pass a `File[]` field while the input takes several files (`multiple`, or
+   * `maxFiles` above 1, which is the default) and a `File` field under
+   * `maxFiles={1}`. The file input takes the field's name, so the server
+   * receives the list that `files` holds, dropped and pasted files included.
+   * The form needs `enctype="multipart/form-data"`: without it Kit's
+   * development build throws on submit, an empty file input included, and a
+   * browser without JavaScript posts no file contents. `aria-invalid` follows
+   * the field's issues, an explicit `aria-invalid` wins; FileUpload renders no
+   * message, so show `field.issues()` beside it. The list reaches the field's `set()` on every
+   * change after mount; a `set()` from your code does not reach the upload, so
+   * write `files` instead. With `field` set, `name` is ignored, with a warning
+   * in development.
+   */
+  field?: RemoteFileField | RemoteFilesField;
 
   // ── State (bindable) ──
   /** Current file list. Supports two-way binding. */

@@ -1,6 +1,7 @@
 import type { HTMLInputAttributes } from 'svelte/elements';
 import type { MintProp } from '#lib/mint/index.js';
 import type { InteractiveTier } from '#lib/utils/index.js';
+import type { RemoteBooleanField } from '#lib/utils/remote-field.svelte.js';
 import type { CheckboxSlots, CheckboxVariants } from './checkbox.variants';
 
 /**
@@ -71,7 +72,22 @@ export interface CheckboxProps
   /** The `name` attribute of the underlying `<input>`. Used for form submission. */
   name?: string;
 
-  /** The value submitted when checked. Defaults to `'on'`. */
+  /**
+   * A SvelteKit remote form field to post the state to (`form.fields.subscribe`),
+   * for a schema that types it as a boolean. The native checkbox takes the
+   * field's name and posts `on`, whatever `value` says, so the server receives
+   * `true` when checked; unchecked posts nothing, which the server receives as
+   * `undefined` (give the schema a default of `false`), as with Kit's own
+   * `as('checkbox')`. `error` defaults to the field's first issue
+   * message; an explicit `error` wins, `""` included. The state reaches the
+   * field's `set()` on every change after mount, a programmatic `checked`
+   * included; a `set()` from your code does not reach the checkbox, so write
+   * `checked` instead. With `field` set, `name` is ignored, with a warning in
+   * development.
+   */
+  field?: RemoteBooleanField;
+
+  /** The value submitted when checked; ignored with `field`. Defaults to `'on'`. */
   value?: string;
 
   /** Extra classes merged onto the wrapper element. */

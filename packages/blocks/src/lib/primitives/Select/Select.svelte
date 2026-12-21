@@ -13,6 +13,7 @@
     useFloatingPanel,
     useFormField
   } from '#lib/utils/index.js';
+  import { type RemoteField, useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { SelectOption, SelectProps } from './index';
   import { type SelectVariants, selectVariants } from './select.variants';
@@ -36,7 +37,7 @@
     multiPlaceholder,
     placeholder = 'Select...',
     label,
-    error,
+    error: errorProp,
     helper,
     clearable = false,
     nullOption,
@@ -45,7 +46,8 @@
     size = theme.size ?? 'md',
     disabled = false,
     required = false,
-    name,
+    name: nameProp,
+    field,
     mint = 'none',
     onValueChange,
     open = $bindable(false),
@@ -102,6 +104,20 @@
         } satisfies SelectOption<T>)
       : null
   );
+
+  // The arms type `field` by `multiple`; one binding serves both.
+  const remote = useRemoteField(
+    'Select',
+    () => ({
+      field: field as
+        RemoteField<string | string[] | undefined, 'select' | 'select multiple'> | undefined,
+      type: multiple ? 'select multiple' : 'select',
+      name: nameProp
+    }),
+    () => posted
+  );
+  const name = $derived(remote.name);
+  const error = $derived(errorProp ?? remote.issue);
 
   const blocksConfig = getBlocksConfig();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);
@@ -247,6 +263,15 @@
     }
     return found ? [found] : [];
   });
+
+  // What the hidden inputs post and the remote field's `set()` receives.
+  const posted = $derived(
+    multiple
+      ? selectedOptions.map((opt) => String(opt.value))
+      : selectedOptions[0]
+        ? String(selectedOptions[0].value)
+        : ''
+  );
 
   /** Backward-compatible single-mode accessor. */
   const selectedOption = $derived(multiple ? null : (selectedOptions[0] ?? null));
@@ -818,7 +843,7 @@
   </div>
 
   {#if name}
-    {#if multiple}
+    {#if typeof posted !== 'string'}
       <!--
         Multi-mode always emits zero-or-more inputs (one per *resolved*
         value), never a single fallback input — that way the form payload
@@ -827,15 +852,11 @@
         `selectedOptions`, keeping the submitted form aligned with what
         the trigger displays.
       -->
-      {#each selectedOptions as opt, i (`${String(opt.value)}-${i}`)}
-        <input type="hidden" {name} value={String(opt.value)} />
+      {#each posted as v, i (`${v}-${i}`)}
+        <input type="hidden" {name} value={v} />
       {/each}
     {:else}
-      <input
-        type="hidden"
-        {name}
-        value={selectedOptions[0] ? String(selectedOptions[0].value) : ''}
-      />
+      <input type="hidden" {name} value={posted} />
     {/if}
   {/if}
 

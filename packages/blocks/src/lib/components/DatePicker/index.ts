@@ -1,6 +1,7 @@
 import type { HTMLAttributes } from 'svelte/elements';
 import type { MintProp } from '#lib/mint/index.js';
 import type { MonthIndex, WeekdayIndex } from '#lib/utils/date.js';
+import type { RemoteTextField } from '#lib/utils/remote-field.svelte.js';
 import type { DateRange } from '../Calendar/calendar.types';
 import type { DateFormatOptions } from './datepicker.engine';
 import type { DatePickerSlots } from './datepicker.variants';
@@ -210,6 +211,19 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
   name?: string;
 
   /**
+   * A SvelteKit remote form field to post the date to (`form.fields.due`), for
+   * a schema that types the date as a string. The hidden input takes the
+   * field's name and posts what {@link DatePickerProps.valueFormat} writes, an
+   * empty field as `""`. `error` defaults to the field's first issue message,
+   * below a parse error of the typed text; an explicit `error` wins, `""`
+   * included. The posted string reaches the field's `set()` on every change
+   * after mount, so its `value()` and `dirty()` follow the picker; a `set()`
+   * from your code does not reach the picker, so write `value` instead. With
+   * `field` set, `name` is ignored, with a warning in development.
+   */
+  field?: RemoteTextField;
+
+  /**
    * Format used to serialise the date for the hidden form input.
    * - `'date'` (default): `YYYY-MM-DD` in the local timezone — matches
    *   the native `<input type="date">` payload and Zod schemas like
@@ -218,7 +232,7 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    *   downstream schema expects a parseable timestamp string (e.g. a
    *   Drizzle `timestamp({ withTimezone: true, mode: 'date' })` column).
    *
-   * Only relevant when {@link DatePickerProps.name} is set.
+   * Only relevant when {@link DatePickerProps.name} or {@link DatePickerProps.field} is set.
    * @default 'date'
    */
   valueFormat?: 'date' | 'iso';
@@ -401,6 +415,29 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
   name?: string;
 
   /**
+   * A SvelteKit remote form field for the range's start (`form.fields.from`),
+   * for a schema that types it as a string. The start's hidden input takes the
+   * field's name instead of `{name}_start` and posts what
+   * {@link DateRangePickerProps.valueFormat} writes, an empty range as `""`.
+   * `error` defaults to this field's first issue message, then
+   * {@link DateRangePickerProps.endField}'s, both below a parse error of the
+   * typed text; an explicit `error` wins, `""` included. The posted string
+   * reaches the field's `set()` on every change after mount; a `set()` from
+   * your code does not reach the picker, so write `value` instead. With
+   * `startField` set, `name` is ignored for the start, with a warning in
+   * development.
+   */
+  startField?: RemoteTextField;
+
+  /**
+   * A SvelteKit remote form field for the range's end (`form.fields.to`), the
+   * end half's {@link DateRangePickerProps.startField}: its hidden input
+   * takes the field's name instead of `{name}_end`, and its first issue message
+   * is the `error` when the start field has none.
+   */
+  endField?: RemoteTextField;
+
+  /**
    * Format used to serialise both range halves for the hidden form inputs.
    * - `'date'` (default): `YYYY-MM-DD` in the local timezone — matches
    *   the native `<input type="date">` payload and Zod schemas like
@@ -409,7 +446,7 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    *   downstream schema expects a parseable timestamp string (e.g. a
    *   Drizzle `timestamp({ withTimezone: true, mode: 'date' })` column).
    *
-   * Only relevant when {@link DateRangePickerProps.name} is set.
+   * Only relevant when {@link DateRangePickerProps.name}, {@link DateRangePickerProps.startField} or {@link DateRangePickerProps.endField} is set.
    * @default 'date'
    */
   valueFormat?: 'date' | 'iso';
