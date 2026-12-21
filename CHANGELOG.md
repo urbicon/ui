@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.47.0](https://github.com/urbicon/ui/compare/v8.46.0...v8.47.0) - 2026-12-21
+
+### Breaking Changes
+- **blocks**: Bind NumberInput, PinInput, TimeInput, Slider and RadioGroup to remote form fields
+> **BREAKING:** a form reset, Kit's after a successful submit included, now keeps the value of CurrencyInput, NumberInput, Checkbox and Toggle instead of clearing it. Write `value` or `checked` from the form's onreset to clear them (MIGRATION.md 8.47.0).
+
 ## [8.46.0](https://github.com/urbicon/ui/compare/v8.45.0...v8.46.0) - 2026-12-21
 
 ### Breaking Changes
