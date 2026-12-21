@@ -82,7 +82,9 @@
   // The content height from the viewport's top edge to its end, as of the last
   // scroll, resize or transition. A prepend adds height above that edge only,
   // so `scrollHeight - tailHeight` is the scrollTop that keeps the same content
-  // at that edge.
+  // at that edge. A resize the ResizeObserver has not delivered yet (it reports
+  // once per frame) is not in it: a prepend in that frame moves the view by
+  // the unreported growth below the edge.
   let tailHeight = 0;
 
   function recordTailHeight() {

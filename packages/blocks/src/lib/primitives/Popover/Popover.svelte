@@ -126,7 +126,8 @@
   // would land after that block has already unmounted the children under
   // experimental.async, and mount them again for the fade (SVELTE5-PATTERNS.md
   // § Do not rely on effect order within one flush). `openSeen` is a latch,
-  // set once an open has rendered and cleared when the lag ends: a popover
+  // set once an open has rendered and cleared by a close, when its lag ends or
+  // at once if it has none: a popover
   // closed at mount, or opened and closed again before a flush, has nothing on
   // screen to fade.
   const EXIT_MOTION_BUFFER_MS = 50;
@@ -138,7 +139,10 @@
     !open && openSeen ? maxTransitionDurationMs(untrack(() => popoverElement)) : 0
   );
   $effect(() => {
-    if (exitLagMs <= 0) return;
+    if (exitLagMs <= 0) {
+      if (!open) openSeen = false;
+      return;
+    }
     const timer = setTimeout(() => {
       openSeen = false;
     }, exitLagMs + EXIT_MOTION_BUFFER_MS);

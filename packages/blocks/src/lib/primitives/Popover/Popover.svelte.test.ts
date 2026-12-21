@@ -435,6 +435,36 @@ describe('Popover (motion contract)', () => {
     }
   });
 
+  it('mounts no children for an unrendered open after a close that had no lag', () => {
+    vi.useFakeTimers();
+    try {
+      const props = $state<PopoverProps>({
+        children: content(),
+        trigger: triggerSnippet(),
+        style: '',
+        open: false
+      });
+      const instance = mount(Popover, { target: document.body, props });
+      dispose = () => unmount(instance);
+      flushSync();
+      props.open = true;
+      flushSync();
+      props.open = false;
+      flushSync();
+      expect(isOpen()).toBe(false);
+
+      props.style = 'transition-duration: 0.2s';
+      flushSync();
+      props.open = true;
+      props.open = false;
+      flushSync();
+
+      expect(isOpen()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('tears children down synchronously when no transition applies (jsdom/unstyled parity)', async () => {
     const user = userEvent.setup();
     renderPopover();
