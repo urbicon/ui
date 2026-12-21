@@ -95,7 +95,7 @@
     'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;pointer-events:auto;';
 
   let scrimPath = $state('');
-  let holeRect = $state<{ x: number; y: number; w: number; h: number; r: number } | null>(null);
+  let holeRect = $state.raw<{ x: number; y: number; w: number; h: number; r: number } | null>(null);
   let bubbleStyle = $state(CENTERED_STYLE);
   let arrowStyle = $state('');
 
@@ -428,7 +428,7 @@
         }
       : null
   );
-  let heldView = $state<typeof liveView>(null);
+  let heldView = $state.raw<typeof liveView>(null);
   $effect(() => {
     if (liveView) heldView = liveView;
   });

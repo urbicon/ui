@@ -106,7 +106,7 @@
   // reassignment must NOT itself trigger reactivity — the bump does.
   let processor: A2uiProcessor = createA2uiProcessor({ catalogs, dataSchema, surfaceRequirements });
   let consumed: unknown[] = [];
-  let normalizeIssue = $state<A2uiValidationIssue | undefined>(undefined);
+  let normalizeIssue = $state.raw<A2uiValidationIssue | undefined>(undefined);
   let version = $state(0);
   // Bumped ONLY on a full rebuild (payload replaced, not appended). It keys the
   // surface `{#each}`, so a rebuild remounts the node tree and A2UINode's local

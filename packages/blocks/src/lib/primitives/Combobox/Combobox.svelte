@@ -119,11 +119,11 @@
   // ── Async / server-side search (queryFn) ──────────────────────────────
   // Options resolved by the last settled `queryFn` call, and whether one is in
   // flight. In async mode these replace `options`/`groups` entirely.
-  let asyncOptions = $state<ComboboxOption<T>[]>([]);
+  let asyncOptions = $state.raw<ComboboxOption<T>[]>([]);
   let loading = $state(false);
   // Remembers the option the user picked so its label survives a later result
   // set that no longer contains it (the classic async-combobox label-loss).
-  let selectedCache = $state<ComboboxOption<T> | null>(null);
+  let selectedCache = $state.raw<ComboboxOption<T> | null>(null);
 
   // `groups` takes precedence over `options` (mirrors Select); in async mode the
   // server-resolved list wins over both. Flattened for value lookup + keyboard nav.

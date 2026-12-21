@@ -423,4 +423,51 @@ describe('PinInput', () => {
     flushSync();
     expect(document.activeElement).toBe(elsewhere);
   });
+
+  // ── length changes ── the buffer follows the cell count ─────────────────
+
+  it('takes input in the cells a grown `length` adds while the value stays the same', async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    const props = $state<PinInputProps>({ length: 4, value: '1234', name: 'otp', onComplete });
+    mountWith(props);
+    props.length = 6;
+    flushSync();
+    expect(cells()).toHaveLength(6);
+
+    cells()[4].focus();
+    await user.keyboard('56');
+    const hidden = document.querySelector('input[type="hidden"]') as HTMLInputElement;
+    expect(hidden.value).toBe('123456');
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledWith('123456');
+  });
+
+  it('walks back from an empty trailing cell a grown `length` adds', async () => {
+    const user = userEvent.setup();
+    const props = $state<PinInputProps>({ length: 4, value: '12', name: 'otp' });
+    mountWith(props);
+    props.length = 6;
+    flushSync();
+
+    cells()[5].focus();
+    await user.keyboard('{Backspace}');
+    expect(document.activeElement).toBe(cells()[4]);
+    const hidden = document.querySelector('input[type="hidden"]') as HTMLInputElement;
+    expect(hidden.value).toBe('12');
+  });
+
+  it('completes at a shrunk `length` while the value stays the same', async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    const props = $state<PinInputProps>({ length: 6, value: '12', onComplete });
+    mountWith(props);
+    props.length = 4;
+    flushSync();
+
+    cells()[2].focus();
+    await user.keyboard('34');
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledWith('1234');
+  });
 });

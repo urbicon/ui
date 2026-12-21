@@ -125,6 +125,69 @@ describe('hasStoredValue', () => {
   });
 });
 
+describe('value', () => {
+  // The value is held as assigned — what Svelte 6 makes of a plain `$state`
+  // too — so assignment is the one write path, whichever compiler builds this.
+  it('hands back the object it was given, not a proxy of it', () => {
+    const { result, cleanup } = withRoot(() =>
+      createPersistentState({ key: 'ps_identity', defaultValue: [] as string[] })
+    );
+    const next = ['a'];
+
+    result.value = next;
+    expect(result.value).toBe(next);
+    cleanup();
+  });
+
+  it('re-runs a reader on assignment, and neither re-runs nor saves on an in-place edit', () => {
+    const seen: number[] = [];
+    const { result, cleanup } = withRoot(() => {
+      const state = createPersistentState({ key: 'ps_inplace', defaultValue: [] as string[] });
+      $effect(() => {
+        seen.push(state.value.length);
+      });
+      return state;
+    });
+    flushSync();
+    // Let the save the mount scheduled run out first: it holds the array
+    // itself and would serialise the edit below.
+    vi.advanceTimersByTime(1000);
+    expect(seen).toEqual([0]);
+
+    result.value.push('quiet');
+    flushSync();
+    vi.advanceTimersByTime(1000);
+    expect(seen).toEqual([0]);
+    expect(window.localStorage.getItem('urbicon_ps_inplace_v1')).toBe(null);
+
+    result.value = [...result.value, 'kept'];
+    flushSync();
+    vi.advanceTimersByTime(1000);
+    expect(seen).toEqual([0, 2]);
+    expect(window.localStorage.getItem('urbicon_ps_inplace_v1')).toBe('["quiet","kept"]');
+    cleanup();
+  });
+
+  it('hands out a copy of the default, so an in-place edit neither changes it nor survives reset()', () => {
+    const defaultValue = ['d'];
+    const { result, cleanup } = withRoot(() =>
+      createPersistentState({ key: 'ps_default_copy', defaultValue })
+    );
+
+    result.value.push('leak');
+    result.reset();
+    expect(defaultValue).toEqual(['d']);
+    expect(result.value).toEqual(['d']);
+
+    // The same for the value `reset()` hands out.
+    result.value.push('again');
+    result.reset();
+    expect(defaultValue).toEqual(['d']);
+    expect(result.value).toEqual(['d']);
+    cleanup();
+  });
+});
+
 describe('write dedup', () => {
   it('an untouched instance never creates an entry', () => {
     const { result, cleanup } = withRoot(() =>

@@ -78,16 +78,22 @@
   // `cells` is the DOM source of truth; `value` (bindable) mirrors its join.
   // Empty cells collapse in the join — fine for OTP, where the value is the
   // sequence of entered characters, not a positional map.
-  let cells = $state<string[]>(toCells(value ?? ''));
-  let inputs = $state<(HTMLInputElement | undefined)[]>([]);
+  let cells = $state.raw<string[]>(toCells(value ?? ''));
+  // Read only by the focus moves, never by the template, so it holds no state.
+  const inputs: (HTMLInputElement | undefined)[] = [];
   let wasComplete = $state(false);
 
-  // External value / length / filter changes re-seed the buffer. Writing back a
-  // normalized `value` keeps an out-of-range or unsanitized prop honest without
-  // firing onValueChange (the parent set it deliberately).
+  // Re-seeds the buffer when it disagrees with the props: a different normalized
+  // join (an external value, a filter change) or a different cell count (a
+  // `length` change). Only then: a user's own edit writes a `value` whose join
+  // already matches, and re-seeding on it would close the gaps of a partly
+  // filled row, which rules out an overridable `$derived` from `value`.
+  // Writing back a normalized `value` keeps an out-of-range or unsanitized prop
+  // honest without firing onValueChange (the parent set it deliberately).
   $effect(() => {
     const normalized = toCells(value ?? '').join('');
-    if (normalized !== untrack(() => cells.join(''))) {
+    const buffered = untrack(() => cells);
+    if (normalized !== buffered.join('') || buffered.length !== length) {
       cells = toCells(normalized);
     }
     if (normalized !== (value ?? '')) {
@@ -162,12 +168,14 @@
   function fill(start: number, raw: string) {
     const chars = sanitize(raw).split('');
     if (chars.length === 0) return;
+    const next = [...cells];
     let idx = start;
     for (const ch of chars) {
       if (idx >= length) break;
-      cells[idx] = ch;
+      next[idx] = ch;
       idx++;
     }
+    cells = next;
     // Own focus move first, then the callbacks: a `focus()` issued from inside
     // `onComplete` (clear + retry) has to be the last word, not this line.
     focusCell(Math.min(idx, length - 1));
@@ -191,7 +199,7 @@
       el.value = ch;
       if (ch && index < length - 1) focusCell(index + 1);
       if (cells[index] !== ch) {
-        cells[index] = ch;
+        cells = cells.with(index, ch);
         emit();
       }
     } else {
@@ -207,11 +215,11 @@
         if (readonly) break;
         event.preventDefault();
         if (cells[index]) {
-          cells[index] = '';
+          cells = cells.with(index, '');
           clearInput(index);
           emit();
         } else if (index > 0) {
-          cells[index - 1] = '';
+          cells = cells.with(index - 1, '');
           clearInput(index - 1);
           emit();
           focusCell(index - 1);
@@ -221,7 +229,7 @@
         if (readonly) break;
         event.preventDefault();
         if (cells[index]) {
-          cells[index] = '';
+          cells = cells.with(index, '');
           clearInput(index);
           emit();
         }

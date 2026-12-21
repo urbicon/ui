@@ -57,7 +57,7 @@ export function usePasswordPolicy(read: () => PasswordPolicySource): {
   readonly current: PasswordPolicy;
   adopt(policy: PasswordPolicy): void;
 } {
-  let loaded = $state<PasswordPolicy | null>(null);
+  let loaded = $state.raw<PasswordPolicy | null>(null);
 
   $effect(() => {
     const { policy, path, fetcher } = read();
