@@ -53,7 +53,7 @@ the library itself.
 
 ## Quick start
 
-In a SvelteKit app the [`sv` add-on](https://www.npmjs.com/package/@urbicon-ui/sv) (beta) does the
+In a SvelteKit app the [`sv` add-on](https://www.npmjs.com/package/@urbicon-ui/sv) does the
 whole setup (packages, Tailwind, the stylesheet import), from an empty directory or inside an
 existing app:
 
@@ -107,7 +107,7 @@ setup and the first real page.
 | [`@urbicon-ui/design`](https://ui.urbicon.de/ai)                 | The `urbicon` CLI: design knowledge, `urbicon validate`, `urbicon init` onboarding                                                     |
 | [`urbicon`](https://www.npmjs.com/package/urbicon)               | The unscoped name for that CLI, so `bunx urbicon …` resolves in every project; forwards to `@urbicon-ui/design` at the same version    |
 | `@urbicon-ui/sveltekit-utils`                                    | URL-state runes, cron runner and other SvelteKit helpers                                                                               |
-| [`@urbicon-ui/sv`](https://www.npmjs.com/package/@urbicon-ui/sv) | The Svelte CLI add-on (beta, SvelteKit only): `sv add @urbicon-ui` installs the library and wires the stylesheet                       |
+| [`@urbicon-ui/sv`](https://www.npmjs.com/package/@urbicon-ui/sv) | The Svelte CLI add-on (SvelteKit only): `sv add @urbicon-ui` installs the library and wires the stylesheet                             |
 
 One version across all packages; supporting packages (`design-engine`, `docs-gen`, …) live in the
 same repo and release in lockstep.
