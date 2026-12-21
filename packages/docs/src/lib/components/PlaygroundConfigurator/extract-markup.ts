@@ -117,24 +117,118 @@ function scriptDeclarations(source: string): Set<string> {
 }
 
 /**
+ * Index just past the string literal, template literal or comment that opens
+ * at `at` in JavaScript `code` — or `at` itself when none opens there. Their
+ * text is not code: a `{`, `,` or `=` inside one must not count, and an
+ * apostrophe in a comment must not open a string. A template's `${…}` holds
+ * code of its own. Regex literals are not recognised.
+ */
+function skipNonCode(code: string, at: number): number {
+  const commentEnd = code.startsWith('/*', at) ? '*/' : code.startsWith('//', at) ? '\n' : '';
+  if (commentEnd) {
+    const end = code.indexOf(commentEnd, at + 2);
+    return end < 0 ? code.length : end + commentEnd.length;
+  }
+  const ch = code[at];
+  if (ch !== "'" && ch !== '"' && ch !== '`') return at;
+  for (let i = at + 1; i < code.length; i++) {
+    if (code[i] === '\\') i++;
+    else if (code[i] === ch) return i + 1;
+    else if (ch === '`' && code.startsWith('${', i)) {
+      const close = closeOfBrace(code, i + 1);
+      if (close < 0) return code.length;
+      i = close;
+    }
+  }
+  return code.length;
+}
+
+/** Index of the `}` that matches the `{` at `from`, or -1. */
+function closeOfBrace(code: string, from: number): number {
+  let depth = 0;
+  for (let i = from; i < code.length; i++) {
+    const past = skipNonCode(code, i);
+    if (past > i) {
+      i = past - 1;
+      continue;
+    }
+    if (code[i] === '{') depth++;
+    else if (code[i] === '}' && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/**
+ * `code` cut at every `separator` outside brackets and literals. `=` means an
+ * assignment, never part of `=>`, `==`, `!=`, `<=` or `>=`.
+ */
+function splitTopLevel(code: string, separator: ',' | ':' | '='): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < code.length; i++) {
+    const past = skipNonCode(code, i);
+    if (past > i) {
+      i = past - 1;
+      continue;
+    }
+    const ch = code[i];
+    if ('([{'.includes(ch)) depth++;
+    else if (')]}'.includes(ch)) depth--;
+    else if (
+      depth === 0 &&
+      ch === separator &&
+      !(separator === '=' && (/[=>]/.test(code[i + 1] ?? '') || /[=!<>]/.test(code[i - 1] ?? '')))
+    ) {
+      parts.push(code.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(code.slice(start));
+  return parts;
+}
+
+/**
  * The text inside every top-level `{…}` of a markup fragment. Nested braces —
- * an object literal, an arrow body — belong to the tag that contains them.
+ * an object literal, an arrow body — belong to the tag that contains them, and
+ * a brace inside a string (`title={'{'}`) is text. An HTML comment is opaque,
+ * as it is to Svelte.
  */
 function topLevelTags(markup: string): string[] {
   const tags: string[] = [];
-  let depth = 0;
-  let start = 0;
   for (let i = 0; i < markup.length; i++) {
-    const ch = markup[i];
-    if (ch === '{') {
-      if (depth === 0) start = i + 1;
-      depth++;
-    } else if (ch === '}' && depth > 0) {
-      depth--;
-      if (depth === 0) tags.push(markup.slice(start, i));
+    if (markup.startsWith('<!--', i)) {
+      const end = markup.indexOf('-->', i + 4);
+      if (end < 0) break;
+      i = end + 2;
+    } else if (markup[i] === '{') {
+      const close = closeOfBrace(markup, i);
+      if (close < 0) break;
+      tags.push(markup.slice(i + 1, close));
+      i = close;
     }
   }
   return tags;
+}
+
+/**
+ * Every name a binding pattern binds: `x`, `{ a, b: c = 1, ...rest }`, `[d, [e]]`.
+ * A rename binds its *new* name; a default value binds nothing.
+ */
+function addPatternNames(pattern: string, names: Set<string>): void {
+  const p = pattern.trim();
+  if (/^[A-Za-z_$][\w$]*$/.test(p)) {
+    names.add(p);
+    return;
+  }
+  const isObject = p.startsWith('{');
+  if (!isObject && !p.startsWith('[')) return;
+  for (const element of splitTopLevel(p.slice(1, -1), ',')) {
+    const target = splitTopLevel(element, '=')[0]
+      .trim()
+      .replace(/^\.\.\./, '');
+    addPatternNames(isObject ? (splitTopLevel(target, ':').at(-1) ?? '') : target, names);
+  }
 }
 
 /**
@@ -143,8 +237,10 @@ function topLevelTags(markup: string): string[] {
  *
  * They are in scope for the markup but sit outside what gets extracted, so a
  * copied snippet would not have them — exactly as unavailable as a script
- * const. Alert is the live case: `{const { children: description, … } =
- * $derived(values)}` above the tag, `{description}` inside it.
+ * const. The Alert playground has the shape — `{const { children:
+ * description, … } = $derived(values)}` above the tag, `{description}` inside
+ * it — but passes no `source`, so no live playground runs this path: the unit
+ * test is its only gate.
  *
  * Only top-level tags count: `onclick={() => { const x = 1; }}` declares
  * nothing in markup scope.
@@ -152,19 +248,13 @@ function topLevelTags(markup: string): string[] {
 function bindingsAboveTag(bodyBeforeTag: string): Set<string> {
   const names = new Set<string>();
   for (const tag of topLevelTags(bodyBeforeTag)) {
-    const m = /^\s*(?:const|let)\s+([\s\S]*?)=/.exec(tag);
+    const m = /^\s*(?:const|let)\s+([\s\S]*?);?\s*$/.exec(tag);
     if (!m) continue;
-    // Covers plain `x =` as well as destructuring, where every name on the left
-    // is bound — including renames, whose *new* name is the one in scope.
-    const target = m[1];
-    if (/^[A-Za-z_$][\w$]*\s*$/.test(target)) {
-      names.add(target.trim());
-      continue;
-    }
-    for (const part of target.matchAll(
-      /(?:^|[,{[])\s*(?:[A-Za-z_$][\w$]*\s*:\s*)?([A-Za-z_$][\w$]*)/g
-    )) {
-      names.add(part[1]);
+    // A type argument's comma (`m: Map<K, V> = …`) splits too, since `<` cannot
+    // be told from less-than here; the piece after it (`V>`) binds nothing.
+    for (const declarator of splitTopLevel(m[1], ',')) {
+      // `n: number = …` — the type annotation follows the name and binds nothing
+      addPatternNames(splitTopLevel(splitTopLevel(declarator, '=')[0], ':')[0], names);
     }
   }
   return names;

@@ -5,7 +5,9 @@ import { extractChildMarkup } from './extract-markup';
  * The inputs are the shapes that actually occur in `apps/docs` — a wrapper div
  * around the component, a spread plus static attributes, nested snippets, a
  * self-closing tag — rather than invented minimal cases. Each `describe`
- * names the playground it was taken from.
+ * names the playground it was taken from. A test that names none pins the
+ * scanner instead: the JavaScript forms a declaration tag or an expression can
+ * take, whether or not a playground uses them yet.
  */
 
 /** `declarations` become top-level `const`s in the fake playground's script. */
@@ -199,6 +201,89 @@ describe('extractChildMarkup', () => {
       const source = playground(`    <Alert>
       {const label = $derived('x')}
       <span>{label}</span>
+    </Alert>`);
+      expect(extractChildMarkup(source, 'Alert').unresolved).toEqual([]);
+    });
+
+    it('flags every declarator of a declaration tag, not just the first', () => {
+      const source = playground(`    {const a = $derived(1), b = $derived(2)}
+    <Alert>
+      {b}
+    </Alert>`);
+      expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['b']);
+    });
+
+    it('flags the names after a destructuring default', () => {
+      const source = playground(`    {const { a = 1, b } = $derived(values)}
+    <Alert>
+      {b}
+    </Alert>`);
+      expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['b']);
+    });
+
+    it('flags a rest element of a destructuring', () => {
+      const source = playground(`    {const { title, ...props } = $derived(values)}
+    <Alert {title}>
+      {props.children}
+    </Alert>`);
+      expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['props']);
+    });
+
+    it('flags the bound name, not its type annotation', () => {
+      const source = playground(`    {const count: number = $derived(1)}
+    {const byId: Map<string, number> = $derived(new Map())}
+    <Alert>
+      {count} of {byId.size}
+    </Alert>`);
+      expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['byId', 'count']);
+    });
+
+    it('flags a declaration without an initializer', () => {
+      const source = playground(`    {let label;}
+    <Alert>
+      {label}
+    </Alert>`);
+      expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['label']);
+    });
+
+    // A brace inside a string is text. Counted as code, it leaves the scanner
+    // one level deep for the rest of the body, and no later tag is read.
+    it.each([["{'{'}"], ['{"{"}'], ['{`{`}'], ["{`${'{'}`}"]])(
+      'reads the tags after a brace inside a string: %s',
+      (expression) => {
+        const source = playground(`    <p title=${expression}></p>
+    {const label = $derived(1)}
+    <Alert>
+      {label}
+    </Alert>`);
+        expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['label']);
+      }
+    );
+
+    it('reads the references after a brace inside a string in the markup', () => {
+      const source = playground(
+        `    <Chat>
+        <p title={'{'}></p>
+        <ChatMessageList messages={playgroundMessages} />
+      </Chat>`,
+        ['playgroundMessages']
+      );
+      expect(extractChildMarkup(source, 'Chat').unresolved).toEqual(['playgroundMessages']);
+    });
+
+    it('does not let an apostrophe in a comment open a string', () => {
+      const source = playground(`    <p title={/* don't */ 'x'}></p>
+    {const label = $derived(1)}
+    <Alert>
+      {label}
+    </Alert>`);
+      expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['label']);
+    });
+
+    it('does not count a declaration tag inside an HTML comment', () => {
+      const source = playground(`    <!-- {const ghost = $derived(1)} -->
+    <Alert>
+      {ghost}
     </Alert>`);
       expect(extractChildMarkup(source, 'Alert').unresolved).toEqual([]);
     });
