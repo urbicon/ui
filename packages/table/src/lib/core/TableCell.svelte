@@ -84,7 +84,7 @@
   {:else if column.cell}
     {@render column.cell(item, value)}
   {:else if column.component}
-    {@const CellComponent = column.component}
+    {const CellComponent = $derived(column.component)}
     <CellComponent {...getComponentProps(column, item)} />
   {:else if value !== undefined}
     <div class={defaultCellStyles.container()}>

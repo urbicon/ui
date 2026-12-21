@@ -185,9 +185,9 @@
      full column — including under `unstyled`, where a hardcoded one would have
      been the single class the consumer could not strip. -->
 {#snippet weekdayHead({ date, index }: { date: Date; index: number })}
-  {@const isToday = isSameDay(date, ctx.today)}
-  {@const markToday = isToday && ctx.highlightToday}
-  {@const isSelected = ctx.isDateSelected(date)}
+  {const isToday = $derived(isSameDay(date, ctx.today))}
+  {const markToday = $derived(isToday && ctx.highlightToday)}
+  {const isSelected = $derived(ctx.isDateSelected(date))}
   <button
     type="button"
     class="{slot('weekColumnHeader')} {markToday
@@ -209,7 +209,7 @@
 {/snippet}
 
 {#snippet allDayCell({ date }: { date: Date; index: number })}
-  {@const items = allDayByDate.get(toIso(date)) ?? []}
+  {const items = $derived(allDayByDate.get(toIso(date)) ?? [])}
   <div class="flex min-h-5 flex-col gap-px">
     {#each items as item (item.event.id)}
       <button

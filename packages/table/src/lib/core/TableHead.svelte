@@ -216,14 +216,16 @@
             <!-- What the checkbox may claim is decided in headerSelection: in
                  server mode it acts on one page of a larger result, so a full
                  check stays unreachable and the label names the page. -->
-            {@const headerSel = headerSelection({
-              pageScoped:
-                tableContext.pageInfo.serverProcessed &&
-                tableContext.pageInfo.totalItems > tableContext.filteredItems.length,
-              pageComplete: tableContext.allSelected,
-              someSelected: tableContext.someSelected,
-              visibleCount: tableContext.filteredItems.length
-            })}
+            {const headerSel = $derived(
+              headerSelection({
+                pageScoped:
+                  tableContext.pageInfo.serverProcessed &&
+                  tableContext.pageInfo.totalItems > tableContext.filteredItems.length,
+                pageComplete: tableContext.allSelected,
+                someSelected: tableContext.someSelected,
+                visibleCount: tableContext.filteredItems.length
+              })
+            )}
             <div class="flex h-full w-full items-center justify-center">
               <Checkbox
                 checked={headerSel.checked}
@@ -251,15 +253,17 @@
     {/each}
 
     {#each displayColumns as column, colIdx (resolveColumnId(column))}
-      {@const columnId = resolveColumnId(column)}
-      {@const hasFilter = hasActiveFilter(columnId)}
-      {@const isGrouped = isGroupedColumn(columnId)}
-      {@const columnHasSummary = hasSummary(columnId)}
-      {@const summaryTypes = getSummaryTypes(columnId)}
-      {@const actionIndicators = getActionIndicators(columnId)}
-      {@const isActiveSorted = tableView.sort?.column === columnId}
-      {@const sortedState = isActiveSorted ? (tableView.sort?.direction ?? 'none') : 'none'}
-      {@const isSortable = isColumnSortable(column)}
+      {const columnId = $derived(resolveColumnId(column))}
+      {const hasFilter = $derived(hasActiveFilter(columnId))}
+      {const isGrouped = $derived(isGroupedColumn(columnId))}
+      {const columnHasSummary = $derived(hasSummary(columnId))}
+      {const summaryTypes = $derived(getSummaryTypes(columnId))}
+      {const actionIndicators = $derived(getActionIndicators(columnId))}
+      {const isActiveSorted = $derived(tableView.sort?.column === columnId)}
+      {const sortedState = $derived(
+        isActiveSorted ? (tableView.sort?.direction ?? 'none') : 'none'
+      )}
+      {const isSortable = $derived(isColumnSortable(column))}
       <!-- No `align` here, deliberately: a header does NOT yet follow its
            column's alignment, and the axis that used to be passed has been
            removed rather than left in place doing nothing. Two things stand in
@@ -270,13 +274,16 @@
            menu button, sort chevron, indicator dots — each of which shifts the
            title. The second is why this is a layout change and not a variant
            value. See the note on `tableHeaderVariants`. -->
-      {@const columnStyles = tableHeaderVariants({
-        size,
-        sortable: isSortable,
-        sorted: sortedState
-      })}
-      {@const isDragOver =
-        dropIndicatorIndex === colIdx && dragFromIndex !== null && dragFromIndex !== colIdx}
+      {const columnStyles = $derived(
+        tableHeaderVariants({
+          size,
+          sortable: isSortable,
+          sorted: sortedState
+        })
+      )}
+      {const isDragOver = $derived(
+        dropIndicatorIndex === colIdx && dragFromIndex !== null && dragFromIndex !== colIdx
+      )}
 
       <th
         scope="col"

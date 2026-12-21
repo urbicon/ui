@@ -184,17 +184,19 @@
         <Sankey nodes={heatingNodes} links={heatingLinks} formatValue={formatEur} height={400}>
           {#snippet tooltip(datum, kind)}
             {#if kind === 'node'}
-              {@const node = datum as { id: string; value: number }}
+              {const node = $derived(datum as { id: string; value: number })}
               <span class="block font-medium">{node.id}</span>
               <span class="text-text-tertiary text-2xs block tabular-nums">
                 {formatEur(node.value)}
               </span>
             {:else}
-              {@const link = datum as {
-                source: { id: string };
-                target: { id: string };
-                value: number;
-              }}
+              {const link = $derived(
+                datum as {
+                  source: { id: string };
+                  target: { id: string };
+                  value: number;
+                }
+              )}
               <span class="block font-medium">
                 {link.source.id} → {link.target.id}
               </span>

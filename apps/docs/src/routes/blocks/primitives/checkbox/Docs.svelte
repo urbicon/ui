@@ -57,8 +57,8 @@
       isolate
       previewClass="flex justify-center"
     >
-      {@const allGranted = granted.length === scopes.length}
-      {@const someGranted = granted.length > 0 && !allGranted}
+      {const allGranted = $derived(granted.length === scopes.length)}
+      {const someGranted = $derived(granted.length > 0 && !allGranted)}
       <div
         class="border-border-subtle bg-surface-elevated flex w-full max-w-sm flex-col gap-2 rounded-2xl border p-4"
       >
@@ -129,10 +129,10 @@
       isolate
       previewClass="flex min-h-28 flex-col justify-center gap-3 rounded-xl bg-neutral-950 px-8 py-6"
     >
-      {@const neon = {
+      {const neon = $derived({
         box: 'border-white/25 bg-transparent text-white group-hover:border-white/40 data-[state=checked]:border-transparent data-[state=checked]:bg-linear-to-br data-[state=checked]:from-violet-500 data-[state=checked]:to-fuchsia-500 data-[state=checked]:shadow-[0_0_14px_rgba(217,70,239,0.65)]',
         label: 'text-white/90'
-      }}
+      })}
       <Checkbox checked label="Notify me about new releases" slotClasses={neon} />
       <Checkbox label="Join the beta program" slotClasses={neon} />
     </CodeExample>

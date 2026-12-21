@@ -244,10 +244,10 @@
       class={unstyled ? (slotClasses?.bar ?? '') : styles.bar({ class: slotClasses?.bar })}
     >
       {#each items as item, index (itemKeys[index])}
-        {@const pct = shares.segments[index]}
-        {@const rawPct = rawPercents[index]}
-        {@const k = itemKeys[index]}
-        {@const isHovered = hoveredKey === k}
+        {const pct = $derived(shares.segments[index])}
+        {const rawPct = $derived(rawPercents[index])}
+        {const k = $derived(itemKeys[index])}
+        {const isHovered = $derived(hoveredKey === k)}
         {#if pct > 0}
           <!-- Vertical sizes by proportional flex: the bar's height comes from
                min-h (h-full resolves against an auto parent), so it is
@@ -388,9 +388,9 @@
       class={unstyled ? (slotClasses?.legend ?? '') : styles.legend({ class: slotClasses?.legend })}
     >
       {#each items as item, index (itemKeys[index])}
-        {@const k = itemKeys[index]}
-        {@const rawPct = rawPercents[index]}
-        {@const isHovered = hoveredKey === k}
+        {const k = $derived(itemKeys[index])}
+        {const rawPct = $derived(rawPercents[index])}
+        {const isHovered = $derived(hoveredKey === k)}
         <li>
           <button
             type="button"

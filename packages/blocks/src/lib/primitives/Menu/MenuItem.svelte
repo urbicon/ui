@@ -181,7 +181,7 @@
     </span>
   {/if}
   {#if icon}
-    {@const Icon = icon as import('svelte').Component<{ class?: string }>}
+    {const Icon = $derived(icon as import('svelte').Component<{ class?: string }>)}
     <span
       class={ctx.unstyled
         ? (ctx.slotClasses?.indicator ?? '')

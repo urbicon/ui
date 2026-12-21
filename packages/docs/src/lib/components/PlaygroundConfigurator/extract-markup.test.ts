@@ -144,7 +144,7 @@ describe('extractChildMarkup', () => {
       const source = playground(
         `    <ChartFrame>
         {#snippet children({ innerWidth, innerHeight })}
-          {@const pts = demo.map((v, i) => ({ x: i * innerWidth, y: v * innerHeight }))}
+          {const pts = $derived(demo.map((v, i) => ({ x: i * innerWidth, y: v * innerHeight })))}
           {#each pts as p (p.x)}
             <circle cx={p.x} cy={p.y} />
           {/each}
@@ -166,19 +166,38 @@ describe('extractChildMarkup', () => {
       expect(extractChildMarkup(source, 'Card').unresolved).toEqual([]);
     });
 
-    it('flags an {@const} bound above the tag (Alert)', () => {
+    it('flags a declaration tag bound above the tag (Alert)', () => {
       // In scope for the markup, but outside what gets extracted — a copied
       // snippet has it exactly as little as a script const.
-      const source = playground(`    {@const { children: description } = values}
-    <Alert>
-      {description}
-    </Alert>`);
+      const source =
+        playground(`    {const { title, children: description, ...props } = $derived(values)}
+    <div class="w-full max-w-lg">
+      <Alert {...props} {title}>
+        {description}
+      </Alert>
+    </div>`);
       expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['description']);
     });
 
-    it('does not flag an {@const} bound inside the markup', () => {
+    it('flags a {let} binding above the tag like a {const}', () => {
+      const source = playground(`    {let open = $state(true)}
+    <Alert>
+      {open ? 'open' : 'closed'}
+    </Alert>`);
+      expect(extractChildMarkup(source, 'Alert').unresolved).toEqual(['open']);
+    });
+
+    it('does not count a const inside an expression as a markup binding', () => {
+      const source = playground(`    <button onclick={() => { const label = 1; }}>reset</button>
+    <Alert>
+      <span>{label}</span>
+    </Alert>`);
+      expect(extractChildMarkup(source, 'Alert').unresolved).toEqual([]);
+    });
+
+    it('does not flag a declaration tag bound inside the markup', () => {
       const source = playground(`    <Alert>
-      {@const label = 'x'}
+      {const label = $derived('x')}
       <span>{label}</span>
     </Alert>`);
       expect(extractChildMarkup(source, 'Alert').unresolved).toEqual([]);

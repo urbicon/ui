@@ -123,8 +123,13 @@ export default defineConfig({
     codeExamplePlugin(),
     tailwindcss(),
     sveltekit({
-      extensions: ['.svelte', '.md', '.svx'],
       preprocess: [vitePreprocess()],
+      compilerOptions: {
+        // Runes mode for this repo's components, so legacy syntax fails to compile;
+        // dependencies keep the compiler's inference. Svelte 6 makes runes the default.
+        runes: ({ filename }) =>
+          filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+      },
       adapter: adapter({
         pages: 'dist',
         assets: 'dist',

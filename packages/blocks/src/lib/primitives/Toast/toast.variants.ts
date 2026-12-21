@@ -103,9 +103,4 @@ export type ToastVariants = VariantProps<typeof toastVariants>;
 export type ToasterSlots = SlotNames<typeof toastVariants>;
 
 export type ToastPlacement =
-  | 'top-right'
-  | 'top-left'
-  | 'top-center'
-  | 'bottom-right'
-  | 'bottom-left'
-  | 'bottom-center';
+  'top-right' | 'top-left' | 'top-center' | 'bottom-right' | 'bottom-left' | 'bottom-center';

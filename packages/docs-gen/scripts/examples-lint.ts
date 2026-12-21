@@ -53,8 +53,10 @@
  *
  * What the compiler structurally does not see: an interactive element nested in
  * a component's children (`<a>` inside a `TabItem`) — a component boundary is
- * opaque to it — and a `?? 0` on a never-nullish `findIndex`; and svelte-check
- * runs at `--threshold error`, so a11y warnings do not count here either.
+ * opaque to it — and a `?? 0` on a never-nullish `findIndex`. Of svelte-check's
+ * warnings only Svelte's deprecations (`*_deprecated`) count, in both corpora — a
+ * snippet that teaches `{@const}` or `class:` is wrong even though it compiles;
+ * a11y warnings do not count.
  *
  * The corpus is only checked if it reaches the host package, so the run counts
  * the fences it WROTE there and fails when that number is not the number it
@@ -305,7 +307,7 @@ function cleanHarness(pkg: string) {
 
 async function runCheck(pkg: string): Promise<Diagnostic[]> {
   const proc = Bun.spawn(
-    ['bunx', 'svelte-check', '--output', 'machine-verbose', '--threshold', 'error'],
+    ['bunx', 'svelte-check', '--output', 'machine-verbose', '--threshold', 'warning'],
     { cwd: join(REPO, 'packages', pkg), stdout: 'pipe', stderr: 'pipe' }
   );
   const [stdout, stderr] = await Promise.all([
@@ -322,7 +324,9 @@ async function runCheck(pkg: string): Promise<Diagnostic[]> {
     if (brace < 0) continue;
     try {
       const d = JSON.parse(line.slice(brace));
-      if (d.type === 'ERROR' && d.filename?.includes('__examples-lint__')) out.push(d);
+      const counts =
+        d.type === 'ERROR' || (d.type === 'WARNING' && /_deprecated$/.test(String(d.code)));
+      if (counts && d.filename?.includes('__examples-lint__')) out.push(d);
     } catch {
       /* progress lines are not JSON */
     }

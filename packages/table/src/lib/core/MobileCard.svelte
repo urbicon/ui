@@ -148,13 +148,13 @@
 </script>
 
 {#snippet renderCellContent(column: Column)}
-  {@const cellValue = resolveColumnValue(column, item)}
+  {const cellValue = $derived(resolveColumnValue(column, item))}
   {#if cell}
     {@render cell(item, cellValue, column)}
   {:else if column.cell}
     {@render column.cell(item, cellValue)}
   {:else if column.component}
-    {@const CellComponent = column.component}
+    {const CellComponent = $derived(column.component)}
     <CellComponent {...getComponentProps(column, item)} />
   {:else if cellValue !== undefined}
     {formatCellValue(item, column, cellLocale)}

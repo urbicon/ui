@@ -45,7 +45,7 @@
   values={defaultValuesOf(controls)}
 >
   {#snippet children(values)}
-    {@const { label, ...props } = values}
+    {const { label, ...props } = $derived(values)}
     <Spinner {...props} label={label || 'Loading...'} />
   {/snippet}
 </PlaygroundConfigurator>

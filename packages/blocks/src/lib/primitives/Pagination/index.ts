@@ -137,7 +137,7 @@ export interface PaginationProps
    * ```svelte
    * <Pagination {currentPage} {totalPages} {onPageChange}>
    *   {#snippet renderItem({ page, active, disabled, select })}
-   *     <button class:active onclick={select} {disabled}>{page}</button>
+   *     <button class={{ active }} onclick={select} {disabled}>{page}</button>
    *   {/snippet}
    * </Pagination>
    * ```

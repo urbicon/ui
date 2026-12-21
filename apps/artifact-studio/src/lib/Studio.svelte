@@ -244,7 +244,7 @@
             ]}
           >
             {#each keyed as entry (entry.id)}
-              {@const step = entry.step}
+              {const step = $derived(entry.step)}
               <li
                 class={[
                   step.kind === 'wish' && 'text-text-primary font-sans text-sm',

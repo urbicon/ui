@@ -56,7 +56,7 @@
   }}
 >
   {#snippet children(values)}
-    {@const { children: label, ...rest } = values}
+    {const { children: label, ...rest } = $derived(values)}
     <Link href="#" onclick={demoNoop} {...rest}>{label}</Link>
   {/snippet}
 </PlaygroundConfigurator>

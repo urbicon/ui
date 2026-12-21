@@ -9,5 +9,16 @@ import { defineConfig } from 'vite';
 const noopAdapter = () => ({ name: 'noop', adapt() {} });
 
 export default defineConfig({
-  plugins: [sveltekit({ preprocess: vitePreprocess(), adapter: noopAdapter() })]
+  plugins: [
+    sveltekit({
+      preprocess: vitePreprocess(),
+      adapter: noopAdapter(),
+      compilerOptions: {
+        // Runes mode for this package's components, so legacy syntax fails to compile here.
+        // It does not ship: a consumer compiles dist/ with its own options.
+        runes: ({ filename }) =>
+          filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+      }
+    })
+  ]
 });

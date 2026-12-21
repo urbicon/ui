@@ -376,8 +376,7 @@ export interface ComboboxMultipleProps<T extends SelectValue = string>
  * ```
  */
 export type ComboboxProps<T extends SelectValue = string> =
-  | ComboboxSingleProps<T>
-  | ComboboxMultipleProps<T>;
+  ComboboxSingleProps<T> | ComboboxMultipleProps<T>;
 
 /** Backwards-compatible alias for {@link ComboboxOption} (legacy name). */
 export type ComboboxOptionType<T extends SelectValue = string> = ComboboxOption<T>;

@@ -241,7 +241,9 @@
     {#if hasEvents && dayState !== 'outsideMonth'}
       <div class={daySlot('dotContainer')}>
         {#each visibleDots as event (event.id)}
-          {@const category = event.categoryId ? ctx.getCategoryById(event.categoryId) : undefined}
+          {const category = $derived(
+            event.categoryId ? ctx.getCategoryById(event.categoryId) : undefined
+          )}
           <span
             class={daySlot('dot')}
             style={category?.color

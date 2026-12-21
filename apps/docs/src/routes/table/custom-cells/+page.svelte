@@ -17,7 +17,7 @@
 {/snippet}
 
 {#snippet projectsCell(_item: unknown, value: unknown)}
-  {@const count = Number(value) || 0}
+  {const count = $derived(Number(value) || 0)}
   <div class="flex items-center gap-2">
     <div class="bg-surface-subtle h-1.5 w-16 overflow-hidden rounded-full">
       <div
@@ -58,8 +58,8 @@
 {/snippet}
 
 {#snippet heatCell(_item: unknown, value: unknown)}
-  {@const pct = Math.min((value as number) / 20, 1)}
-  {@const hue = pct * 142}
+  {const pct = $derived(Math.min((value as number) / 20, 1))}
+  {const hue = $derived(pct * 142)}
   <div
     class="mx-auto flex h-8 w-12 items-center justify-center rounded-lg text-xs font-bold tabular-nums"
     style="background: oklch(0.92 0.06 {hue}); color: oklch(0.35 0.12 {hue})"
@@ -202,8 +202,8 @@
       title="Heat Map Cells"
       description="A background colour derived from the value, so a pattern across rows is visible without reading them. These are literal oklch() colours and stay as they are in dark mode; reach for design tokens when a cell should follow the theme."
       code={`{#snippet heatCell(item: Employee, value: unknown)}
-  {@const pct = Math.min(Number(value) / 20, 1)}
-  {@const hue = pct * 142}
+  {const pct = $derived(Math.min(Number(value) / 20, 1))}
+  {const hue = $derived(pct * 142)}
   <div
     class="mx-auto flex h-8 w-12 items-center justify-center rounded-lg
            text-xs font-bold tabular-nums"

@@ -117,16 +117,43 @@ function scriptDeclarations(source: string): Set<string> {
 }
 
 /**
- * `{@const}` bindings the snippet body declares **before** the component tag.
+ * The text inside every top-level `{…}` of a markup fragment. Nested braces —
+ * an object literal, an arrow body — belong to the tag that contains them.
+ */
+function topLevelTags(markup: string): string[] {
+  const tags: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < markup.length; i++) {
+    const ch = markup[i];
+    if (ch === '{') {
+      if (depth === 0) start = i + 1;
+      depth++;
+    } else if (ch === '}' && depth > 0) {
+      depth--;
+      if (depth === 0) tags.push(markup.slice(start, i));
+    }
+  }
+  return tags;
+}
+
+/**
+ * Declaration-tag bindings (`{const …}`, `{let …}`) the snippet body makes
+ * **before** the component tag.
  *
  * They are in scope for the markup but sit outside what gets extracted, so a
  * copied snippet would not have them — exactly as unavailable as a script
- * const. Alert is the live case: `{@const { children: description } = values}`
- * above the tag, `{description}` inside it.
+ * const. Alert is the live case: `{const { children: description, … } =
+ * $derived(values)}` above the tag, `{description}` inside it.
+ *
+ * Only top-level tags count: `onclick={() => { const x = 1; }}` declares
+ * nothing in markup scope.
  */
 function bindingsAboveTag(bodyBeforeTag: string): Set<string> {
   const names = new Set<string>();
-  for (const m of bodyBeforeTag.matchAll(/\{@const\s+([\s\S]*?)=/g)) {
+  for (const tag of topLevelTags(bodyBeforeTag)) {
+    const m = /^\s*(?:const|let)\s+([\s\S]*?)=/.exec(tag);
+    if (!m) continue;
     // Covers plain `x =` as well as destructuring, where every name on the left
     // is bound — including renames, whose *new* name is the one in scope.
     const target = m[1];
@@ -151,21 +178,9 @@ function bindingsAboveTag(bodyBeforeTag: string): Set<string> {
 function referencedDeclarations(markup: string, declarations: Set<string>): Set<string> {
   const found = new Set<string>();
   if (declarations.size === 0) return found;
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < markup.length; i++) {
-    const ch = markup[i];
-    if (ch === '{') {
-      if (depth === 0) start = i + 1;
-      depth++;
-    } else if (ch === '}') {
-      depth--;
-      if (depth === 0) {
-        const expr = blankStrings(markup.slice(start, i));
-        for (const m of expr.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)/g)) {
-          if (declarations.has(m[1])) found.add(m[1]);
-        }
-      }
+  for (const tag of topLevelTags(markup)) {
+    for (const m of blankStrings(tag).matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)/g)) {
+      if (declarations.has(m[1])) found.add(m[1]);
     }
   }
   return found;

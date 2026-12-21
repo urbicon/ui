@@ -201,7 +201,7 @@
       showHeader={false}
     >
       {#snippet children(values)}
-        {@const v = values as PlaygroundValues}
+        {const v = $derived(values as PlaygroundValues)}
         <div class="flex flex-col items-center gap-3 py-6">
           <Icon
             name={selectedIcon}
@@ -262,8 +262,8 @@
   {:else}
     <div class="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
       {#each filteredIcons as name (name)}
-        {@const IconComp = DEFAULT_ICONS[name] as IconComponent}
-        {@const meta = ICON_METADATA[name]}
+        {const IconComp = $derived(DEFAULT_ICONS[name] as IconComponent)}
+        {const meta = $derived(ICON_METADATA[name])}
         <button
           type="button"
           class="group flex flex-col items-center gap-2 rounded-xl border p-3.5 transition-[border-color,background-color,box-shadow]
