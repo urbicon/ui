@@ -30,7 +30,9 @@ reset, write its `value` (`checked` for Checkbox and Toggle) from the form's `on
 </form>
 ```
 
-Grep for `type="reset"`, `.reset()` and `onreset` in forms that hold these blocks. FileUpload
+Grep for `type="reset"`, `.reset()` and `onreset` in forms that hold these blocks, and for forms
+that spread a remote form (`<form {...createOrder}>`): SvelteKit resets those after every
+successful submit, so a create form no longer clears these blocks for the next entry. FileUpload
 still empties with a reset.
 
 ## 8.46.0

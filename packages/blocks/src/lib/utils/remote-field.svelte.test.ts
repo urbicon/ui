@@ -1261,3 +1261,35 @@ describe('a form reset of a checkbox', () => {
     }
   );
 });
+
+// Svelte writes `defaultChecked` only at its next flush, so a second click
+// before it leaves the box at its stale default: a user's change, not a
+// reset's write.
+describe('two clicks on a Toggle before a flush', () => {
+  it.each([
+    { mode: 'bound, with a field', bind: true, withField: true },
+    { mode: 'bound, with a name', bind: true, withField: false },
+    { mode: 'unbound, with a name', bind: false, withField: false }
+  ])('leave it off, $mode', async ({ bind, withField }) => {
+    const { kit, form, mountIn } = inForm();
+    const field = kit.field('gift');
+    const initial = {
+      label: 'Gift',
+      checked: false,
+      ...(withField ? { field } : { name: 'gift' })
+    };
+    const props = bind ? bound(initial) : initial;
+    mountIn(Toggle, props);
+    const box = form.querySelector('input[type="checkbox"]') as HTMLInputElement;
+
+    box.click();
+    box.click();
+    await settle();
+
+    expect(box.checked).toBe(false);
+    expect(box.getAttribute('aria-checked')).toBe('false');
+    expect(posted(withField ? 'b:gift/f1' : 'gift')).toEqual([]);
+    if (bind) expect(props.checked).toBe(false);
+    if (withField) expect(field.value()).toBe(false);
+  });
+});

@@ -5,6 +5,7 @@
   import { getBlocksConfig, useThemeProps } from '#lib/provider/index.js';
   import { setWrapperCascade } from '#lib/provider/wrapper-cascade.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
+  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { getTierContext } from '#lib/utils/tier-context.js';
   import type { NumberInputProps } from './index';
@@ -110,7 +111,7 @@
   // `formatted` is also the text field's default text, which a form reset (Kit's
   // after a successful remote form submit) restores, so the reset keeps the
   // number, in an edit form too. Svelte's binding then writes that default text
-  // back into `acceptText`, read as the element holds it.
+  // back into `acceptText`.
   let textEl: HTMLInputElement | undefined;
   const holdTextEl = (node: HTMLInputElement) => {
     textEl = node;
@@ -118,6 +119,7 @@
       textEl = undefined;
     };
   };
+  const formReset = useFormReset(() => textEl);
 
   function decimalsOf(n: number): number {
     if (!Number.isFinite(n)) return 0;
@@ -192,13 +194,12 @@
   // left to `handleInput` alone the field would show one number while `value`,
   // `aria-valuenow` and the hidden `name` input held another.
   //
-  // A write of the element's default text is a form reset's, and the number it
+  // A write while a form reset is in flight is the reset's, and the number it
   // spells is already held, unless the form's `onreset` set another one, which
-  // in async mode reaches the default text only after Svelte's binding has
-  // read the old one back. Either way the number stays as it is and shows
-  // formatted.
+  // the default text Svelte reads back can still predate. Either way the
+  // number stays as it is and shows formatted.
   function acceptText(raw: string) {
-    if (raw === textEl?.defaultValue) {
+    if (formReset.resetting()) {
       display = formatted;
       return;
     }

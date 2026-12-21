@@ -47,10 +47,9 @@ describe('Toggle (component interaction)', () => {
 
   it('toggles on click and fires onCheckedChange with the NEW value', async () => {
     // The contract discriminator: onCheckedChange must report `true` on the
-    // first click, not the pre-change `false`. handleChange reads the bound
-    // `checked` state, so this fails if the binding hasn't propagated when the
-    // user `onchange` runs — the same timing Checkbox guards by reading
-    // event.target.checked. A stale read would call the callback with `false`.
+    // first click, not the pre-change `false`. handleChange reads the input's
+    // own state, as Checkbox does, so the report does not hang on the binding
+    // having propagated. A stale read would call the callback with `false`.
     const user = userEvent.setup();
     const onCheckedChange = vi.fn();
     renderToggle({ label: 'Wireless', onCheckedChange });

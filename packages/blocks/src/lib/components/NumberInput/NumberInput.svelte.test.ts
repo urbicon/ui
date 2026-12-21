@@ -258,6 +258,46 @@ describe('NumberInput (restProps)', () => {
   });
 });
 
+describe('NumberInput (keystrokes that leave the default text)', () => {
+  // The text field's default text is the number formatted, not the text
+  // typed, and it follows the number only at Svelte's next flush, which async
+  // work pending above the field defers. A keystroke that leaves the default
+  // text in the field is still a keystroke, not a form reset.
+  it('takes a second keystroke that comes before the flush', async () => {
+    const onValueChange = vi.fn();
+    render({ value: 5, name: 'qty', onValueChange });
+
+    spin().value = '51';
+    fireEvent.input(spin());
+    spin().value = '5';
+    fireEvent.input(spin());
+    for (let turn = 0; turn < 2; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      flushSync();
+    }
+
+    const hidden = document.querySelector('input[type="hidden"]') as HTMLInputElement;
+    expect(spin().value).toBe('5');
+    expect(spin().getAttribute('aria-valuenow')).toBe('5');
+    expect(hidden.value).toBe('5');
+    expect(onValueChange).toHaveBeenLastCalledWith(5);
+  });
+
+  it('takes a Backspace back to the text the precision formats to', async () => {
+    const user = userEvent.setup();
+    render({ value: null, precision: 2, name: 'qty' });
+
+    await user.type(spin(), '1.234');
+    await user.keyboard('{Backspace}');
+    flushSync();
+
+    const hidden = document.querySelector('input[type="hidden"]') as HTMLInputElement;
+    expect(spin().value).toBe('1.23');
+    expect(spin().getAttribute('aria-valuenow')).toBe('1.23');
+    expect(hidden.value).toBe('1.23');
+  });
+});
+
 describe('NumberInput (writes that are not keystrokes)', () => {
   // A restored `persistKey` entry and a form reset write the bound text without
   // an `input` event. A restored entry moves the number with the text; a reset
