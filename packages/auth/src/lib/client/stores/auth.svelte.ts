@@ -82,7 +82,7 @@ export function createAuthStore<R extends string>(config?: AuthStoreConfig) {
   const csrf = config?.csrf;
   const fetcher = config?.fetcher;
 
-  let user = $state<AuthUser<R> | null>(null);
+  let user = $state.raw<AuthUser<R> | null>(null);
   let loading = $state(true);
   // Set when a password login succeeds but the account has 2FA on: the caller
   // must collect a code and call verifyTwoFactor before a session exists.

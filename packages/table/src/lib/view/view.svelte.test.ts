@@ -60,12 +60,10 @@ describe('construction — defaults resolution', () => {
   });
 
   it('an in-place write to a live axis does not move the baseline with it', () => {
-    // Reported by review as a defect (`#sort` is assigned `defaults.sort`
-    // rather than a copy, unlike `#filters`) — measured 2026-08-06 and it does
-    // NOT reproduce: the `$state` proxy around the assigned object keeps its
-    // writes in its own signals. Pinned as the property rather than the
-    // mechanism, so the day Svelte's proxy semantics change, this goes red
-    // here instead of silently in a consumer's elided URL.
+    // The axes are `$state.raw`, which holds an assigned object as it is, so
+    // the isolation rests on the view copying what it is given. Pinned as the
+    // property, against literals: `aFilter` itself would move along with a
+    // shared entry and make the second assertion vacuous.
     const view = createTableView({
       defaults: { sort: { column: 'date', direction: 'desc' }, filters: [aFilter] }
     });
@@ -74,9 +72,28 @@ describe('construction — defaults resolution', () => {
     view.filters[0].value = 'zz';
 
     expect(view.defaults.sort).toEqual({ column: 'date', direction: 'desc' });
-    expect(view.defaults.filters).toEqual([aFilter]);
+    expect(view.defaults.filters).toEqual([{ column: 'name', operator: 'contains', value: 'ad' }]);
+    expect(aFilter.value).toBe('ad');
     // …and the change IS visible on the live axis, so the isolation is not
     // simply the write being dropped.
+    expect(view.sort?.direction).toBe('asc');
+  });
+
+  it('a live axis written back from the baseline does not share it either', () => {
+    // A binding restores an axis it does not find in the URL from
+    // `view.defaults` — the second way the baseline reaches a live axis.
+    const view = createTableView({
+      defaults: { sort: { column: 'date', direction: 'desc' }, filters: [aFilter] }
+    });
+    view.sort = { column: 'amount', direction: 'asc' };
+    view.filters = [];
+    view.applyExternal({ sort: view.defaults.sort, filters: view.defaults.filters }, 'external');
+
+    if (view.sort) view.sort.direction = 'asc';
+    view.filters[0].value = 'zz';
+
+    expect(view.defaults.sort).toEqual({ column: 'date', direction: 'desc' });
+    expect(view.defaults.filters).toEqual([{ column: 'name', operator: 'contains', value: 'ad' }]);
     expect(view.sort?.direction).toBe('asc');
   });
 });

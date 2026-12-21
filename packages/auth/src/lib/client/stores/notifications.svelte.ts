@@ -46,9 +46,9 @@ export function createNotificationStore(config?: NotificationStoreConfig) {
   const csrf = config?.csrf;
   const fetcher = config?.fetcher;
 
-  let notifications = $state<NotificationRecord[]>([]);
+  let notifications = $state.raw<NotificationRecord[]>([]);
   let loading = $state(false);
-  let lastError = $state<NotificationStoreError | null>(null);
+  let lastError = $state.raw<NotificationStoreError | null>(null);
   const unreadCount = $derived(notifications.filter((n) => !n.readAt).length);
 
   async function load(options?: { limit?: number; unreadOnly?: boolean }): Promise<boolean> {

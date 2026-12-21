@@ -33,7 +33,7 @@ interface ToastTimer {
  * ```
  */
 class ToastStore {
-  toasts = $state<ToastData[]>([]);
+  toasts = $state.raw<ToastData[]>([]);
   placement = $state<ToastPlacement>('bottom-right');
   /**
    * Whether the whole visible stack is currently frozen because the pointer or

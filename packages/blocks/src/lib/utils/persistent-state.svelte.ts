@@ -61,8 +61,11 @@ interface LoadResult<T> {
 }
 
 /**
- * Create a persistent state that automatically syncs with storage
- * Uses Svelte 5 $state() for reactivity
+ * Create a persistent state that automatically syncs with storage.
+ *
+ * Change it by assigning `value` (`p.value = [...p.value, item]`). The value is
+ * held as it was assigned, not wrapped in a proxy, so an in-place edit
+ * (`p.value.push(item)`) re-renders nothing and schedules no save.
  *
  * Besides `value`, the returned object exposes `hasStoredValue` — whether an
  * entry for this key exists in storage. That is what lets a consumer tell a
@@ -114,7 +117,8 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
 
   // Initialize state with stored value or default
   const initial = loadFromStorage();
-  const state = $state({ value: initial.value, hasStored: initial.stored });
+  let current = $state.raw(initial.value);
+  let hasStored = $state(initial.stored);
   // A faithful mirror of what storage holds: the exact stored string, or `null`
   // when the key is absent (or unparseable). It must never claim the default is
   // stored when it is not — that would make the absent → stored-empty
@@ -215,7 +219,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
         return;
       }
       lastWritten = next;
-      state.hasStored = true;
+      hasStored = true;
     } catch (error) {
       console.warn(`Failed to save persistent state for key "${key}":`, error);
     }
@@ -229,7 +233,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
   // (never, if the owner went first). Without one this keeps scheduling, and
   // the timer writes the value even after the owner is destroyed.
   $effect(() => {
-    debouncedSave.schedule(state.value);
+    debouncedSave.schedule(current);
   });
 
   // No dependencies, so this never re-runs on a change. Its cleanup runs when
@@ -241,14 +245,14 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
 
   return {
     get value() {
-      return state.value;
+      return current;
     },
     set value(newValue: T) {
       // Mark the instance as written-to *before* the state change, so the
       // auto-save effect it triggers knows this is a deliberate value — that is
       // what lets clearing back to the default create an entry.
       touched = true;
-      state.value = newValue;
+      current = newValue;
     },
     /**
      * Whether storage currently holds an entry for this key: `true` when
@@ -259,7 +263,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
      * from an absent one.
      */
     get hasStoredValue() {
-      return state.hasStored;
+      return hasStored;
     },
     /**
      * Reset to the default value and clear storage. Where storage refuses the
@@ -275,13 +279,13 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
       // otherwise land after the reset — at the latest when the owner's
       // teardown flushes it — and restore what was just cleared.
       debouncedSave.cancel();
-      state.value = defaultValue;
+      current = defaultValue;
       // Retire the mirror only once the entry is actually gone. A refused
       // removal leaves the old value in storage, and claiming "nothing stored"
       // over it would make the very next `reload()` contradict this instance —
       // the same rule the write path follows, in the other direction.
       if (storage && !storage.removeItem(storageKey)) return;
-      state.hasStored = false;
+      hasStored = false;
       // Back to "nothing stored", and untouched again — so the auto-save
       // triggered by the assignment above does not immediately re-create the
       // key we just removed. A later write (including clearing) still lands.
@@ -296,7 +300,7 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
     forceSave() {
       // The waiting save holds a value no newer than this one.
       debouncedSave.cancel();
-      saveToStorage(state.value);
+      saveToStorage(current);
     },
     /**
      * Reload from storage. A save still waiting out the debounce is dropped,
@@ -305,8 +309,8 @@ export function createPersistentState<T>(config: PersistentStateConfig<T>) {
     reload() {
       debouncedSave.cancel();
       const next = loadFromStorage();
-      state.value = next.value;
-      state.hasStored = next.stored;
+      current = next.value;
+      hasStored = next.stored;
       lastWritten = next.raw;
       // The value now mirrors storage again; nothing here came from the
       // consumer, so an absent key stays absent until the next real write.

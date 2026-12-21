@@ -45,7 +45,7 @@
     current: boolean;
   }
 
-  let sessions = $state<SessionRow[]>([]);
+  let sessions = $state.raw<SessionRow[]>([]);
   let available = $state(true);
   let loading = $state(true);
   // Two failures with different reach, kept apart so neither can silently

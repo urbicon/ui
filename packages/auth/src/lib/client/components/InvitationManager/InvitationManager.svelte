@@ -49,7 +49,7 @@
   const authLocale = useAuthLocale();
   const t = $derived(mergeAuthLocale(authLocale(), tProp));
 
-  let invitations = $state<InvitationItem[]>([]);
+  let invitations = $state.raw<InvitationItem[]>([]);
   let email = $state('');
   // Seed the dropdown with the first role once; `roles` is a static prop, so we
   // untrack the read to make "initial value only" explicit (state_referenced_locally).
@@ -70,7 +70,7 @@
   // It carries the one-time token, so this is the only moment it exists outside
   // the recipient's mailbox — `list()` cannot return it, because the server
   // stores only the hash (#68).
-  let lastInvite = $state<{ email: string; url: string; emailed: boolean } | null>(null);
+  let lastInvite = $state.raw<{ email: string; url: string; emailed: boolean } | null>(null);
   let copied = $state(false);
 
   async function copyInviteUrl() {

@@ -37,7 +37,7 @@ type Origin = 'user' | 'external' | 'init';
 
 export class TestView implements TableViewLike {
   readonly defaults: TableViewSnapshot;
-  #snapshot: TableViewSnapshot = $state({
+  #snapshot: TableViewSnapshot = $state.raw({
     search: '',
     sort: null,
     page: 1,

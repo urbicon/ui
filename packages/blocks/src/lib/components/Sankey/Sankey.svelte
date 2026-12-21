@@ -75,8 +75,8 @@
   let measuredWidth = $state(600);
   // Hover state: can be a node or a link
   type HoveredId = { kind: 'node'; id: string } | { kind: 'link'; index: number } | null;
-  let hovered = $state<HoveredId>(null);
-  let tooltipPos = $state<{ x: number; y: number; visible: boolean }>({
+  let hovered = $state.raw<HoveredId>(null);
+  let tooltipPos = $state.raw<{ x: number; y: number; visible: boolean }>({
     x: 0,
     y: 0,
     visible: false
