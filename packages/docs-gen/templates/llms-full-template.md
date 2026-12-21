@@ -14,12 +14,13 @@ Requirements: Svelte 5, Vite and Tailwind 4. SvelteKit is **not** required — `
 `i18n` import neither `$app/*` nor `@sveltejs/kit`, so a plain Vite + Svelte project runs them
 (`@urbicon-ui/auth` and `@urbicon-ui/sveltekit-utils` are the SvelteKit-bound packages).
 
-In a SvelteKit project the `sv` add-on does the packages **and** the CSS wiring below in one step
-(non-interactive form — pre-answer Tailwind's plugin prompt so the run never blocks). The add-on is
+In a SvelteKit project the `sv` add-on does the packages **and** the CSS wiring below in one step.
+It asks no questions; without a terminal, `--no-download-check` confirms the community add-on, and
+`--no-git-check` is needed too when the working tree has uncommitted changes. The add-on is
 SvelteKit-only; elsewhere use the install plus the CSS setup below:
 
 ```bash
-bunx sv add tailwindcss=plugins:none @urbicon-ui
+bunx sv add @urbicon-ui --no-download-check
 ```
 
 CSS setup (in your app's root layout or entry CSS) — already done for you on the add-on path. Your

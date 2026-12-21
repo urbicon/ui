@@ -1,0 +1,97 @@
+/**
+ * The add-on run in projects scaffolded from sv's own SvelteKit templates —
+ * what the mocked `index.test.ts` cannot show: which stylesheet the import
+ * lands in, that the root layout loads that sheet, and that a second run
+ * changes nothing.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { add, create, officialAddons } from 'sv';
+import { createSetupTest } from 'sv/testing';
+import * as vitest from 'vitest';
+import addon from './index.js';
+import { BLOCKS_IMPORT } from './stylesheet.js';
+
+const { expect } = vitest;
+
+const version = (
+  JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf-8')) as {
+    version: string;
+  }
+).version;
+
+// `add` runs exactly the add-ons it is handed: resolving `dependsOn` (and its
+// preferred options) is the CLI's job, so tailwindcss is passed in by hand.
+const addons = { tailwindcss: officialAddons.tailwindcss, 'urbicon-ui': addon };
+const options = { tailwindcss: { plugins: [] }, 'urbicon-ui': {} };
+
+const { test, testCases } = createSetupTest(vitest)(addons, {
+  kinds: [
+    // sv/testing's own Kit projects: the `minimal` template, which ships no
+    // stylesheet — the tailwindcss add-on creates it.
+    { type: 'minimal', options },
+    // The `demo` template ships a stylesheet of its own, already imported by
+    // the root layout and already holding an `@import`.
+    { type: 'demo', options }
+  ],
+  filter: ({ variant }) => variant.startsWith('kit'),
+  browser: false,
+  install: false,
+  preAdd: ({ addonTestCase: { kind, variant }, cwd }) => {
+    if (kind.type !== 'demo') return;
+    fs.rmSync(cwd, { recursive: true, force: true });
+    create({
+      cwd,
+      name: 'demo',
+      template: 'demo',
+      types: variant === 'kit-ts' ? 'typescript' : 'checkjs'
+    });
+  }
+});
+
+/** The stylesheets the root layout imports — the CSS the app actually loads. */
+function loadedStylesheets(cwd: string): string[] {
+  const layout = fs.readFileSync(path.join(cwd, 'src/routes/+layout.svelte'), 'utf-8');
+  return [...layout.matchAll(/^\s*import\s+['"](\.[^'"]+\.css)['"]/gm)].map((m) =>
+    path.join('src/routes', m[1] as string)
+  );
+}
+
+/** Every file of a project, by relative path. */
+function snapshot(cwd: string): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const entry of fs.readdirSync(cwd, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    files[path.relative(cwd, file)] = fs.readFileSync(file, 'utf-8');
+  }
+  return files;
+}
+
+test.for(testCases)('urbicon-ui in the $kind.type template ($variant)', async (testCase, ctx) => {
+  const cwd = ctx.cwd(testCase);
+
+  const sheets = loadedStylesheets(cwd);
+  expect(sheets).toEqual(['src/routes/layout.css']);
+  const lines = fs.readFileSync(path.join(cwd, sheets[0] as string), 'utf-8').split('\n');
+  const at = lines.indexOf(BLOCKS_IMPORT);
+  expect(lines.filter((l) => l.includes('@urbicon-ui/blocks/style'))).toEqual([BLOCKS_IMPORT]);
+  // After Tailwind, so the tokens override its defaults; before any rule, where
+  // CSS still honours an @import.
+  expect(lines[at - 1]).toBe("@import 'tailwindcss';");
+  expect(lines.slice(0, at).every((l) => l.startsWith('@import ') || l.trim() === '')).toBe(true);
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(cwd, 'package.json'), 'utf-8')) as {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  };
+  expect(pkg.dependencies?.['@urbicon-ui/blocks']).toBe(`^${version}`);
+  expect(pkg.devDependencies?.['@urbicon-ui/design']).toBe(`^${version}`);
+  expect(pkg.devDependencies?.tailwindcss).toBeDefined();
+
+  // `sv add @urbicon-ui` in a project that already has it runs both add-ons again.
+  const before = snapshot(cwd);
+  const rerun = await add({ cwd, addons, options, packageManager: 'pnpm' });
+  expect(rerun.status).toEqual({ tailwindcss: 'success', 'urbicon-ui': 'success' });
+  expect(snapshot(cwd)).toEqual(before);
+});

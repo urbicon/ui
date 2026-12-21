@@ -20,7 +20,7 @@ directives that make the components' classes reachable):
 blocks, or their classes compile to nothing. Import it where your app loads CSS (`+layout.svelte`
 under SvelteKit, `main.js` in a plain Vite + Svelte app). Requirements: Svelte 5, Vite and
 Tailwind 4 — SvelteKit is **not** required for `blocks`, `table` or `i18n`. In a SvelteKit
-project, `bunx sv add tailwindcss=plugins:none @urbicon-ui` does the install and the CSS wiring
+project, `bunx sv add @urbicon-ui --no-download-check` does the install and the CSS wiring
 in one non-interactive step (see the Full API Reference below for the complete flow).
 
 For project-wide styling without touching every call site, wrap the app in `BlocksProvider` —

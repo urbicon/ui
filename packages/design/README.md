@@ -70,7 +70,7 @@ bunx urbicon init               # wire the project into the design loop
 block, the hook entry and the CI workflow it writes all run `bunx urbicon …`, which resolves
 against that install.
 
-> Starting from scratch? The [`@urbicon-ui/sv`](https://github.com/urbicon/ui/blob/main/packages/sv/README.md) add-on (beta) does the mechanical
+> Starting from scratch? The [`@urbicon-ui/sv`](https://github.com/urbicon/ui/blob/main/packages/sv/README.md) add-on does the mechanical
 > setup in one line — `bunx sv create my-app --add @urbicon-ui` installs blocks + this CLI and
 > wires the Tailwind stylesheet — and then hands over to `urbicon init --hook` below.
 

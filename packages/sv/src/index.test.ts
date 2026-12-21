@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { officialAddons } from 'sv';
 import { describe, expect, it, vi } from 'vitest';
 import addon from './index.js';
 
@@ -14,15 +15,39 @@ type RunApi = Parameters<typeof addon.run>[0];
 const mockSv = () => ({ dependency: vi.fn(), devDependency: vi.fn(), file: vi.fn() });
 
 describe('the urbicon-ui add-on', () => {
+  it('shows as "Urbicon UI" in sv, not as the title-cased id', () => {
+    expect(addon.name).toBe('Urbicon UI');
+  });
+
   it('requires SvelteKit and depends on the tailwindcss add-on', async () => {
     const dependsOn = vi.fn();
     const unsupported = vi.fn();
     await addon.setup?.({ isKit: true, dependsOn, unsupported } as unknown as SetupApi);
-    expect(dependsOn).toHaveBeenCalledWith('tailwindcss');
+    expect(dependsOn.mock.calls.map(([id]) => id)).toEqual(['tailwindcss']);
     expect(unsupported).not.toHaveBeenCalled();
 
     await addon.setup?.({ isKit: false, dependsOn: vi.fn(), unsupported } as unknown as SetupApi);
     expect(unsupported).toHaveBeenCalled();
+  });
+
+  it('answers every question of the add-ons it pulls in', async () => {
+    // sv's CLI asks each question of a pulled-in add-on that has no answer yet,
+    // a default notwithstanding, and without a terminal it aborts there.
+    const answersFor = new Map<string, Record<string, unknown>>();
+    const dependsOn = (id: string, preferred?: Record<string, unknown>) => {
+      answersFor.set(id, preferred ?? {});
+    };
+    await addon.setup?.({ isKit: true, dependsOn, unsupported: vi.fn() } as unknown as SetupApi);
+    for (const [id, answers] of answersFor) {
+      const questions = officialAddons[id as keyof typeof officialAddons].options as Record<
+        string,
+        { condition?: (answers: Record<string, unknown>) => boolean }
+      >;
+      for (const [question, { condition }] of Object.entries(questions)) {
+        if (condition?.(answers) === false) continue;
+        expect(answers[question], `${id}: ${question}`).toBeDefined();
+      }
+    }
   });
 
   it('adds blocks (runtime) + design (dev), pinned to its own lockstep version', async () => {
