@@ -16,12 +16,12 @@ export interface RemoteFieldIssue {
  *   a remote form rejects every name it did not produce.
  * - `issues()`: the first message becomes the component's `error`.
  * - `set(value)`: called with the value the component posts, each time it
- *   changes after mount, and after a FileUpload pick whether the pick changed
- *   it or not. The client form learns a value only from an `input`
- *   event of a named element or from `set()`, and a hidden input fires no
- *   events, so without the call `value()`, `dirty()` and `validate()` would
- *   not see the change. Reading back is not wired: a `set()` from app code
- *   does not reach the component.
+ *   changes after mount, and after a FileUpload pick or a reset whose list the
+ *   form's `onreset` set, whether that changed it or not. The client form
+ *   learns a value only from an `input` event of a named element or from
+ *   `set()`, and a hidden input fires no events, so without the call
+ *   `value()`, `dirty()` and `validate()` would not see the change. Reading
+ *   back is not wired: a `set()` from app code does not reach the component.
  */
 export interface RemoteField<Value, Type extends string> {
   as(type: Type): { readonly name: string };
@@ -55,8 +55,8 @@ export interface RemoteFieldBinding {
   readonly issue: string | undefined;
   /**
    * Hands the posted value to `field.set()` now, changed or not: for a named
-   * control whose `input` event reached the form with a value the component
-   * then did not keep.
+   * control whose `input` event or reset reached the form with a value the
+   * component then did not keep.
    */
   push(): void;
 }

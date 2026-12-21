@@ -424,6 +424,21 @@ function pickableFiles(input: HTMLInputElement) {
       if (next === '') files = [];
     }
   });
+  // A browser's reset empties a file input once the dispatch is over, before
+  // any microtask, unless a listener cancelled it; the accessors' list stands
+  // in for the input's, so this empties it at that point.
+  const form = input.form;
+  if (form) {
+    let event: Event | undefined;
+    form.addEventListener('reset', (e) => {
+      event = e;
+    });
+    const reset = form.reset.bind(form);
+    form.reset = () => {
+      reset();
+      if (!event?.defaultPrevented) files = [];
+    };
+  }
   return {
     get names() {
       return files.map((file) => file.name);
@@ -464,91 +479,128 @@ describe('a rejected pick', () => {
   });
 });
 
+interface PickerCase {
+  title: string;
+  component: Component<any>;
+  /** Field prop → field path. */
+  fields: Record<string, string>;
+  mounted: unknown;
+  /** A pick, typed as the picker formats it. */
+  typed: string;
+  picked: unknown;
+  /** Field path → what its hidden input posts after the pick. */
+  posted: Record<string, string>;
+}
+
+const PICKERS: PickerCase[] = [
+  {
+    title: 'DatePicker',
+    component: DatePicker,
+    fields: { field: 'due' },
+    mounted: '2026-03-04',
+    typed: '05/06/2026',
+    picked: new Date(2026, 4, 6),
+    posted: { due: '2026-05-06' }
+  },
+  {
+    title: 'DateRangePicker',
+    component: DateRangePicker,
+    fields: { startField: 'from', endField: 'to' },
+    mounted: { start: new Date(2026, 2, 4), end: new Date(2026, 2, 9) },
+    typed: '05/01/2026 – 05/02/2026',
+    picked: { start: new Date(2026, 4, 1), end: new Date(2026, 4, 2) },
+    posted: { from: '2026-05-01', to: '2026-05-02' }
+  }
+];
+
+/**
+ * Mounts a picker bound to fields of a fake remote form. `beforeMount` adds
+ * listeners where a consumer's `<form onreset>` sits: on the form, ahead of
+ * the picker's own.
+ */
+function mountPicker(
+  c: PickerCase,
+  beforeMount?: (form: HTMLFormElement, props: { value: unknown }) => void
+) {
+  const { kit, form, mountIn } = inForm();
+  const fieldProps = Object.fromEntries(
+    Object.entries(c.fields).map(([prop, path]) => [prop, kit.field(path)])
+  );
+  const props = bound({ value: c.mounted, locale: 'en-US', ...fieldProps });
+  beforeMount?.(form, props);
+  mountIn(c.component, props);
+  return { kit, form, props, text: textInput(form) };
+}
+
+// Focus seeds the draft, input updates it, focusout to nowhere commits it.
+function typeAndLeave(text: HTMLInputElement, typed: string) {
+  text.focus();
+  text.value = typed;
+  text.dispatchEvent(new Event('input', { bubbles: true }));
+  text.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  flushSync();
+}
+
 describe('a form reset', () => {
-  it('returns DatePicker to the value it mounted with, shown, posted and held alike', async () => {
-    const { kit, form, mountIn } = inForm();
-    const field = kit.field('due');
-    const props = bound({ value: '2026-03-04' as unknown, locale: 'en-US', field });
-    mountIn(DatePicker, props);
-    const text = textInput(form);
-    const mountedText = text.value;
+  it.each(PICKERS)(
+    'keeps the $title value a user picked: shown, posted, held and bound alike',
+    async (c) => {
+      const { kit, form, props, text } = mountPicker(c);
+      typeAndLeave(text, c.typed);
+      expect(text.value).toBe(c.typed);
 
-    text.focus();
-    text.value = '05/06/2026';
-    text.dispatchEvent(new Event('input', { bubbles: true }));
-    text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    flushSync();
-    expect(posted('due/f1')).toEqual(['2026-05-06']);
-    expect(field.value()).toBe('2026-05-06');
+      form.reset();
+      await settle();
 
-    form.reset();
-    await settle();
-
-    expect(props.value).toBe('2026-03-04');
-    expect(text.value).toBe(mountedText);
-    expect(posted('due/f1')).toEqual(['2026-03-04']);
-    expect(field.value()).toBe('2026-03-04');
-    expect(field.dirty()).toBe(false);
-  });
-
-  // A hydrated input has no default text (Svelte drops the server-rendered
-  // `value` attribute), and neither has this one, so the reset blanks it.
-  it.each([
-    { title: 'DatePicker', component: DatePicker, value: '2026-03-04', fields: ['due'] },
-    {
-      title: 'DateRangePicker',
-      component: DateRangePicker,
-      value: { start: new Date(2026, 2, 4), end: new Date(2026, 2, 9) },
-      fields: ['from', 'to']
+      expect(props.value).toEqual(c.picked);
+      expect(text.value).toBe(c.typed);
+      for (const [path, value] of Object.entries(c.posted)) {
+        expect(posted(`${path}/f1`)).toEqual([value]);
+        expect(kit.field(path).value()).toBe(value);
+        expect(kit.field(path).dirty()).toBe(false);
+      }
     }
-  ])('keeps the $title text when the value is still the one it mounted with', async (c) => {
-    const { kit, form, mountIn } = inForm();
-    const [field, endField] = c.fields.map((path) => kit.field(path));
-    const fieldProps = endField ? { startField: field, endField } : { field };
-    mountIn(c.component, bound({ value: c.value as unknown, locale: 'en-US', ...fieldProps }));
-    const text = textInput(form);
+  );
+
+  it.each(PICKERS)(
+    "lets the form's onreset clear $title: shown, posted and bound alike",
+    async (c) => {
+      const { kit, form, props, text } = mountPicker(c, (target, consumer) => {
+        target.addEventListener('reset', () => {
+          consumer.value = undefined;
+        });
+      });
+      typeAndLeave(text, c.typed);
+
+      form.reset();
+      await settle();
+
+      expect(props.value).toBeUndefined();
+      expect(text.value).toBe('');
+      for (const path of Object.keys(c.posted)) {
+        expect(posted(`${path}/f1`)).toEqual(['']);
+        expect(kit.field(path).value()).toBe('');
+      }
+    }
+  );
+
+  it.each(PICKERS)('discards a typed $title draft and its parse error', async (c) => {
+    const { form, props, text } = mountPicker(c);
     const mountedText = text.value;
-    expect(text.defaultValue).toBe('');
+    typeAndLeave(text, 'not a date');
+    expect(alertText()).toMatch(/^Invalid date/);
 
     form.reset();
     await settle();
 
     expect(text.value).toBe(mountedText);
-    expect(field.value()).toBe('2026-03-04');
+    expect(alertText()).toBeUndefined();
+    expect(props.value).toEqual(c.mounted);
   });
 
-  it('returns DateRangePicker to the range it mounted with, both halves alike', async () => {
-    const { kit, form, mountIn } = inForm();
-    const startField = kit.field('from');
-    const endField = kit.field('to');
-    const mounted = { start: new Date(2026, 2, 4), end: new Date(2026, 2, 9) };
-    const props = bound({ value: mounted as unknown, locale: 'en-US', startField, endField });
-    mountIn(DateRangePicker, props);
-    const text = textInput(form);
-    const mountedText = text.value;
-
-    // What a pick in the calendar writes through `bind:value`.
-    props.value = { start: new Date(2026, 4, 1), end: new Date(2026, 4, 2) };
-    flushSync();
-    expect(startField.value()).toBe('2026-05-01');
-
-    form.reset();
-    await settle();
-
-    expect(props.value).toEqual(mounted);
-    expect(text.value).toBe(mountedText);
-    expect(posted('from/f1')).toEqual(['2026-03-04']);
-    expect(posted('to/f1')).toEqual(['2026-03-09']);
-    expect([startField.value(), endField.value()]).toEqual(['2026-03-04', '2026-03-09']);
-  });
-
-  it('leaves the pickers alone when a listener cancels the reset', async () => {
-    const { kit, form, mountIn } = inForm();
-    const field = kit.field('due');
-    const props = bound({ value: '2026-03-04' as unknown, locale: 'en-US', field });
-    mountIn(DatePicker, props);
-    props.value = '2026-05-06';
-    flushSync();
+  it('keeps the draft and its parse error when a listener cancels the reset', async () => {
+    const { form, text } = mountPicker(PICKERS[0]);
+    typeAndLeave(text, 'not a date');
     const cancel = (event: Event) => event.preventDefault();
     document.addEventListener('reset', cancel);
 
@@ -556,10 +608,26 @@ describe('a form reset', () => {
     await settle();
     document.removeEventListener('reset', cancel);
 
-    expect(props.value).toBe('2026-05-06');
-    expect(posted('due/f1')).toEqual(['2026-05-06']);
-    expect(field.value()).toBe('2026-05-06');
+    expect(text.value).toBe('not a date');
+    expect(alertText()).toBe('Invalid date');
   });
+
+  // A hydrated input has no default text (Svelte drops the server-rendered
+  // `value` attribute), and neither has this one, so the reset blanks it.
+  it.each(PICKERS)(
+    'keeps the $title text when the value is still the one it mounted with',
+    async (c) => {
+      const { kit, form, text } = mountPicker(c);
+      const mountedText = text.value;
+      expect(text.defaultValue).toBe('');
+
+      form.reset();
+      await settle();
+
+      expect(text.value).toBe(mountedText);
+      expect(kit.field(Object.values(c.fields)[0]).value()).toBe('2026-03-04');
+    }
+  );
 
   it('empties FileUpload: the list, the input and the field', async () => {
     const { kit, form, mountIn } = inForm();
@@ -580,6 +648,58 @@ describe('a form reset', () => {
     expect(props.files).toEqual([]);
     expect(picker.names).toEqual([]);
     expect(field.value()).toEqual([]);
+    expect(field.dirty()).toBe(false);
+  });
+
+  // A reset button's dispatch runs microtasks between listeners, so the
+  // consumer's write is flushed into the native input before the reset empties
+  // it; a script's `form.reset()` flushes only after the reset. `flush` picks
+  // the first. The list is read from `files`: the picked item's outro never
+  // finishes under the test setup's `animate` stub, so it stays in the DOM.
+  const writes = [
+    {
+      title: 'files',
+      path: 'attachments',
+      props: {},
+      write: (props: Record<string, unknown>, kept: File) => {
+        props.files = [createIntakeEntry(kept)];
+      },
+      held: (kept: File) => [kept]
+    },
+    {
+      title: 'file',
+      path: 'avatar',
+      props: { maxFiles: 1, file: null },
+      write: (props: Record<string, unknown>, kept: File) => {
+        props.file = kept;
+      },
+      held: (kept: File) => kept
+    }
+  ];
+  it.each(
+    writes.flatMap((write) => [
+      { ...write, flush: true, dispatch: 'flushed before the reset, as by a reset button' },
+      { ...write, flush: false, dispatch: 'flushed after it, as by form.reset()' }
+    ])
+  )("keeps the FileUpload $title the form's onreset sets, $dispatch", async (c) => {
+    const { kit, form, mountIn } = inForm();
+    const field = kit.field(c.path);
+    const props = bound({ field, files: [] as unknown[], ...c.props });
+    const kept = new File(['kept'], 'kept.pdf', { type: 'application/pdf' });
+    form.addEventListener('reset', () => {
+      c.write(props, kept);
+      if (c.flush) flushSync();
+    });
+    mountIn(FileUpload, props);
+    const picker = pickableFiles(form.querySelector('input[type="file"]') as HTMLInputElement);
+    picker.pick(new File(['%PDF'], 'a.pdf', { type: 'application/pdf' }));
+
+    form.reset();
+    await settle();
+
+    expect((props.files as { file: File }[]).map((entry) => entry.file)).toEqual([kept]);
+    expect(picker.names).toEqual(['kept.pdf']);
+    expect(field.value()).toEqual(c.held(kept));
     expect(field.dirty()).toBe(false);
   });
 });

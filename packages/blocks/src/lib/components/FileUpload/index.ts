@@ -162,7 +162,8 @@ export interface FileUploadProps
    * schema rejects. The file input takes the field's name and holds the list
    * that `files` holds: dropped and pasted files are added to it, a rejected
    * pick leaves it as it was, and a form reset (Kit's default after a
-   * successful submit) empties it. The form needs
+   * successful submit) empties it unless the form's `onreset` sets `files`.
+   * The form needs
    * `enctype="multipart/form-data"`: without it Kit's development build throws
    * on submit, an empty file input included, and a browser without JavaScript
    * posts no file contents. `aria-invalid` follows the field's issues, an
@@ -175,7 +176,10 @@ export interface FileUploadProps
   field?: RemoteFileField | RemoteFilesField;
 
   // ── State (bindable) ──
-  /** Current file list. Supports two-way binding. A reset of the surrounding form empties it. */
+  /**
+   * Current file list. Supports two-way binding. A reset of the surrounding
+   * form empties it, unless the form's `onreset` sets it, which wins.
+   */
   files?: FileUploadFile[];
 
   /**

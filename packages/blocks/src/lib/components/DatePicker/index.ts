@@ -75,7 +75,8 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    * `onValueChange` are wired, both fire on every user-driven change —
    * pick one to drive side-effects (saves, analytics) to avoid duplicates.
    * A reset of the surrounding form (Kit's default after a successful remote
-   * form submit) returns it to the value the picker mounted with.
+   * form submit) keeps it and discards a typed date not yet committed; to
+   * clear the picker on reset, set `value` from the form's `onreset`.
    */
   value?: Date | string | null;
 
@@ -220,8 +221,10 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    * below a parse error of the typed text; an explicit `error` wins, `""`
    * included. The posted string reaches the field's `set()` on every change
    * after mount, so its `value()` and `dirty()` follow the picker; a `set()`
-   * from your code does not reach the picker, so write `value` instead. With
-   * `field` set, `name` is ignored, with a warning in development.
+   * from your code does not reach the picker, so write `value` instead. A form
+   * reset keeps the date, so Kit's reset after a successful submit reads it
+   * back into `value()`. With `field` set, `name` is ignored, with a warning in
+   * development.
    */
   field?: RemoteTextField;
 
@@ -270,7 +273,8 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
   /**
    * Currently selected date range. Supports bind:value. A reset of the
    * surrounding form (Kit's default after a successful remote form submit)
-   * returns it to the range the picker mounted with.
+   * keeps it and discards a typed range not yet committed; to clear the picker
+   * on reset, set `value` from the form's `onreset`.
    */
   value?: DateRange;
 
@@ -429,9 +433,10 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    * {@link DateRangePickerProps.endField}'s, both below a parse error of the
    * typed text; an explicit `error` wins, `""` included. The posted string
    * reaches the field's `set()` on every change after mount; a `set()` from
-   * your code does not reach the picker, so write `value` instead. With
-   * `startField` set, `name` is ignored for the start, with a warning in
-   * development.
+   * your code does not reach the picker, so write `value` instead. A form
+   * reset keeps the range, so Kit's reset after a successful submit reads both
+   * halves back into their fields' `value()`. With `startField` set, `name` is
+   * ignored for the start, with a warning in development.
    */
   startField?: RemoteTextField;
 

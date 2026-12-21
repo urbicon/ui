@@ -1,6 +1,5 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
-  import { untrack } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import { Calendar } from '#lib/components/Calendar/index.js';
   import CalendarIconDefault from '#lib/icons/CalendarIcon.svelte';
@@ -139,21 +138,13 @@
   );
   const name = $derived(remote.name);
 
-  // A form reset returns the picker to the value it mounted with, as it returns
-  // a native input to its `value` attribute; the hidden input, which a reset
-  // leaves alone, follows the value.
-  const mountedValue = untrack(() => value);
+  // A form reset keeps the value: a hidden input's value is its `value`
+  // attribute, which a reset leaves alone, so the hidden input keeps posting
+  // it. The typed draft and its parse error go, as a native input's typed text
+  // does, and the text shows the value again.
   useFormReset(
     () => triggerEl,
-    () => {
-      userDraft = null;
-      parseError = undefined;
-      const initial = coerceToDate(mountedValue);
-      if (initial?.getTime() !== dateValue?.getTime()) {
-        value = mountedValue;
-        onValueChange?.(initial);
-      }
-    }
+    () => discardDraft
   );
 
   const effectivePlaceholder = $derived(placeholder ?? bt('datepicker.placeholder'));
@@ -262,6 +253,11 @@
   function handleInput(e: Event) {
     userDraft = (e.currentTarget as HTMLInputElement).value;
     if (parseError) parseError = undefined;
+  }
+
+  function discardDraft() {
+    userDraft = null;
+    parseError = undefined;
   }
 
   // The text is derived from the draft and the value, and keystrokes reach the

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
-  import { untrack } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import type { CalendarSelection, DateRange } from '#lib/components/Calendar/index.js';
   import { Calendar } from '#lib/components/Calendar/index.js';
@@ -272,22 +271,18 @@
   // derived text back into the input.
   function dropTextWrite() {}
 
-  // A form reset returns the picker to the range it mounted with, as it returns
-  // a native input to its `value` attribute; the hidden inputs, which a reset
-  // leaves alone, follow the range.
-  const mountedValue = untrack(() => value);
+  function discardDraft() {
+    userDraft = null;
+    parseError = undefined;
+  }
+
+  // A form reset keeps the range: a hidden input's value is its `value`
+  // attribute, which a reset leaves alone, so the hidden inputs keep posting
+  // it. The typed draft and its parse error go, as a native input's typed text
+  // does, and the text shows the range again.
   useFormReset(
     () => triggerEl,
-    () => {
-      userDraft = null;
-      parseError = undefined;
-      const changed =
-        mountedValue && value ? !rangesEqual(mountedValue, value) : mountedValue !== value;
-      if (changed) {
-        value = mountedValue;
-        onValueChange?.(mountedValue);
-      }
-    }
+    () => discardDraft
   );
 
   function handleFocus() {
