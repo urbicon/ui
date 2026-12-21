@@ -1,15 +1,21 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runI18n } from './i18n.js';
 
 interface I18nJson {
   ok: boolean;
   bundleErrors: string[];
+  ignoredFiles: string[];
+  staleIgnoreFiles: string[];
   parity?: { findings: { code: string; locale: string }[] };
-  unused?: { unused: { key: string; tier: string }[]; usedButUndefined: { key: string }[] };
-  hardcoded?: { findings: { text: string }[] };
+  unused?: {
+    unused: { key: string; tier: string }[];
+    usedButUndefined: { key: string }[];
+    scanErrors: { file: string; line?: number }[];
+  };
+  hardcoded?: { findings: { text: string }[]; scanErrors: { file: string; line?: number }[] };
 }
 
 describe('urbicon i18n', () => {
@@ -54,6 +60,31 @@ describe('urbicon i18n', () => {
 
   const textOutput = () => log.mock.calls.flat().join('\n');
   const errorOutput = () => err.mock.calls.flat().join('\n');
+  /** A path as the report prints it (and as `ignoreFiles` matches it). */
+  const rel = (path: string) => relative(process.cwd(), path).split(sep).join('/');
+
+  /** Write `i18n.audit.json` over the fixture's `src` and bundles, plus `extra`. */
+  async function writeConfig(extra: Record<string, unknown>): Promise<string> {
+    const path = join(dir, 'i18n.audit.json');
+    await writeFile(
+      path,
+      JSON.stringify({
+        sources: [join(dir, 'src')],
+        translations: [join(dir, 'src', 'lib', 'translations')],
+        ...extra
+      })
+    );
+    return path;
+  }
+
+  /** `src/server/`: a parser gap, and one level down a key no bundle defines. */
+  async function serverFixture(): Promise<string> {
+    const server = join(dir, 'src', 'server');
+    await mkdir(join(server, 'deep'), { recursive: true });
+    await writeFile(join(server, 'res.ts'), 'using r = getRes();\n');
+    await writeFile(join(server, 'deep', 'keys.ts'), `t('deep.only');\n`);
+    return server;
+  }
 
   it('gates (exit 1) on a missing-key parity error and reports it', async () => {
     expect(await run('parity', { json: true })).toBe(1);
@@ -247,6 +278,138 @@ describe('urbicon i18n', () => {
     expect(json.hardcoded?.findings.some((f) => f.text === 'Throwaway fixture copy')).toBe(false);
     // …while the regular App.svelte copy still is (the scanner ran, it just skipped the dir).
     expect(json.hardcoded?.findings.some((f) => f.text === 'Close the dialog')).toBe(true);
+  });
+
+  it('fails the run on a source a check cannot parse, not only reporting it', async () => {
+    await writeFile(join(dir, 'src', 'broken.ts'), 'const a = 1;\nconst = ;\n');
+    expect(await run('unused', { json: true })).toBe(1);
+    expect(lastJson().unused?.scanErrors).toEqual([
+      expect.objectContaining({ file: expect.stringContaining('broken.ts'), line: 2 })
+    ]);
+    log.mockClear();
+    expect(await run('unused')).toBe(1);
+    // A script source may be valid TypeScript the parser does not read: the line
+    // says whose parser failed, keeps svelte's docs link on it, names the way out.
+    const [failure, ...others] = textOutput()
+      .split('\n')
+      .filter((line: string) => line.includes('broken.ts'));
+    expect(others).toEqual([]);
+    expect(failure).toMatch(
+      /✗ the scanner's parser rejected \S*broken\.ts:2: Unexpected token \(https:\/\/svelte\.dev\/e\/js_parse_error\); if the file is valid TypeScript or JavaScript, leave it out with "ignoreFiles" in i18n\.audit\.json$/
+    );
+    // The way out names the config in use, not the default name.
+    log.mockClear();
+    const custom = join(dir, 'custom.json');
+    await writeFile(
+      custom,
+      JSON.stringify({ translations: [join(dir, 'src', 'lib', 'translations')] })
+    );
+    expect(await runI18n(['unused', join(dir, 'src')], { config: custom })).toBe(1);
+    const hint = textOutput()
+      .split('\n')
+      .find((line: string) => line.includes('broken.ts'));
+    expect(hint).toContain(`leave it out with "ignoreFiles" in ${rel(custom)}`);
+    await rm(join(dir, 'src', 'broken.ts'));
+
+    // `hardcoded` parses .svelte on its own and gates the same way.
+    await writeFile(join(dir, 'src', 'Broken.svelte'), '{#each}\n');
+    log.mockClear();
+    expect(await run('hardcoded', { json: true })).toBe(1);
+    expect(lastJson().hardcoded?.scanErrors).toEqual([
+      expect.objectContaining({ file: expect.stringContaining('Broken.svelte'), line: 1 })
+    ]);
+    log.mockClear();
+    expect(await run('hardcoded')).toBe(1);
+    expect(textOutput()).toMatch(
+      /✗ could not parse \S*Broken\.svelte:1: Expected whitespace \(https:\/\/svelte\.dev\/e\/expected_whitespace\)/
+    );
+  });
+
+  it('leaves out the files "ignoreFiles" names, by exact path or trailing *', async () => {
+    const server = join(dir, 'src', 'server');
+    await mkdir(server);
+    await writeFile(join(server, 'res.ts'), 'using r = getRes();\n'); // valid TS, parser gap
+    await writeFile(join(dir, 'src', 'gap.ts'), 'import defer * as ns from "./x";\n');
+    await writeFile(join(dir, 'src', 'kept.ts'), `t('kept.only.here');\n`);
+
+    let config = await writeConfig({ ignoreFiles: [] });
+    expect(await runI18n(['unused'], { config, json: true })).toBe(1);
+    expect(lastJson().unused?.scanErrors.map((e) => e.file)).toHaveLength(2);
+
+    log.mockClear();
+    config = await writeConfig({
+      ignoreFiles: [rel(join(dir, 'src', 'gap.ts')), `${rel(server)}/*`]
+    });
+    expect(await runI18n(['unused'], { config, json: true })).toBe(1);
+    const json = lastJson();
+    expect(json.unused?.scanErrors).toEqual([]);
+    // Only the two files are out: the key used in kept.ts is still seen.
+    expect(json.unused?.usedButUndefined.map((u) => u.key)).toEqual(['kept.only.here']);
+
+    err.mockClear();
+    config = await writeConfig({ ignoreFiles: 'src/gap.ts' });
+    expect(await runI18n(['unused'], { config })).toBe(2);
+    expect(errorOutput()).toContain('"ignoreFiles" in');
+  });
+
+  it('reports the files "ignoreFiles" left out in --json, a trailing * taking subdirectories', async () => {
+    const server = await serverFixture();
+    const config = await writeConfig({ ignoreFiles: [`${rel(server)}/*`] });
+    // The prefix also takes deep/keys.ts and its undefined key, so the run is
+    // clean; only the list says what it did not read.
+    expect(await runI18n(['unused'], { config, json: true })).toBe(0);
+    const json = lastJson();
+    expect(json.unused?.usedButUndefined).toEqual([]);
+    expect(json.ignoredFiles).toEqual([
+      rel(join(server, 'deep', 'keys.ts')),
+      rel(join(server, 'res.ts'))
+    ]);
+    expect(json.staleIgnoreFiles).toEqual([]);
+  });
+
+  it('lists the files "ignoreFiles" left out in the text report and counts them', async () => {
+    const server = await serverFixture();
+    const config = await writeConfig({ ignoreFiles: [`${rel(server)}/*`] });
+    expect(await runI18n(['unused'], { config })).toBe(0);
+    expect(textOutput()).toContain(
+      `\nignoreFiles:\n  ≋ ${rel(join(server, 'deep', 'keys.ts'))}\n  ≋ ${rel(join(server, 'res.ts'))}\n`
+    );
+    expect(textOutput()).toContain('0 error(s), 1 advisory finding(s), 2 file(s) ignored.');
+  });
+
+  it('marks an "ignoreFiles" entry that matched no file as stale, failing nothing', async () => {
+    const gone = rel(join(dir, 'src', 'gone.ts'));
+    const config = await writeConfig({ ignoreFiles: [gone] });
+    expect(await runI18n(['unused'], { config })).toBe(0);
+    expect(textOutput()).toContain(`\nignoreFiles:\n  ≋ "${gone}" — matched nothing (stale?)\n`);
+    expect(textOutput()).toContain('0 error(s), 1 advisory finding(s), 0 file(s) ignored.');
+
+    log.mockClear();
+    expect(await runI18n(['unused'], { config, json: true })).toBe(0);
+    expect(lastJson().staleIgnoreFiles).toEqual([gone]);
+    expect(lastJson().ignoredFiles).toEqual([]);
+  });
+
+  it('names "ignoreFiles" when it leaves a source dir no file to scan', async () => {
+    const server = await serverFixture();
+    const config = await writeConfig({
+      sources: [join(dir, 'src'), server],
+      ignoreFiles: [`${rel(server)}/*`]
+    });
+    expect(await runI18n(['unused'], { config })).toBe(2);
+    expect(errorOutput()).toContain(
+      `no source file to scan under "${server}": "ignoreFiles" in ${rel(config)} leaves out all 2 file(s) in it.`
+    );
+  });
+
+  it('leaves .tsx/.jsx unscanned — the scanner reads no JSX', async () => {
+    const view = `export const V = () => <b>{t('only.in.jsx')}</b>;\n`;
+    await writeFile(join(dir, 'src', 'View.tsx'), view);
+    await writeFile(join(dir, 'src', 'View.jsx'), view);
+    expect(await run('unused', { json: true })).toBe(0);
+    const json = lastJson();
+    expect(json.unused?.scanErrors).toEqual([]);
+    expect(json.unused?.usedButUndefined).toEqual([]);
   });
 
   it('rejects a mistyped check instead of auditing a path that does not exist', async () => {

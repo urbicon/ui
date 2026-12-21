@@ -231,11 +231,7 @@
       },
       "peerDependencies": {
         "svelte": "catalog:",
-        "typescript": "catalog:",
       },
-      "optionalPeers": [
-        "typescript",
-      ],
     },
     "packages/mcp-app": {
       "name": "@urbicon-ui/mcp-app",

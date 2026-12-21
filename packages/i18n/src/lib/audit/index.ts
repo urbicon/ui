@@ -1,9 +1,9 @@
 /**
  * `@urbicon-ui/i18n/audit` — the dependency-free data-level audit (Feature A,
  * also on the main entry) plus the source-scanning unused-key detector
- * (Feature B). The scanner lazily imports `typescript` and `svelte/compiler`
- * (optional peers), so this subpath stays out of the i18n runtime entry and the
- * heavy deps load only when a scan actually runs.
+ * (Feature B). The scanner parses `.svelte`, `.ts` and `.js` sources with a lazily
+ * imported `svelte/compiler`, so this subpath stays out of the i18n runtime entry
+ * and the compiler loads only when a scan actually runs.
  *
  * The CLI (`urbicon i18n`) is the filesystem front end over this pure core: it
  * globs sources, reads bundles, then calls `scanSources` + `findUnusedKeys` +

@@ -2,7 +2,7 @@
  * Shared Svelte-AST plumbing for the usage walker and the hardcoded-string lint:
  * the lazily-imported `parse`, a permissive `unknown`-based node accessor set, and
  * one iterative cycle-safe DFS. Kept dependency-light — `svelte/compiler` loads
- * only when a `.svelte` source is actually scanned.
+ * only when a source is actually scanned.
  */
 
 type SvelteParse = typeof import('svelte/compiler')['parse'];
@@ -14,7 +14,7 @@ export async function loadParse(): Promise<SvelteParse> {
         return (await import('svelte/compiler')).parse;
       } catch {
         throw new Error(
-          '@urbicon-ui/i18n/audit needs the "svelte" peer to scan .svelte sources — install it.'
+          '@urbicon-ui/i18n/audit needs the "svelte" peer to scan sources — install it.'
         );
       }
     })();
