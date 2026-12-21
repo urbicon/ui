@@ -19,7 +19,7 @@
  *  - string/template literals in `<script>` bodies (tv() configs, class maps,
  *    import specifiers);
  *  - string/template literals inside `{…}` template expressions in text position
- *    (`{@const cls = '…'}`, `{#snippet row(cls = '…')}`);
+ *    (`{const cls = $derived('…')}`, `{@const cls = '…'}`, `{#snippet row(cls = '…')}`);
  *  - `@apply …` declaration values in `<style>` blocks.
  *
  * Everything else — element text content (prose), comments, `style=` attributes
@@ -266,7 +266,7 @@ export function buildCodeView(source: string, mode: LintMode): string {
     }
   }
 
-  // 4. `{…}` template expressions in text position ({@const cls = '…'}, snippet
+  // 4. `{…}` template expressions in text position ({const cls = '…'}, snippet
   //    params) are code too. Walk the markup area (comments/script/style blanked),
   //    skipping the open-tag spans already handled above.
   let markupMasked = noComments;

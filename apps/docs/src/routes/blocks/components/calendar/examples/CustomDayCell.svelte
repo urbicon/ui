@@ -82,7 +82,7 @@
 <div class="max-w-sm">
   <Calendar {events} showEventList showViewSwitcher={false} defaultMonth={2} defaultYear={2026}>
     {#snippet dayCell(ctx: DayCellContext)}
-      {@const level = ctx.isOutsideMonth ? 0 : heatLevel(ctx.events.length)}
+      {const level = $derived(ctx.isOutsideMonth ? 0 : heatLevel(ctx.events.length))}
       <!-- Content only: Calendar wraps this in the day's gridcell. A heatmap
            cell is read-only, so it renders as a div, not a button. Outside-month
            days carry no heat and the calendar's own subdued ink. -->

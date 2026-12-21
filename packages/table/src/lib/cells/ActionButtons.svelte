@@ -217,8 +217,8 @@
 
     {#each extraActions as action, i (`${action.testIdSuffix ?? action.label}-${i}`)}
       {#if action.show?.(item) ?? true}
-        {@const ExtraIcon = action.icon}
-        {@const isDisabled = action.disabled?.(item) ?? false}
+        {const ExtraIcon = $derived(action.icon)}
+        {const isDisabled = $derived(action.disabled?.(item) ?? false)}
         <Button
           variant="ghost"
           size="xs"

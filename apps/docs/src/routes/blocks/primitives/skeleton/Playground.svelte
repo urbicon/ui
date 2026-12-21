@@ -56,7 +56,7 @@
   values={defaultValuesOf(controls)}
 >
   {#snippet children(values: Record<string, unknown>)}
-    {@const { width, height, count, ...props } = values}
+    {const { width, height, count, ...props } = $derived(values)}
     <Skeleton
       {...props}
       width={(width as string | undefined) || undefined}

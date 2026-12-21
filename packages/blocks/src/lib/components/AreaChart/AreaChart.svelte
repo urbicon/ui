@@ -180,8 +180,8 @@
   {...rest}
 >
   {#snippet children(plot)}
-    {@const yScale = linearScale([nice.min, nice.max], [plot.innerHeight, 0])}
-    {@const areas = computeAreas(plot.innerWidth, plot.innerHeight)}
+    {const yScale = $derived(linearScale([nice.min, nice.max], [plot.innerHeight, 0]))}
+    {const areas = $derived(computeAreas(plot.innerWidth, plot.innerHeight))}
 
     {#if showGrid}
       <g class={slot('grid')} aria-hidden="true">
@@ -262,7 +262,7 @@
       </thead>
       <tbody>
         {#each data as datum, di (`${datum.label} ${di}`)}
-          {@const cells = resolvedSeries.map((_s, si) => datum.values[si] ?? 0)}
+          {const cells = $derived(resolvedSeries.map((_s, si) => datum.values[si] ?? 0))}
           <tr>
             <th scope="row">{datum.label}</th>
             {#each cells as cell, ci (ci)}

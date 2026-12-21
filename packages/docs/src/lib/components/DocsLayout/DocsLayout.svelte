@@ -182,12 +182,13 @@
 
 {#snippet stabilityStamp()}
   {#if stability && stability !== 'stable'}
-    {@const stabilityIntent =
+    {const stabilityIntent = $derived(
       stability === 'experimental'
         ? 'text-warning-text border-warning/40'
         : stability === 'beta'
           ? 'text-info-text border-info/40'
-          : 'text-danger-text border-danger/40'}
+          : 'text-danger-text border-danger/40'
+    )}
     <span
       class="font-meta rounded-modify ml-2 inline-flex items-center border px-1.5 py-0.5 align-middle text-xs tracking-wider uppercase {stabilityIntent}"
       role="img"
@@ -419,7 +420,7 @@
          the server has all of them. Before the content it would serialise an
          empty list. -->
     {#if showToc}
-      {@const toc = sections.toc}
+      {const toc = $derived(sections.toc)}
       {#if toc.length > 0}
         <TableOfContents
           navigation={toc}

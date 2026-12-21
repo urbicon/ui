@@ -163,7 +163,7 @@
     </span>
   {/if}
   {#if icon}
-    {@const Icon = icon as import('svelte').Component<{ class?: string }>}
+    {const Icon = $derived(icon as import('svelte').Component<{ class?: string }>)}
     <span
       class={ctx.unstyled
         ? (ctx.slotClasses?.indicator ?? '')
@@ -198,8 +198,8 @@
       {#if entry.divider}
         <MenuDivider />
       {:else}
-        {@const child = entry.item}
-        {@const childOpt = typeof child === 'object' ? (child as MenuObjectOption) : null}
+        {const child = $derived(entry.item)}
+        {const childOpt = $derived(typeof child === 'object' ? (child as MenuObjectOption) : null)}
         <MenuItemComp
           id={resolvers.id(child)}
           label={resolvers.label(child)}

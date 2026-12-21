@@ -299,7 +299,7 @@
     {@render customItem(item, isHighlighted, flatIdx, select)}
   {:else}
     {#if item.icon}
-      {@const ItemIcon = item.icon}
+      {const ItemIcon = $derived(item.icon)}
       <ItemIcon
         class={unstyled
           ? (slotClasses?.itemIcon ?? '')
@@ -430,8 +430,8 @@
             </div>
           {/if}
           {#each group.entries as { item, flatIdx } (rowKeys[flatIdx])}
-            {@const isHighlighted = flatIdx === highlightIndex}
-            {@const isDisabled = item.disabled ?? false}
+            {const isHighlighted = $derived(flatIdx === highlightIndex)}
+            {const isDisabled = $derived(item.disabled ?? false)}
             <!--
               role="option" requires a non-button host so screenreaders
               announce the item as an option rather than a button. Activation
@@ -461,20 +461,24 @@
               colliding `item` entry now removes the state class — which is
               what the `slotClasses` JSDoc has to keep saying.
             -->
-            {@const stateSlot = isInfo(item)
-              ? 'itemInfo'
-              : isDisabled
-                ? 'itemDisabled'
-                : isHighlighted
-                  ? 'itemHighlighted'
-                  : 'itemDefault'}
-            {@const rowClass = resolveClassChain(
-              unstyled ? '' : styles.item(),
-              unstyled ? '' : styles[stateSlot](),
-              slotClasses?.item,
-              slotClasses?.[stateSlot]
+            {const stateSlot = $derived(
+              isInfo(item)
+                ? 'itemInfo'
+                : isDisabled
+                  ? 'itemDisabled'
+                  : isHighlighted
+                    ? 'itemHighlighted'
+                    : 'itemDefault'
             )}
-            {@const select = () => selectItem(item)}
+            {const rowClass = $derived(
+              resolveClassChain(
+                unstyled ? '' : styles.item(),
+                unstyled ? '' : styles[stateSlot](),
+                slotClasses?.item,
+                slotClasses?.[stateSlot]
+              )
+            )}
+            {const select = $derived(() => selectItem(item))}
             {#if isInfo(item)}
               <div role="presentation" class={rowClass}>
                 {@render rowContent(item, false, flatIdx, select)}

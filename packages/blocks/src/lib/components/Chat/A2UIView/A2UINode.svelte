@@ -618,7 +618,7 @@
     {...aria}
   />
 {:else if component === 'Text'}
-  {@const value = text(resolved('text'))}
+  {const value = $derived(text(resolved('text')))}
   {#if context.inline}
     <span class={context.classes.inlineText} style={weightStyle} {...aria}>{value}</span>
   {:else if enumOr('variant', 'body') === 'caption'}
@@ -634,9 +634,9 @@
     />
   {/if}
 {:else if component === 'Image'}
-  {@const url = text(resolved('url'))}
-  {@const description = text(resolved('description'))}
-  {@const check = checkImageUrl(url, context.urlPolicy)}
+  {const url = $derived(text(resolved('url')))}
+  {const description = $derived(text(resolved('description')))}
+  {const check = $derived(checkImageUrl(url, context.urlPolicy))}
   {#if check.ok}
     <img
       src={check.href}
@@ -707,9 +707,9 @@
     <span class="sr-only">This action is not supported</span>
   {/if}
 {:else if component === 'TextField'}
-  {@const label = text(resolved('label'))}
-  {@const placeholder = text(resolved('placeholder')) || undefined}
-  {@const variant = enumOr('variant', 'shortText')}
+  {const label = $derived(text(resolved('label')))}
+  {const placeholder = $derived(text(resolved('placeholder')) || undefined)}
+  {const variant = $derived(enumOr('variant', 'shortText'))}
   {#if variant === 'longText'}
     <Textarea
       unstyled={context.unstyled}
@@ -802,7 +802,7 @@
     {...byReference}
   />{@render referenced()}
 {:else if component === 'DateTimeInput'}
-  {@const label = text(resolved('label'))}
+  {const label = $derived(text(resolved('label')))}
   {#if dtMode === 'datetime'}
     <!-- The visible label sits on the date field; the group name gives the
          time segments their context (TimeInput's segments are self-labelled). -->

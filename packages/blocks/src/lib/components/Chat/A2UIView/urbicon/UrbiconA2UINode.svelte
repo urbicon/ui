@@ -588,9 +588,9 @@
     {/each}
   </ul>
 {:else if component === 'Card'}
-  {@const headerNode = childByKey('header')}
-  {@const footerNode = childByKey('footer')}
-  {@const bodyNode = childByKey('child')}
+  {const headerNode = $derived(childByKey('header'))}
+  {const footerNode = $derived(childByKey('footer'))}
+  {const bodyNode = $derived(childByKey('child'))}
   {#snippet cardHeader()}
     {#if headerNode}{@render renderChild(headerNode, blockCtx)}{/if}
   {/snippet}
@@ -617,7 +617,7 @@
     {...aria}
   />
 {:else if component === 'Section'}
-  {@const sectionChild = childByKey('child')}
+  {const sectionChild = $derived(childByKey('child'))}
   <section class={styles.section()} style={weightStyle} aria-label={ariaLabel} {...aria}>
     <div class={styles.sectionHeader()}>
       <h3 class={styles.sectionTitle()}>{resolvedText('title')}</h3>
@@ -630,7 +630,7 @@
     {/if}
   </section>
 {:else if component === 'EmptyState'}
-  {@const ctaNode = childByKey('cta')}
+  {const ctaNode = $derived(childByKey('cta'))}
   {#snippet emptyCta()}
     {#if ctaNode}{@render renderChild(ctaNode, blockCtx)}{/if}
   {/snippet}
@@ -643,8 +643,8 @@
     {...aria}
   />
 {:else if component === 'Text'}
-  {@const value = resolvedText('text')}
-  {@const variant = enumOr('variant', 'body')}
+  {const value = $derived(resolvedText('text'))}
+  {const variant = $derived(enumOr('variant', 'body'))}
   {#if context.inline}
     <span class={context.classes.inlineText} style={weightStyle} {...aria}>{value}</span>
   {:else if variant === 'caption'}
@@ -796,7 +796,7 @@
     {...byReference}
   />{@render referenced()}
 {:else if component === 'DatePicker'}
-  {@const label = resolvedText('label')}
+  {const label = $derived(resolvedText('label'))}
   <div class={styles.field()} style={weightStyle} aria-live={accessibility.live}>
     <DatePicker
       unstyled={context.unstyled}
@@ -813,7 +813,7 @@
       >{/if}
   </div>
 {:else if component === 'TimeInput'}
-  {@const label = resolvedText('label')}
+  {const label = $derived(resolvedText('label'))}
   <!-- TimeInput's group takes the name, and each of its segments the
        description. -->
   <div class={styles.field()} style={weightStyle} aria-live={accessibility.live}>
@@ -833,7 +833,7 @@
       >{/if}
   </div>
 {:else if component === 'Badge'}
-  {@const variant = styleOpt<'filled' | 'soft' | 'outlined' | 'dot'>('variant')}
+  {const variant = $derived(styleOpt<'filled' | 'soft' | 'outlined' | 'dot'>('variant'))}
   {#if variant === 'dot'}
     <Badge
       unstyled={context.unstyled}
@@ -854,7 +854,7 @@
     </Badge>
   {/if}
 {:else if component === 'Alert'}
-  {@const childNode = childByKey('child')}
+  {const childNode = $derived(childByKey('child'))}
   <Alert
     unstyled={context.unstyled}
     title={resolvedText('title')}
@@ -872,8 +872,8 @@
     {/if}
   </Alert>
 {:else if component === 'Progress'}
-  {@const indeterminate = raw('indeterminate') === true}
-  {@const progressValue = resolved('value')}
+  {const indeterminate = $derived(raw('indeterminate') === true)}
+  {const progressValue = $derived(resolved('value'))}
   <Progress
     unstyled={context.unstyled}
     value={indeterminate || typeof progressValue !== 'number' || !Number.isFinite(progressValue)
@@ -964,7 +964,7 @@
     </span>
   {/if}
 {:else if component === 'Image'}
-  {@const description = resolvedText('description')}
+  {const description = $derived(resolvedText('description'))}
   {#if imageCheck.ok}
     <img
       src={imageCheck.href}

@@ -345,7 +345,7 @@
 {/snippet}
 
 {#snippet trigger(item: JourneyNode, index: number, focused: boolean, styles: Styles | null)}
-  {@const interactive = item.focusable !== false}
+  {const interactive = $derived(item.focusable !== false)}
   {#if interactive}
     <button
       type="button"
@@ -386,9 +386,9 @@
     onkeydown={handleKeydown}
   >
     {#each items as item, index (item.id)}
-      {@const focused = item.focusable !== false && item.id === activeFocusId}
-      {@const last = index === items.length - 1}
-      {@const styles = nodeStyles(item, focused)}
+      {const focused = $derived(item.focusable !== false && item.id === activeFocusId)}
+      {const last = $derived(index === items.length - 1)}
+      {const styles = $derived(nodeStyles(item, focused))}
       {#if orientation === 'horizontal'}
         <li
           class={sc(styles, 'node')}

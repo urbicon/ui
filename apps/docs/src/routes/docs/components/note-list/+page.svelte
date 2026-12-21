@@ -66,13 +66,15 @@
       showHeader={false}
     >
       {#snippet children(values)}
-        {@const rows = [
-          { title: 'Built-in ARIA', body: 'The trigger carries aria-expanded.' },
-          { title: 'Keyboard', body: 'Arrow keys move, Escape closes.' },
-          { title: 'Reduced motion', body: 'The slide is dropped, the panel still opens.' },
-          { title: 'Focus', body: 'Focus returns to the trigger on close.' },
-          { title: 'Labels', body: 'Icon-only controls carry an accessible name.' }
-        ].slice(0, values.notes)}
+        {const rows = $derived(
+          [
+            { title: 'Built-in ARIA', body: 'The trigger carries aria-expanded.' },
+            { title: 'Keyboard', body: 'Arrow keys move, Escape closes.' },
+            { title: 'Reduced motion', body: 'The slide is dropped, the panel still opens.' },
+            { title: 'Focus', body: 'Focus returns to the trigger on close.' },
+            { title: 'Labels', body: 'Icon-only controls carry an accessible name.' }
+          ].slice(0, values.notes)
+        )}
         <div class="w-full">
           <NoteList variant={values.variant}>
             {#each rows as row (row.title)}

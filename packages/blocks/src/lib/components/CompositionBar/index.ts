@@ -3,12 +3,7 @@ import type { HTMLAttributes } from 'svelte/elements';
 import type { CompositionBarSlots, CompositionBarVariants } from './composition-bar.variants';
 
 export type CompositionBarIntent =
-  | 'primary'
-  | 'secondary'
-  | 'success'
-  | 'warning'
-  | 'danger'
-  | 'neutral';
+  'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'neutral';
 
 /** A single share in the stacked bar. */
 export interface CompositionItem {

@@ -21,7 +21,7 @@
      the same part — the header (status + tool name) stays intact. -->
 <ToolCallCard toolCall={call}>
   {#snippet children(part)}
-    {@const hits = (part.output ?? []) as SearchHit[]}
+    {const hits = $derived((part.output ?? []) as SearchHit[])}
     <ul class="divide-border-subtle divide-y">
       {#each hits as hit (hit.url)}
         <li class="flex items-center justify-between gap-3 py-2">

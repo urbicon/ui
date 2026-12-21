@@ -488,7 +488,7 @@ visually distinct — not just carry a different label.
 
 /* INSTEAD — severity drives visual weight */
 {#each alerts as alert}
-  {@const critical = alert.severity === 'critical'}
+  {const critical = $derived(alert.severity === 'critical')}
   <div class="border-b border-border-subtle {critical ? 'py-4 font-medium' : 'py-2.5'}">
     <Badge intent={severityIntent(alert.severity)}
            variant={critical ? 'filled' : 'soft'}>

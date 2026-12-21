@@ -35,9 +35,7 @@ function cleanRawUrl(raw: string): string {
 }
 
 type Resolved =
-  | { absolute: true; url: URL }
-  | { absolute: false; cleaned: string }
-  | { invalid: true };
+  { absolute: true; url: URL } | { absolute: false; cleaned: string } | { invalid: true };
 
 function resolve(raw: string): Resolved & { invalid?: boolean } {
   const cleaned = cleanRawUrl(raw);

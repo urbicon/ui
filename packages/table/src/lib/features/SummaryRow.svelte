@@ -77,9 +77,9 @@
     {/each}
 
     {#each tableContext.orderedColumns as column (resolveColumnId(column))}
-      {@const columnId = resolveColumnId(column)}
-      {@const summaryConfig = summaryConfigs.find((c) => c.column === columnId)}
-      {@const summaryValue = summaryData[columnId]}
+      {const columnId = $derived(resolveColumnId(column))}
+      {const summaryConfig = $derived(summaryConfigs.find((c) => c.column === columnId))}
+      {const summaryValue = $derived(summaryData[columnId])}
 
       <td
         class="{summaryStyles.cell()} {column.align ? `text-${column.align}` : 'text-right'}"

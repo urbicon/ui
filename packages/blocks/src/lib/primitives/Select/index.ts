@@ -433,8 +433,7 @@ export interface SelectMultipleProps<T extends SelectValue = string> extends Sel
  * @related Input
  */
 export type SelectProps<T extends SelectValue = string> =
-  | SelectSingleProps<T>
-  | SelectMultipleProps<T>;
+  SelectSingleProps<T> | SelectMultipleProps<T>;
 
 export { default as Select } from './Select.svelte';
 export { type SelectVariants, selectVariants } from './select.variants';

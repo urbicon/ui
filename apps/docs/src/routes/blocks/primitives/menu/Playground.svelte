@@ -110,11 +110,11 @@
   }}
 >
   {#snippet children(values)}
-    {@const menuProps = {
+    {const menuProps = $derived({
       ...values,
       itemSize: values.itemSize || undefined,
       chevronAnimation: values.chevronAnimation || undefined
-    }}
+    })}
     <div class="flex items-center gap-4">
       <Menu {...menuProps} items={playgroundItems} />
       <span class="text-text-tertiary text-sm">

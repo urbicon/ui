@@ -963,9 +963,9 @@
   grouped option highlights and selects identically to a flat one.
 -->
 {#snippet optionButton(opt: ComboboxOption<T>, i: number)}
-  {@const isActive = i === activeIndex}
-  {@const selected = isSelected(opt)}
-  {@const optDisabled = isOptionDisabled(opt)}
+  {const isActive = $derived(i === activeIndex)}
+  {const selected = $derived(isSelected(opt))}
+  {const optDisabled = $derived(isOptionDisabled(opt))}
   <button
     id={optionId(opt)}
     type="button"

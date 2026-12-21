@@ -123,7 +123,7 @@
 -->
 {#snippet crumbIcon(item: BreadcrumbItem)}
   {#if item.icon}
-    {@const ItemIcon = item.icon}
+    {const ItemIcon = $derived(item.icon)}
     <span
       class={unstyled ? (slotClasses?.icon ?? '') : styles.icon({ class: slotClasses?.icon })}
       aria-hidden="true"><ItemIcon class={glyphSize} /></span

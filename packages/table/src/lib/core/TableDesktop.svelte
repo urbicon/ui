@@ -788,7 +788,7 @@
               style="height: {virtualResult.startIndex * rowHeight}px;"
             ></tr>
             {#each virtualResult.virtualItems as vItem (vItem.index)}
-              {@const item = virtualItems[vItem.index]}
+              {const item = $derived(virtualItems[vItem.index])}
               {#if item}
                 <TableRow
                   {item}

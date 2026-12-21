@@ -121,7 +121,7 @@
   <div class={styles.content()}>
     {#if component}
       <!-- Svelte Component Rendering -->
-      {@const Component = component}
+      {const Component = $derived(component)}
       <Component {item} {...componentProps} />
     {:else if content}
       <div class={styles.text()}>

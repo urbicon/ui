@@ -197,9 +197,9 @@
        minutes against it (calendar.drag.ts). The scroll port cannot serve —
        since #96 it also holds the pinned strip above the hours. -->
   {#each dates as date (date.getTime())}
-    {@const key = toIso(date)}
-    {@const positioned = positionedByDate.get(key) ?? []}
-    {@const isToday = isSameDay(date, ctx.today)}
+    {const key = $derived(toIso(date))}
+    {const positioned = $derived(positionedByDate.get(key) ?? [])}
+    {const isToday = $derived(isSameDay(date, ctx.today))}
 
     <div data-day-column class={slot('timeDayColumn')}>
       <!-- Slot divider lines -->
@@ -222,9 +222,9 @@
 
       <!-- Positioned events -->
       {#each positioned as pos (pos.event.id)}
-        {@const category = pos.event.categoryId
-          ? ctx.getCategoryById(pos.event.categoryId)
-          : undefined}
+        {const category = $derived(
+          pos.event.categoryId ? ctx.getCategoryById(pos.event.categoryId) : undefined
+        )}
         <CalendarTimeEvent
           event={pos.event}
           {category}

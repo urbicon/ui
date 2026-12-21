@@ -108,8 +108,8 @@
 -->
 <nav aria-label={ta('chrome.docsNav')} class="flex flex-1 flex-col gap-0.5 overflow-y-auto p-3">
   {#each items as item (item.href ?? item.name)}
-    {@const exact = item.href != null && path === item.href}
-    {@const inSection = isActive(item.href, path) || hasActiveDescendant(item, path)}
+    {const exact = $derived(item.href != null && path === item.href)}
+    {const inSection = $derived(isActive(item.href, path) || hasActiveDescendant(item, path))}
     <div>
       {#if item.href}
         <a
@@ -138,10 +138,11 @@
         <div class="flex flex-col gap-px pb-2">
           {#each item.children ?? [] as child (child.href ?? child.name)}
             {#if child.group}
-              {@const key = groupKey(item, child)}
-              {@const open = openKey === key}
-              {@const holdsPage =
-                child.children?.some((leaf) => isActive(leaf.href, path)) ?? false}
+              {const key = $derived(groupKey(item, child))}
+              {const open = $derived(openKey === key)}
+              {const holdsPage = $derived(
+                child.children?.some((leaf) => isActive(leaf.href, path)) ?? false
+              )}
               <button
                 type="button"
                 aria-expanded={open}
@@ -180,7 +181,7 @@
                 >
                   {#each child.children ?? [] as leaf (leaf.href ?? leaf.name)}
                     {#if leaf.href}
-                      {@const leafActive = isActive(leaf.href, path)}
+                      {const leafActive = $derived(isActive(leaf.href, path))}
                       <a
                         href={resolveNav(leaf.href)}
                         aria-current={leafActive ? 'page' : undefined}
@@ -201,7 +202,7 @@
               <!-- A section can hold plain links next to its groups (Table's
                    feature pages, Auth's reference). They sit on the group edge,
                    because that is what they are — siblings of the groups. -->
-              {@const leafActive = isActive(child.href, path)}
+              {const leafActive = $derived(isActive(child.href, path))}
               <a
                 href={resolveNav(child.href)}
                 aria-current={leafActive ? 'page' : undefined}
