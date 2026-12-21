@@ -6,9 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setupGlobal } from 'sv/testing';
 
-// The directory name is load-bearing: sv's `findUp` stays inside a project only
-// when its path contains `.test-output`. Elsewhere a lookup such as the prettier
-// config can resolve — and edit — a file of this monorepo.
+// The name sv's testing docs scaffold into; the root `.gitignore` lists it.
 const TEST_DIR = path.resolve(import.meta.dirname, '..', '.test-output');
 
 export default setupGlobal({

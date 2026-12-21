@@ -15,7 +15,7 @@ type RunApi = Parameters<typeof addon.run>[0];
 const mockSv = () => ({ dependency: vi.fn(), devDependency: vi.fn(), file: vi.fn() });
 
 describe('the urbicon-ui add-on', () => {
-  it('shows as "Urbicon UI" in sv, not as the title-cased id', () => {
+  it('declares "Urbicon UI" as its display name, not the title-cased id', () => {
     expect(addon.name).toBe('Urbicon UI');
   });
 

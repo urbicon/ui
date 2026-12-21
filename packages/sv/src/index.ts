@@ -12,7 +12,7 @@
  * and re-runnable on upgrades, which a one-shot scaffolder cannot be — so the
  * add-on hands over via next steps instead of duplicating it.
  *
- * The `sv` peer floor, 1.9, is the first release that reads `name`; the
+ * The `sv` peer floor, 1.9, is the first release that knows `name`; the
  * preferred options handed to `dependsOn` need 1.6. `real-project.test.ts` runs
  * this file in projects scaffolded from sv's own templates.
  */
@@ -37,7 +37,9 @@ const VERSION = (
 
 export default defineAddon({
   id: 'urbicon-ui',
-  // Without it sv title-cases the id: "Urbicon Ui".
+  // sv shows `name` only before an add-on's own questions (this one has none)
+  // and in its list of official add-ons; the community picker shows the npm
+  // name. Left out, sv derives "Urbicon Ui" from the id.
   name: 'Urbicon UI',
   shortDescription: 'Svelte 5 + Tailwind 4 components on a token-based design system',
   homepage: 'https://ui.urbicon.de',

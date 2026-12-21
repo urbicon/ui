@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { add, create, officialAddons } from 'sv';
+import { type AddonMap, add, create, officialAddons } from 'sv';
 import { createSetupTest } from 'sv/testing';
 import * as vitest from 'vitest';
 import addon from './index.js';
@@ -20,10 +20,39 @@ const version = (
   }
 ).version;
 
-// `add` runs exactly the add-ons it is handed: resolving `dependsOn` (and its
-// preferred options) is the CLI's job, so tailwindcss is passed in by hand.
-const addons = { tailwindcss: officialAddons.tailwindcss, 'urbicon-ui': addon };
-const options = { tailwindcss: { plugins: [] }, 'urbicon-ui': {} };
+type SetupApi = Parameters<NonNullable<typeof addon.setup>>[0];
+type Answers = Record<string, unknown>;
+
+// `add` runs exactly the add-ons it is handed and applies no preferred options:
+// the CLI resolves both from `dependsOn`. Recorded from `setup`, they reach `add`
+// the way the CLI passes them to an add-on the user did not select.
+const preferred: Record<string, Answers> = {};
+await addon.setup?.({
+  isKit: true,
+  unsupported: () => {},
+  dependsOn: (id: string, answers?: Answers) => {
+    preferred[id] = answers ?? {};
+  }
+} as unknown as SetupApi);
+const addons: AddonMap = {
+  ...Object.fromEntries(
+    Object.keys(preferred).map((id) => [id, officialAddons[id as keyof typeof officialAddons]])
+  ),
+  [addon.id]: addon
+};
+const options: Record<string, Answers> = { ...preferred, [addon.id]: {} };
+
+type Manifest = Record<'dependencies' | 'devDependencies', Record<string, string>>;
+
+function manifest(cwd: string): Manifest {
+  const pkg = JSON.parse(
+    fs.readFileSync(path.join(cwd, 'package.json'), 'utf-8')
+  ) as Partial<Manifest>;
+  return { dependencies: pkg.dependencies ?? {}, devDependencies: pkg.devDependencies ?? {} };
+}
+
+/** Each project's manifest as the template left it, by project directory name. */
+const pristine = new Map<string, Manifest>();
 
 const { test, testCases } = createSetupTest(vitest)(addons, {
   kinds: [
@@ -38,14 +67,16 @@ const { test, testCases } = createSetupTest(vitest)(addons, {
   browser: false,
   install: false,
   preAdd: ({ addonTestCase: { kind, variant }, cwd }) => {
-    if (kind.type !== 'demo') return;
-    fs.rmSync(cwd, { recursive: true, force: true });
-    create({
-      cwd,
-      name: 'demo',
-      template: 'demo',
-      types: variant === 'kit-ts' ? 'typescript' : 'checkjs'
-    });
+    if (kind.type === 'demo') {
+      fs.rmSync(cwd, { recursive: true, force: true });
+      create({
+        cwd,
+        name: 'demo',
+        template: 'demo',
+        types: variant === 'kit-ts' ? 'typescript' : 'checkjs'
+      });
+    }
+    pristine.set(path.basename(cwd), manifest(cwd));
   }
 });
 
@@ -81,17 +112,24 @@ test.for(testCases)('urbicon-ui in the $kind.type template ($variant)', async (t
   expect(lines[at - 1]).toBe("@import 'tailwindcss';");
   expect(lines.slice(0, at).every((l) => l.startsWith('@import ') || l.trim() === '')).toBe(true);
 
-  const pkg = JSON.parse(fs.readFileSync(path.join(cwd, 'package.json'), 'utf-8')) as {
-    dependencies?: Record<string, string>;
-    devDependencies?: Record<string, string>;
-  };
-  expect(pkg.dependencies?.['@urbicon-ui/blocks']).toBe(`^${version}`);
-  expect(pkg.devDependencies?.['@urbicon-ui/design']).toBe(`^${version}`);
-  expect(pkg.devDependencies?.tailwindcss).toBeDefined();
+  // Exactly these packages, so a Tailwind plugin answered into `dependsOn` shows.
+  const template = pristine.get(path.basename(cwd)) as Manifest;
+  const now = manifest(cwd);
+  const added = (field: keyof Manifest) =>
+    Object.fromEntries(Object.entries(now[field]).filter(([name]) => !(name in template[field])));
+  expect(added('dependencies')).toEqual({ '@urbicon-ui/blocks': `^${version}` });
+  expect(Object.keys(added('devDependencies')).sort()).toEqual([
+    '@tailwindcss/vite',
+    '@urbicon-ui/design',
+    'tailwindcss'
+  ]);
+  expect(now.devDependencies['@urbicon-ui/design']).toBe(`^${version}`);
 
   // `sv add @urbicon-ui` in a project that already has it runs both add-ons again.
   const before = snapshot(cwd);
   const rerun = await add({ cwd, addons, options, packageManager: 'pnpm' });
-  expect(rerun.status).toEqual({ tailwindcss: 'success', 'urbicon-ui': 'success' });
+  expect(rerun.status).toEqual(
+    Object.fromEntries(Object.keys(addons).map((id) => [id, 'success']))
+  );
   expect(snapshot(cwd)).toEqual(before);
 });
