@@ -265,7 +265,7 @@
       )}
       {const isSortable = $derived(isColumnSortable(column))}
       <!-- No `align` here, deliberately: a header does NOT yet follow its
-           column's alignment, and an axis passed here would do nothing. Two
+           column's alignment, and `tableHeaderVariants` has no `align` axis. Two
            things stand in the way, and only one of them is still a hunt: the
            header's inset is `TABLE_DIMENSIONS.padding.headerCell` while the
            body's is `padding.cellX` (one number apart per size since #256,

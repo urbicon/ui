@@ -25,13 +25,11 @@ export default mergeConfig(
       // happens, is both simpler and faster.
       testTimeout: 30_000
     },
-    // `reactivity.svelte.test.ts` drives real `$effect`s. Two knobs have to be
-    // right for that and both fail silently: the file needs a
+    // `reactivity.svelte.test.ts` drives real `$effect`s and needs both its
     // `// @vitest-environment jsdom` docblock (only the web transform mode
-    // consults `resolve.conditions`), and the condition below has to exist at
-    // all — without it Svelte resolves to its *server* build, where `$effect`
-    // and `$effect.root` are no-ops that swallow the callback whole. Missing
-    // either one, the suite passed while asserting nothing. Same reasoning as
+    // consults `resolve.conditions`) and the condition below, without which
+    // Svelte resolves to its server build: without the docblock only its
+    // bundle test fails, without the condition all three do. Same reasoning as
     // packages/blocks and packages/table; scoped to test runs only.
     resolve: {
       conditions: ['browser']
