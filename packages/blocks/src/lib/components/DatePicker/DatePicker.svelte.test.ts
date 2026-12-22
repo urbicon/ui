@@ -3,8 +3,8 @@ import { fireEvent, screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { typeAsBrowser } from '#lib/utils/__fixtures__/browser-input.js';
 import type { DatePickerProps } from '.';
-import { typeAsBrowser } from './__fixtures__/browser-input';
 import DatePicker from './DatePicker.svelte';
 
 // Interaction layer for DatePicker — the input↔date parse/commit wiring plus the popover-calendar
@@ -191,7 +191,7 @@ describe('DatePicker (component interaction)', () => {
     fireEvent.focus(el);
     // A *valid* draft: without the Escape below, the blur would commit it (onValueChange fires).
     fireEvent.input(el, { target: { value: '20.03.2026' } });
-    fireEvent.keyDown(el, { key: 'Escape' }); // discard the draft (userDraft → null)
+    fireEvent.keyDown(el, { key: 'Escape' }); // discard the draft
     fireEvent.focusOut(el);
     flushSync();
 
@@ -514,6 +514,278 @@ describe('DatePicker (a keystroke as a browser delivers it)', () => {
 
     expect(value).toEqual(new Date(2026, 8, 1));
     expect(input().value).toBe('01.09.2026');
+  });
+});
+
+/** Mounts the picker in a form with its value bound, a submit button after it. */
+function renderInForm(
+  initial: Omit<DatePickerProps, 'value'> & { value?: DatePickerProps['value'] }
+) {
+  let value = $state<DatePickerProps['value']>(initial.value);
+  const extra = $state<Pick<DatePickerProps, 'disabled' | 'maxDate'>>({
+    maxDate: initial.maxDate
+  });
+  const onValueChange = vi.fn();
+  const form = document.createElement('form');
+  const submit = document.createElement('button');
+  document.body.append(form);
+  const instance = mount(DatePicker, {
+    target: form,
+    props: {
+      locale: 'de-DE',
+      name: 'd',
+      ...initial,
+      onValueChange,
+      get disabled() {
+        return extra.disabled;
+      },
+      get maxDate() {
+        return extra.maxDate;
+      },
+      get value() {
+        return value;
+      },
+      set value(next) {
+        value = next;
+      }
+    }
+  });
+  form.append(submit);
+  dispose = () => unmount(instance);
+  flushSync();
+  return {
+    form,
+    submit,
+    onValueChange,
+    get value() {
+      return value;
+    },
+    set value(next) {
+      value = next;
+      flushSync();
+    },
+    set maxDate(next: Date) {
+      extra.maxDate = next;
+      flushSync();
+    },
+    disable() {
+      extra.disabled = true;
+      flushSync();
+    },
+    posted: () => form.querySelector<HTMLInputElement>('input[type="hidden"]')?.value
+  };
+}
+
+// Focus alone is not an edit. The text the picker writes need not parse back to
+// the value it was written from: a time of day and a century are not in it.
+describe('DatePicker (tabbing through)', () => {
+  const march = new Date(2026, 2, 15);
+
+  it.each<[string, Omit<DatePickerProps, 'value'>, DatePickerProps['value']]>([
+    ['a value with a time of day', {}, '2026-04-22T08:00:00Z'],
+    [
+      'a two-digit year of another century',
+      { displayFormat: { day: '2-digit', month: '2-digit', year: '2-digit' } },
+      new Date(1960, 4, 6)
+    ],
+    [
+      'a display format without a year',
+      { displayFormat: { day: '2-digit', month: 'long' } },
+      march
+    ],
+    ...['de-DE', 'en-US', 'he', 'ja', 'th', 'fa', 'ar', 'ar-EG', 'ar-SA'].map(
+      (locale): [string, Omit<DatePickerProps, 'value'>, Date] => [locale, { locale }, march]
+    )
+  ])('leaves the value and its text alone: %s', async (_, props, value) => {
+    const user = userEvent.setup();
+    const host = renderInForm({ ...props, value });
+    const shown = input().value;
+    const posted = host.posted();
+
+    await user.click(input());
+    host.submit.focus();
+    flushSync();
+
+    expect(host.onValueChange).not.toHaveBeenCalled();
+    expect(host.value).toBe(value);
+    expect(host.posted()).toBe(posted);
+    expect(input().value).toBe(shown);
+    expect(input().hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('does not write back the date it showed when another one arrives in between', async () => {
+    const user = userEvent.setup();
+    const host = renderInForm({ value: new Date(2026, 0, 1) });
+
+    await user.click(input());
+    host.value = new Date(2026, 5, 7);
+    expect(input().value).toBe('07.06.2026');
+    host.submit.focus();
+    flushSync();
+
+    expect(host.onValueChange).not.toHaveBeenCalled();
+    expect(host.posted()).toBe('2026-06-07');
+  });
+
+  it('keeps what is being typed when another date arrives, and commits it on leaving', () => {
+    const host = renderInForm({ value: new Date(2026, 0, 1) });
+    input().focus();
+    fireEvent.input(input(), { target: { value: '15.03.2026' } });
+
+    host.value = new Date(2026, 5, 7);
+    expect(input().value).toBe('15.03.2026');
+    host.submit.focus();
+    flushSync();
+
+    expect(host.value).toEqual(new Date(2026, 2, 15));
+    expect(host.posted()).toBe('2026-03-15');
+  });
+
+  it('keeps the time of day when the same day is typed or picked again', async () => {
+    const user = userEvent.setup();
+    const value = new Date(2026, 3, 22, 10, 30);
+    const host = renderInForm({ value });
+
+    await user.clear(input());
+    await user.type(input(), '22.4.2026');
+    host.submit.focus();
+    flushSync();
+    expect(input().value).toBe('22.04.2026');
+    await user.click(calendarButton());
+    flushSync();
+    await user.click(day('2026-04-22') as HTMLElement);
+    flushSync();
+
+    expect(host.onValueChange).not.toHaveBeenCalled();
+    expect(host.value).toBe(value);
+  });
+});
+
+// A native date input with text it cannot read is invalid (`badInput`) and posts "".
+describe('DatePicker (text that is no date, in a form)', () => {
+  const held = () => new Date(2026, 0, 5);
+
+  it.each([
+    ['unreadable', '31.02.2026', 'Invalid date'],
+    ['out of range', '05.01.2027', 'Date is outside the allowed range']
+  ])('stops the submit and posts nothing of the old date: %s', (_, text, message) => {
+    const host = renderInForm({ value: held(), maxDate: new Date(2026, 11, 31) });
+    expect(host.form.checkValidity()).toBe(true);
+
+    typeAndLeave(text);
+
+    expect(input().validationMessage).toBe(message);
+    expect(host.form.checkValidity()).toBe(false);
+    expect(host.posted()).toBe('');
+    // The bound date is the consumer's and nobody entered another one.
+    expect(host.value).toEqual(held());
+    expect(host.onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('counts for a required field without a date', () => {
+    const host = renderInForm({ value: undefined, required: true });
+    typeAndLeave('99.99.9999');
+    expect(host.form.checkValidity()).toBe(false);
+  });
+
+  it.each<[string, (host: ReturnType<typeof renderInForm>) => unknown, string, string]>([
+    [
+      'another keystroke',
+      () => fireEvent.input(input(), { target: { value: '07.03.2026' } }),
+      '07.03.2026',
+      '2026-01-05'
+    ],
+    ['a readable date', () => typeAndLeave('07.03.2026'), '07.03.2026', '2026-03-07'],
+    ['emptying the field', () => typeAndLeave(''), '', ''],
+    [
+      'a date set from outside',
+      (host) => (host.value = new Date(2026, 5, 7)),
+      '07.06.2026',
+      '2026-06-07'
+    ],
+    ['a value cleared from outside', (host) => (host.value = undefined), '', ''],
+    ['the clear button', () => screen.getByRole('button', { name: 'Clear input' }).click(), '', ''],
+    ['Escape', () => fireEvent.keyDown(input(), { key: 'Escape' }), '05.01.2026', '2026-01-05'],
+    [
+      'a pick in the calendar',
+      () => {
+        calendarButton().click();
+        flushSync();
+        day('2026-01-20')?.click();
+      },
+      '20.01.2026',
+      '2026-01-20'
+    ],
+    [
+      'the held day picked in the calendar',
+      () => {
+        calendarButton().click();
+        flushSync();
+        day('2026-01-05')?.click();
+      },
+      '05.01.2026',
+      '2026-01-05'
+    ]
+  ])('is released by %s', (_, act, shown, posted) => {
+    const host = renderInForm({ value: held() });
+    typeAndLeave('31.02.2026');
+    expect(host.form.checkValidity()).toBe(false);
+
+    act(host);
+    flushSync();
+
+    expect(host.form.checkValidity()).toBe(true);
+    expect(input().hasAttribute('aria-invalid')).toBe(false);
+    expect(input().value).toBe(shown);
+    expect(host.posted()).toBe(posted);
+  });
+
+  it('does not come back with the date it was typed over', () => {
+    const host = renderInForm({ value: held() });
+    typeAndLeave('31.02.2026');
+
+    host.value = new Date(2026, 5, 7);
+    host.value = held();
+
+    expect(input().value).toBe('05.01.2026');
+    expect(host.form.checkValidity()).toBe(true);
+  });
+
+  it('reads the refused text again on Enter, under the limits that apply by then', () => {
+    const host = renderInForm({ value: held(), maxDate: new Date(2026, 11, 31) });
+    typeAndLeave('05.01.2027');
+    expect(host.form.checkValidity()).toBe(false);
+
+    host.maxDate = new Date(2027, 11, 31);
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    flushSync();
+
+    expect(host.value).toEqual(new Date(2027, 0, 5));
+    expect(host.form.checkValidity()).toBe(true);
+  });
+
+  it('is settled before a handler further up submits on the same Enter', () => {
+    const host = renderInForm({ value: held() });
+    const seen: [string | undefined, boolean][] = [];
+    host.form.addEventListener('keydown', () => {
+      seen.push([host.posted(), host.form.checkValidity()]);
+    });
+    input().focus();
+    for (const text of ['07.03.2026', '31.02.2026']) {
+      fireEvent.input(input(), { target: { value: text } });
+      fireEvent.keyDown(input(), { key: 'Enter', metaKey: true });
+    }
+    expect(seen).toEqual([
+      ['2026-03-07', true],
+      ['', false]
+    ]);
+  });
+
+  it('does not bar a disabled picker’s form', () => {
+    const host = renderInForm({ value: held() });
+    typeAndLeave('31.02.2026');
+    host.disable();
+    expect(host.form.checkValidity()).toBe(true);
   });
 });
 

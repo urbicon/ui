@@ -1,0 +1,97 @@
+<script lang="ts">
+  import { Combobox, DatePicker, type DateRange, DateRangePicker } from '@urbicon-ui/blocks';
+  import { onMount } from 'svelte';
+  // E2E fixture for what a form posts against what its fields show
+  // (e2e/form-values.spec.ts). Rendered on the server, unlike most fixtures, so
+  // the spec also covers the text a hydrated field starts from.
+  import { page } from '$app/state';
+
+  const fruit = [
+    { value: 'apple', label: 'Apple' },
+    { value: 'banana', label: 'Banana' },
+    { value: 'cherry', label: 'Cherry' }
+  ];
+
+  let due = $state<Date | string | null | undefined>('2026-01-05T10:30:00');
+  let stay = $state<DateRange | undefined>({
+    start: new Date(2026, 2, 10),
+    end: new Date(2026, 2, 20)
+  });
+  let choice = $state<string | null>('apple');
+
+  let hydrated = $state(false);
+  let changes = $state(0);
+  let submitted = $state('');
+
+  const count = () => (changes += 1);
+
+  onMount(() => {
+    hydrated = true;
+  });
+
+  function onsubmit(event: SubmitEvent) {
+    event.preventDefault();
+    const entries = new FormData(event.currentTarget as HTMLFormElement);
+    submitted = JSON.stringify(Object.fromEntries(entries));
+  }
+</script>
+
+<svelte:head>
+  <title>Form Values Test Fixtures</title>
+</svelte:head>
+
+<div
+  class="bg-surface-base min-h-screen p-8"
+  data-testid="form-values-fixtures"
+  data-hydrated={hydrated || undefined}
+>
+  <h1 class="text-text-primary mb-6 text-xl font-bold">Form values fixtures</h1>
+
+  <!-- Every button sits above or beside the fields: an open listbox covers what
+       is below it, and a message appearing on blur moves it away from the click. -->
+  <button type="submit" form="values">Submit from outside</button>
+  <button
+    type="button"
+    onclick={() => {
+      due = new Date(2026, 5, 7);
+      choice = 'cherry';
+    }}>Set from code</button
+  >
+  <button
+    type="button"
+    onclick={() => {
+      due = null;
+      choice = null;
+    }}>Clear from code</button
+  >
+
+  <form
+    id="values"
+    class="flex items-start gap-8"
+    novalidate={page.url.searchParams.has('novalidate')}
+    {onsubmit}
+  >
+    <div class="w-xs space-y-6">
+      <DatePicker label="Due" name="due" locale="de-DE" bind:value={due} onValueChange={count} />
+      <DateRangePicker
+        label="Stay"
+        name="stay"
+        locale="de-DE"
+        bind:value={stay}
+        onValueChange={count}
+      />
+      <Combobox
+        label="Fruit"
+        name="fruit"
+        options={fruit}
+        bind:value={choice}
+        onValueChange={count}
+      />
+    </div>
+    <button type="submit">Submit</button>
+    <button type="reset">Reset</button>
+  </form>
+
+  <output data-testid="fv-changes">{changes}</output>
+  <output data-testid="fv-submitted">{submitted}</output>
+</div>

@@ -5,11 +5,17 @@ import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerBlocksLocale } from '#lib/i18n/index.js';
 import deTranslations from '#lib/translations/de.js';
+import { typeAsBrowser } from '#lib/utils/__fixtures__/browser-input.js';
 import ComboboxI18nHarness from './__fixtures__/ComboboxI18nHarness.svelte';
 import ComboboxMultiHarness from './__fixtures__/ComboboxMultiHarness.svelte';
 import Combobox from './Combobox.svelte';
 import { comboboxVariants } from './combobox.variants';
-import type { ComboboxMultipleProps, ComboboxOption, ComboboxProps } from './index';
+import type {
+  ComboboxMultipleProps,
+  ComboboxOption,
+  ComboboxProps,
+  ComboboxSingleProps
+} from './index';
 
 // First DOM/component test in the repo — the interaction layer the variant tests deliberately
 // can't reach (focus / keyboard / click timing). Combobox is the reference case because its
@@ -846,8 +852,7 @@ describe('Combobox (seedOptions label seed)', () => {
       seedOptions: [{ value: 'apple', label: 'Apple' }]
     });
 
-    // The label-restore effect reads selectedOption, which now resolves
-    // through the seed — the field shows the label, not an empty input.
+    // The label resolves through the seed, so the field is not empty.
     expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Apple');
   });
 });
@@ -1442,8 +1447,7 @@ describe('Combobox (allowCustom)', () => {
     });
 
     // An id, not free text: in async mode its label is still on its way, so
-    // self-labelling would freeze the raw id in the field — the label-restore
-    // effect only fires while the query is empty.
+    // self-labelling would show the raw id until then.
     const input = screen.getByRole('combobox') as HTMLInputElement;
     expect(input.value).toBe('');
 
@@ -1622,5 +1626,335 @@ describe('Combobox (allowCustom)', () => {
 
     expect(option('„Kino 46“ übernehmen')).toBeTruthy();
     expect(queryCustomRow()).toBeNull();
+  });
+});
+
+/**
+ * Mounts a single-mode Combobox in a form with `value` and `query` bound, a
+ * button after it, and a hidden input to read what it posts.
+ */
+function renderBound(
+  initial: Omit<ComboboxSingleProps<string>, 'onValueChange'> & {
+    /** What the parent does with a value the Combobox writes; stores it by default. */
+    accept?: (next: string | null, held: string | null) => string | null;
+    onValueChange?: (value: string | null) => void;
+  }
+) {
+  const { accept = (next) => next, onValueChange, ...rest } = initial;
+  const state = $state({ value: rest.value ?? null, query: rest.query ?? '', updates: 0 });
+  const passed = $state<Partial<ComboboxSingleProps<string>>>({ ...rest });
+  const changed = vi.fn(onValueChange);
+  const form = document.createElement('form');
+  const after = document.createElement('button');
+  document.body.append(form);
+  const props = {
+    name: 'fruit',
+    onValueChange: changed,
+    get value() {
+      void state.updates;
+      return state.value;
+    },
+    set value(next) {
+      state.value = accept(next, state.value);
+    },
+    get query() {
+      return state.query;
+    },
+    set query(next) {
+      state.query = next;
+    }
+  } as ComboboxSingleProps<string>;
+  for (const key of Object.keys(rest).filter((k) => k !== 'value' && k !== 'query')) {
+    Object.defineProperty(props, key, {
+      enumerable: true,
+      get: () => passed[key as keyof typeof passed]
+    });
+  }
+  const instance = mount(Combobox, {
+    target: form,
+    props: props as ComboboxProps<string | number | boolean>
+  });
+  form.append(after);
+  dispose = () => unmount(instance);
+  flushSync();
+  return {
+    form,
+    after,
+    changed,
+    state,
+    passed,
+    input: screen.getByRole('combobox') as HTMLInputElement,
+    posted: () => form.querySelector<HTMLInputElement>('input[type="hidden"]')?.value,
+    set(next: Partial<typeof state>) {
+      Object.assign(state, next);
+      flushSync();
+    },
+    leave() {
+      after.focus();
+      flushSync();
+    }
+  };
+}
+
+const labelOf = (value: string | null) => OPTIONS.find((o) => o.value === value)?.label ?? '';
+
+// Outside of typing the field shows the label of the value the form posts,
+// whoever set that value.
+describe('Combobox (the text follows the value)', () => {
+  it.each([
+    ['another value', 'cherry'],
+    ['none', null],
+    ['one without an option', 'durian']
+  ])('when code sets %s', (_, next) => {
+    const host = renderBound({ options: OPTIONS, value: 'apple' });
+    expect(host.input.value).toBe('Apple');
+
+    host.set({ value: next });
+
+    expect(host.input.value).toBe(labelOf(next));
+    expect(host.posted()).toBe(next ?? '');
+    expect(host.changed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another value', 'cherry'],
+    ['none', null]
+  ])('when code sets %s after a pick', async (_, next) => {
+    const user = userEvent.setup();
+    const host = renderBound({ options: OPTIONS });
+    await user.click(host.input);
+    await user.click(option('Banana'));
+    expect(host.input.value).toBe('Banana');
+    expect(host.state.query).toBe('Banana');
+
+    host.set({ value: next });
+
+    expect(host.input.value).toBe(labelOf(next));
+    expect(host.posted()).toBe(next ?? '');
+  });
+
+  it('through a parent that puts another value in place of the pick', async () => {
+    const user = userEvent.setup();
+    const host = renderBound({ options: OPTIONS, value: 'apple', accept: () => 'cherry' });
+    await user.click(host.input);
+    await user.click(option('Banana'));
+    expect(host.input.value).toBe('Cherry');
+    expect(host.posted()).toBe('cherry');
+  });
+
+  it('through a parent that refuses the pick', async () => {
+    const user = userEvent.setup();
+    const host = renderBound({ options: OPTIONS, accept: () => null });
+    await user.click(host.input);
+    await user.click(option('Banana'));
+    expect(host.input.value).toBe('');
+    expect(host.posted()).toBe('');
+  });
+
+  it('once the option behind it arrives, under its new label, and after it is gone', () => {
+    const host = renderBound({ options: [], value: 'apple' });
+    expect(host.input.value).toBe('');
+
+    host.passed.options = OPTIONS;
+    flushSync();
+    expect(host.input.value).toBe('Apple');
+
+    host.passed.options = [{ value: 'apple', label: 'Apfel' }];
+    flushSync();
+    expect(host.input.value).toBe('Apfel');
+
+    host.passed.options = [];
+    flushSync();
+    expect(host.input.value).toBe('Apfel');
+    expect(host.posted()).toBe('apple');
+  });
+
+  it('through queryFn results, without a request loop when a result lacks the option', async () => {
+    const user = userEvent.setup();
+    const queryFn = vi.fn(async (q: string) => (q === '' ? OPTIONS : []));
+    const host = renderBound({ queryFn, debounceMs: 1, value: 'banana' });
+    expect(host.input.value).toBe('');
+
+    await user.click(host.input);
+    await settle();
+    await settle();
+    await settle();
+
+    expect(host.input.value).toBe('Banana');
+    expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['', 'Banana']);
+  });
+
+  it('after a pick from queryFn results, once code sets another', async () => {
+    const user = userEvent.setup();
+    const host = renderBound({
+      queryFn: async () => OPTIONS,
+      debounceMs: 1,
+      seedOptions: [{ value: 'elder', label: 'Elderberry' }]
+    });
+    await user.click(host.input);
+    await settle();
+    await user.click(option('Banana'));
+    expect(host.input.value).toBe('Banana');
+
+    host.set({ value: 'elder' });
+    expect(host.input.value).toBe('Elderberry');
+    host.set({ value: null });
+    expect(host.input.value).toBe('');
+  });
+});
+
+describe('Combobox (clearing the text at once)', () => {
+  // What select-all and Backspace, Delete or a cut come down to: one `input`
+  // event with an empty field.
+  it('selects nothing and brings the whole list back', async () => {
+    const host = renderBound({ options: OPTIONS, value: 'apple' });
+    host.input.focus();
+    await typeAsBrowser(host.input, '');
+
+    expect(host.input.value).toBe('');
+    expect(host.changed.mock.calls).toEqual([[null]]);
+    expect(host.posted()).toBe('');
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+
+    host.leave();
+    expect(host.input.value).toBe('');
+    expect(host.posted()).toBe('');
+  });
+
+  it('takes the first keystroke over a selected label', async () => {
+    const host = renderBound({ options: OPTIONS, value: 'apple' });
+    host.input.focus();
+    await typeAsBrowser(host.input, 'b');
+    expect(host.input.value).toBe('b');
+    expect(host.state).toMatchObject({ value: null, query: 'b' });
+    expect(screen.getAllByRole('option').map((el) => el.textContent?.trim())).toEqual(['Banana']);
+  });
+
+  it('clears a falsy value too', async () => {
+    const onValueChange = vi.fn();
+    renderCombobox({
+      options: [
+        { value: 0, label: 'None' },
+        { value: 1, label: 'One' }
+      ],
+      value: 0,
+      onValueChange
+    });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    input.focus();
+    await typeAsBrowser(input, '');
+    expect(input.value).toBe('');
+    expect(onValueChange.mock.calls).toEqual([[null]]);
+  });
+});
+
+describe('Combobox (typing)', () => {
+  it('gives the value up at the first edit and shows what is typed', async () => {
+    const user = userEvent.setup();
+    const host = renderBound({ options: OPTIONS, value: 'apple' });
+    await user.type(host.input, '{Backspace}x');
+    expect(host.input.value).toBe('Applx');
+    expect(host.state).toMatchObject({ value: null, query: 'Applx' });
+    expect(host.changed.mock.calls).toEqual([[null]]);
+    expect(host.posted()).toBe('');
+  });
+
+  it('keeps the text through Escape and leaving without a pick', async () => {
+    const user = userEvent.setup();
+    const host = renderBound({ options: OPTIONS });
+    await user.type(host.input, 'ap{Escape}');
+    expect(host.input.value).toBe('ap');
+    host.leave();
+    expect(host.input.value).toBe('ap');
+    expect(host.posted()).toBe('');
+  });
+
+  it('ends for text left behind with the next value, for good', async () => {
+    const user = userEvent.setup();
+    const host = renderBound({ options: OPTIONS });
+    await user.type(host.input, 'ch');
+    host.leave();
+
+    host.set({ value: 'banana' });
+    expect(host.input.value).toBe('Banana');
+    host.set({ value: null });
+    expect(host.input.value).toBe('');
+    await user.click(host.input);
+    expect(host.input.value).toBe('');
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+  });
+
+  it('is not disturbed by a value set meanwhile, whose label shows on leaving', async () => {
+    const user = userEvent.setup();
+    const host = renderBound({ options: OPTIONS });
+    await user.type(host.input, 'ch');
+    host.set({ value: 'banana' });
+    expect(host.input.value).toBe('ch');
+    host.leave();
+    expect(host.input.value).toBe('Banana');
+    expect(host.posted()).toBe('banana');
+  });
+
+  it('works under a parent that never lets the value go', async () => {
+    const user = userEvent.setup();
+    const host = renderBound({
+      options: OPTIONS,
+      value: 'apple',
+      accept: (next, held) => next ?? held
+    });
+    host.input.focus();
+    await typeAsBrowser(host.input, '');
+    expect(host.input.value).toBe('');
+    await typeAsBrowser(host.input, 'ch');
+    expect(host.input.value).toBe('ch');
+    expect(host.posted()).toBe('apple');
+
+    host.leave();
+    expect(host.input.value).toBe('Apple');
+
+    await user.click(host.input);
+    await typeAsBrowser(host.input, 'ch');
+    await user.click(option('Cherry'));
+    expect(host.input.value).toBe('Cherry');
+    expect(host.posted()).toBe('cherry');
+  });
+
+  it('outlasts a parent update that hands in the same value', async () => {
+    const user = userEvent.setup();
+    const host = renderBound({ options: OPTIONS });
+    await user.type(host.input, 'ch');
+    host.leave();
+    host.set({ updates: 1 });
+    expect(host.input.value).toBe('ch');
+  });
+});
+
+describe('Combobox (bind:query)', () => {
+  it('shows a query the parent writes while nothing is selected', () => {
+    const host = renderBound({ options: OPTIONS, query: 'ba' });
+    expect(host.input.value).toBe('ba');
+    host.set({ query: 'che' });
+    expect(host.input.value).toBe('che');
+    host.set({ query: '' });
+    expect(host.input.value).toBe('');
+  });
+
+  it('shows one written as the label of a value whose option is not loaded', () => {
+    const host = renderBound({ options: [], value: 'durian', query: 'Durian' });
+    expect(host.input.value).toBe('Durian');
+  });
+
+  it('is the text of the field again once the user is in it', async () => {
+    const user = userEvent.setup();
+    const host = renderBound({ options: OPTIONS });
+    await user.click(host.input);
+    await user.click(option('Banana'));
+    host.leave();
+    host.set({ value: null });
+
+    await user.click(host.input);
+
+    expect(host.input.value).toBe('');
+    expect(host.state.query).toBe('');
   });
 });

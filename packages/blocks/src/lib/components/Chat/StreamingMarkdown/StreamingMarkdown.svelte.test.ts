@@ -84,6 +84,24 @@ describe('StreamingMarkdown (renderer)', () => {
     expect(document.body.innerHTML).not.toContain('evil.example');
   });
 
+  it.each([
+    ['slash and backslash', '![diagram](/\\\\evil.example/x.png)'],
+    ['two backslashes', '![diagram](\\\\\\\\evil.example/x.png)'],
+    ['a control character ahead of two slashes', '![diagram](<\u0001 //evil.example/x.png>)'],
+    ['a reference definition', '![diagram][d]\n\n[d]: /\\\\evil.example/x.png']
+  ])('blocks an image that names its host by %s', (_, content) => {
+    const blocked: [string, string][] = [];
+    render({ content, urlPolicy: { onBlocked: (kind, url) => blocked.push([kind, url]) } });
+    expect(document.querySelector('img')).toBeNull();
+    expect(document.body.textContent).toContain('diagram');
+    expect(blocked).toEqual([['image', expect.stringContaining('evil.example/x.png')]]);
+  });
+
+  it('keeps a relative image under the default policy', () => {
+    render({ content: '![diagram](/img/x.png)' });
+    expect(document.querySelector('img')?.getAttribute('src')).toBe('/img/x.png');
+  });
+
   it('keeps relative links working under the default policy', () => {
     render({ content: 'See [the docs](/docs/tokens).' });
     const a = document.querySelector('a');

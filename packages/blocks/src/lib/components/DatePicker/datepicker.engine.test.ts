@@ -151,6 +151,159 @@ describe('parseDateInput — locale-aware', () => {
   });
 });
 
+// What the picker writes into its field has to read back as the same day, or an
+// edit to one part of it moves the others.
+describe('formatter and parser are inverse', () => {
+  const LOCALES = [
+    ...[
+      'de',
+      'en-US',
+      'de-CH',
+      'en-GB',
+      'fr',
+      'ja',
+      'tr',
+      'he',
+      'ar',
+      'ar-EG',
+      'ar-SA',
+      'fa',
+      'th'
+    ],
+    ...[
+      'hi',
+      'ko',
+      'zh-CN',
+      'hu',
+      'cs',
+      'bg',
+      'bn',
+      'mr',
+      'ne',
+      'my',
+      'ur',
+      'ru',
+      'el',
+      'vi',
+      'lt'
+    ],
+    ...[
+      'hi-u-nu-deva',
+      'en-u-nu-fullwide',
+      'th-u-ca-buddhist',
+      'ja-u-ca-japanese',
+      'fa-u-ca-persian'
+    ]
+  ];
+  const FORMATS: [string, Intl.DateTimeFormatOptions | undefined][] = [
+    ['the default', undefined],
+    ['a long month', { day: 'numeric', month: 'long', year: 'numeric' }],
+    ['a short month', { day: '2-digit', month: 'short', year: 'numeric' }],
+    ['a two-digit year', { day: '2-digit', month: '2-digit', year: '2-digit' }],
+    ['dateStyle medium', { dateStyle: 'medium' }],
+    [
+      'a calendar of its own',
+      { day: 'numeric', month: 'numeric', year: 'numeric', calendar: 'buddhist' }
+    ]
+  ];
+  const DAYS = [1926, 1999, 2000, 2024, 2026, 2100].flatMap((year) =>
+    Array.from({ length: 12 }, (_, month) => [1, 9, 15, 28].map((d) => new Date(year, month, d)))
+  );
+  const days = DAYS.flat();
+
+  it.each(FORMATS)('in every locale under %s', (_, format) => {
+    const broken: string[] = [];
+    for (const locale of LOCALES) {
+      for (const day of days) {
+        const text = formatDateInput(day, locale, format);
+        const read = parseDateInput(text, locale, format, day);
+        if (read?.getTime() !== day.getTime()) broken.push(`${locale} ${toIso(day)} "${text}"`);
+      }
+    }
+    expect(broken).toEqual([]);
+  });
+
+  it.each(FORMATS)('for a range in every locale under %s', (_, format) => {
+    const broken: string[] = [];
+    const range = { start: new Date(2026, 2, 5), end: new Date(2027, 11, 22) };
+    for (const locale of LOCALES) {
+      const text = formatDateRangeInput(range.start, range.end, locale, format);
+      const read = parseDateRangeInput(text, locale, format, range);
+      if (
+        read?.start.getTime() !== range.start.getTime() ||
+        read.end.getTime() !== range.end.getTime()
+      ) {
+        broken.push(`${locale} "${text}"`);
+      }
+    }
+    expect(broken).toEqual([]);
+  });
+
+  it('writes the Gregorian year the calendar grid counts in, whatever the locale prefers', () => {
+    expect(formatDateInput(new Date(2026, 2, 15), 'th')).toBe('15/03/2026');
+  });
+
+  it('reads every decimal digit the platform has, and ASCII ones in any locale', () => {
+    // `NumberFormat` is the oracle for which characters spell 0 to 9.
+    const systems = Intl.supportedValuesOf('numberingSystem').filter((nu) =>
+      /^\p{Nd}+$/u.test(new Intl.NumberFormat('en', { numberingSystem: nu }).format(7))
+    );
+    expect(systems.length).toBeGreaterThan(20);
+    for (const nu of systems) {
+      const digits = new Intl.NumberFormat('en', {
+        numberingSystem: nu,
+        useGrouping: false,
+        minimumIntegerDigits: 2
+      });
+      const text = `${digits.format(19)}.${digits.format(8)}.${digits.format(2037)}`;
+      expect(parseDateInput(text, 'de-DE')?.getTime(), nu).toBe(new Date(2037, 7, 19).getTime());
+    }
+    expect(parseDateInput('2026/03/15', 'fa')?.getTime()).toBe(new Date(2026, 2, 15).getTime());
+  });
+
+  it('falls back to the local calendar day when Intl rejects the options', () => {
+    const format = { year: 'wrong' as Intl.DateTimeFormatOptions['year'] };
+    expect(formatDateInput(new Date(2026, 2, 15), 'de-DE', format)).toBe('2026-03-15');
+  });
+});
+
+describe('parseDateInput — what a hand types', () => {
+  const long = { day: 'numeric', month: 'long', year: 'numeric' } as const;
+
+  it.each([
+    ['15. april 2026', new Date(2026, 3, 15)],
+    ['15.04.2026', new Date(2026, 3, 15)],
+    ['2026-04-15', new Date(2026, 3, 15)]
+  ])('reads %s under a long month', (text, day) => {
+    expect(parseDateInput(text, 'de-DE', long)?.getTime()).toBe(day.getTime());
+  });
+
+  it.each(['15. Foo 2026', '31. April 2026'])('rejects %s under a long month', (text) => {
+    expect(parseDateInput(text, 'de-DE', long)).toBeNull();
+  });
+
+  it('rejects a narrow month, which names several', () => {
+    expect(
+      parseDateInput('15. J 2026', 'de-DE', { day: 'numeric', month: 'narrow', year: 'numeric' })
+    ).toBeNull();
+  });
+
+  it.each([
+    ['bg', '15.03.2026'],
+    ['ko', '2026.3.15']
+  ])('takes a %s date without the literal that ends the mask', (locale, text) => {
+    expect(parseDateInput(text, locale)?.getTime()).toBe(new Date(2026, 2, 15).getTime());
+  });
+
+  it('keeps the century of the held date while its two-digit year stands', () => {
+    const held = new Date(1960, 4, 6);
+    expect(parseDateInput('07.05.60', 'de-DE', undefined, held)?.getFullYear()).toBe(1960);
+    expect(parseDateInput('07.05.61', 'de-DE', undefined, held)?.getFullYear()).toBe(
+      parseDateInput('07.05.61', 'de-DE')?.getFullYear()
+    );
+  });
+});
+
 describe('parseDateRangeInput', () => {
   it('parses en-dash separated range', () => {
     const result = parseDateRangeInput('15.03.2026 – 22.03.2026', 'de-DE');
@@ -173,6 +326,15 @@ describe('parseDateRangeInput', () => {
 
   it('rejects inverted ranges', () => {
     expect(parseDateRangeInput('22.03.2026 – 15.03.2026', 'de-DE')).toBeNull();
+  });
+
+  it('splits at the range separator, not at a comma inside a date', () => {
+    const long = { day: 'numeric', month: 'long', year: 'numeric' } as const;
+    const range = parseDateRangeInput('March 15, 2026 - March 22, 2026', 'en-US', long);
+    expect(range?.start.getTime()).toBe(new Date(2026, 2, 15).getTime());
+    expect(range?.end.getTime()).toBe(new Date(2026, 2, 22).getTime());
+    const single = parseDateRangeInput('March 15, 2026', 'en-US', long);
+    expect(single?.end.getTime()).toBe(new Date(2026, 2, 15).getTime());
   });
 
   it('accepts single date as a single-day range', () => {

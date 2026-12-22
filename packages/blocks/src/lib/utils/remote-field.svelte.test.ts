@@ -733,13 +733,32 @@ describe('a form reset', () => {
     const mountedText = text.value;
     typeAndLeave(text, 'not a date');
     expect(alertText()).toMatch(/^Invalid date/);
+    expect(form.checkValidity()).toBe(false);
 
     form.reset();
     await settle();
 
     expect(text.value).toBe(mountedText);
     expect(alertText()).toBeUndefined();
+    expect(form.checkValidity()).toBe(true);
     expect(props.value).toEqual(c.mounted);
+  });
+
+  it.each(PICKERS)('tells the fields of $title what a refused draft posts', async (c) => {
+    const { kit, form, text } = mountPicker(c);
+    const paths = Object.values(c.fields);
+    const mounted = paths.map((path) => posted(`${path}/f1`));
+
+    typeAndLeave(text, 'not a date');
+    for (const path of paths) {
+      expect(posted(`${path}/f1`)).toEqual(['']);
+      expect(kit.field(path).value()).toBe('');
+    }
+
+    form.reset();
+    await settle();
+    expect(paths.map((path) => posted(`${path}/f1`))).toEqual(mounted);
+    expect(paths.map((path) => [kit.field(path).value()])).toEqual(mounted);
   });
 
   it('keeps the draft and its parse error when a listener cancels the reset', async () => {
@@ -1044,6 +1063,26 @@ const KEEPERS: KeeperCase[] = [
     }
   },
   {
+    title: 'Combobox',
+    component: Combobox,
+    fields: { field: 'country' },
+    props: { options: OPTIONS, value: 'de', label: 'Country' },
+    edit: (form) => {
+      textInput(form).focus();
+      flushSync();
+      form.querySelectorAll<HTMLElement>('[role="option"]')[1].click();
+      flushSync();
+    },
+    shown: (form) => textInput(form).value,
+    edited: {
+      shown: 'France',
+      posted: { 'country/f1': ['fr'] },
+      held: { country: 'fr' },
+      value: 'fr'
+    },
+    cleared: { value: null, shown: '', posted: { 'country/f1': [''] }, held: { country: '' } }
+  },
+  {
     title: 'RadioGroup',
     component: RadioHarness,
     fields: { field: 'plan' },
@@ -1171,6 +1210,70 @@ describe('a form reset of a number, text or choice field', () => {
       expect(props.value).toEqual(c.cleared.value);
       expect(c.shown(form)).toEqual(c.cleared.shown);
       expectPostedAndHeld(kit, c.cleared);
+    }
+  );
+});
+
+describe('a form reset of a Combobox holding typed text', () => {
+  const cases = resets.flatMap((r) => [
+    { ...r, state: 'given up', mounted: 'de' },
+    { ...r, state: 'never set', mounted: null }
+  ]);
+
+  it.each(cases)('drops the text, on $dispatch with the value $state', async (c) => {
+    const { form, mountIn } = inForm();
+    const props = bound({ options: OPTIONS, value: c.mounted, query: '' });
+    mountIn(Combobox, props);
+    textInput(form).focus();
+    typeText(textInput(form), 'Fr');
+    expect(textInput(form).value).toBe('Fr');
+
+    c.reset(form);
+    await settle();
+
+    expect(textInput(form).value).toBe('');
+    expect(props.query).toBe('');
+    expect(props.value).toBeNull();
+  });
+
+  it.each(resets)("keeps a query the form's onreset writes, on $dispatch", async (c) => {
+    const { form, mountIn } = inForm();
+    const props = bound({ options: OPTIONS, value: null, query: '' });
+    form.addEventListener('reset', () => {
+      props.query = 'Ger';
+    });
+    mountIn(Combobox, props);
+    textInput(form).focus();
+    typeText(textInput(form), 'Fr');
+
+    c.reset(form);
+    await settle();
+
+    expect(textInput(form).value).toBe('Ger');
+    expect(props.query).toBe('Ger');
+  });
+
+  it.each(resets)(
+    'empties the search of a multiple one and keeps its tags, on $dispatch',
+    async (c) => {
+      const { form, mountIn } = inForm();
+      const props = bound({
+        options: OPTIONS,
+        multiple: true,
+        value: ['de'],
+        query: '',
+        name: 'c'
+      });
+      mountIn(Combobox, props);
+      textInput(form).focus();
+      typeText(textInput(form), 'Fr');
+
+      c.reset(form);
+      await settle();
+
+      expect(textInput(form).value).toBe('');
+      expect(props.query).toBe('');
+      expect(posted('c')).toEqual(['de']);
     }
   );
 });

@@ -61,7 +61,13 @@ interface ComboboxBaseProps<T extends SelectValue = string>
    * still-visible options exactly as it does for a flat list.
    */
   groups?: ComboboxGroup<T>[];
-  /** Current search query text. Supports `bind:query` for external control (e.g. server-side filtering). */
+  /**
+   * The text typed into the field, and after a pick the option's label.
+   * Supports `bind:query` for external control (e.g. server-side filtering).
+   * While a single value is selected the field shows that value's label,
+   * whatever `query` holds, and setting `value` from code does not write
+   * `query`: it takes the field's text again once the user focuses the field.
+   */
   query?: string;
   /** Placeholder shown when the input is empty. @default 'Search…' */
   placeholder?: string;

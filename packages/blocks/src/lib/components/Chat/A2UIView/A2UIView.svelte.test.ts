@@ -895,24 +895,17 @@ describe('A2UIView — ChoicePicker', () => {
 });
 
 describe('A2UIView — images (URL policy)', () => {
-  it('blocks an external image by default and shows the description chip', () => {
-    render({
-      payload: [
-        surface(),
-        comps([
-          {
-            id: 'root',
-            component: 'Image',
-            url: 'https://evil.example/x.png',
-            description: 'A cat'
-          }
-        ])
-      ]
-    });
-    expect(document.querySelector('img')).toBeNull();
-    expect(document.body.textContent).toContain('Image blocked');
-    expect(document.body.textContent).toContain('A cat');
-  });
+  it.each([['https://evil.example/x.png'], ['/\\evil.example/x.png']])(
+    'blocks an external image by default and shows the description chip: %s',
+    (url) => {
+      render({
+        payload: [surface(), comps([{ id: 'root', component: 'Image', url, description: 'A cat' }])]
+      });
+      expect(document.querySelector('img')).toBeNull();
+      expect(document.body.textContent).toContain('Image blocked');
+      expect(document.body.textContent).toContain('A cat');
+    }
+  );
 
   it('renders an allowlisted image as an <img>', () => {
     render({

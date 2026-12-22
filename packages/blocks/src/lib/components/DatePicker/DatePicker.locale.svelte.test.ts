@@ -103,3 +103,24 @@ describe('DateRangePicker locale resolution', () => {
     expect(input().value).toMatch(/15.03.2026/);
   });
 });
+
+// `th` counts Buddhist years by default and `fa` Persian months; the grid is Gregorian.
+describe.each(['date', 'range'])('the year of field and calendar (%s)', (which) => {
+  it.each(['th', 'fa'])('is one year in %s', async (locale) => {
+    const value = which === 'range' ? { start: MARCH_15, end: new Date(2026, 2, 22) } : MARCH_15;
+    renderPicker({ which, value, locale });
+    const year = new Intl.DateTimeFormat(locale, { year: 'numeric', calendar: 'gregory' }).format(
+      MARCH_15
+    );
+    expect(input().value).toContain(year);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open calendar' }));
+    flushSync();
+
+    const panel = screen.getByRole('dialog');
+    expect(panel.textContent).toContain(year);
+    expect(panel.querySelector('[data-date="2026-03-15"]')?.getAttribute('aria-label')).toContain(
+      year
+    );
+  });
+});

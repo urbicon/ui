@@ -73,6 +73,16 @@
         the picker.
       </p>
     </Note>
+    <Note title="Text that is no date">
+      <p>
+        Typed text the picker cannot read, or a date outside the allowed ones, stays in the field
+        with a message under it, and <code class="text-text-primary">value</code> keeps the last
+        date taken. The field is invalid until the text is corrected or
+        <code class="text-text-primary">value</code> changes, so the browser holds the form's submit
+        back. A form with <code class="text-text-primary">novalidate</code> submits an empty string for
+        it.
+      </p>
+    </Note>
     <Note title="Screen Reader Labels">
       <p>
         <code class="text-text-primary">label</code> names the text field. Every day cell carries an
@@ -86,7 +96,10 @@
         Formatting goes through the native
         <code class="text-text-primary">Intl.DateTimeFormat</code> with the configured
         <code class="text-text-primary">locale</code>, so weekday names, month names and the input
-        format follow the language without further configuration.
+        format follow the language without further configuration. Years and months are Gregorian in
+        every locale, also in Thai and Persian. A typed date is read in the format the field shows,
+        in the locale's numeric format or as
+        <code class="text-text-primary">2026-03-12</code>.
       </p>
     </Note>
   </NoteList>

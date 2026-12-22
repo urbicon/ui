@@ -74,7 +74,8 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    * via {@link DatePickerProps.onValueChange}. When both `bind:value` and
    * `onValueChange` are wired, both fire on every user-driven change —
    * pick one to drive side-effects (saves, analytics) to avoid duplicates.
-   * A reset of the surrounding form (Kit's default after a successful remote
+   * Typing or picking the day the value already falls on is no change: it
+   * keeps its time of day. A reset of the surrounding form (Kit's default after a successful remote
    * form submit) keeps it and discards a typed date not yet committed; to
    * clear the picker on reset, set `value` from the form's `onreset`.
    */
@@ -85,7 +86,12 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
   label?: string;
   /** Placeholder when no date is selected. */
   placeholder?: string;
-  /** Intl.DateTimeFormat options for the displayed date. */
+  /**
+   * Intl.DateTimeFormat options for the displayed date, always in the Gregorian
+   * calendar. A typed date is read in this format, spelled-out months included,
+   * in the locale's numeric one, or as `YYYY-MM-DD`; with a weekday in the
+   * format, only in the latter two.
+   */
   displayFormat?: DateFormatOptions;
 
   // === Validation ===
@@ -209,7 +215,10 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    * never submitted instead.
    *
    * Empty / unset values submit as `""` so the field still appears in
-   * the FormData payload.
+   * the FormData payload. Typed text that was refused, as no date or as one
+   * outside the allowed dates, makes the field invalid, so the browser holds
+   * the submit back; a form with `novalidate` submits `""` for it. `value`
+   * keeps the last date taken.
    */
   name?: string;
 
@@ -283,7 +292,12 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
   label?: string;
   /** Placeholder when no range is selected. */
   placeholder?: string;
-  /** Intl.DateTimeFormat options for displayed dates. */
+  /**
+   * Intl.DateTimeFormat options for displayed dates, always in the Gregorian
+   * calendar. A typed range is read in this format, spelled-out months included,
+   * in the locale's numeric one, or as `YYYY-MM-DD`; with a weekday in the
+   * format, only in the latter two.
+   */
   displayFormat?: DateFormatOptions;
 
   // === Validation ===
@@ -418,8 +432,12 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    * carrying the serialized date, so the visible input's locale-formatted
    * display string is never submitted instead.
    *
-   * Empty range submits both halves as `""`. The `_start` / `_end`
-   * convention reflects the picker's domain language — date ranges read
+   * Empty range submits both halves as `""`. Typed text that was refused, as
+   * no range or as one with an end outside the allowed dates, makes the field
+   * invalid, so the browser holds the submit back; a form with `novalidate`
+   * submits `""` for both halves. `value` keeps the last range taken.
+   *
+   * The `_start` / `_end` convention reflects the picker's domain language — date ranges read
    * naturally as start/end rather than min/max.
    */
   name?: string;

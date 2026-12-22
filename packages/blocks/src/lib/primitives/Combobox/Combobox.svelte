@@ -8,6 +8,7 @@
   import { resolveIcon } from '#lib/icons/index.js';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import {
     floatingPanelHidden,
     getTierContext,
@@ -137,8 +138,9 @@
   // flight. In async mode these replace `options`/`groups` entirely.
   let asyncOptions = $state.raw<ComboboxOption<T>[]>([]);
   let loading = $state(false);
-  // Remembers the option the user picked so its label survives a later result
-  // set that no longer contains it (the classic async-combobox label-loss).
+  // The option last seen behind the value, so its label survives a later list
+  // that no longer contains it (the classic async-combobox label-loss). What a
+  // list used to contain is history no derived can read, hence the effect below.
   let selectedCache = $state.raw<ComboboxOption<T> | null>(null);
 
   // `groups` takes precedence over `options` (mirrors Select); in async mode the
@@ -147,10 +149,14 @@
     queryFn ? asyncOptions : groups ? groups.flatMap((g) => g.options) : options
   );
 
-  // Single-mode selected option. `undefined` in multi mode, which makes every
-  // single-only path keyed on it (the label-restore effect, the query shortcut
-  // in `matchesQuery`, the click-outside/chevron label restore) inert without a
-  // per-site `!multiple` guard. Lookup order: live options → the pick-cache →
+  const liveOption = $derived(multiple ? undefined : allOptions.find((o) => o.value === value));
+  $effect(() => {
+    if (liveOption) selectedCache = liveOption;
+  });
+
+  // Single-mode selected option. `undefined` in multi mode, which makes the
+  // single-only paths keyed on it (the field's text, the shortcut in
+  // `matchesQuery`) inert there. Lookup order: live options → the cache →
   // the consumer's `seedOptions` (labels for values pre-bound before any
   // options exist, e.g. async mode on mount) — the seed is last so it can
   // never shadow a live option.
@@ -160,13 +166,12 @@
   // mount shows in the input instead of leaving it blank.
   //
   // Not in `queryFn` mode: there a bound value is an id whose label is still on
-  // its way, and the label restore below only fires while the query is empty —
-  // self-labelling would write the raw id into the field and the arriving
-  // label could never replace it. Async keeps its own rule, `seedOptions`.
+  // its way, so self-labelling would show the raw id until it arrives, and
+  // search for it. Async keeps its own rule, `seedOptions`.
   const selectedOption = $derived.by((): ComboboxOption<T> | undefined => {
     if (multiple) return undefined;
     const found =
-      allOptions.find((o) => o.value === value) ??
+      liveOption ??
       (selectedCache && selectedCache.value === value ? selectedCache : undefined) ??
       seedOptions.find((o) => o.value === value);
     if (found) return found;
@@ -174,6 +179,72 @@
       ? { label: value, value: value as T }
       : undefined;
   });
+
+  // ── The field's text ──────────────────────────────────────────────────
+  // One field holds two texts: the label of the value, and what somebody types
+  // to find another. The label is derived, so it cannot name anything but the
+  // value the form posts; typed text covers it only while it is being typed.
+  //
+  // One object per value the field has held, so text can be tied to that stretch
+  // of time: comparing values would call it current again once an old one is back.
+  // `heldValue` stops a parent update that hands in the same value: reading the
+  // prop itself would make that a new stretch.
+  const heldValue = $derived(value);
+  const heldSince = $derived.by(() => {
+    void heldValue;
+    return {};
+  });
+  // `'now'` from an edit until focus leaves. Text left behind without a value
+  // stays, tied to that absence of one: the next value ends it for good.
+  let typing = $state.raw<'now' | object | null>(null);
+  // What this component last wrote to `query`. With the value it belonged to
+  // gone it is no text to show; anything else in `query` is the consumer's.
+  let ownQuery = $state<string>();
+
+  const showsQuery = $derived(multiple || typing === heldSince || typing === 'now');
+  const text = $derived(
+    showsQuery ? query : (selectedOption?.label ?? (query === ownQuery ? '' : query))
+  );
+
+  function writeQuery(next: string) {
+    query = next;
+    ownQuery = next;
+  }
+
+  // A form reset keeps the value, and with it the label, which is the input's
+  // default text. Typed text goes, as a native input's does, unless the
+  // consumer's `onreset` wrote a `query`.
+  const formReset = useFormReset(
+    () => inputEl,
+    () => {
+      const before = query;
+      return () => {
+        if (query !== before) return;
+        if (showsQuery) writeQuery('');
+        typing = null;
+      };
+    }
+  );
+
+  // Every write to the input: a keystroke, a paste, a cut, and Svelte's own
+  // write of the input's default text on a form reset.
+  function acceptText(next: string) {
+    if (formReset.resetting()) return;
+    if (!multiple) {
+      // Not bound yet, so the text was in the input before hydration: typed, or
+      // put back by the browser on a history visit. Too little to drop a value.
+      if (!inputEl && value != null) return;
+      typing = 'now';
+    }
+    writeQuery(next);
+    // Single mode: editing the text away from the selected label clears the
+    // selection. Multi mode leaves the array alone, since the query is search text
+    // independent of the tags.
+    if (!multiple && value != null && next !== selectedOption?.label) {
+      value = null;
+      dispatchValueChange?.(null);
+    }
+  }
 
   // ── Multi-select state (multiple) ─────────────────────────────────────────
   // Selected values, normalized to an array regardless of what `value` holds
@@ -259,13 +330,13 @@
 
   // Does an option survive the current query? In async mode the server already
   // filtered, so everything shows. Otherwise the same rules the flat list always
-  // used: an empty query and a field still showing the selected label both show
+  // used: an empty field and one still showing the selected label both show
   // everything; else the (custom) filter decides.
   const matchesQuery = (opt: ComboboxOption<T>): boolean => {
     if (queryFn) return true;
-    if (selectedOption && query === selectedOption.label) return true;
-    if (!query.trim()) return true;
-    return filterFn(opt, query.trim());
+    if (selectedOption && text === selectedOption.label) return true;
+    if (!text.trim()) return true;
+    return filterFn(opt, text.trim());
   };
 
   // Grouped view for rendering: each group's surviving options, empty groups
@@ -306,7 +377,7 @@
   // the reader never saw.
   const customRow = $derived.by((): ComboboxOption<T> | null => {
     if (!allowCustom || loading) return null;
-    const q = query.trim();
+    const q = text.trim();
     if (!q || knownLabels.has(q.toLowerCase())) return null;
     return { label: bt('combobox.useQuery', { query: q }), value: q as T };
   });
@@ -343,7 +414,7 @@
     return map;
   });
 
-  // Debounced query runner. The effect tracks `query` (+ debounceMs); each change
+  // Debounced query runner. The effect tracks `text` (+ debounceMs); each change
   // resets the timer, and the fetch runs a tick later so bursty typing collapses
   // into one request. A per-run AbortController lets a newer query cancel an
   // older in-flight one, so a slow stale response can't overwrite a fresh result.
@@ -355,7 +426,7 @@
       loading = false;
       return;
     }
-    const q = query;
+    const q = text;
     // Mark loading *synchronously*: a search is pending the moment the query
     // changes, not only once the debounced fetch starts. Otherwise the empty
     // `asyncOptions` would render the "no results" row for the whole debounce
@@ -471,7 +542,8 @@
     if (opt.disabled) return;
     const picked = asPicked(opt);
     value = picked.value;
-    query = picked.label;
+    writeQuery(picked.label);
+    typing = null;
     selectedCache = picked;
     setOpen(false);
     activeIndex = -1;
@@ -496,7 +568,8 @@
       return;
     }
     value = null;
-    query = '';
+    writeQuery('');
+    typing = null;
     setOpen(false);
     activeIndex = -1;
     dispatchValueChange?.(null);
@@ -544,18 +617,21 @@
   function handleInput() {
     setOpen(true);
     activeIndex = -1;
-    // Single mode: editing the query away from the selected label clears the
-    // selection. Multi mode leaves the array alone — the query is transient
-    // search text, independent of the tags.
-    if (!multiple && value && query !== selectedOption?.label) {
-      value = null;
-      dispatchValueChange?.(null);
-    }
   }
 
   function handleFocus() {
     if (suppressFocusOpen) return;
+    // A value set by code leaves `query` as it was. From here on a consumer that
+    // filters by it lists options for the text the field shows.
+    if (query !== text) writeQuery(text);
     if (!disabled) setOpen(true);
+  }
+
+  // Typing ends as focus leaves the input, its buttons and the listbox. A value
+  // the consumer kept or set meanwhile shows its label again.
+  function handleFocusOut(event: FocusEvent) {
+    if (typing !== 'now' || wrapperEl?.contains(event.relatedTarget as Node | null)) return;
+    typing = value == null ? heldSince : null;
   }
 
   // Chevron toggle. The input opens on focus but has no way to close itself
@@ -568,11 +644,8 @@
     if (open) {
       setOpen(false);
       // Multi: drop the transient search text so a leftover filter doesn't
-      // linger. Single: restore the selected label if the query was left
-      // dangling (mirrors the click-outside path), so the field doesn't read
-      // as blank after closing.
+      // linger (mirrors the click-outside path).
       if (multiple) query = '';
-      else if (!value && selectedOption) query = selectedOption.label;
     } else {
       setOpen(true);
       inputEl?.focus();
@@ -693,11 +766,7 @@
     if (!wrapperEl?.contains(target) && !listboxEl?.contains(target)) {
       if (!closeOnClickOutside) return;
       setOpen(false);
-      if (multiple) {
-        query = '';
-      } else if (!value && selectedOption) {
-        query = selectedOption.label;
-      }
+      if (multiple) query = '';
       onClickOutside?.();
     }
   }
@@ -710,12 +779,6 @@
       // moving top-layer popover. Mirrors Popover's manual-mode dismiss.
       document.addEventListener('pointerdown', handleClickOutside);
       return () => document.removeEventListener('pointerdown', handleClickOutside);
-    }
-  });
-
-  $effect(() => {
-    if (selectedOption && !query) {
-      query = selectedOption.label;
     }
   });
 
@@ -761,6 +824,7 @@
 
   <div
     bind:this={wrapperEl}
+    onfocusout={handleFocusOut}
     class={unstyled
       ? (slotClasses?.inputWrapper ?? '')
       : styles.inputWrapper({ class: slotClasses?.inputWrapper })}
@@ -1084,7 +1148,8 @@
     placeholder={effectivePlaceholder}
     {disabled}
     required={(!multiple && ff.required) || undefined}
-    bind:value={query}
+    bind:value={() => text, acceptText}
+    defaultValue={selectedOption?.label ?? ''}
     oninput={handleInput}
     onfocus={handleFocus}
     onkeydown={handleKeydown}
