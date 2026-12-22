@@ -835,6 +835,11 @@ export function createInMemoryRefreshTokenRepository<R extends string = string>(
       return record ? cloneRecord(record) : null;
     },
 
+    async findById(id: string): Promise<RefreshTokenRecord | null> {
+      const record = byId.get(id);
+      return record ? cloneRecord(record) : null;
+    },
+
     async revoke(id: string, replacedById?: string | null): Promise<boolean> {
       const record = byId.get(id);
       // CAS: only the first caller to see a live token wins. Single-threaded

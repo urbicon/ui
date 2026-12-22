@@ -101,7 +101,7 @@ async function issuePasswordReset<R extends string>(
   const expires = new Date(Date.now() + ttlMs);
 
   await deps.repos.user.setPasswordResetToken(user.id, tokenHash, expires);
-  // No link for a password, or to an address, that has been replaced since.
+  // No link to an address the account has left since.
   if (!(await mailedTokenStands(deps.repos.user, user, 'passwordResetToken', tokenHash))) return;
 
   const resetUrl = new URL('/auth/reset-password', deps.config.appUrl);

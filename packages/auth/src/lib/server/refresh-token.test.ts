@@ -8,8 +8,10 @@ import { parseDurationSeconds } from './duration.js';
 import {
   clearRefreshCookie,
   issueRefreshToken,
+  type RotateOutcome,
   readRefreshCookie,
   resolveJwtConfig,
+  revokeAllSessions,
   revokeRefreshFromCookie,
   rotateRefreshToken,
   setRefreshCookie
@@ -248,6 +250,110 @@ describe('rotateRefreshToken', () => {
     expect(await repo.listActiveByUser('user-1'), 'no orphan successor survives').toEqual([]);
   });
 
+  describe.each([
+    { adapter: 'with findById', chain: true },
+    { adapter: 'without findById', chain: false }
+  ])('a session rotated twice inside the grace window, $adapter', ({ chain }) => {
+    async function rotatedTwice() {
+      const repo = createInMemoryRefreshTokenRepository(createInMemoryStore());
+      if (!chain) repo.findById = undefined;
+      const rotate = (token: string) => rotateRefreshToken(repo, token, findUser, config);
+      const first = await issueRefreshToken(repo, 'user-1', config);
+      const second = await rotate(first.token);
+      if (second.kind !== 'rotated') throw new Error(second.kind);
+      return { repo, rotate, first, second };
+    }
+
+    it('survives a late request with its first token', async () => {
+      const { repo, rotate, first, second } = await rotatedTwice();
+      const third = await rotate(second.token);
+      if (third.kind !== 'rotated') throw new Error(third.kind);
+
+      // Several tabs calling the refresh endpoint: this answer was slow.
+      expect((await rotate(first.token)).kind).toBe(chain ? 'race_ok' : 'superseded');
+
+      expect((await repo.listActiveByUser('user-1')).map((t) => t.id)).toEqual([third.record.id]);
+      expect((await rotate(third.token)).kind).toBe('rotated');
+    });
+
+    it('survives two rotations overtaking a third request with the same token', async () => {
+      const { repo, rotate, second } = await rotatedTwice();
+      let third: RotateOutcome | undefined;
+      const late = await rotateRefreshToken(
+        repo,
+        second.token,
+        async (id) => {
+          third = await rotate(second.token);
+          if (third.kind !== 'rotated') throw new Error(third.kind);
+          third = await rotate(third.token);
+          return findUser(id);
+        },
+        config
+      );
+      if (third?.kind !== 'rotated') throw new Error(third?.kind);
+
+      expect(late.kind).toBe(chain ? 'race_ok' : 'superseded');
+      expect((await repo.listActiveByUser('user-1')).map((t) => t.id)).toEqual([third.record.id]);
+    });
+
+    // A rotation that read its token before the kill stores its successor
+    // after it, and takes it back once it finds the token spent.
+    it('stays killed while a rotation is still taking back its successor', async () => {
+      const { repo, rotate, first, second } = await rotatedTwice();
+      const leftover = holdCreate(repo);
+      const overtaken = rotateRefreshToken(repo, second.token, killThenFindUser(repo), config);
+      await leftover.stored;
+      expect(await repo.listActiveByUser('user-1'), 'the leftover is listed').toHaveLength(1);
+
+      expect((await rotate(first.token)).kind).toBe(chain ? 'reused' : 'superseded');
+
+      leftover.release();
+      expect((await overtaken).kind).toBe('revoked');
+      expect(await repo.listActiveByUser('user-1')).toEqual([]);
+    });
+
+    it('stays killed for two late rotations of its last token', async () => {
+      const { repo, second } = await rotatedTwice();
+      const leftover = holdCreate(repo);
+      // Both read the token while it was live; the kill lands after the reads.
+      const slow = rotateRefreshToken(repo, second.token, killThenFindUser(repo), config);
+      const beside = rotateRefreshToken(
+        repo,
+        second.token,
+        async (id) => {
+          await leftover.stored;
+          return findUser(id);
+        },
+        config
+      );
+
+      expect((await beside).kind).toBe('revoked');
+
+      leftover.release();
+      expect((await slow).kind).toBe('revoked');
+      expect(await repo.listActiveByUser('user-1')).toEqual([]);
+    });
+
+    const killThenFindUser = (repo: RefreshTokenRepository) => async (id: string) => {
+      await repo.revokeAllForUser('user-1');
+      return findUser(id);
+    };
+
+    /** Hold the next rotation between storing its successor and spending its token. */
+    function holdCreate(repo: RefreshTokenRepository) {
+      const stored = Promise.withResolvers<void>();
+      const goOn = Promise.withResolvers<void>();
+      const create = repo.create.bind(repo);
+      vi.spyOn(repo, 'create').mockImplementationOnce(async (data) => {
+        const record = await create(data);
+        stored.resolve();
+        await goOn.promise;
+        return record;
+      });
+      return { stored: stored.promise, release: goOn.resolve };
+    }
+  });
+
   it('returns expired for tokens past their expiresAt', async () => {
     // Fake timers instead of sleeping (reads are detached copies — revising
     // the returned record's expiresAt would not reach the store).
@@ -412,6 +518,39 @@ describe('revokeRefreshFromCookie', () => {
 
     const live = await repo.listActiveByUser('user-1');
     expect(live.map((t) => t.family)).toEqual([elsewhere.family]);
+  });
+});
+
+describe('revokeAllSessions', () => {
+  async function twoSessions() {
+    const repo = createInMemoryRefreshTokenRepository(createInMemoryStore());
+    await issueRefreshToken(repo, 'user-1', config);
+    await issueRefreshToken(repo, 'user-1', config);
+    return repo;
+  }
+  const dbDown = async () => {
+    throw new Error('db down');
+  };
+
+  it.each(['revokeAllForUser', 'revoke'] as const)(
+    'reaches every token although one %s fails, and reports the failure',
+    async (method) => {
+      const repo = await twoSessions();
+      // Without the statement that covers them all, every token is revoked singly.
+      if (method === 'revoke') repo.revokeAllForUser = async () => {};
+      vi.spyOn(repo, method).mockImplementationOnce(dbDown);
+
+      await expect(revokeAllSessions(repo, 'user-1')).rejects.toThrow('db down');
+
+      expect(await repo.listActiveByUser('user-1')).toEqual([]);
+    }
+  );
+
+  it('says when the listing never empties', async () => {
+    const repo = await twoSessions();
+    const listed = await repo.listActiveByUser('user-1');
+    repo.listActiveByUser = async () => listed;
+    await expect(revokeAllSessions(repo, 'user-1')).rejects.toThrow(/still listed as live/);
   });
 });
 

@@ -110,10 +110,21 @@ describe('applySecurityHeaders — headers the app set itself', () => {
     expect(res.headers.get('X-Frame-Options')).toBe('DENY');
   });
 
-  it('adds no frame-ancestors baseline over an X-Frame-Options of the app', () => {
-    const res = applySecurityHeaders(respondWith({ 'X-Frame-Options': 'SAMEORIGIN' }));
-    expect(res.headers.get('Content-Security-Policy')).toBeNull();
-  });
+  it.each(['SAMEORIGIN', 'DENY', 'sameorigin', ' SameOrigin '])(
+    'adds no frame-ancestors baseline over X-Frame-Options: %s',
+    (value) => {
+      const res = applySecurityHeaders(respondWith({ 'X-Frame-Options': value }));
+      expect(res.headers.get('Content-Security-Policy')).toBeNull();
+    }
+  );
+
+  it.each(['ALLOW-FROM https://partner.test', 'ALLOWALL', ''])(
+    'keeps the baseline next to X-Frame-Options: "%s", which browsers ignore',
+    (value) => {
+      const res = applySecurityHeaders(respondWith({ 'X-Frame-Options': value }));
+      expect(res.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'none'");
+    }
+  );
 
   it('adds the baseline next to a report-only policy, which enforces nothing', () => {
     const res = applySecurityHeaders(

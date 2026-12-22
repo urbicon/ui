@@ -9,6 +9,7 @@ import { createChangePasswordHandler } from './handlers/change-password.js';
 import { createDeleteAccountHandler } from './handlers/delete-account.js';
 import { createForgotPasswordHandler } from './handlers/forgot-password.js';
 import { createLoginHandler } from './handlers/login.js';
+import { createLogoutHandler } from './handlers/logout.js';
 import { createRefreshHandler } from './handlers/refresh.js';
 import { createResetPasswordHandler } from './handlers/reset-password.js';
 import { createTwoFactorHandlers } from './handlers/two-factor.js';
@@ -239,18 +240,6 @@ describe.each([
     expect((await account(s)).email).toBe(EMAIL);
   });
 
-  it('ends an outstanding reset link', async () => {
-    const s = setup();
-    await seed(s);
-    const token = await requestReset(s);
-
-    // A reset asks for a link of its own, which replaces the outstanding one.
-    await setNewPassword(s);
-
-    expect((await redeemReset(s, token, 'Another-password-3')).status).toBe(400);
-    expect((await signIn(s, device(), NEW)).status).toBe(200);
-  });
-
   it('ends a sign-in waiting for its second factor', async () => {
     const s = setup();
     await seed(s);
@@ -284,6 +273,24 @@ describe.each([
 });
 
 describe('what stays usable', () => {
+  it('a reset link after a password change: it belongs to the mailbox', async () => {
+    const s = setup();
+    await seed(s);
+    const token = await requestReset(s);
+    const other = device();
+    await signIn(s, other);
+    expect((await requestPasswordChange(s, other, 'Another-password-3')).status).toBe(200);
+
+    expect((await redeemReset(s, token)).status).toBe(200);
+
+    expect((await signIn(s, device(), NEW)).status).toBe(200);
+    expect((await signIn(s, device(), 'Another-password-3')).status).toBe(401);
+    expect(await other.signedInAs(s)).toBeNull();
+    expect(await other.signedInAs(s)).toBeNull();
+    // Used once, like every reset link.
+    expect((await redeemReset(s, token, 'Another-password-3')).status).toBe(400);
+  });
+
   it('an address change with no new password in between', async () => {
     const s = setup();
     await seed(s);
@@ -303,6 +310,20 @@ describe('what stays usable', () => {
     own.jar.delete('session');
     expect(await own.signedInAs(s)).toBe(EMAIL);
     expect(await liveSessions(s)).toBe(1);
+  });
+
+  it('an account deletion whose archive hook ends the sessions itself', async () => {
+    const repos = createInMemoryRepos<Role>();
+    const s = setup(
+      { hooks: { onBeforeAccountDelete: ({ id }) => repos.user.incrementTokenVersion(id) } },
+      repos
+    );
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+    const res = await d.post(createDeleteAccountHandler(s.deps), { currentPassword: OLD });
+    expect(res.status).toBe(200);
+    expect(await s.repos.user.findByEmail(EMAIL)).toBeNull();
   });
 
   it('a second-factor step finished under the password that started it', async () => {
@@ -473,7 +494,7 @@ describe('a request a password reset overtakes', () => {
     }
   );
 
-  it('forgot-password: no second link outlives it', async () => {
+  it('forgot-password: the link still reaches the mailbox, and works once', async () => {
     const s = setup();
     await seed(s);
 
@@ -481,8 +502,11 @@ describe('a request a password reset overtakes', () => {
       device().post(createForgotPasswordHandler(s.deps), { email: EMAIL })
     );
 
-    expect(s.mails).toEqual([]);
-    expect((await account(s)).passwordResetToken).toBeNull();
+    expect(s.mails.map(({ to }) => to)).toEqual([EMAIL]);
+    const token = linkToken(s, EMAIL);
+    expect((await redeemReset(s, token, 'Another-password-3')).status).toBe(200);
+    expect((await redeemReset(s, token)).status).toBe(400);
+    expect((await signIn(s, device(), 'Another-password-3')).status).toBe(200);
   });
 
   it('delete-account: the account stays', async () => {
@@ -496,6 +520,33 @@ describe('a request a password reset overtakes', () => {
     );
 
     expect(res.json.code).toBe('current_password_incorrect');
+    expect((await signIn(s, device(), NEW)).status).toBe(200);
+  });
+
+  it('delete-account, while the archive hook runs: the account stays', async () => {
+    const archive = { reached: Promise.withResolvers<void>(), done: Promise.withResolvers<void>() };
+    const s = setup({
+      hooks: {
+        onBeforeAccountDelete: async () => {
+          archive.reached.resolve();
+          await archive.done.promise;
+        }
+      }
+    });
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+    const token = await requestReset(s);
+
+    const deletion = d.post(createDeleteAccountHandler(s.deps), { currentPassword: OLD });
+    await archive.reached.promise;
+    expect((await redeemReset(s, token)).status).toBe(200);
+    archive.done.resolve();
+
+    expect(await deletion).toMatchObject({
+      status: 403,
+      json: { code: 'current_password_incorrect' }
+    });
     expect((await signIn(s, device(), NEW)).status).toBe(200);
   });
 
@@ -625,9 +676,51 @@ describe('a refresh rotation during a password reset', () => {
     expect(await d.signedInAs(s)).toBeNull();
   });
 
+  // A rotation that read its token before the reset stores a successor after
+  // it. Nobody receives that token, and it does not vouch for anyone else.
+  it.each([
+    { beside: 'the token before it', spent: true },
+    { beside: 'the same token', spent: false }
+  ])('leaves no session for two requests, the other with $beside', async ({ spent }) => {
+    const s = setup();
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+    const copy = () => {
+      const c = device(new Map(d.jar));
+      c.jar.delete('session');
+      return c;
+    };
+    const previous = copy();
+    expect((await d.post(createRefreshHandler(s.deps))).status).toBe(200);
+    const slow = copy();
+    const other = spent ? previous : copy();
+    const token = await requestReset(s);
+    const tokens = s.repos.refreshToken as unknown as Record<string, unknown>;
+    const refresh = (from: Device) => from.post(createRefreshHandler(s.deps));
+
+    const slowRead = holdNext(tokens, 'findByHash');
+    const slowRequest = refresh(slow);
+    await slowRead.reached;
+    const otherRead = spent ? null : holdNext(tokens, 'findByHash');
+    const otherRequest = otherRead && refresh(other);
+    await otherRead?.reached;
+    expect((await redeemReset(s, token)).status).toBe(200);
+    const slowStore = holdNext(tokens, 'create');
+    slowRead.release();
+    await slowStore.reached;
+    otherRead?.release();
+
+    expect((await (otherRequest ?? refresh(other))).status).toBe(401);
+    slowStore.release();
+    expect((await slowRequest).status).toBe(401);
+    for (const each of [slow, other]) expect(await each.signedInAs(s)).toBeNull();
+    expect(await liveSessions(s)).toBe(0);
+  });
+
   it('still completes, and says so, on a store that keeps listing revoked tokens', async () => {
-    const errors: unknown[] = [];
-    const s = setup({ logger: { warn: () => {}, error: (...args) => void errors.push(args[0]) } });
+    const errors: unknown[][] = [];
+    const s = setup({ logger: { warn: () => {}, error: (...args) => void errors.push(args) } });
     await seed(s);
     const d = device();
     await signIn(s, d);
@@ -637,7 +730,137 @@ describe('a refresh rotation during a password reset', () => {
 
     expect((await redeemReset(s, token)).status).toBe(200);
 
-    expect(errors).toEqual([expect.stringContaining('left refresh tokens live')]);
+    expect(errors).toEqual([
+      [
+        expect.stringContaining('(refresh-token revoke)'),
+        expect.objectContaining({ message: expect.stringContaining('still listed as live') })
+      ]
+    ]);
     expect(await d.signedInAs(s)).toBeNull();
   });
+});
+
+describe('a store failure while a new password ends the old generation', () => {
+  /** Two foreign holds on the account: a signed-in device and an address link. */
+  async function withForeignHolds() {
+    const errors: unknown[][] = [];
+    const s = setup({ logger: { warn: () => {}, error: (...args) => void errors.push(args) } });
+    await seed(s);
+    const link = await pendingEmailChange(s);
+    const elsewhere = device();
+    await signIn(s, elsewhere);
+    return { s, errors, link, elsewhere };
+  }
+
+  function failOnce(repo: object, method: string, after = 0) {
+    const target = repo as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    const original = target[method]!;
+    let calls = 0;
+    target[method] = async (...args) => {
+      if (calls++ === after) throw new Error('db down');
+      return original.apply(repo, args);
+    };
+  }
+
+  const FAILURES = [
+    { repo: 'user', method: 'incrementTokenVersion', after: 0, step: 'token-version bump' },
+    { repo: 'user', method: 'incrementTokenVersion', after: 1, step: 'token-version bump' },
+    { repo: 'refreshToken', method: 'revokeAllForUser', after: 0, step: 'refresh-token revoke' },
+    { repo: 'refreshToken', method: 'listActiveByUser', after: 0, step: 'refresh-token revoke' },
+    { repo: 'user', method: 'setEmailChangeToken', after: 0, step: 'address-change void' }
+  ] as const;
+
+  it.each(FAILURES)(
+    'a reset answers 200 and still takes every other step: $method, call $after',
+    async ({ repo, method, after, step }) => {
+      const { s, errors, link, elsewhere } = await withForeignHolds();
+      const token = await requestReset(s);
+      failOnce(s.repos[repo], method, after);
+
+      expect((await redeemReset(s, token)).status).toBe(200);
+
+      expect(errors).toEqual([[expect.stringContaining(`(${step})`), new Error('db down')]]);
+      expect((await signIn(s, device(), NEW)).status).toBe(200);
+      expect((await signIn(s, device(), OLD)).status).toBe(401);
+      expect(await elsewhere.signedInAs(s)).toBeNull();
+      expect(await elsewhere.signedInAs(s)).toBeNull();
+      const confirmed = await confirmEmailChange(s, link);
+      expect(confirmed.status).toBe(step === 'address-change void' ? 200 : 400);
+    }
+  );
+
+  it.each(FAILURES)(
+    'a password change answers 200 and keeps its device: $method, call $after',
+    async ({ repo, method, after, step }) => {
+      const { s, errors, elsewhere } = await withForeignHolds();
+      const own = device();
+      await signIn(s, own);
+      failOnce(s.repos[repo], method, after);
+
+      expect((await requestPasswordChange(s, own)).status).toBe(200);
+
+      expect(errors).toEqual([[expect.stringContaining(`(${step})`), new Error('db down')]]);
+      expect(await own.signedInAs(s)).toBe(EMAIL);
+      expect(await elsewhere.signedInAs(s)).toBeNull();
+      expect(await elsewhere.signedInAs(s)).toBeNull();
+    }
+  );
+
+  it('a password change answers 200 when only its own new session cannot be stored', async () => {
+    const { s, errors, elsewhere } = await withForeignHolds();
+    const own = device();
+    await signIn(s, own);
+    failOnce(s.repos.refreshToken, 'create');
+
+    expect((await requestPasswordChange(s, own)).status).toBe(200);
+
+    expect(errors).toEqual([
+      [expect.stringContaining('could not be signed in again'), new Error('db down')]
+    ]);
+    expect(await own.signedInAs(s)).toBeNull();
+    expect(await elsewhere.signedInAs(s)).toBeNull();
+    expect((await signIn(s, own, NEW)).status).toBe(200);
+  });
+
+  it('a further new password makes up for what failed', async () => {
+    const { s, link } = await withForeignHolds();
+    const token = await requestReset(s);
+    failOnce(s.repos.user, 'setEmailChangeToken');
+    expect((await redeemReset(s, token)).status).toBe(200);
+    expect((await account(s)).pendingEmail).toBe(NEXT_EMAIL);
+
+    await redeemReset(s, await requestReset(s), 'Another-password-3');
+
+    expect((await confirmEmailChange(s, link)).status).toBe(400);
+  });
+});
+
+describe('logout({ invalidateAccessTokens: true })', () => {
+  it.each([
+    { repo: 'user', method: 'incrementTokenVersion' },
+    { repo: 'refreshToken', method: 'revokeAllForUser' }
+  ] as const)(
+    'ends the session of a device whose rotation lands after $method',
+    async ({ repo, method }) => {
+      const s = setup();
+      await seed(s);
+      const own = device();
+      const elsewhere = device();
+      await signIn(s, own);
+      await signIn(s, elsewhere);
+      elsewhere.jar.delete('session');
+
+      const res = await overtaken(
+        s.repos[repo],
+        method,
+        () => own.post(createLogoutHandler(s.deps, { invalidateAccessTokens: true })),
+        () => elsewhere.post(createRefreshHandler(s.deps))
+      );
+
+      expect(res.status).toBe(200);
+      expect(await elsewhere.signedInAs(s)).toBeNull();
+      expect(await elsewhere.signedInAs(s)).toBeNull();
+      expect(await liveSessions(s)).toBe(0);
+    }
+  );
 });

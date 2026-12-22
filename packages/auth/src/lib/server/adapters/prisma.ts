@@ -1074,6 +1074,11 @@ export function createPrismaRefreshTokenRepository(
       return row ? mapRefreshToken(row) : null;
     },
 
+    async findById(id) {
+      const row = await rt.findUnique({ where: { id } });
+      return row ? mapRefreshToken(row) : null;
+    },
+
     async listActiveByUser(userId) {
       const rows = await rt.findMany({
         where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },

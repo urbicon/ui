@@ -41,8 +41,9 @@ export function createResetPasswordHandler<R extends string>(
 
       await deps.repos.user.updatePassword(user.id, newHash);
 
-      // Sessions, pending second-factor steps and mailed links: whoever held
-      // the old password may have started any of them.
+      // Sessions, pending second-factor steps, a pending address change: whoever
+      // held the old password may have started any of them. A step that fails is
+      // logged and does not turn the answer into an error.
       await endCredentialGeneration(deps, user.id);
 
       // Post-commit: the token is spent and the new password is live, so a

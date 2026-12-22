@@ -1734,14 +1734,15 @@ describe('createAuthHandle — refresh-token rotation', () => {
 
   // The kill can land between any two awaits of the rotation. The invariant is
   // not "the kill is seen" but "no interleaving leaves an authenticated
-  // follow-up": either the family read sees the kill (no session), or the kill
-  // is later than every read and the session carries the OLD generation, which
-  // the next request's generation check refuses. Measured with the family read
+  // follow-up": either the successor read sees the kill (no session), or the
+  // kill is later than every read and the session carries the OLD generation,
+  // which the next request's generation check refuses. Measured with that read
   // *before* `findUser`: a kill in between minted a session on the NEW
   // generation, and the follow-up request passed.
   it.each([
-    { label: 'before findUser', at: 'findById' as const },
-    { label: 'after the family read', at: 'listActiveByUser' as const }
+    { label: 'before findUser', at: 'findUser' as const },
+    { label: 'after the successor read', at: 'findById' as const },
+    { label: 'after that read without findById', at: 'listActiveByUser' as const }
   ])(
     'never lets a bump + revokeAllForUser landing $label yield an authenticated follow-up',
     async ({ at }) => {
@@ -1757,13 +1758,21 @@ describe('createAuthHandle — refresh-token rotation', () => {
       const repos: Repositories = {
         user: createMockUserRepository({
           findById: vi.fn(async () => {
-            if (at === 'findById') await kill();
+            if (at === 'findUser') await kill();
             return createMockUser({ tokenVersion });
           })
         }),
         invitation: createMockInvitationRepository(),
         refreshToken: {
           ...inner,
+          findById:
+            at === 'listActiveByUser'
+              ? undefined
+              : async (id) => {
+                  const row = (await inner.findById?.(id)) ?? null;
+                  if (at === 'findById') await kill();
+                  return row;
+                },
           listActiveByUser: async (userId) => {
             const rows = await inner.listActiveByUser(userId);
             if (at === 'listActiveByUser') await kill();
@@ -1793,6 +1802,30 @@ describe('createAuthHandle — refresh-token rotation', () => {
       expect(followUp.locals.user).toBeNull();
     }
   );
+
+  it('refuses a late request of a session rotated twice without signing its browser out', async () => {
+    // Only an adapter without `findById` refuses it at all.
+    const repos = reposWithRefresh();
+    repos.refreshToken!.findById = undefined;
+    const { token } = await issueRefreshToken(repos.refreshToken!, 'user-1', {
+      refreshTokenTtl: '30d'
+    });
+    const handle = createAuthHandle({ config: rotationConfig, repos });
+    const resolve = vi.fn(async () => new Response('OK'));
+    const send = async (refreshCookie: string | undefined) => {
+      const event = createMockEvent({ path: '/api/data', refreshCookie });
+      return { event, response: await handle({ event: asEvent(event), resolve }) };
+    };
+    const first = await send(token);
+    const second = await send(first.event._cookieStore.get('refresh'));
+
+    const late = await send(token);
+
+    expect(late.response.status).toBe(401);
+    expect(late.response.headers.getSetCookie(), 'touches no cookie').toEqual([]);
+    const next = await send(second.event._cookieStore.get('refresh'));
+    expect(next.event.locals.user, 'the browser is still signed in').toBeTruthy();
+  });
 
   it('clears both cookies when the refresh cookie is invalid', async () => {
     const repos = reposWithRefresh();

@@ -690,6 +690,9 @@ export interface AuthConfig<R extends string = string> {
      * so a throw **aborts** the deletion (fail-closed: don't erase if archiving
      * failed). Make your handler resilient/idempotent if you don't want a
      * transient failure to block erasure.
+     *
+     * The deletion can still be refused after the hook has run: a new password
+     * stored in the meantime keeps the account.
      */
     onBeforeAccountDelete?: (user: AuthUser<R>) => Promise<void>;
     /**

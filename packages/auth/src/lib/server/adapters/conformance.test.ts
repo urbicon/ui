@@ -18,7 +18,12 @@ import {
   createPrismaRepos,
   type PrismaLike
 } from './prisma.js';
-import type { FailedLoginLock, FullAuthUser, UserRepository } from './types.js';
+import type {
+  FailedLoginLock,
+  FullAuthUser,
+  RefreshTokenRepository,
+  UserRepository
+} from './types.js';
 
 // `Required`, not `as const`: a capability added to the interface has to be
 // declared here or this file stops compiling — the one thing an omitted key
@@ -1034,17 +1039,25 @@ describe('conformance suite — negative control (new passwords)', () => {
     await run(CAS, () => ({ updatePasswordIfCurrent: undefined }));
   });
 
+  const SNAPSHOTS = 'user.findById and findByEmail return snapshots';
+
+  /** One instance per account, refreshed by every read that finds it. */
+  const oneInstancePerRow = (user: UserRepository) => {
+    const handedOut = new Map<string, FullAuthUser>();
+    const same = (row: FullAuthUser | null) => {
+      if (!row) return null;
+      const instance = Object.assign(handedOut.get(row.id) ?? row, row);
+      handedOut.set(row.id, instance);
+      return instance;
+    };
+    return { handedOut, same, findById: async (id: string) => same(await user.findById(id)) };
+  };
+
   it('rejects an adapter that hands out the stored object', async () => {
-    const broken = run('user.findById and findByEmail return snapshots', (user) => {
-      const handedOut = new Map<string, FullAuthUser>();
+    const broken = run(SNAPSHOTS, (user) => {
+      const { handedOut, findById } = oneInstancePerRow(user);
       return {
-        findById: async (id) => {
-          const row = await user.findById(id);
-          if (!row) return null;
-          const live = Object.assign(handedOut.get(id) ?? row, row);
-          handedOut.set(id, live);
-          return live;
-        },
+        findById,
         incrementTokenVersion: async (id) => {
           await user.incrementTokenVersion(id);
           const live = handedOut.get(id);
@@ -1055,6 +1068,19 @@ describe('conformance suite — negative control (new passwords)', () => {
     await expect(broken).rejects.toThrow(/read by id must not follow the store/);
   });
 
+  it.each(['id', 'email'])(
+    'rejects an adapter that refreshes the object handed out earlier when it reads by %s again',
+    async (by) => {
+      const broken = run(SNAPSHOTS, (user) => {
+        const { findById, same } = oneInstancePerRow(user);
+        return by === 'id'
+          ? { findById }
+          : { findByEmail: async (email) => same(await user.findByEmail(email)) };
+      });
+      await expect(broken).rejects.toThrow(`a row read by ${by} must not follow the store`);
+    }
+  );
+
   it.each(['passwordResetToken', 'emailChangeToken'])(
     'rejects an adapter whose account does not show its %s',
     async (column) => {
@@ -1064,9 +1090,38 @@ describe('conformance suite — negative control (new passwords)', () => {
           return row && { ...row, [column]: null };
         }
       }));
-      await expect(broken).rejects.toThrow(/a new password voids what this shows/);
+      await expect(broken).rejects.toThrow(/only a link shown here can be voided/);
     }
   );
+});
+
+describe('conformance suite — negative control (rotation chain)', () => {
+  const run = (change: (repo: RefreshTokenRepository) => Partial<RefreshTokenRepository>) => {
+    const check = conformanceChecks.find((c) => c.name.startsWith('refreshToken.findById'));
+    if (!check) throw new Error('the findById check is gone');
+    return check.run({
+      role: 'USER',
+      setup: () => {
+        const repos = createInMemoryRepos();
+        const repo = repos.refreshToken as RefreshTokenRepository;
+        return { ...repos, refreshToken: { ...repo, ...change(repo) } };
+      }
+    });
+  };
+
+  it('rejects a findById that leaves out revoked rows', async () => {
+    const broken = run((repo) => ({
+      findById: async (id) => {
+        const row = await repo.findById?.(id);
+        return row && !row.revokedAt ? row : null;
+      }
+    }));
+    await expect(broken).rejects.toThrow(/a revoked row is still found/);
+  });
+
+  it('accepts an adapter without it', async () => {
+    await run(() => ({ findById: undefined }));
+  });
 });
 
 describe('resetFailedLoginsIfStale on an undated row (prisma adapter)', () => {

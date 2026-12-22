@@ -82,9 +82,9 @@ import type { Passkey, Repositories } from './types.js';
  *
  * - `listActiveByUser`'s newest-first ordering. Its callers are order-blind:
  *   `handlers/sessions.ts` collapses the rows per family and sorts the result
- *   itself, `rotateRefreshToken` only asks whether a family is among them, and
- *   `revokeAllSessions` revokes them all — so the repository's order never
- *   reaches a response.
+ *   itself, `rotateRefreshToken` only asks whether a token or its family is
+ *   among them, and `revokeAllSessions` revokes them all — so the repository's
+ *   order never reaches a response.
  * - `recordFailedLogin` **without** a lock (bump the counter only). That path
  *   is reachable — `config.lockout: null` normalizes to `undefined` at the
  *   call — but the same flag gates the only reader
@@ -532,8 +532,8 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
       await repos.user.setEmailChangeToken(user.id, pendingEmail, 'change-hash', futureDate());
 
       const row = await repos.user.findById(user.id);
-      expect(row?.passwordResetToken, 'a new password voids what this shows').toBe('reset-hash');
-      expect(row?.emailChangeToken, 'a new password voids what this shows').toBe('change-hash');
+      expect(row?.passwordResetToken, 'only a link shown here can be voided').toBe('reset-hash');
+      expect(row?.emailChangeToken, 'only a link shown here can be voided').toBe('change-hash');
       expect(row?.pendingEmail).toBe(pendingEmail);
     }
   ),
@@ -545,9 +545,12 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
     const before = byId!.tokenVersion;
 
     await repos.user.incrementTokenVersion(user.id);
+    // Read again first: an adapter that keeps one instance per row refreshes the
+    // copies handed out earlier only now.
+    expect((await repos.user.findById(user.id))?.tokenVersion).toBe(before + 1);
+    expect((await repos.user.findByEmail(user.email))?.tokenVersion).toBe(before + 1);
     expect(byId?.tokenVersion, 'a row read by id must not follow the store').toBe(before);
     expect(byEmail?.tokenVersion, 'a row read by email must not follow the store').toBe(before);
-    expect((await repos.user.findById(user.id))?.tokenVersion).toBe(before + 1);
   }),
 
   check('user.setEmailChangeToken overwrites an in-flight change', [], async (repos, h) => {
@@ -1126,10 +1129,10 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
     'rotateRefreshToken refuses a spent token of a killed family inside the grace window',
     ['refreshToken'],
     async (repos, h) => {
-      // The grace for a lost rotation race rests on two adapter reads agreeing:
-      // `revokeFamily` leaves no live row, and `listActiveByUser` reports none.
-      // An adapter that keeps a rotated-but-killed successor visible as live
-      // would hand a "sign out everywhere" replay a fresh session.
+      // The grace for a lost rotation race rests on `revokeFamily` leaving no
+      // live row and naming no successor on the rows it revokes. An adapter that
+      // still shows a killed successor as live would hand a "sign out
+      // everywhere" replay a fresh session.
       const repo = need(repos.refreshToken, 'refreshToken');
       const user = await seedUser(repos, h.role);
       const findUser = (id: string) => repos.user.findById(id);
@@ -1141,6 +1144,37 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
       await repo.revokeFamily(record.family);
       const replay = await rotateRefreshToken(repo, token, findUser, ROTATION_CONFIG);
       expect(replay.kind, 'a killed family has no race left to lose').toBe('reused');
+    }
+  ),
+
+  check(
+    'refreshToken.findById, where implemented, leads from a spent token to the live one',
+    ['refreshToken'],
+    async (repos, h) => {
+      // Optional in the contract, so an adapter without it has nothing to prove.
+      const repo = need(repos.refreshToken, 'refreshToken');
+      if (!repo.findById) return;
+      const user = await seedUser(repos, h.role);
+      const findUser = (id: string) => repos.user.findById(id);
+      const rotate = (token: string) => rotateRefreshToken(repo, token, findUser, ROTATION_CONFIG);
+      const first = await issueRefreshToken(repo, user.id, ROTATION_CONFIG);
+      const second = await rotate(first.token);
+      if (second.kind !== 'rotated') throw new Error(`first rotation: ${second.kind}`);
+      const third = await rotate(second.token);
+      if (third.kind !== 'rotated') throw new Error(`second rotation: ${third.kind}`);
+
+      const spent = await repo.findById(second.record.id);
+      expect(spent?.revokedAt, 'a revoked row is still found').toBeInstanceOf(Date);
+      expect(spent?.replacedById, 'with its successor').toBe(third.record.id);
+      expect((await repo.findById(third.record.id))?.revokedAt ?? null, 'live').toBeNull();
+      expect((await rotate(first.token)).kind, 'late, but of a living session').toBe('race_ok');
+
+      await repo.revokeFamily(first.record.family);
+      expect((await repo.findById(third.record.id))?.revokedAt, 'killed').toBeInstanceOf(Date);
+      expect((await rotate(first.token)).kind, 'and of a killed one').toBe('reused');
+
+      const missing = await retiredUserId(repos, h.role, 'rt-ghost');
+      expect(await repo.findById(missing), 'missing id → null').toBeNull();
     }
   ),
 
@@ -1744,6 +1778,9 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
       expect((await repo.findByHash('unrep-keep'))?.revokedAt ?? null, 'still live').toBeNull();
 
       expect(await repo.listActiveByUser(UNREPRESENTABLE_ID), 'listActiveByUser → []').toEqual([]);
+      if (repo.findById) {
+        expect(await repo.findById(UNREPRESENTABLE_ID), 'findById → null').toBeNull();
+      }
     }
   ),
 

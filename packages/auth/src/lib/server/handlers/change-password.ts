@@ -19,8 +19,8 @@ import { authError } from './errors.js';
  * Authenticated password change. Re-auth (current password) is required, the
  * new password must pass the configured strength policy, and on success every
  * *other* session is invalidated while the current device stays signed in. A
- * pending address change and an outstanding reset link end with the old
- * password too.
+ * pending address change ends with the old password too; an outstanding reset
+ * link does not, because it belongs to the mailbox.
  */
 export function createChangePasswordHandler<R extends string>(
   deps: AuthDeps<R>
@@ -62,17 +62,26 @@ export function createChangePasswordHandler<R extends string>(
       // this device belongs to what it ended.
       const renewed = await endCredentialGeneration(deps, user.id);
       if (renewed?.passwordHash === newHash) {
-        await establishSession(
-          cookies,
-          renewed,
-          deps.config,
-          deps.repos,
-          resolveSessionMeta(event, deps.config)
-        );
+        // Post-commit like the hook below: a retry would fail on the current
+        // password, so a store failure here costs this device its session, not
+        // the answer.
+        try {
+          await establishSession(
+            cookies,
+            renewed,
+            deps.config,
+            deps.repos,
+            resolveSessionMeta(event, deps.config)
+          );
+        } catch (err) {
+          deps.logger.error(
+            `[auth] change-password: the password is changed, but this device could not be signed in again (user ${user.id}); signing in with the new password works`,
+            err
+          );
+        }
       }
 
-      // Post-commit: the password is already changed and every other session
-      // already dropped.
+      // Post-commit: the password is already changed.
       await notifyHook(
         deps,
         { site: 'change-password', subject: user.id },

@@ -37,9 +37,10 @@ export interface SecurityHeadersConfig {
    * - omitted → safe baseline `frame-ancestors 'none'`, which blocks framing
    *   (clickjacking) — the modern complement to `X-Frame-Options: DENY` —
    *   without restricting the app's own resources. A response that carries a
-   *   CSP keeps it, and one that carries an `X-Frame-Options` gets no baseline:
-   *   browsers follow `frame-ancestors` over that header, so adding it would
-   *   overrule the app's framing decision.
+   *   CSP keeps it, and one that carries `X-Frame-Options: DENY` or `SAMEORIGIN`
+   *   gets no baseline: browsers follow `frame-ancestors` over that header, so
+   *   adding it would overrule the app's framing decision. Any other value of
+   *   the header has no effect in a browser, so the baseline stays.
    * - string → used verbatim, over any policy the response carries. For a policy
    *   with nonces or hashes use SvelteKit's `csp` option and leave this unset.
    * - `false` → add nothing; a policy the app sets itself stays.
@@ -49,6 +50,9 @@ export interface SecurityHeadersConfig {
 
 const DEFAULT_HSTS = 'max-age=63072000; includeSubDomains';
 const DEFAULT_CSP = "frame-ancestors 'none'";
+
+/** The `X-Frame-Options` values browsers act on; they ignore the header for any other. */
+const EFFECTIVE_FRAME_OPTIONS = /^\s*(deny|sameorigin)\s*$/i;
 
 export interface ApplySecurityHeadersOptions extends SecurityHeadersConfig {
   /**
@@ -64,7 +68,7 @@ export function applySecurityHeaders(
   options?: ApplySecurityHeadersOptions
 ): Response {
   const headers = new Headers(response.headers);
-  const appDecidesFraming = headers.has('X-Frame-Options');
+  const appDecidesFraming = EFFECTIVE_FRAME_OPTIONS.test(headers.get('X-Frame-Options') ?? '');
   const fill = (name: string, value: string) => {
     if (!headers.has(name)) headers.set(name, value);
   };

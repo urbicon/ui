@@ -47,6 +47,14 @@ export function createDeleteAccountHandler<R extends string>(
       // onBeforeAccountDelete contract in AuthConfig).
       await deps.config.hooks?.onBeforeAccountDelete?.(sanitizeUser(user));
 
+      // The hook can take as long as an archive takes, and a new password that
+      // lands meanwhile keeps the account. Compares the hash rather than
+      // `tokenVersion`, which a hook may bump itself.
+      const row = await deps.repos.user.findById(user.id);
+      if (row && row.passwordHash !== user.passwordHash) {
+        return authError('current_password_incorrect');
+      }
+
       await deps.repos.user.delete(user.id);
 
       // Clear this device's cookies. Every other session dies on its next

@@ -130,11 +130,13 @@ export function sessionPayload<R extends string>(
  * - `'race_ok'` — concurrent-rotation loser: fresh access token only. The
  *   winner's response is already writing the successor refresh cookie to the
  *   same browser jar; touching it here would clobber the winner's value.
+ * - `'superseded'` — nobody is signed in on this request, and both cookies stay:
+ *   a later rotation of the same session may have written them.
  * - anything else (`reused`/`expired`/`not_found`/`revoked`) — drop both
  *   cookies.
  *
  * Returns the authenticated user (for `locals` / the response body), or
- * `null` when the outcome ended the session.
+ * `null` when the outcome signs nobody in.
  */
 export async function applyRotationOutcome<R extends string>(
   cookies: Cookies,
@@ -155,6 +157,7 @@ export async function applyRotationOutcome<R extends string>(
     await setSessionCookie(cookies, sessionPayload(outcome.user), resolveJwtConfig(config));
     return outcome.user;
   }
+  if (outcome.kind === 'superseded') return null;
   endSession(cookies, config);
   return null;
 }
