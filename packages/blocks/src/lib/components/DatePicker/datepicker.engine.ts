@@ -20,12 +20,14 @@ const defaultFormat: DateFormatOptions = {
   year: 'numeric'
 };
 
-/** Text a picker was asked to commit and could not. */
-export interface RefusedText {
-  text: string;
-  /** Why, as the key of the message shown for it. */
-  reason: 'invalidDate' | 'invalidRange' | 'outOfRange';
-}
+/**
+ * Text a picker was asked to commit and could not. `reason` is the key of the
+ * message shown for it. `parsed` is what the text names where only the allowed
+ * dates stand against it: those can change.
+ */
+export type RefusedText<Parsed> =
+  | { text: string; reason: 'invalidDate' | 'invalidRange' }
+  | { text: string; reason: 'outOfRange'; parsed: Parsed };
 
 function isValid(date: Date): boolean {
   return !Number.isNaN(date.getTime());
@@ -151,7 +153,7 @@ function buildLocaleMask(locale: string, options: DateFormatOptions): LocaleMask
       }
       fields.push(type);
     } else if (type === 'year') {
-      pattern += '(\\p{Nd}{2,4})';
+      pattern += '(\\p{Nd}{4}|\\p{Nd}{2})';
       fields.push(type);
     } else if (type === 'literal') {
       const literal = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
@@ -208,8 +210,13 @@ function expandYear(twoDigits: number, held: Date | undefined): number {
   return year;
 }
 
-/** The local midnight of a calendar day, `null` for one that does not exist. */
+/**
+ * The local midnight of a calendar day, `null` for one that does not exist or
+ * that `YYYY-MM-DD` cannot carry: `toIso` writes the year unpadded, so one
+ * before 1000 would post as no date, and `isoToDate` in the calendar throws on it.
+ */
 function existingDay(year: number, monthIndex: number, day: number): Date | null {
+  if (year < 1000) return null;
   const date = new Date(year, monthIndex, day);
   const exists =
     date.getFullYear() === year && date.getMonth() === monthIndex && date.getDate() === day;

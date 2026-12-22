@@ -159,8 +159,8 @@
         follows the
         <a href={resolve('/blocks/components/calendar')}>Calendar</a>
         pattern. From inside the calendar, <Kbd keys="Esc" /> or completing a range returns focus to the
-        calendar button. In the field, <Kbd keys="Enter" /> closes an open calendar and otherwise commits
-        what you typed. <Kbd keys="Esc" /> closes the calendar; with the calendar already closed, it discards
+        calendar button. In the field, <Kbd keys="Enter" /> commits what you typed and closes an open
+        calendar. <Kbd keys="Esc" /> closes the calendar; with the calendar already closed, it discards
         a typed draft and keeps the selection.
       </p>
     </Note>
@@ -174,14 +174,20 @@
     <Note title="Typing is a first-class path">
       <p>
         The range can be typed as well as clicked. What you type is parsed on
-        <Kbd keys="Enter" /> with the calendar closed, when the calendar button opens the calendar, and
-        when focus leaves the picker; moving to its own buttons or into the calendar keeps the draft.
-        Text that is no range, or one that ends outside the allowed dates, stays in the field with a message
-        under it, and <code class="text-text-primary">value</code> keeps the last range taken. The
-        field is invalid until the text is corrected or
+        <Kbd keys="Enter" />, when the calendar button opens the calendar, and when focus leaves the
+        picker; moving to its own buttons or into the calendar keeps the draft. Text that is no
+        range, or one that ends outside the allowed dates, stays in the field with a message under
+        it, and <code class="text-text-primary">value</code> keeps the last range taken. The field
+        is invalid until the text is corrected or
         <code class="text-text-primary">value</code> changes, so the browser holds the form's submit
         back. A form with <code class="text-text-primary">novalidate</code> submits both halves as empty
         strings.
+      </p>
+      <p>
+        When <code class="text-text-primary">minDate</code>,
+        <code class="text-text-primary">maxDate</code> or
+        <code class="text-text-primary">isDateDisabled</code> changes to allow both ends, the picker
+        takes the typed range and fires <code class="text-text-primary">onValueChange</code>.
       </p>
     </Note>
     <Note title="Dismissal is separable from notification">

@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends string | number | boolean = string">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { mintAttachment, useBlocksI18n } from '#lib';
   import CheckIconDefault from '#lib/icons/CheckIcon.svelte';
@@ -138,10 +138,6 @@
   // flight. In async mode these replace `options`/`groups` entirely.
   let asyncOptions = $state.raw<ComboboxOption<T>[]>([]);
   let loading = $state(false);
-  // The option last seen behind the value, so its label survives a later list
-  // that no longer contains it (the classic async-combobox label-loss). What a
-  // list used to contain is history no derived can read, hence the effect below.
-  let selectedCache = $state.raw<ComboboxOption<T> | null>(null);
 
   // `groups` takes precedence over `options` (mirrors Select); in async mode the
   // server-resolved list wins over both. Flattened for value lookup + keyboard nav.
@@ -149,17 +145,36 @@
     queryFn ? asyncOptions : groups ? groups.flatMap((g) => g.options) : options
   );
 
-  const liveOption = $derived(multiple ? undefined : allOptions.find((o) => o.value === value));
+  // Selected values in multi mode, normalized to an array regardless of what
+  // `value` holds (a stray `null`/non-array default binds to an empty selection).
+  const selectedValues = $derived<T[]>(multiple && Array.isArray(value) ? value : []);
+
+  const liveOption = (v: T) => allOptions.find((o) => o.value === v);
+
+  // The option last seen behind each value that was ever selected, so a label
+  // survives a list that no longer contains it: every search replaces the list
+  // under `queryFn`, and the parent may go back to a value it held before. What
+  // a list used to contain is history no derived can read, hence the effect.
+  // Search results nobody selected are not kept, so it grows with the values
+  // selected, not with the searches.
+  const seenOptions = new SvelteMap<T, ComboboxOption<T>>();
   $effect(() => {
-    if (liveOption) selectedCache = liveOption;
+    for (const v of multiple ? selectedValues : [value as T]) {
+      const live = liveOption(v);
+      if (live) seenOptions.set(v, live);
+    }
   });
+
+  // The option behind a selected value. Lookup order: live options → the one
+  // last seen → the consumer's `seedOptions` (labels for values pre-bound before
+  // any options exist, e.g. async mode on mount) — the seed is last so it can
+  // never shadow a live option.
+  const optionOf = (v: T): ComboboxOption<T> | undefined =>
+    liveOption(v) ?? seenOptions.get(v) ?? seedOptions.find((o) => o.value === v);
 
   // Single-mode selected option. `undefined` in multi mode, which makes the
   // single-only paths keyed on it (the field's text, the shortcut in
-  // `matchesQuery`) inert there. Lookup order: live options → the cache →
-  // the consumer's `seedOptions` (labels for values pre-bound before any
-  // options exist, e.g. async mode on mount) — the seed is last so it can
-  // never shadow a live option.
+  // `matchesQuery`) inert there.
   //
   // Last of all, under `allowCustom` a string value is its own label (the same
   // fallback `selectedTags` gives a tag), so a free-text value bound on a later
@@ -169,11 +184,8 @@
   // its way, so self-labelling would show the raw id until it arrives, and
   // search for it. Async keeps its own rule, `seedOptions`.
   const selectedOption = $derived.by((): ComboboxOption<T> | undefined => {
-    if (multiple) return undefined;
-    const found =
-      liveOption ??
-      (selectedCache && selectedCache.value === value ? selectedCache : undefined) ??
-      seedOptions.find((o) => o.value === value);
+    if (multiple || value == null) return undefined;
+    const found = optionOf(value as T);
     if (found) return found;
     return allowCustom && !queryFn && typeof value === 'string'
       ? { label: value, value: value as T }
@@ -226,6 +238,11 @@
     }
   );
 
+  // Text left behind without a value stays; where there is one, its label shows.
+  function endTyping() {
+    typing = value == null ? heldSince : null;
+  }
+
   // Every write to the input: a keystroke, a paste, a cut, and Svelte's own
   // write of the input's default text on a form reset.
   function acceptText(next: string) {
@@ -244,28 +261,21 @@
       value = null;
       dispatchValueChange?.(null);
     }
+    // Text can arrive without focus: typed before hydration in a field left
+    // since, or written by a browser extension. No `focusout` follows then.
+    if (!multiple && !wrapperEl?.matches(':focus-within')) endTyping();
   }
 
   // ── Multi-select state (multiple) ─────────────────────────────────────────
-  // Selected values, normalized to an array regardless of what `value` holds
-  // (a stray `null`/non-array default binds to an empty selection).
-  const selectedValues = $derived<T[]>(multiple && Array.isArray(value) ? value : []);
-
-  // Remembers the option behind each picked value so its tag keeps its label
-  // when the option list changes (async results, or a filtered-out option) —
-  // the multi-select analogue of `selectedCache`.
-  const tagCache = new SvelteMap<T, ComboboxOption<T>>();
-
-  // Resolved options for the selected values, in selection order. Lookup order
-  // mirrors `selectedOption`: live options → the pick-cache → `seedOptions`,
-  // then a bare `{ label: String(value) }` for a true orphan (bound but in no
-  // source) so the tag still renders and stays removable rather than silently
-  // vanishing from the array.
+  // Resolved options for the selected values, in selection order, with a bare
+  // `{ label: String(value) }` for a true orphan (bound but in no source of
+  // `optionOf`) so the tag still renders and stays removable rather than
+  // silently vanishing from the array.
   //
-  // The dev-warn covers BOTH modes since `seedOptions` exists: a value that is
-  // in neither the options, the cache, nor the seed is a consumer gap in async
-  // mode too — the warn names the API that closes it. (Before the seed there
-  // was no way to supply async labels, so warning there would have cried wolf.)
+  // The dev-warn covers BOTH modes since `seedOptions` exists: an orphan is a
+  // consumer gap in async mode too — the warn names the API that closes it.
+  // (Before the seed there was no way to supply async labels, so warning there
+  // would have cried wolf.)
   //
   // Warn dedup: `selectedTags` recomputes on every fresh `options` array a
   // parent re-render passes in (the common `options={items.map(…)}` idiom), so
@@ -277,10 +287,7 @@
   const warnedOrphanValues = new Set<T>();
   const selectedTags = $derived.by<ComboboxOption<T>[]>(() =>
     selectedValues.map((v) => {
-      const found =
-        allOptions.find((o) => o.value === v) ??
-        tagCache.get(v) ??
-        seedOptions.find((o) => o.value === v);
+      const found = optionOf(v);
       if (found) return found;
       // Under `allowCustom` a string value IS its own label, so a value with no
       // option behind it is the documented outcome rather than a consumer gap.
@@ -387,7 +394,7 @@
   const isCustomRow = (opt: ComboboxOption<T>) => opt === customRow;
 
   // What a pick stores. Selecting the synthetic row must put the typed text
-  // into the input, the pick cache and the tag — its prompt label never leaves
+  // into the input, `seenOptions` and the tag — its prompt label never leaves
   // the listbox.
   const asPicked = (opt: ComboboxOption<T>): ComboboxOption<T> =>
     isCustomRow(opt) ? { label: String(opt.value), value: opt.value } : opt;
@@ -414,10 +421,11 @@
     return map;
   });
 
-  // Debounced query runner. The effect tracks `text` (+ debounceMs); each change
-  // resets the timer, and the fetch runs a tick later so bursty typing collapses
-  // into one request. A per-run AbortController lets a newer query cancel an
-  // older in-flight one, so a slow stale response can't overwrite a fresh result.
+  // Debounced query runner. The effect tracks the search text (+ debounceMs);
+  // each change resets the timer, and the fetch runs a tick later so bursty
+  // typing collapses into one request. A per-run AbortController lets a newer
+  // query cancel an older in-flight one, so a slow stale response can't
+  // overwrite a fresh result.
   let inFlight: AbortController | undefined;
   $effect(() => {
     // Gated on `open` so no request fires in the background before the user
@@ -426,7 +434,10 @@
       loading = false;
       return;
     }
-    const q = text;
+    // A selected value's label is searched for as it reads now, untracked: an
+    // answer can rename the option (a stock count in its label), and searching
+    // for the new name would bring the next answer, without end.
+    const q = showsQuery || heldValue == null ? text : untrack(() => text);
     // Mark loading *synchronously*: a search is pending the moment the query
     // changes, not only once the debounced fetch starts. Otherwise the empty
     // `asyncOptions` would render the "no results" row for the whole debounce
@@ -544,7 +555,7 @@
     value = picked.value;
     writeQuery(picked.label);
     typing = null;
-    selectedCache = picked;
+    seenOptions.set(picked.value, picked);
     setOpen(false);
     activeIndex = -1;
     // Dispatch through the loose alias — the union's `onValueChange` param type
@@ -559,7 +570,6 @@
       // Clear all tags. `onRemoveTag` is reserved for single-value removals
       // (× / Backspace / toggle-off); a bulk clear signals through
       // `onValueChange([])` only. The listbox open state is left untouched.
-      tagCache.clear();
       value = [] as T[];
       query = '';
       activeIndex = -1;
@@ -588,12 +598,11 @@
       // Adding — respect the cap. (A selected option is never blocked here.)
       if (maxItems != null && values.length >= maxItems) return;
       values.push(picked.value);
-      tagCache.set(picked.value, picked);
+      seenOptions.set(picked.value, picked);
       value = values;
       dispatchValueChange?.(values);
     } else {
       values.splice(idx, 1);
-      tagCache.delete(picked.value);
       value = values;
       onRemoveTag?.(picked.value);
       dispatchValueChange?.(values);
@@ -607,7 +616,6 @@
   function removeTag(v: T) {
     if (disabled) return;
     const values = selectedValues.filter((x) => x !== v);
-    tagCache.delete(v);
     value = values;
     onRemoveTag?.(v);
     dispatchValueChange?.(values);
@@ -631,7 +639,7 @@
   // the consumer kept or set meanwhile shows its label again.
   function handleFocusOut(event: FocusEvent) {
     if (typing !== 'now' || wrapperEl?.contains(event.relatedTarget as Node | null)) return;
-    typing = value == null ? heldSince : null;
+    endTyping();
   }
 
   // Chevron toggle. The input opens on focus but has no way to close itself

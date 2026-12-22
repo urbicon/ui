@@ -118,6 +118,33 @@ describe('parseDateInput — locale-aware', () => {
     expect(parseDateInput('2026-02-30', 'de-DE')).toBeNull();
   });
 
+  // `YYYY-MM-DD` has four digits for the year, unpadded: what the picker posts
+  // for the year 202 is no date, and the calendar throws on it.
+  it.each([
+    ['de-DE', undefined, '28.02.202'],
+    ['de-DE', undefined, '28.02.026'],
+    ['de-DE', undefined, '28.02.0202'],
+    ['de-DE', undefined, '0202-02-28'],
+    ['de-DE', undefined, '202-02-28'],
+    ['de-DE', undefined, '28.02.6'],
+    ['de-DE', undefined, '28.02.20260'],
+    ['ko', undefined, '202. 2. 28.'],
+    ['hu', undefined, '202. 02. 28.'],
+    ['fa', undefined, '۲۰۲/۲/۲۸'],
+    ['de-DE', { day: 'numeric', month: 'long', year: 'numeric' }, '28. Februar 202']
+  ] as [string, Intl.DateTimeFormatOptions | undefined, string][])(
+    'rejects a year without two or four digits, or before 1000: %s %o %s',
+    (locale, format, text) => {
+      expect(parseDateInput(text, locale, format)).toBeNull();
+      expect(parseDateRangeInput(`${text} – ${text}`, locale, format)).toBeNull();
+    }
+  );
+
+  it('takes the first year with four digits', () => {
+    expect(parseDateInput('01.01.1000', 'de-DE')?.getFullYear()).toBe(1000);
+    expect(parseDateInput('1000-01-01', 'de-DE')?.getFullYear()).toBe(1000);
+  });
+
   it('pivots 2-digit year around current century with warning', () => {
     const now = new Date().getFullYear();
     const century = Math.floor(now / 100) * 100;

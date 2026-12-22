@@ -17,7 +17,9 @@
     start: new Date(2026, 2, 10),
     end: new Date(2026, 2, 20)
   });
-  let choice = $state<string | null>('apple');
+  let choice = $state<string | null>(page.url.searchParams.has('empty') ? null : 'apple');
+  let from = $state<Date | undefined>(new Date(2026, 0, 15));
+  let until = $state<Date | undefined>();
 
   let hydrated = $state(false);
   let changes = $state(0);
@@ -34,7 +36,15 @@
     const entries = new FormData(event.currentTarget as HTMLFormElement);
     submitted = JSON.stringify(Object.fromEntries(entries));
   }
+
+  // What an app does for Cmd+Enter: it submits in the event the field handles too.
+  function onkeydown(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
+    (event.target as Element).closest('form')?.requestSubmit();
+  }
 </script>
+
+<svelte:window {onkeydown} />
 
 <svelte:head>
   <title>Form Values Test Fixtures</title>
@@ -90,6 +100,14 @@
     </div>
     <button type="submit">Submit</button>
     <button type="reset">Reset</button>
+  </form>
+
+  <form class="mt-6 flex items-start gap-8" {onsubmit}>
+    <div class="w-xs space-y-6">
+      <DatePicker label="From" name="from" locale="de-DE" bind:value={from} />
+      <DatePicker label="Until" name="until" locale="de-DE" bind:value={until} minDate={from} />
+    </div>
+    <button type="submit">Book</button>
   </form>
 
   <output data-testid="fv-changes">{changes}</output>

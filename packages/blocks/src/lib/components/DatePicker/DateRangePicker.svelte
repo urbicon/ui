@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
-  import { flushSync } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import type { CalendarSelection, DateRange } from '#lib/components/Calendar/index.js';
   import { Calendar } from '#lib/components/Calendar/index.js';
@@ -122,7 +122,7 @@
   // the range's own text, so leaving it has nothing to commit.
   let typed = $state<string | null>(null);
   // Committed text that was no range to take. It goes with the range it was typed over.
-  let refused = $derived.by<RefusedText | null>(() => {
+  let refused = $derived.by<RefusedText<DateRange> | null>(() => {
     void heldTimes;
     return null;
   });
@@ -239,6 +239,18 @@
     return isSameDay(a.start, b.start) && isSameDay(a.end, b.end);
   }
 
+  function takeRange(range: DateRange) {
+    if (!value || !rangesEqual(value, range)) {
+      value = range;
+      onValueChange?.(range);
+    }
+  }
+
+  const isAllowed = (range: DateRange) =>
+    [range.start, range.end].every((day) =>
+      isDateAllowed(day, { minDate, maxDate, isDateDisabled })
+    );
+
   function commitDraft() {
     const text = typed ?? refused?.text;
     if (text === undefined) return;
@@ -251,21 +263,28 @@
       return;
     }
     const parsed = parseDateRangeInput(text, resolvedLocale, displayFormat, value);
-    const constraints = { minDate, maxDate, isDateDisabled };
     if (!parsed) {
       refused = { text, reason: 'invalidRange' };
-    } else if (
-      !isDateAllowed(parsed.start, constraints) ||
-      !isDateAllowed(parsed.end, constraints)
-    ) {
-      refused = { text, reason: 'outOfRange' };
+    } else if (!isAllowed(parsed)) {
+      refused = { text, reason: 'outOfRange', parsed };
     } else {
-      if (!value || !rangesEqual(value, parsed)) {
-        value = parsed;
-        onValueChange?.(parsed);
-      }
+      takeRange(parsed);
     }
   }
+
+  // Another field often sets the limits, so they can come to allow a range they
+  // had refused. It is taken then, as if committed now: left refused, a valid
+  // range on screen would hold the form back and post nothing. An effect, because
+  // taking it writes the consumer's `value` and calls `onValueChange`; it cannot
+  // repeat, since what is taken is no longer refused.
+  $effect(() => {
+    if (refused?.reason !== 'outOfRange' || !isAllowed(refused.parsed)) return;
+    const { parsed } = refused;
+    untrack(() => {
+      discardDraft();
+      takeRange(parsed);
+    });
+  });
 
   function handleInput(e: Event) {
     const text = (e.currentTarget as HTMLInputElement).value;
@@ -340,14 +359,11 @@
         // Enter on the clear or calendar button is that button's own.
         if (!(e.target instanceof HTMLInputElement)) break;
         e.preventDefault();
-        if (open) {
-          setOpen(false);
-        } else {
-          commitDraft();
-          // A handler further up may submit the form in this very event
-          // (Cmd+Enter), before Svelte would write the date into it.
-          flushSync();
-        }
+        commitDraft();
+        setOpen(false);
+        // A handler further up may submit the form in this very event
+        // (Cmd+Enter), before Svelte would write the date into it.
+        flushSync();
         break;
       case 'Escape':
         if (open) {

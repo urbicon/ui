@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
-  import { flushSync } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import { Calendar } from '#lib/components/Calendar/index.js';
   import { isSameDay } from '#lib/date/index.js';
@@ -128,7 +128,7 @@
   // the value's own text, so leaving it has nothing to commit.
   let typed = $state<string | null>(null);
   // Committed text that was no date to take. It goes with the value it was typed over.
-  let refused = $derived.by<RefusedText | null>(() => {
+  let refused = $derived.by<RefusedText<Date> | null>(() => {
     void heldTime;
     return null;
   });
@@ -242,6 +242,8 @@
     }
   }
 
+  const isAllowed = (day: Date) => isDateAllowed(day, { minDate, maxDate, isDateDisabled });
+
   function commitDraft() {
     const text = typed ?? refused?.text;
     if (text === undefined) return;
@@ -256,12 +258,26 @@
     const parsed = parseDateInput(text, resolvedLocale, displayFormat, dateValue);
     if (!parsed) {
       refused = { text, reason: 'invalidDate' };
-    } else if (!isDateAllowed(parsed, { minDate, maxDate, isDateDisabled })) {
-      refused = { text, reason: 'outOfRange' };
+    } else if (!isAllowed(parsed)) {
+      refused = { text, reason: 'outOfRange', parsed };
     } else {
       takeDay(parsed);
     }
   }
+
+  // Another field often sets the limits, so they can come to allow a date they
+  // had refused. It is taken then, as if committed now: left refused, a valid
+  // date on screen would hold the form back and post nothing. An effect, because
+  // taking it writes the consumer's `value` and calls `onValueChange`; it cannot
+  // repeat, since what is taken is no longer refused.
+  $effect(() => {
+    if (refused?.reason !== 'outOfRange' || !isAllowed(refused.parsed)) return;
+    const { parsed } = refused;
+    untrack(() => {
+      discardDraft();
+      takeDay(parsed);
+    });
+  });
 
   function handleInput(e: Event) {
     const text = (e.currentTarget as HTMLInputElement).value;
@@ -327,14 +343,11 @@
         // Enter on the clear or calendar button is that button's own.
         if (!(e.target instanceof HTMLInputElement)) break;
         e.preventDefault();
-        if (open) {
-          setOpen(false);
-        } else {
-          commitDraft();
-          // A handler further up may submit the form in this very event
-          // (Cmd+Enter), before Svelte would write the date into it.
-          flushSync();
-        }
+        commitDraft();
+        setOpen(false);
+        // A handler further up may submit the form in this very event
+        // (Cmd+Enter), before Svelte would write the date into it.
+        flushSync();
         break;
       case 'Escape':
         if (open) {

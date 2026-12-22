@@ -21,11 +21,14 @@ field is invalid (`setCustomValidity`, with the message shown under it), so the 
 submit back. The hidden input posts `""`, both of them for a range, which is what a form with
 `novalidate` and a `new FormData(form)` get, and a remote form `field` is set to `""` as well. That
 is how a native date input treats text it cannot read. `value` keeps the last date taken, and
-`onValueChange` does not fire. Check the handler behind a `novalidate` form: a required date can
-now arrive empty where it used to arrive stale.
+`onValueChange` does not fire. It fires once, without another edit, when `minDate`, `maxDate` or
+`isDateDisabled` changes to allow the typed date: the picker takes it then. A picker in a collapsed
+section holds the submit back as well, and the browser shows no message for a field it cannot focus.
+Check the handler behind a `novalidate` form: a required date can now arrive empty where it used to
+arrive stale.
 
 ```sh
-rg -n 'novalidate|noValidate' src
+rg -ni 'novalidate' src
 ```
 
 ### DatePicker and DateRangePicker: Gregorian years in every locale
@@ -37,7 +40,9 @@ date by centuries or reported an error. A `calendar` in `displayFormat` or a `-u
 no effect any more.
 
 Leaving the field without typing no longer changes `value` or fires `onValueChange`, and typing or
-picking the day `value` already falls on keeps its time of day.
+picking the day `value` already falls on keeps its time of day. Enter in the field commits typed text
+with the calendar open too, where it only closed the calendar before, and a year of three digits or
+before 1000 no longer counts as a date.
 
 ### Combobox: `query` no longer follows a `value` set from code
 
@@ -56,7 +61,7 @@ consumer of `query`:
 To read the selected label, look it up in your options by `value`.
 
 ```sh
-rg -nU '<Combobox\b(?:=>|[^>])*?(bind:query|\bquery=)' src
+rg -nU '<Combobox\b(?:=>| >=? |[^>])*?(bind:query|\bquery=|\{query\}|\{\.\.\.)' src
 ```
 
 ## 8.47.0

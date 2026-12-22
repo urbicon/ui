@@ -160,10 +160,11 @@ interface ComboboxBaseProps<T extends SelectValue = string>
    * Label seed for pre-selected values whose options are not (yet) in the
    * option list — the async-mode pattern of binding `value` on mount before
    * any `queryFn` result has arrived. Consulted as the LAST lookup source when
-   * resolving a selected value's label (current options first, then the
-   * pick-cache, then this seed), so it can never shadow a live option, and it
-   * works identically for single and multi selection. Without a matching seed
-   * such a value renders as its raw `String(value)` (and warns DEV-only).
+   * resolving a selected value's label (current options first, then the option
+   * last seen behind that value, then this seed), so it can never shadow a
+   * live option, and it works identically for single and multi selection.
+   * Without a matching seed such a value renders as its raw `String(value)`
+   * (and warns DEV-only).
    * Declarative and idempotent — not a second selection source: `value` alone
    * decides what is selected; `seedOptions` only supplies labels. A string value
    * under `allowCustom` needs no seed and raises no DEV warning — there the

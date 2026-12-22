@@ -176,7 +176,11 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
   // === Callbacks ===
-  /** Fires when the selected date changes. */
+  /**
+   * Fires when the selected date changes. A typed date refused as outside the
+   * allowed ones is taken, and reported here, once `minDate`, `maxDate` or
+   * `isDateDisabled` changes to allow it.
+   */
   onValueChange?: (value: Date | undefined) => void;
   /** Fires when the popover opens or closes. */
   onOpenChange?: (open: boolean) => void;
@@ -230,10 +234,12 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    * below a parse error of the typed text; an explicit `error` wins, `""`
    * included. The posted string reaches the field's `set()` on every change
    * after mount, so its `value()` and `dirty()` follow the picker; a `set()`
-   * from your code does not reach the picker, so write `value` instead. A form
-   * reset keeps the date, so Kit's reset after a successful submit reads it
-   * back into `value()`. With `field` set, `name` is ignored, with a warning in
-   * development.
+   * from your code does not reach the picker, so write `value` instead. Give
+   * `value` a state of its own, not `field.value()`: refused text sets the
+   * field to `""`, which would come back as an empty `value` and take the text
+   * and its message with it. A form reset keeps the date, so Kit's reset after
+   * a successful submit reads it back into `value()`. With `field` set, `name`
+   * is ignored, with a warning in development.
    */
   field?: RemoteTextField;
 
@@ -393,7 +399,9 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    * twice, once for the start and once for the end, and it fires on the
    * second click, once the range is complete (start ≠ end). The intermediate
    * `{ start: d, end: d }` state after the first click is not reported; use
-   * `bind:value` if you need it.
+   * `bind:value` if you need it. A typed range refused as outside the allowed
+   * dates is taken, and reported here, once `minDate`, `maxDate` or
+   * `isDateDisabled` changes to allow it.
    */
   onValueChange?: (value: DateRange | undefined) => void;
   /** Fires when the popover opens or closes. */
@@ -451,10 +459,13 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    * {@link DateRangePickerProps.endField}'s, both below a parse error of the
    * typed text; an explicit `error` wins, `""` included. The posted string
    * reaches the field's `set()` on every change after mount; a `set()` from
-   * your code does not reach the picker, so write `value` instead. A form
-   * reset keeps the range, so Kit's reset after a successful submit reads both
-   * halves back into their fields' `value()`. With `startField` set, `name` is
-   * ignored for the start, with a warning in development.
+   * your code does not reach the picker, so write `value` instead. Give
+   * `value` a state of its own, not one built from the fields' `value()`:
+   * refused text sets both fields to `""`, which would come back as an empty
+   * `value` and take the text and its message with it. A form reset keeps the
+   * range, so Kit's reset after a successful submit reads both halves back
+   * into their fields' `value()`. With `startField` set, `name` is ignored for
+   * the start, with a warning in development.
    */
   startField?: RemoteTextField;
 

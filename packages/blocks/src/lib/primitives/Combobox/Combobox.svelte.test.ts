@@ -388,8 +388,8 @@ describe('Combobox (async queryFn)', () => {
     // Only 'fo…' queries return Foo. After selecting, the query is its label
     // "Foo" (capital F), which does NOT start with 'fo', so re-opening fetches an
     // empty list — `allOptions` can no longer supply the label, only
-    // `selectedCache` can. (The earlier version left Foo in `asyncOptions`, so the
-    // assertion passed without touching the cache path at all.)
+    // `seenOptions` can. (The earlier version left Foo in `asyncOptions`, so the
+    // assertion passed without touching that path at all.)
     const queryFn = vi.fn(
       async (q: string): Promise<Opt[]> =>
         q.startsWith('fo') ? [{ value: 'foo', label: 'Foo' }] : []
@@ -409,7 +409,7 @@ describe('Combobox (async queryFn)', () => {
     // Re-open via keyboard (re-clicking a focused field is a no-op). The async
     // effect re-runs the query ("Foo") and gets an empty list, so `asyncOptions`
     // drops Foo. `value` stays 'foo' (ArrowDown doesn't reset it), so the selected
-    // label is resolved through `selectedCache`, not the option list.
+    // label is resolved through `seenOptions`, not the option list.
     await user.keyboard('{ArrowDown}');
     await settle();
     flushSync();
@@ -900,8 +900,8 @@ describe('Combobox (multiple — customTag + reactivity)', () => {
   });
 });
 
-// Multi-mode tagCache: the array analogue of the single-mode selectedCache test —
-// a picked tag must keep its label after an async result set no longer contains it.
+// The array analogue of the single-mode label test: a picked tag must keep its
+// label after an async result set no longer contains it.
 describe('Combobox (multiple + async queryFn)', () => {
   it('keeps a selected tag label after a later search drops that option', async () => {
     const user = userEvent.setup();
@@ -916,7 +916,7 @@ describe('Combobox (multiple + async queryFn)', () => {
     await user.type(input, 'fo');
     await settle();
     flushSync();
-    await user.click(option('Foo')); // pick → tag 'Foo', query cleared, tagCache seeded
+    await user.click(option('Foo')); // pick → tag 'Foo', query cleared
     expect(removeTagBtn('Foo')).toBeTruthy();
 
     // A fresh search returns nothing → asyncOptions drops Foo; the tag must keep
@@ -1769,19 +1769,15 @@ describe('Combobox (the text follows the value)', () => {
     expect(host.posted()).toBe('apple');
   });
 
-  it('through queryFn results, without a request loop when a result lacks the option', async () => {
+  it('through queryFn results', async () => {
     const user = userEvent.setup();
-    const queryFn = vi.fn(async (q: string) => (q === '' ? OPTIONS : []));
-    const host = renderBound({ queryFn, debounceMs: 1, value: 'banana' });
+    const host = renderBound({ queryFn: async () => OPTIONS, debounceMs: 1, value: 'banana' });
     expect(host.input.value).toBe('');
 
     await user.click(host.input);
     await settle();
-    await settle();
-    await settle();
 
     expect(host.input.value).toBe('Banana');
-    expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['', 'Banana']);
   });
 
   it('after a pick from queryFn results, once code sets another', async () => {
@@ -1800,6 +1796,172 @@ describe('Combobox (the text follows the value)', () => {
     expect(host.input.value).toBe('Elderberry');
     host.set({ value: null });
     expect(host.input.value).toBe('');
+  });
+});
+
+// A list that no longer contains the option is the normal case under `queryFn`:
+// each search replaces it.
+describe('Combobox (a value that comes back without its option)', () => {
+  const search = async (q: string) =>
+    OPTIONS.filter((o) => q !== '' && o.label.toLowerCase().startsWith(q.toLowerCase()));
+
+  async function pick(host: ReturnType<typeof renderBound>, typed: string, label: string) {
+    host.input.focus();
+    await typeAsBrowser(host.input, typed);
+    await settle();
+    flushSync();
+    option(label).click();
+    flushSync();
+  }
+
+  it('shows its label when the parent refuses a second pick', async () => {
+    const host = renderBound({
+      queryFn: search,
+      debounceMs: 1,
+      onValueChange: (next) => {
+        if (next === 'banana') host.state.value = 'apple';
+      }
+    });
+    await pick(host, 'ap', 'Apple');
+    await pick(host, 'ba', 'Banana');
+
+    expect(host.input.value).toBe('Apple');
+    expect(host.posted()).toBe('apple');
+
+    // The control: a pick the parent takes.
+    await pick(host, 'ch', 'Cherry');
+    expect(host.input.value).toBe('Cherry');
+    expect(host.posted()).toBe('cherry');
+  });
+
+  it('shows its label when code goes back to it, however many values later', async () => {
+    const host = renderBound({ queryFn: search, debounceMs: 1 });
+    await pick(host, 'ap', 'Apple');
+    await pick(host, 'ba', 'Banana');
+    await pick(host, 'ch', 'Cherry');
+
+    for (const value of ['apple', 'banana', 'cherry']) {
+      host.set({ value });
+      expect(host.input.value).toBe(labelOf(value));
+      expect(host.posted()).toBe(value);
+    }
+  });
+
+  it('shows the last label of a value code had set, not one of another value', () => {
+    const host = renderBound({ options: OPTIONS, value: 'apple' });
+    host.passed.options = [{ value: 'apple', label: 'Apfel' }];
+    flushSync();
+    host.passed.options = [{ value: 'banana', label: 'Banane' }];
+    host.set({ value: 'banana' });
+    expect(host.input.value).toBe('Banane');
+
+    host.set({ value: 'apple' });
+    expect(host.input.value).toBe('Apfel');
+    // Never selected, so nothing the field ever showed.
+    host.set({ value: 'cherry' });
+    expect(host.input.value).toBe('');
+  });
+
+  it('shows the label on the tag of a multiple one that code puts back', async () => {
+    const state = $state<{ value: string[] }>({ value: [] });
+    renderCombobox({
+      multiple: true,
+      queryFn: search,
+      debounceMs: 1,
+      get value() {
+        return state.value;
+      },
+      set value(next) {
+        state.value = next;
+      }
+    });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    input.focus();
+    await typeAsBrowser(input, 'ap');
+    await settle();
+    flushSync();
+    option('Apple').click();
+    flushSync();
+    removeTagBtn('Apple').click();
+    flushSync();
+    expect(state.value).toEqual([]);
+    await typeAsBrowser(input, 'x');
+    await settle();
+
+    state.value = ['apple'];
+    flushSync();
+    expect(removeTagBtn('Apple')).toBeTruthy();
+  });
+});
+
+describe('Combobox (what queryFn is asked for)', () => {
+  const stock = { value: 'apple', label: 'Apple' };
+
+  /** Lets several rounds of debounce, answer and render go by. */
+  async function rounds() {
+    for (let i = 0; i < 5; i++) {
+      await settle();
+      flushSync();
+    }
+  }
+
+  it('is not asked again by answers that rename the selected option', async () => {
+    let answers = 0;
+    const queryFn = vi.fn(async (_q: string) => [
+      { value: 'apple', label: `Apple (${++answers} left)` }
+    ]);
+    const host = renderBound({ queryFn, debounceMs: 1, value: 'apple', seedOptions: [stock] });
+    host.input.focus();
+    await rounds();
+
+    expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['Apple']);
+    expect(host.input.value).toBe('Apple (1 left)');
+    expect(option('Apple (1 left)')).toBeTruthy();
+  });
+
+  it('is asked once when its label differs from the seeded one, and lists the whole answer', async () => {
+    const names = ['Apple Inc.', 'Applebee'];
+    const queryFn = vi.fn(async (q: string) =>
+      names
+        .filter((n) => n.includes(q))
+        .map((n) => ({ value: n.split(' ')[0].toLowerCase(), label: n }))
+    );
+    const host = renderBound({ queryFn, debounceMs: 1, value: 'apple', seedOptions: [stock] });
+    host.input.focus();
+    await rounds();
+
+    expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['Apple']);
+    expect(host.input.value).toBe('Apple Inc.');
+    expect(screen.getAllByRole('option').map((el) => el.textContent?.trim())).toEqual(names);
+  });
+
+  it('is asked once when the answer brings the label of the value, or lacks it', async () => {
+    const queryFn = vi.fn(async (q: string) => (q === '' ? OPTIONS : []));
+    const host = renderBound({ queryFn, debounceMs: 1, value: 'banana' });
+    host.input.focus();
+    await rounds();
+
+    expect(host.input.value).toBe('Banana');
+    expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['']);
+  });
+
+  // The controls: each of these is another search.
+  it('is asked for typed text, for a query the parent writes and for another value', async () => {
+    const queryFn = vi.fn(async (_q: string) => OPTIONS);
+    const host = renderBound({ queryFn, debounceMs: 1 });
+    host.input.focus();
+    await rounds();
+    host.set({ query: 'che' });
+    await rounds();
+    await typeAsBrowser(host.input, 'ba');
+    await rounds();
+    host.leave();
+    host.set({ value: 'cherry' });
+    await rounds();
+    host.set({ value: null });
+    await rounds();
+
+    expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['', 'che', 'ba', 'Cherry', '']);
   });
 });
 
@@ -1893,6 +2055,32 @@ describe('Combobox (typing)', () => {
     host.leave();
     expect(host.input.value).toBe('Banana');
     expect(host.posted()).toBe('banana');
+  });
+
+  // A browser extension writing into the field, or text typed before hydration
+  // in a field left since: no focus is there whose leaving could end the typing.
+  it('is over at once for text that arrives without focus', async () => {
+    const host = renderBound({ options: OPTIONS, value: 'apple' });
+    await typeAsBrowser(host.input, 'ch');
+    expect(document.activeElement).not.toBe(host.input);
+    expect(host.input.value).toBe('ch');
+    expect(host.changed.mock.calls).toEqual([[null]]);
+    expect(host.posted()).toBe('');
+
+    host.set({ value: 'cherry' });
+    expect(host.input.value).toBe('Cherry');
+    expect(host.posted()).toBe('cherry');
+  });
+
+  it('shows the value a parent holds on to over text that arrives without focus', async () => {
+    const host = renderBound({
+      options: OPTIONS,
+      value: 'apple',
+      accept: (next, held) => next ?? held
+    });
+    await typeAsBrowser(host.input, 'ch');
+    expect(host.input.value).toBe('Apple');
+    expect(host.posted()).toBe('apple');
   });
 
   it('works under a parent that never lets the value go', async () => {

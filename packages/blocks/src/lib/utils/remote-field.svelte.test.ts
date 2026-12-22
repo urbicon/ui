@@ -670,7 +670,12 @@ function mountPicker(
   const fieldProps = Object.fromEntries(
     Object.entries(c.fields).map(([prop, path]) => [prop, kit.field(path)])
   );
-  const props = bound({ value: c.mounted, locale: 'en-US', ...fieldProps });
+  const props = bound({
+    value: c.mounted,
+    locale: 'en-US',
+    maxDate: undefined as Date | undefined,
+    ...fieldProps
+  });
   beforeMount?.(form, props);
   mountIn(c.component, props);
   return { kit, form, props, text: textInput(form) };
@@ -684,6 +689,23 @@ function typeAndLeave(text: HTMLInputElement, typed: string) {
   text.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
   flushSync();
 }
+
+describe('a refused date', () => {
+  it.each(PICKERS)('reaches the fields of $title once, when the limits come to allow it', (c) => {
+    const { props, text } = mountPicker(c);
+    props.maxDate = new Date(2026, 3, 1);
+    typeAndLeave(text, c.typed);
+    props.maxDate = undefined;
+    flushSync();
+
+    expect(props.value).toEqual(c.picked);
+    for (const [prop, path] of Object.entries(c.fields)) {
+      const field = (props as Record<string, unknown>)[prop] as ReturnType<typeof fakeRemoteField>;
+      expect(field.sets).toEqual(['', c.posted[path]]);
+      expect(posted(`${path}/f1`)).toEqual([c.posted[path]]);
+    }
+  });
+});
 
 describe('a form reset', () => {
   it.each(PICKERS)(

@@ -1,11 +1,16 @@
 import { expect, type Page, test } from '@playwright/test';
 
 /**
- * Browser guard for one rule: what a field shows is what its form posts, or the
- * form does not go out. Half of it is the browser's own work that jsdom does
- * not do: holding a submit back over an invalid control, and running microtasks
- * between the listeners of one keystroke, which is where a bound text was
- * written back over an emptied field.
+ * Browser guard for what a form posts against what its fields show. A date
+ * picker posts the date it shows, or the form does not go out. A Combobox with
+ * a value shows that value's label once focus has left it. One without a value
+ * posts as empty whatever its text says, a label typed out in full included:
+ * only a pick selects.
+ *
+ * Half of it is the browser's own work that jsdom does not do: holding a submit
+ * back over an invalid control, and running microtasks between the listeners of
+ * one keystroke, which is where a bound text was written back over an emptied
+ * field.
  */
 
 const FIXTURE_URL = '/test-fixtures/form-values';
@@ -78,6 +83,61 @@ test.describe('Form values', () => {
     await due(page).fill('31.02.2026');
     await stay(page).fill('soon');
     expect(await submit(page)).toEqual({ ...MOUNTED, due: '', stay_start: '', stay_end: '' });
+  });
+
+  for (const calendar of ['closed', 'open']) {
+    test(`Enter that also submits posts the typed date, calendar ${calendar}`, async ({ page }) => {
+      await setupPage(page);
+      await due(page).click();
+      if (calendar === 'open') {
+        await page.keyboard.press('ArrowDown');
+        await expect(page.getByRole('dialog')).toBeVisible();
+      }
+      await due(page).fill('28.02.2026');
+      await page.keyboard.press('ControlOrMeta+Enter');
+
+      expect(JSON.parse((await submitted(page).textContent()) || 'null')).toEqual({
+        ...MOUNTED,
+        due: '2026-02-28'
+      });
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    });
+  }
+
+  test('a date refused for the limit another field sets counts once that field allows it', async ({
+    page
+  }) => {
+    await setupPage(page);
+    const until = page.getByRole('textbox', { name: 'Until' });
+    await until.fill('10.01.2026');
+    await page.getByRole('textbox', { name: 'From' }).fill('05.01.2026');
+    await expect(until).toHaveAttribute('aria-invalid', 'true');
+
+    // One click: it moves focus out of From, which commits it, and submits.
+    expect(await submit(page, 'Book')).toEqual({ from: '2026-01-05', until: '2026-01-10' });
+    await expect(until).toHaveValue('10.01.2026');
+    await expect(until).not.toHaveAttribute('aria-invalid');
+  });
+
+  test('text typed before hydration gives way to a value set later', async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/*', async (route) => {
+      if (route.request().resourceType() === 'script') await held;
+      await route.continue();
+    });
+    await page.goto(`${FIXTURE_URL}?empty`, { waitUntil: 'commit' });
+    await fruit(page).fill('Ban');
+    await page.getByRole('button', { name: 'Set from code' }).focus();
+    release();
+    await page.waitForSelector('[data-testid="form-values-fixtures"][data-hydrated]');
+    await expect(fruit(page)).toHaveValue('Ban');
+
+    await press(page, 'Set from code');
+    await expect(fruit(page)).toHaveValue('Cherry');
+    expect((await submit(page)).fruit).toBe('cherry');
   });
 
   test('a value set from code and a reset release the form', async ({ page }) => {
