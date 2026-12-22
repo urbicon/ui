@@ -1,5 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { hashToken } from '../auth.js';
+import { endCredentialGeneration } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
 import { hashPassword } from '../password.js';
 import { enforceRateLimit, sharedLimiter } from '../rate-limit.js';
@@ -40,11 +41,9 @@ export function createResetPasswordHandler<R extends string>(
 
       await deps.repos.user.updatePassword(user.id, newHash);
 
-      // Invalidate all existing sessions — the JWT check rejects stale access
-      // cookies via tokenVersion, and refresh-token families must be revoked
-      // so a stolen pre-reset refresh cookie cannot mint fresh access tokens.
-      await deps.repos.user.incrementTokenVersion(user.id);
-      await deps.repos.refreshToken?.revokeAllForUser(user.id);
+      // Sessions, pending second-factor steps and mailed links: whoever held
+      // the old password may have started any of them.
+      await endCredentialGeneration(deps, user.id);
 
       // Post-commit: the token is spent and the new password is live, so a
       // throwing hook must not report the reset as failed.

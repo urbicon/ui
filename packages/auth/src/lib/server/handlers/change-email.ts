@@ -1,6 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import type { FullAuthUser } from '../adapters/types.js';
 import { generateSecureToken, hashToken } from '../auth.js';
+import { mailedTokenStands } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
 import { resolveTokenTtlMs } from '../duration.js';
 import type { ChangeEmailNoticeContext, MailBuilder } from '../email/builders.js';
@@ -122,6 +123,8 @@ async function issueEmailChange<R extends string>(
   const expires = new Date(Date.now() + ttlMs);
 
   await deps.repos.user.setEmailChangeToken(user.id, newEmail, tokenHash, expires);
+  // Neither mail goes out for a change a new password has already ended.
+  if (!(await mailedTokenStands(deps.repos.user, user, 'emailChangeToken', tokenHash))) return;
 
   const verifyUrl = new URL('/auth/verify-email-change', deps.config.appUrl);
   verifyUrl.searchParams.set('token', token);

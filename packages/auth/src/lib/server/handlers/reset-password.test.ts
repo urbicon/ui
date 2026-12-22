@@ -46,7 +46,7 @@ describe('createResetPasswordHandler', () => {
         revokeFamily: vi.fn(),
         revokeAllForUser,
         deleteExpired: vi.fn(),
-        listActiveByUser: vi.fn(),
+        listActiveByUser: vi.fn().mockResolvedValue([]),
         revokeFamilyForUser: vi.fn(),
         revokeOtherFamiliesForUser: vi.fn()
       }

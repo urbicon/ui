@@ -1,6 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import type { LockoutConfig } from '../../types.js';
 import { sanitizeUser } from '../auth.js';
+import { replacePasswordHash } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
 import { hashPassword, verifyPasswordWithMigration } from '../password.js';
 import { enforceRateLimit, sharedLimiter } from '../rate-limit.js';
@@ -193,10 +194,12 @@ export function createLoginHandler<R extends string>(deps: AuthDeps<R>): { POST:
         return authError('invalid_credentials');
       }
 
-      // Transparent rehash: bcrypt → PBKDF2, or upgrade iteration count
+      // Transparent rehash: bcrypt → PBKDF2, or upgrade iteration count. Only
+      // over the hash just verified: a password reset may have replaced it, and
+      // writing this one would bring the previous password back.
       if (result.needsRehash) {
         const newHash = await hashPassword(password, deps.config.password);
-        await deps.repos.user.updatePassword(user.id, newHash);
+        await replacePasswordHash(deps.repos.user, user, newHash);
       }
 
       // Reset failed login attempts on success
@@ -221,7 +224,7 @@ export function createLoginHandler<R extends string>(deps: AuthDeps<R>): { POST:
       // ask the client to POST the code to the verify handler. No session
       // cookie, no refresh cookie, and onLoginSuccess fires only after verify.
       if (user.totpEnabled) {
-        const pendingToken = await createPending2faToken(user.id, deps.config);
+        const pendingToken = await createPending2faToken(user, deps.config);
         setPending2faCookie(cookies, pendingToken, deps.config);
         return Response.json({ twoFactorRequired: true });
       }
@@ -229,13 +232,25 @@ export function createLoginHandler<R extends string>(deps: AuthDeps<R>): { POST:
       // Access token (short-lived when refreshToken config is set) +
       // optional rotating refresh cookie, tagged with the device metadata so
       // the session shows up recognisably in the session list.
-      await establishSession(
+      const established = await establishSession(
         cookies,
         user,
         deps.config,
         deps.repos,
         resolveSessionMeta(event, deps.config)
       );
+      if (!established) {
+        // The password was right when it was checked and has been replaced
+        // since. Not counted towards the lockout: nobody guessed.
+        await notifyHook(
+          deps,
+          { site: 'login', subject: user.id },
+          'onLoginFailed',
+          email,
+          'credentials_changed'
+        );
+        return authError('invalid_credentials');
+      }
 
       const safeUser = sanitizeUser(user);
       // Post-commit: the session cookie is set and the failure counter reset.

@@ -80,10 +80,11 @@ import type { Passkey, Repositories } from './types.js';
  * would pin one adapter's behaviour on every other for no gain. Listed so an
  * audit does not rediscover them as gaps:
  *
- * - `listActiveByUser`'s newest-first ordering. Both callers are order-blind:
+ * - `listActiveByUser`'s newest-first ordering. Its callers are order-blind:
  *   `handlers/sessions.ts` collapses the rows per family and sorts the result
- *   itself, `rotateRefreshToken` only asks whether a family is among them — so
- *   the repository's order never reaches a response.
+ *   itself, `rotateRefreshToken` only asks whether a family is among them, and
+ *   `revokeAllSessions` revokes them all — so the repository's order never
+ *   reaches a response.
  * - `recordFailedLogin` **without** a lock (bump the counter only). That path
  *   is reachable — `config.lockout: null` normalizes to `undefined` at the
  *   call — but the same flag gates the only reader
@@ -521,6 +522,34 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
     }
   ),
 
+  check(
+    'user.findById shows the reset and email-change tokens an account has outstanding',
+    [],
+    async (repos, h) => {
+      const user = await seedUser(repos, h.role);
+      const pendingEmail = `pending-${nextSeed()}@conformance.test`;
+      await repos.user.setPasswordResetToken(user.id, 'reset-hash', futureDate());
+      await repos.user.setEmailChangeToken(user.id, pendingEmail, 'change-hash', futureDate());
+
+      const row = await repos.user.findById(user.id);
+      expect(row?.passwordResetToken, 'a new password voids what this shows').toBe('reset-hash');
+      expect(row?.emailChangeToken, 'a new password voids what this shows').toBe('change-hash');
+      expect(row?.pendingEmail).toBe(pendingEmail);
+    }
+  ),
+
+  check('user.findById and findByEmail return snapshots', [], async (repos, h) => {
+    const user = await seedUser(repos, h.role);
+    const byId = await repos.user.findById(user.id);
+    const byEmail = await repos.user.findByEmail(user.email);
+    const before = byId!.tokenVersion;
+
+    await repos.user.incrementTokenVersion(user.id);
+    expect(byId?.tokenVersion, 'a row read by id must not follow the store').toBe(before);
+    expect(byEmail?.tokenVersion, 'a row read by email must not follow the store').toBe(before);
+    expect((await repos.user.findById(user.id))?.tokenVersion).toBe(before + 1);
+  }),
+
   check('user.setEmailChangeToken overwrites an in-flight change', [], async (repos, h) => {
     // One pending change per user (types.ts). An adapter that inserts beside an
     // existing request instead of replacing it leaves the first link alive and
@@ -729,6 +758,37 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
     await repos.user.updatePassword(user.id, 'new-hash');
     expect((await repos.user.findById(user.id))?.passwordHash, 'hash replaced').toBe('new-hash');
   }),
+
+  check(
+    'user.updatePasswordIfCurrent, where implemented, writes over the expected hash only',
+    [],
+    async (repos, h) => {
+      // Optional in the contract, so an adapter without it has nothing to prove.
+      const { user: users } = repos;
+      if (!users.updatePasswordIfCurrent) return;
+      const user = await seedUser(repos, h.role);
+      const seeded = (await users.findById(user.id))!.passwordHash;
+
+      expect(
+        await users.updatePasswordIfCurrent(user.id, 'not-the-stored-hash', 'stale-write'),
+        'a hash that is no longer stored must not match'
+      ).toBe(false);
+      expect((await users.findById(user.id))?.passwordHash, 'nothing written').toBe(seeded);
+
+      const outcomes = await Promise.all(
+        ['a', 'b', 'c', 'd', 'e'].map(async (next) => ({
+          next,
+          stored: await users.updatePasswordIfCurrent?.(user.id, seeded, `hash-${next}`)
+        }))
+      );
+      const winners = outcomes.filter((o) => o.stored);
+      expect(winners, 'exactly one concurrent write may match').toHaveLength(1);
+      expect((await users.findById(user.id))?.passwordHash).toBe(`hash-${winners[0]?.next}`);
+
+      const missing = await retiredUserId(repos, h.role, 'cas-ghost');
+      expect(await users.updatePasswordIfCurrent(missing, seeded, 'x'), 'missing user').toBe(false);
+    }
+  ),
 
   check('user.setEmailVerified flips the flag', [], async (repos, h) => {
     const user = await seedUser(repos, h.role);

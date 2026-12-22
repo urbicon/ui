@@ -38,10 +38,10 @@ function makeCookies(initial: Record<string, string> = {}): Cookies & {
 }
 
 describe('pending-2FA token', () => {
-  it('round-trips the user id', async () => {
+  it('round-trips the user id and the token version', async () => {
     const config = makeConfig();
-    const token = await createPending2faToken('user-42', config);
-    expect(await verifyPending2faToken(token, config)).toBe('user-42');
+    const token = await createPending2faToken({ id: 'user-42', tokenVersion: 3 }, config);
+    expect(await verifyPending2faToken(token, config)).toEqual({ id: 'user-42', tokenVersion: 3 });
   });
 
   it('rejects an expired token', async () => {
@@ -50,7 +50,7 @@ describe('pending-2FA token', () => {
     // ('2fa-pending' is the wire value of the pending purpose — pinned here on
     // purpose: renaming it invalidates in-flight pending logins.)
     const expired = await createSignedToken(
-      { pending2fa: true, sub: 'user-42' },
+      { pending2fa: true, sub: 'user-42', tokenVersion: 3 },
       config.jwt.secret,
       -1,
       '2fa-pending'
@@ -59,14 +59,14 @@ describe('pending-2FA token', () => {
   });
 
   it('rejects a token signed with a different secret', async () => {
-    const token = await createPending2faToken('user-42', makeConfig());
+    const token = await createPending2faToken({ id: 'user-42', tokenVersion: 3 }, makeConfig());
     const otherConfig = makeConfig({ jwt: { secret: 'other-secret', cookieSecure: true } });
     expect(await verifyPending2faToken(token, otherConfig)).toBeNull();
   });
 
   it('rejects a tampered token', async () => {
     const config = makeConfig();
-    const token = await createPending2faToken('user-42', config);
+    const token = await createPending2faToken({ id: 'user-42', tokenVersion: 3 }, config);
     const tampered = token.slice(0, -2) + (token.endsWith('A') ? 'B' : 'A');
     expect(await verifyPending2faToken(tampered, config)).toBeNull();
   });
@@ -76,7 +76,7 @@ describe('pending-2FA token', () => {
     // A signed token WITHOUT the pending2fa marker must not be accepted, even
     // under the correct purpose (the domain-shape guard on top of F2).
     const noMarker = await createSignedToken(
-      { sub: 'user-42' },
+      { sub: 'user-42', tokenVersion: 3 },
       config.jwt.secret,
       300,
       '2fa-pending'
@@ -84,12 +84,25 @@ describe('pending-2FA token', () => {
     expect(await verifyPending2faToken(noMarker, config)).toBeNull();
   });
 
+  it('rejects a token that names no token version', async () => {
+    const config = makeConfig();
+    // Nothing says which password it was issued for. A pending token minted
+    // before the claim existed is one of these: its login starts over.
+    const unversioned = await createSignedToken(
+      { pending2fa: true, sub: 'user-42' },
+      config.jwt.secret,
+      300,
+      '2fa-pending'
+    );
+    expect(await verifyPending2faToken(unversioned, config)).toBeNull();
+  });
+
   it('rejects a token minted for a different purpose even with perfect pending claims', async () => {
     const config = makeConfig();
     // Same secret, same claim shape, wrong purpose — the primitive-level
     // binding (F2) refuses before the shape check gets a say.
     const foreign = await createSignedToken(
-      { pending2fa: true, sub: 'user-42' },
+      { pending2fa: true, sub: 'user-42', tokenVersion: 3 },
       config.jwt.secret,
       300,
       'password-reset'
@@ -108,7 +121,7 @@ describe('pending-2FA token', () => {
 
   it('is rejected by verifySessionToken (a pending token cannot open a session)', async () => {
     const config = makeConfig();
-    const token = await createPending2faToken('user-42', config);
+    const token = await createPending2faToken({ id: 'user-42', tokenVersion: 3 }, config);
     // Purpose binding rejects it in the primitive ('2fa-pending' ≠ 'session');
     // the missing email/role/tv claims would refuse it a second time.
     expect(await verifySessionToken(token, config.jwt)).toBeNull();
@@ -125,7 +138,7 @@ describe('pending-2FA cookie', () => {
   it('uses the __Host- prefix on a secure deployment', async () => {
     const config = makeConfig();
     const cookies = makeCookies();
-    const token = await createPending2faToken('u1', config);
+    const token = await createPending2faToken({ id: 'u1', tokenVersion: 0 }, config);
     setPending2faCookie(cookies, token, config);
     expect(cookies.store.has('__Host-urbicon_2fa')).toBe(true);
     expect(readPending2faCookie(cookies, config)).toBe(token);
@@ -134,7 +147,7 @@ describe('pending-2FA cookie', () => {
   it('uses the bare name on a non-HTTPS dev deployment', async () => {
     const config = makeConfig({ jwt: { secret: 's', cookieSecure: false } });
     const cookies = makeCookies();
-    const token = await createPending2faToken('u1', config);
+    const token = await createPending2faToken({ id: 'u1', tokenVersion: 0 }, config);
     setPending2faCookie(cookies, token, config);
     expect(cookies.store.has('urbicon_2fa')).toBe(true);
     expect(cookies.store.has('__Host-urbicon_2fa')).toBe(false);
@@ -144,7 +157,11 @@ describe('pending-2FA cookie', () => {
   it('clears the cookie', async () => {
     const config = makeConfig();
     const cookies = makeCookies();
-    setPending2faCookie(cookies, await createPending2faToken('u1', config), config);
+    setPending2faCookie(
+      cookies,
+      await createPending2faToken({ id: 'u1', tokenVersion: 0 }, config),
+      config
+    );
     clearPending2faCookie(cookies, config);
     expect(readPending2faCookie(cookies, config)).toBeNull();
   });

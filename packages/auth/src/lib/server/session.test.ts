@@ -1,6 +1,7 @@
 import type { Cookies } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthConfig, AuthSession, JwtConfig } from '../types.js';
+import { createInMemoryRepos } from './adapters/in-memory.js';
 import type { FullAuthUser } from './adapters/types.js';
 import {
   clearSessionCookie,
@@ -198,5 +199,59 @@ describe('establishSession refresh-repo guard', () => {
     const cookies = createMockCookies();
     await establishSession(cookies as unknown as Cookies, user, baseConfig, {});
     expect(cookies.set).toHaveBeenCalledWith('session', expect.any(String), expect.any(Object));
+  });
+});
+
+describe('establishSession and the token version', () => {
+  const config: AuthConfig = {
+    appUrl: 'https://app.test',
+    jwt: { secret: 's' },
+    refreshToken: {}
+  };
+
+  async function signedUp() {
+    const { user: users, refreshToken } = createInMemoryRepos();
+    if (!refreshToken) throw new Error('these tests need the refresh-token repository');
+    const repos = { user: users, refreshToken };
+    const { id } = await repos.user.create({
+      email: 'a@b.c',
+      name: 'A',
+      role: 'user',
+      passwordHash: 'hash'
+    });
+    const user = await repos.user.findById(id);
+    if (!user) throw new Error('the account just created must be there');
+    return { repos, user, cookies: createMockCookies() };
+  }
+
+  it('signs in while the account is still at the version it was read at', async () => {
+    const { repos, user, cookies } = await signedUp();
+    const jar = cookies as unknown as Cookies;
+    expect(await establishSession(jar, user, config, repos)).toBe(true);
+    expect([...cookies._store.keys()]).toHaveLength(2);
+    expect(await repos.refreshToken.listActiveByUser(user.id)).toHaveLength(1);
+  });
+
+  it.each([
+    { since: 'the version moved on', change: 'incrementTokenVersion' },
+    { since: 'the account was deleted', change: 'delete' }
+  ] as const)('sets no cookie and leaves no session when $since', async ({ change }) => {
+    const { repos, user, cookies } = await signedUp();
+    await repos.user[change](user.id);
+
+    const jar = cookies as unknown as Cookies;
+    expect(await establishSession(jar, user, config, repos)).toBe(false);
+    expect(cookies.set).not.toHaveBeenCalled();
+    expect(await repos.refreshToken.listActiveByUser(user.id)).toHaveLength(0);
+  });
+
+  it('checks nothing without a user repository', async () => {
+    const { repos, user, cookies } = await signedUp();
+    await repos.user.incrementTokenVersion(user.id);
+
+    const { refreshToken } = repos;
+    const jar = cookies as unknown as Cookies;
+    expect(await establishSession(jar, user, config, { refreshToken })).toBe(true);
+    expect([...cookies._store.keys()]).toHaveLength(2);
   });
 });

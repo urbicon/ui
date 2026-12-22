@@ -223,6 +223,7 @@ export function createRegisterHandler<R extends string>(
       );
 
       // Auto-login — access + optional refresh cookie, tagged with device meta.
+      // Refused or not, the account exists and the 201 below stands.
       await establishSession(
         cookies,
         fullUser,

@@ -381,6 +381,38 @@ describe('revokeRefreshFromCookie', () => {
     const sibling = await repo.findByHash(siblingHash);
     expect(sibling?.revokedAt).toBeInstanceOf(Date);
   });
+
+  it('ends the session when a parallel request rotates the token first', async () => {
+    const repo = createInMemoryRefreshTokenRepository(createInMemoryStore());
+    const { token } = await issueRefreshToken(repo, 'user-1', config);
+    const cookies = makeCookies();
+    setRefreshCookie(cookies, token, config);
+    // Another tab's request rotates between the read and the revoke below.
+    const findByHash = repo.findByHash.bind(repo);
+    vi.spyOn(repo, 'findByHash').mockImplementationOnce(async (hash) => {
+      const record = await findByHash(hash);
+      const outcome = await rotateRefreshToken(repo, token, async () => makeUser(), config);
+      expect(outcome.kind).toBe('rotated');
+      return record;
+    });
+
+    await revokeRefreshFromCookie(cookies, repo, config);
+
+    expect(await repo.listActiveByUser('user-1')).toEqual([]);
+  });
+
+  it('leaves the other sessions of the account alone', async () => {
+    const repo = createInMemoryRefreshTokenRepository(createInMemoryStore());
+    const { token } = await issueRefreshToken(repo, 'user-1', config);
+    const { record: elsewhere } = await issueRefreshToken(repo, 'user-1', config);
+    const cookies = makeCookies();
+    setRefreshCookie(cookies, token, config);
+
+    await revokeRefreshFromCookie(cookies, repo, config);
+
+    const live = await repo.listActiveByUser('user-1');
+    expect(live.map((t) => t.family)).toEqual([elsewhere.family]);
+  });
 });
 
 describe('InMemoryRefreshTokenRepository', () => {

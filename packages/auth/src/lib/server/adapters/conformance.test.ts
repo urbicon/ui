@@ -994,6 +994,81 @@ describe('conformance suite — negative control', () => {
   });
 });
 
+describe('conformance suite — negative control (new passwords)', () => {
+  const run = (name: string, breakUserRepo: (user: UserRepository) => Partial<UserRepository>) => {
+    const check = conformanceChecks.find((c) => c.name === name);
+    if (!check) throw new Error(`no conformance check is called '${name}'`);
+    return check.run({
+      role: 'USER',
+      setup: () => {
+        const repos = createInMemoryRepos();
+        return { ...repos, user: { ...repos.user, ...breakUserRepo(repos.user) } };
+      }
+    });
+  };
+  const CAS = 'user.updatePasswordIfCurrent, where implemented, writes over the expected hash only';
+  const TOKENS = 'user.findById shows the reset and email-change tokens an account has outstanding';
+
+  it('rejects a compare-and-set that does not compare', async () => {
+    const broken = run(CAS, (user) => ({
+      updatePasswordIfCurrent: async (id, _expected, hash) => {
+        await user.updatePassword(id, hash);
+        return true;
+      }
+    }));
+    await expect(broken).rejects.toThrow(/no longer stored must not match/);
+  });
+
+  it('rejects a compare-and-set built from a read and a write', async () => {
+    const broken = run(CAS, (user) => ({
+      updatePasswordIfCurrent: async (id, expected, hash) => {
+        if ((await user.findById(id))?.passwordHash !== expected) return false;
+        await user.updatePassword(id, hash);
+        return true;
+      }
+    }));
+    await expect(broken).rejects.toThrow(/exactly one concurrent write/);
+  });
+
+  it('accepts an adapter without the compare-and-set', async () => {
+    await run(CAS, () => ({ updatePasswordIfCurrent: undefined }));
+  });
+
+  it('rejects an adapter that hands out the stored object', async () => {
+    const broken = run('user.findById and findByEmail return snapshots', (user) => {
+      const handedOut = new Map<string, FullAuthUser>();
+      return {
+        findById: async (id) => {
+          const row = await user.findById(id);
+          if (!row) return null;
+          const live = Object.assign(handedOut.get(id) ?? row, row);
+          handedOut.set(id, live);
+          return live;
+        },
+        incrementTokenVersion: async (id) => {
+          await user.incrementTokenVersion(id);
+          const live = handedOut.get(id);
+          if (live) live.tokenVersion += 1;
+        }
+      };
+    });
+    await expect(broken).rejects.toThrow(/read by id must not follow the store/);
+  });
+
+  it.each(['passwordResetToken', 'emailChangeToken'])(
+    'rejects an adapter whose account does not show its %s',
+    async (column) => {
+      const broken = run(TOKENS, (user) => ({
+        findById: async (id) => {
+          const row = await user.findById(id);
+          return row && { ...row, [column]: null };
+        }
+      }));
+      await expect(broken).rejects.toThrow(/a new password voids what this shows/);
+    }
+  );
+});
+
 describe('resetFailedLoginsIfStale on an undated row (prisma adapter)', () => {
   it('matches nothing when lastFailedLogin is NULL — count and lock stay', async () => {
     // Unreachable through the contract (`recordFailedLogin` dates every count),

@@ -398,6 +398,14 @@ export function createPrismaUserRepository<R extends string>(
       await prisma.user.updateMany({ where: { id }, data: { passwordHash } });
     },
 
+    async updatePasswordIfCurrent(id, expectedHash, passwordHash) {
+      const { count } = await prisma.user.updateMany({
+        where: { id, passwordHash: expectedHash },
+        data: { passwordHash }
+      });
+      return count === 1;
+    },
+
     async setEmailVerified(id) {
       await prisma.user.updateMany({ where: { id }, data: { emailVerified: true } });
     },

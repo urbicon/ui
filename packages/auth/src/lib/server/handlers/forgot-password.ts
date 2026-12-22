@@ -1,6 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import type { FullAuthUser } from '../adapters/types.js';
 import { generateSecureToken, hashToken } from '../auth.js';
+import { mailedTokenStands } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
 import { resolveTokenTtlMs } from '../duration.js';
 import type { MailBuilder } from '../email/builders.js';
@@ -100,6 +101,8 @@ async function issuePasswordReset<R extends string>(
   const expires = new Date(Date.now() + ttlMs);
 
   await deps.repos.user.setPasswordResetToken(user.id, tokenHash, expires);
+  // No link for a password, or to an address, that has been replaced since.
+  if (!(await mailedTokenStands(deps.repos.user, user, 'passwordResetToken', tokenHash))) return;
 
   const resetUrl = new URL('/auth/reset-password', deps.config.appUrl);
   resetUrl.searchParams.set('token', token);

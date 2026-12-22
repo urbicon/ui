@@ -285,6 +285,13 @@ export function createInMemoryUserRepository<R extends string = string>(
       if (u) u.passwordHash = passwordHash;
     },
 
+    async updatePasswordIfCurrent(id, expectedHash, passwordHash) {
+      const u = byId.get(id);
+      if (u?.passwordHash !== expectedHash) return false;
+      u.passwordHash = passwordHash;
+      return true;
+    },
+
     async setEmailVerified(id) {
       const u = byId.get(id);
       if (u) u.emailVerified = true;

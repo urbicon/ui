@@ -269,14 +269,43 @@ export async function rotateRefreshToken<R extends string = string>(
   return { kind: 'rotated', user, token: successorToken, record: successor };
 }
 
+// Plenty for a client that has to wait for its answer before it rotates again,
+// few enough that a store whose listing never empties cannot hold the request.
+const MAX_REVOKE_ROUNDS = 20;
+
+/**
+ * Revoke every live refresh token of an account, the ones rotations hand out in
+ * the meantime included. `false` means some were still live after
+ * {@link MAX_REVOKE_ROUNDS} rounds.
+ *
+ * `revokeAllForUser` alone does not reach them. In a database it is one
+ * statement over the rows it saw when it started, and a rotation that inserts
+ * its successor and spends the predecessor while that statement runs leaves the
+ * successor live. An empty listing is the proof that none is left: a successor
+ * is stored before its predecessor is spent, so one of the two is always in it.
+ */
+export async function revokeAllSessions(
+  repo: RefreshTokenRepository,
+  userId: string
+): Promise<boolean> {
+  await repo.revokeAllForUser(userId);
+  for (let round = 0; round < MAX_REVOKE_ROUNDS; round++) {
+    const live = await repo.listActiveByUser(userId);
+    if (live.length === 0) return true;
+    for (const { id } of live) await repo.revoke(id);
+  }
+  return false;
+}
+
 /**
  * Revoke the refresh token sitting in the request cookie (if any). Used by
  * logout to invalidate the current device's token without touching other
  * active sessions. No-ops when the cookie is absent or the DB row is missing.
  *
- * Replay of an already-revoked token at `/logout` is treated the same as at
- * the rotation path: the whole family is revoked (someone with a stolen copy
- * is presenting it, the stolen-token threat model applies).
+ * A token that is already revoked — before the read, or between the read and
+ * the revoke — takes its whole family with it. Either a stolen copy is being
+ * presented, as on the rotation path, or a parallel request of this browser
+ * has just rotated it, and the successor belongs to the session being ended.
  */
 export async function revokeRefreshFromCookie(
   cookies: Cookies,
@@ -287,9 +316,7 @@ export async function revokeRefreshFromCookie(
   if (!raw) return;
   const record = await repo.findByHash(hashToken(raw));
   if (!record) return;
-  if (record.revokedAt) {
+  if (record.revokedAt || !(await repo.revoke(record.id))) {
     await repo.revokeFamily(record.family);
-    return;
   }
-  await repo.revoke(record.id);
 }

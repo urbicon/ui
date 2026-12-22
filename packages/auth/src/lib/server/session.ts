@@ -1,7 +1,8 @@
 import type { Cookies } from '@sveltejs/kit';
 import type { AuthConfig, AuthLogger, AuthSession, JwtConfig } from '../types.js';
-import type { FullAuthUser, RefreshTokenRepository } from './adapters/types.js';
+import type { FullAuthUser, RefreshTokenRepository, UserRepository } from './adapters/types.js';
 import { assertCookieSameSiteSecure } from './cookie-policy.js';
+import { readIfSameGeneration } from './credential-generation.js';
 import { assertReposMatchConfig } from './deps.js';
 import { parseDurationSeconds } from './duration.js';
 import { createSessionToken, verifySessionToken } from './jwt.js';
@@ -164,33 +165,46 @@ export async function applyRotationOutcome<R extends string>(
  * additionally issues and persists a fresh refresh token. Handlers should
  * prefer this over calling `setSessionCookie` directly so the refresh
  * semantics stay in one place.
+ *
+ * Returns whether the session stands. With `repos.user` present (the bundle an
+ * adapter returns has it), `false` means the account's `tokenVersion` moved on
+ * since `user` was read, or the account is gone: a password reset overtook
+ * this sign-in. No cookie is set then and the refresh family is revoked, so
+ * answer the request as a failed sign-in. Without `repos.user` nothing is
+ * checked and the result is always `true`.
  */
 export async function establishSession<R extends string>(
   cookies: Cookies,
   user: FullAuthUser<R>,
   config: AuthConfig<R>,
-  repos: { refreshToken?: RefreshTokenRepository },
+  repos: {
+    user?: Pick<UserRepository<R>, 'findById'>;
+    refreshToken?: RefreshTokenRepository;
+  },
   meta?: SessionMeta
-): Promise<void> {
+): Promise<boolean> {
   // Defense-in-depth: establishSession is a public export, so a consumer could
   // reach it (or hand-build AuthDeps) without going through the
   // createAuthDeps/createAuthHandle wiring that normally asserts this. Re-assert
   // here — negligible cost — so config.refreshToken can never silently skip the
   // refresh cookie regardless of the call path.
   assertReposMatchConfig(config, repos);
-  await setSessionCookie(cookies, sessionPayload(user), resolveJwtConfig(config));
 
+  // Stored first, checked second, handed out last (credential-generation.ts).
   // config.refreshToken now implies repos.refreshToken (asserted above); the `&&`
   // is the type-narrowing form of that invariant, not a degradation path.
-  if (config.refreshToken && repos.refreshToken) {
-    const { token } = await issueRefreshToken(
-      repos.refreshToken,
-      user.id,
-      config.refreshToken,
-      meta
-    );
-    setRefreshCookie(cookies, token, config.refreshToken);
+  const refresh =
+    config.refreshToken && repos.refreshToken
+      ? await issueRefreshToken(repos.refreshToken, user.id, config.refreshToken, meta)
+      : null;
+  if (repos.user && !(await readIfSameGeneration(repos.user, user))) {
+    if (refresh) await repos.refreshToken?.revokeFamily(refresh.record.family);
+    return false;
   }
+
+  await setSessionCookie(cookies, sessionPayload(user), resolveJwtConfig(config));
+  if (refresh && config.refreshToken) setRefreshCookie(cookies, refresh.token, config.refreshToken);
+  return true;
 }
 
 /**

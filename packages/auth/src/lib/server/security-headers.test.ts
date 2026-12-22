@@ -89,3 +89,61 @@ describe('applySecurityHeaders — CSP', () => {
     expect(res.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'none'");
   });
 });
+
+describe('applySecurityHeaders — headers the app set itself', () => {
+  const APP_CSP = "default-src 'self'; script-src 'self' 'nonce-abc'";
+  const respondWith = (headers: Record<string, string>) => new Response('body', { headers });
+
+  it.each([
+    ['Content-Security-Policy', APP_CSP],
+    ['X-Frame-Options', 'SAMEORIGIN'],
+    ['Referrer-Policy', 'no-referrer'],
+    ['Permissions-Policy', 'camera=(self)'],
+    ['Strict-Transport-Security', 'max-age=300']
+  ])('keeps %s', (name, value) => {
+    const res = applySecurityHeaders(respondWith({ [name]: value }), { secure: true });
+    expect(res.headers.get(name)).toBe(value);
+  });
+
+  it('still blocks framing next to an app policy that does not mention it', () => {
+    const res = applySecurityHeaders(respondWith({ 'Content-Security-Policy': APP_CSP }));
+    expect(res.headers.get('X-Frame-Options')).toBe('DENY');
+  });
+
+  it('adds no frame-ancestors baseline over an X-Frame-Options of the app', () => {
+    const res = applySecurityHeaders(respondWith({ 'X-Frame-Options': 'SAMEORIGIN' }));
+    expect(res.headers.get('Content-Security-Policy')).toBeNull();
+  });
+
+  it('adds the baseline next to a report-only policy, which enforces nothing', () => {
+    const res = applySecurityHeaders(
+      respondWith({ 'Content-Security-Policy-Report-Only': APP_CSP })
+    );
+    expect(res.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'none'");
+  });
+
+  it('a configured policy wins over the one on the response', () => {
+    const res = applySecurityHeaders(
+      respondWith({
+        'Content-Security-Policy': APP_CSP,
+        'X-Frame-Options': 'SAMEORIGIN',
+        'Strict-Transport-Security': 'max-age=300'
+      }),
+      { csp: "default-src 'none'", hsts: 'max-age=600' }
+    );
+    expect(res.headers.get('Content-Security-Policy')).toBe("default-src 'none'");
+    expect(res.headers.get('Strict-Transport-Security')).toBe('max-age=600');
+  });
+
+  it('`false` adds nothing and takes nothing away', () => {
+    const own = { 'Content-Security-Policy': APP_CSP, 'Strict-Transport-Security': 'max-age=300' };
+    const res = applySecurityHeaders(respondWith(own), { csp: false, hsts: false });
+    expect(res.headers.get('Content-Security-Policy')).toBe(APP_CSP);
+    expect(res.headers.get('Strict-Transport-Security')).toBe('max-age=300');
+  });
+
+  it('nosniff is not a preference', () => {
+    const res = applySecurityHeaders(respondWith({ 'X-Content-Type-Options': 'off' }));
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  });
+});

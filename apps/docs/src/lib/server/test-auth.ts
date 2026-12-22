@@ -42,12 +42,15 @@ const refreshRepo = createInMemoryRefreshTokenRepository(createInMemoryStore());
 
 function makeUserRepo(): UserRepository<AppRole> {
   return {
+    // Copies, as the contract asks: the handlers compare what they read earlier
+    // with the account as it is now.
     async findById(id) {
-      return store.users.get(id) ?? null;
+      const user = store.users.get(id);
+      return user ? { ...user } : null;
     },
     async findByEmail(email) {
-      const id = store.usersByEmail.get(email);
-      return id ? (store.users.get(id) ?? null) : null;
+      const user = store.users.get(store.usersByEmail.get(email) ?? '');
+      return user ? { ...user } : null;
     },
     async create(data: CreateUserData<AppRole>) {
       const id = randomUUID();
