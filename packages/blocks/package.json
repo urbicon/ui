@@ -1,6 +1,6 @@
 {
   "name": "@urbicon-ui/blocks",
-  "version": "8.48.0",
+  "version": "8.49.0",
   "description": "Svelte 5 UI component library with Tailwind CSS 4, OKLCH design tokens and zero third-party dependencies",
   "license": "MIT",
   "repository": {

@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.49.0](https://github.com/urbicon/ui/compare/v8.48.0...v8.49.0) - 2026-12-23
+
+### Breaking Changes
+- **blocks**: Show calendar events on the right days and at the right times ([#659](https://github.com/urbicon/ui/issues/659))
+> **BREAKING:** Series can fall on other dates: `weekly` with `interval` 2 or more and a Sunday in `byDay` or as `start`; `monthly` and `yearly` skip days that do not exist; `byMonthDay` shows none before `start`; 7 in `byDay` is Sunday in `daily` too. `onEventMove` passes `newEnd` equal to `newStart` without an `end`. `CalendarTimeEvent` requires `date`, and `CalendarContext` has `getEventsBetween` in place of `events`. See MIGRATION.md under 8.49.0.
+- **table**: Render rows whose id is missing or repeated ([#660](https://github.com/urbicon/ui/issues/660))
+> **BREAKING:** A row without an `id` is `'__index:3'` instead of `3` in every id the table hands out or takes, and a selection stored for such rows is not restored. Groups with whole-number names follow the sort and `groupOrder`. `LinkCell` draws `data:` addresses as invalid. See packages/table/docs/MIGRATION.md under 8.49.0.
+- **table**: Sort, filter, total and date rows by their actual values ([#661](https://github.com/urbicon/ui/issues/661))
+> **BREAKING:** Visible order, filter hits and totals change. Rows without a value match no filter. A `TableColumns.date()` column whose `customFormat` writes the day in UTC, or whose rows hold a day as midnight UTC, needs `timezone: 'UTC'`. A filter value with a time but no offset is read in the time zone of the column. Totals are no longer rounded to whole numbers. See packages/table/docs/MIGRATION.md under 8.49.0.
+- **auth**: Confirm with the current password before turning on two-factor ([#663](https://github.com/urbicon/ui/issues/663))
+> **BREAKING:** `enable` of `createTwoFactorHandlers` requires `currentPassword` beside `code`. Apps that mount the handlers and render `<TwoFactorManager>` change no code; a client of its own that sends only the code gets `400 validation_error`. See AUTH.md, "Breaking in 8.49.0".
+- **sveltekit-utils**: Refuse cron intervals a timer cannot hold ([#665](https://github.com/urbicon/ui/issues/665))
+> **BREAKING:** `createCronRunner` throws for an `intervalSeconds` that is not a number above 0 and at most 2147483, a numeric string included. An app that prerenders a page needs a valid interval at build time too. A script that runs nothing but the runner now ends at once.
+
+### Bug Fixes
+- **blocks**: Render deeply nested messages and parse them in linear time ([#662](https://github.com/urbicon/ui/issues/662))
+- **blocks,auth**: Render lists in which an id or a value repeats ([#664](https://github.com/urbicon/ui/issues/664))
+
 ## [8.48.0](https://github.com/urbicon/ui/compare/v8.47.0...v8.48.0) - 2026-12-23
 
 ### Breaking Changes
@@ -405,11 +423,11 @@ This changelog is automatically generated from [Conventional Commits](https://ww
 - **auth**: Email is optional at wiring, the mailing factories require it at mount
 > **BREAKING:** `deps.email` reads as `EmailTransport | undefined` in the shipped `.d.ts`; code that takes it off the bundle in its own handler must narrow, or keep the reference it passed to `createAuthDeps`. Passing a transport is unchanged. See packages/auth/docs/AUTH.md → Breaking in 8.21.0.
 - **sveltekit-utils**: Cron reports every failure and names the second runner
-> **BREAKING:** `onError` is required in `CronRunnerConfig`. A `createCronRunner` call without it no longer type-checks and throws a `TypeError` at wiring time — pass a handler, e.g.
+> **BREAKING:** `onError` is required in `CronRunnerConfig`. A `createCronRunner` call without it no longer type-checks and throws a `TypeError` at wiring time — pass a handler, e.g. `onError: (job, err) => console.error(job.path, err)`. A handler that throws or rejects no longer escapes as an unhandled rejection: the runner writes the handler error and the job error to `console.error` and keeps ticking. The handler type widened to `=> void | Promise<void>`, which is source-compatible.
 - **auth**: One live region per outcome, nameable badge, named row actions, focus after a step
 > **BREAKING:** consumer tests and selectors on `[aria-live="polite"]`, `getByRole('alert')` on a success (the empty error region now always exists, four times on `<AccountSettings>`), the exact row-action names and the badge's accessible name change; a hand-written `AuthLocale` needs three new keys. See packages/auth/docs/AUTH.md → Breaking in 8.21.0.
 - **blocks**: One required marker on the override ladder, and `bare` as the fifth field variant
-> **BREAKING:** the required marker is no longer a pseudo-element, so a
+> **BREAKING:** the required marker is no longer a pseudo-element, so a `label[class*='after:content-']::after` rule or an `after:content-none` in a field's `label` slot reaches nothing; its colour moved from `text-danger-text` to `text-text-secondary`; a required Checkbox now draws a marker where it drew none; and `getByLabelText('Email')` no longer matches a required field's label. See packages/blocks/docs/MIGRATION.md § 8.21.0.
 
 ### Features
 - **auth**: Logout option that refuses every earlier access token and ends every session
@@ -718,7 +736,7 @@ This changelog is automatically generated from [Conventional Commits](https://ww
 - **table**: The card switch is a property of the columns, not of the component
 > **BREAKING:** the `responsive` axis is gone from `tableContainerVariants`. It only ever carried the table's min-width, which is now derived from `cardsBelow`. No call site passed it; a direct `tv()` caller that did should drop it.
 - **table**: A virtualized row stays a table row, and a button follows its handler
-> **BREAKING:** `ActionButtons` renders a view/edit/delete button only when its handler is given. `showDelete` defaulted to `true` with a no-op `onDelete`, so `TableColumns.actions('Actions', { onEdit })` rendered a delete button that silently did nothing — the docs' own examples all carried a
+> **BREAKING:** `ActionButtons` renders a view/edit/delete button only when its handler is given. `showDelete` defaulted to `true` with a no-op `onDelete`, so `TableColumns.actions('Actions', { onEdit })` rendered a delete button that silently did nothing — the docs' own examples all carried a `showDelete: false` to undo it. The flags still win when set explicitly.
 - **table**: A row is as tall as it renders, and an alignment moves something
 > **BREAKING:** ROW_HEIGHTS reports 32/40/48 instead of 48/56/64 — the heights table rows have actually rendered at all along.
 
