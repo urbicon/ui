@@ -214,8 +214,23 @@ const columns: Column<Employee>[] = [
       <p class="text-text-secondary text-sm">
         <code class="text-text-primary">dataType</code> is the one to set first: it picks the filter
         operators the menu offers (<em>contains</em> for text, <em>after</em> / <em>before</em> for
-        dates), the quick-values list, and, unless
+        dates), the quick-values list, how a string sorts (<code class="text-text-primary"
+          >'4.70'</code
+        >
+        as a number, an ISO date as a date), and, unless
         <code class="text-text-primary">summable</code> says otherwise, whether the column offers summaries.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        <code class="text-text-primary">TableColumns.date()</code> shows its dates in the reader's
+        time zone, and its filter counts days in the same one. To pin both, name a time zone:
+        <code class="text-text-primary"
+          >TableColumns.date('bookedAt', 'Booked', &#123; timezone: 'UTC' &#125;)</code
+        >. A column you write by hand with
+        <code class="text-text-primary">dataType: 'date'</code> counts days in UTC. If its cell
+        shows the reader's day, add
+        <code class="text-text-primary">timezone: 'local'</code>; if it shows a time zone of its
+        own, the name of that one.
       </p>
 
       <p class="text-text-secondary text-sm">

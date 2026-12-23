@@ -1,34 +1,29 @@
 import type { TableItem } from '#lib/types/tableTypes.js';
 import { firstSortDirectionById } from '#lib/utils/column-capabilities.js';
 import { findColumnById, resolveValueById } from '#lib/utils/index.js';
+import { sortByValue } from '#lib/utils/values.js';
 import type { TableView, ViewSort } from '#lib/view/view.svelte.js';
 import type { TableState } from './types';
-
-function compareSortable(a: unknown, b: unknown): number {
-  if (typeof a === 'number' && typeof b === 'number') {
-    return a - b;
-  }
-  if (a instanceof Date && b instanceof Date) {
-    return a.getTime() - b.getTime();
-  }
-  const aStr = String(a);
-  const bStr = String(b);
-  if (aStr < bStr) return -1;
-  if (aStr > bStr) return 1;
-  return 0;
-}
 
 /**
  * Sorting concern: manages sort column/direction and computes sorted items.
  * @param state - Shared table state.
  * @param view - The view object the sort axis lives on.
  * @param getFilteredItems - Getter for upstream filtered items.
+ * @param getLocale - The language text is ordered in: the table's, never the
+ * runtime's, or the server and the browser order the same rows differently.
+ * @param getZone - The time zone of a column's dates.
  */
 export function useSorting(
   state: TableState,
   view: TableView,
-  getFilteredItems: () => TableItem[]
+  getFilteredItems: () => TableItem[],
+  getLocale: () => string,
+  getZone: (columnId: string) => string
 ) {
+  // A derived of its own: one per language, not one per sort.
+  const collator = $derived(new Intl.Collator(getLocale(), { numeric: true }));
+
   const sortedItems = $derived.by((): TableItem[] => {
     const items = getFilteredItems();
 
@@ -49,16 +44,11 @@ export function useSorting(
     const sortColumn = findColumnById(state.allColumns, sort.column);
     if (sortColumn && sortColumn.accessor === undefined) return [...items];
 
-    return [...items].sort((a, b) => {
-      const aValue = resolveValueById(state.allColumns, a, sort.column);
-      const bValue = resolveValueById(state.allColumns, b, sort.column);
-
-      if (aValue === undefined && bValue === undefined) return 0;
-      if (aValue === undefined) return 1;
-      if (bValue === undefined) return -1;
-
-      const cmp = compareSortable(aValue, bValue);
-      return sort.direction === 'asc' ? cmp : -cmp;
+    return sortByValue(items, (item) => resolveValueById(state.allColumns, item, sort.column), {
+      dataType: sortColumn && 'dataType' in sortColumn ? sortColumn.dataType : undefined,
+      direction: sort.direction,
+      collator,
+      getZone: () => getZone(sort.column)
     });
   });
 

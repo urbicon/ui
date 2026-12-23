@@ -3,7 +3,7 @@ import { BASE_LOCALE } from '@urbicon-ui/i18n';
 import { SvelteSet } from 'svelte/reactivity';
 import type { Column, TableItem } from '#lib';
 import type { TableContext } from '#lib/core/table/index.js';
-import { normalizeItems, resolveColumnId } from '#lib/utils/index.js';
+import { findColumnById, normalizeItems, resolveColumnId } from '#lib/utils/index.js';
 import type { SummaryType } from '#lib/utils/summary-types.js';
 import { resolveSource, type TableSource } from '#lib/view/source.js';
 import { createTableView, type TableView } from '#lib/view/view.svelte.js';
@@ -38,7 +38,11 @@ export interface SummaryConfig {
    * types cannot drift apart (#251).
    */
   type: SummaryType;
-  /** Optional custom formatter for the aggregated value */
+  /**
+   * Writes the result. Without one, sum, average, minimum and maximum take the
+   * formatter of the column, and otherwise show the plain number, with the decimals the
+   * values have.
+   */
   formatter?: (value: number) => string;
 }
 
@@ -120,6 +124,8 @@ export interface TablePropSources {
   activeRowId?: () => string | number | null;
   virtualized?: () => boolean;
   enableColumnVisibility?: () => boolean;
+  /** The resolved language: what text is ordered by and `column.formatter` receives. */
+  locale?: () => string;
 }
 
 /** Construction-time seeds that are neither view nor preference state. */
@@ -553,10 +559,23 @@ export function createTableState(
   // ── Prefs (reads storage at construction, applies after hydration) ──
   const prefsStore = usePrefs(state, prefs);
 
+  // What `'local'` stands for. Where the reader is, the server cannot know. Until
+  // `applyPersistedState` the browser counts days in UTC as well, so that it adopts the
+  // rows the server picked: hydration repairs text but leaves the `src` of an image, and a
+  // row would keep the picture of another.
+  let readerZone = $state<'UTC' | 'local'>('UTC');
+  /** The zone the filter and the sort of a column count in. */
+  const getZone = (columnId: string) => {
+    const column = findColumnById(state.allColumns, columnId);
+    const timezone = (column && 'timezone' in column && column.timezone) || 'UTC';
+    return timezone === 'local' ? readerZone : timezone;
+  };
+
   // ── Concerns (composed in derived-chain order) ──
   const search = useSearch(tableView);
-  const filtering = useFiltering(state, tableView);
-  const sorting = useSorting(state, tableView, () => filtering.filteredItems);
+  const filtering = useFiltering(state, tableView, getZone);
+  const locale = () => props?.locale?.() ?? BASE_LOCALE;
+  const sorting = useSorting(state, tableView, () => filtering.filteredItems, locale, getZone);
   const grouping = useGrouping(state, tableView, () => sorting.sortedItems);
   const pagination = usePagination(
     state,
@@ -576,7 +595,8 @@ export function createTableState(
     state,
     () => sorting.sortedItems,
     // The totals are looked up by name, never listed, so an object will do.
-    () => Object.fromEntries(grouping.grouped)
+    () => Object.fromEntries(grouping.grouped),
+    locale
   );
   // Bind the in-force summary view now that the concern exists — same contract
   // as the column view above: before this line `state.effectiveSummaryConfigs`
@@ -664,6 +684,8 @@ export function createTableState(
    * hydration boundary: storage is a client-only layer, so nothing read from
    * it may reach the server HTML (see {@link TablePrefsConfig}).
    *
+   * With it goes the time zone of the reader, which is known in the browser only too.
+   *
    * The `defaults` do NOT run through here — they are deterministic on both
    * sides of hydration and applied at construction below, so a default-hidden
    * column is hidden in the server HTML too. A stored value arriving here
@@ -671,6 +693,7 @@ export function createTableState(
    */
   let appliedStoredSelection = false;
   function applyPersistedState() {
+    readerZone = 'local';
     prefsStore.applyPersistedState();
     const storedHidden = prefsStore.storedHiddenColumnIds;
     if (storedHidden !== null) {

@@ -5,6 +5,7 @@ import {
   normalizeSummaryConfigs,
   resolveValueById
 } from '#lib/utils/index.js';
+import { roundTo } from '#lib/utils/values.js';
 import type { SummaryConfig } from '../TableStore.svelte';
 import type { TableState } from './types';
 
@@ -13,11 +14,13 @@ import type { TableState } from './types';
  * @param state - Shared table state.
  * @param getSortedItems - Getter for sorted items (used for global summary).
  * @param getGrouped - Getter for grouped items (used for per-group summary).
+ * @param getLocale - The language `column.formatter` is told to write in.
  */
 export function useSummary(
   state: TableState,
   getSortedItems: () => TableItem[],
-  getGrouped: () => Record<string, TableItem[]>
+  getGrouped: () => Record<string, TableItem[]>,
+  getLocale: () => string
 ) {
   // Column-aware value resolver: looks up the accessor by column id so that
   // summaries on function-accessor columns aggregate the computed value
@@ -59,9 +62,11 @@ export function useSummary(
    */
   const effectiveSummaryConfigs = $derived(state.showSummary ? state.summaryConfigs : []);
 
-  const summaryData = $derived.by((): Record<string, number> => {
-    if (effectiveSummaryConfigs.length === 0) return {};
-    return calculateSummary(getSortedItems(), effectiveSummaryConfigs, getValue);
+  const totals = $derived.by(() => {
+    const decimals: Record<string, number> = {};
+    if (effectiveSummaryConfigs.length === 0) return { data: {}, decimals };
+    const data = calculateSummary(getSortedItems(), effectiveSummaryConfigs, getValue, decimals);
+    return { data, decimals };
   });
 
   /**
@@ -147,6 +152,11 @@ export function useSummary(
     state.showSummary = state.summaryConfigs.length > 0;
   }
 
+  /**
+   * A result as text: by the formatter of the summary, else by that of the column, else
+   * plain like the cells above it, which without a formatter show a number as it is. The
+   * formatter of the column writes values of the column, and a count is none.
+   */
   function getFormattedSummaryValue(column: string, value: number): string {
     if (Number.isNaN(value)) return '–';
 
@@ -157,9 +167,9 @@ export function useSummary(
     }
 
     const col = findColumnById(state.allColumns, column);
-    if (col?.formatter) {
+    if (col?.formatter && config?.type !== 'count') {
       try {
-        const formatted = col.formatter(value, {} as TableItem);
+        const formatted = col.formatter(value, {} as TableItem, getLocale());
         if (formatted !== null) return formatted;
       } catch (err) {
         if (import.meta.env?.DEV)
@@ -167,17 +177,13 @@ export function useSummary(
       }
     }
 
-    switch (config?.type) {
-      case 'avg':
-        return Number(value).toFixed(2);
-      case 'sum':
-      case 'count':
-      case 'min':
-      case 'max':
-        return String(Math.round(Number(value)));
-      default:
-        return String(value);
-    }
+    // As many decimals as the values have, over all rows, so that the groups and the
+    // total line up. An average has two at least; values that come from a division have
+    // no last one and get two.
+    let decimals: number | undefined = totals.decimals[column];
+    if (config?.type === 'avg') decimals = Math.max(2, decimals ?? 0);
+    if (decimals === Number.POSITIVE_INFINITY) decimals = 2;
+    return String(decimals === undefined ? value : roundTo(value, decimals));
   }
 
   return {
@@ -185,7 +191,7 @@ export function useSummary(
       return effectiveSummaryConfigs;
     },
     get summaryData() {
-      return summaryData;
+      return totals.data;
     },
     get groupedSummaryData() {
       return groupedSummaryData;

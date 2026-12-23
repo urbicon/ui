@@ -2,6 +2,14 @@ import { createPersistentState, type PersistenceKeyConfig } from '@urbicon-ui/bl
 import type { SummaryConfig } from '#lib/stores/TableStore.svelte.js';
 import type { Column, TableItem } from '#lib/types/tableTypes.js';
 import { isSummaryType } from './summary-types.js';
+import {
+  isEmptyValue,
+  measureDecimals,
+  sumDecimals,
+  toIntlTimeZone,
+  toNumber,
+  toText
+} from './values.js';
 
 /**
  * Retrieves a nested value from an object using dot notation
@@ -151,12 +159,9 @@ export function resolveValueById<T extends TableItem>(
  * user's browser and `3/12/2026` for an American one — the date follows the
  * reader's machine instead of the app's language.
  *
- * Not an SSR-divergence on this path, which an earlier version of this comment
- * claimed: `<TableProvider>` syncs `items` into the store from an `$effect`,
- * and effects do not run during SSR, so a server render emits "No data
- * available" and no cell payload at all. Measured 2026-08-02. The client-side
- * half above is the whole bug here, and it is enough — this is the DEFAULT
- * path for a plain `Date` column, while `DateCell` is opt-in.
+ * The server renders rows as well, so the same goes for a zone: a `Date` shows in the
+ * one `column.timezone` names. With `'local'`, or without any, it is that of the
+ * runtime, and hydration corrects the text the server wrote.
  */
 export function formatCellValue<T extends TableItem>(
   item: T,
@@ -171,7 +176,11 @@ export function formatCellValue<T extends TableItem>(
     // either `unknown` (string accessor / synthetic) or the function's
     // return type V. Cast through `never` to bridge that to a callable
     // signature without losing the runtime narrowing above.
-    const formatted = (column.formatter as (v: unknown, item: T) => string | null)(value, item);
+    const formatted = (column.formatter as (v: unknown, item: T, locale: string) => string | null)(
+      value,
+      item,
+      locale
+    );
     if (formatted !== null) return formatted;
   }
 
@@ -184,23 +193,11 @@ export function formatCellValue<T extends TableItem>(
 
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return 'Invalid Date';
-    return value.toLocaleDateString(locale);
+    const zone = 'timezone' in column ? column.timezone : undefined;
+    return value.toLocaleDateString(locale, { timeZone: toIntlTimeZone(zone) });
   }
 
   return toText(value);
-}
-
-/**
- * `String(value)` for a value out of the data. `String` throws on an object
- * without a prototype and on one whose `toString` is a field, and both can
- * arrive as plain JSON; a throw while rendering takes the whole table down.
- */
-export function toText(value: unknown): string {
-  try {
-    return String(value);
-  } catch {
-    return Object.prototype.toString.call(value);
-  }
 }
 
 /**
@@ -327,64 +324,70 @@ export function findSharedIds(items: readonly TableItem[]): Array<string | numbe
  * that summary aggregations honour function accessors and computed values.
  * When omitted, the legacy `getNestedValue` fallback is used — sufficient
  * for primitive property keys and required by the standalone unit tests.
+ *
+ * Into `decimals` goes how many the values of each column have, `Infinity` where they
+ * come from a division and have no last one. Here, because here they are read.
  */
 export function calculateSummary(
   items: TableItem[],
   configs: Array<{ column: string; type: 'sum' | 'avg' | 'count' | 'min' | 'max' }>,
   getValue: (item: TableItem, columnId: string) => unknown = (item, columnId) =>
-    getNestedValue(item, columnId)
+    getNestedValue(item, columnId),
+  decimals: Record<string, number> = {}
 ): Record<string, number> {
   const result: Record<string, number> = {};
 
-  configs.forEach((config) => {
+  for (const { column, type } of configs) {
     const values = items
-      .map((item) => getValue(item, config.column))
-      .filter((value) => {
-        if (value === undefined || value === null || value === '') return false;
-        if (['sum', 'avg', 'min', 'max'].includes(config.type)) {
-          return !Number.isNaN(Number(value));
-        }
-        return true;
-      });
+      .map((item) => getValue(item, column))
+      .filter((value) => !isEmptyValue(value));
+    if (type === 'count') {
+      result[column] = values.length;
+      continue;
+    }
 
-    if (config.type === 'count') {
-      result[config.column] = values.length;
-    } else if (values.length === 0) {
+    const numbers = values.map(toNumber).filter((number) => !Number.isNaN(number));
+    if (numbers.length === 0) {
       // A dash in the summary row means two very different things: "no rows"
       // and "not one row held a number". The second one is a data-shape bug —
       // usually a display string in the data (`'$95'`) where the accessor is
       // contracted to yield the value that sort, group and summary operate on.
       // Silently showing the same dash for both hides it; say so once.
       if (import.meta.env?.DEV && items.length > 0) {
-        const sample = JSON.stringify(getValue(items[0], config.column));
+        const first = getValue(items[0], column);
+        const sample = typeof first === 'string' ? JSON.stringify(first) : toText(first);
         console.warn(
-          `[Table] Summary "${config.type}" on column "${config.column}": no numeric values ` +
+          `[Table] Summary "${type}" on column "${column}": no numeric values ` +
             `among ${items.length} row(s) (first value: ${sample}). The accessor must yield ` +
             `numbers — keep units in \`column.formatter\`, which formats the total too.`
         );
       }
-      result[config.column] = NaN;
-    } else {
-      switch (config.type) {
-        case 'sum':
-          result[config.column] = values.reduce<number>((s, val) => s + Number(val ?? 0), 0);
-          break;
-        case 'avg': {
-          const total = values.reduce<number>((s, val) => s + Number(val ?? 0), 0);
-          result[config.column] = total / values.length;
-          break;
-        }
-        case 'min':
-          result[config.column] = Math.min(...values.map((v) => Number(v)));
-          break;
-        case 'max':
-          result[config.column] = Math.max(...values.map((v) => Number(v)));
-          break;
-        default:
-          result[config.column] = NaN;
-      }
+      result[column] = Number.NaN;
+      continue;
     }
-  });
+
+    const { most, isQuotient } = measureDecimals(numbers);
+    decimals[column] = isQuotient ? Number.POSITIVE_INFINITY : most;
+
+    switch (type) {
+      case 'sum':
+        result[column] = sumDecimals(numbers, most);
+        break;
+      case 'avg':
+        result[column] = sumDecimals(numbers, most) / numbers.length;
+        break;
+      // Not `Math.min(...numbers)`: every argument takes stack, and a list of rows
+      // can be longer than it.
+      case 'min':
+        result[column] = numbers.reduce((least, number) => Math.min(least, number));
+        break;
+      case 'max':
+        result[column] = numbers.reduce((greatest, number) => Math.max(greatest, number));
+        break;
+      default:
+        result[column] = Number.NaN;
+    }
+  }
 
   return result;
 }
@@ -521,3 +524,4 @@ export function createPersistentSelection(config: PersistenceKeyConfig) {
 
 // Sticky-pinning measurement helpers
 export { measureToCssVar, measureViewportOffsetTop, observeStuck } from './sticky-measure';
+export { toText } from './values.js';

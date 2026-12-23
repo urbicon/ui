@@ -280,8 +280,11 @@
 
     <p class="text-text-secondary text-sm">
       <code class="text-text-primary">column.formatter</code> is the last path,
-      <code class="text-text-primary">{'(value, item) => string | null'}</code>, for a text
-      transform with no markup. When several are set on one column, the first of table
+      <code class="text-text-primary">{'(value, item, locale) => string | null'}</code>, for a text
+      transform with no markup. It also writes the column's sum, average, minimum and maximum in the
+      <a href={`${resolve('/table/sorting-grouping')}#summaries`}>summary row</a>, whatever draws
+      the cells; there <code class="text-text-primary">item</code> is an empty object. When several
+      are set on one column, the first of table
       <code class="text-text-primary">cell</code>,
       <code class="text-text-primary">column.cell</code>,
       <code class="text-text-primary">column.component</code> and

@@ -4,106 +4,72 @@ import {
   findColumnById,
   resolveColumnId,
   resolveColumnValue,
-  resolveValueById
+  resolveValueById,
+  toText
 } from '#lib/utils/index.js';
+import { isEmptyValue, toDateComparison, toNumber } from '#lib/utils/values.js';
 import type { TableView } from '#lib/view/view.svelte.js';
 import type { TableState } from './types';
 
 /**
- * ISO-8601 calendar date without a time of day (`2021-03-15`) — the shape an
- * `<input type="date">` emits, and the shape that makes `after`/`before`
- * compare on day granularity.
+ * A filter as a question to one row. What the filter itself says is read here, once,
+ * and not again for every row.
  */
-const ISO_DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+function toPredicate(filter: Filter, columns: TableState['allColumns'], getZone: () => string) {
+  // A filter carrying no value is not an assertion — it matches every row rather than
+  // silently meaning something. The filter menu guards on `.trim()`, so this is only
+  // reachable through the view's filter axis (defaults, URL, storage) or a
+  // programmatic addFilter.
+  if (filter.value.trim() === '') return () => true;
 
-/** ISO-8601 date + time, optionally with seconds, millis and a UTC offset. */
-const ISO_DATE_TIME =
-  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2})?$/i;
+  const { operator } = filter;
+  const wantedText = filter.value.toLowerCase();
+  const wantedNumber = toNumber(filter.value);
+  const compareDate = toDateComparison(filter.value, getZone);
 
-const MS_PER_DAY = 86_400_000;
+  // Synthetic columns carry no `dataType`, so narrow before reading it — the same
+  // discrimination the filter menu does when it builds the operator list.
+  const column = findColumnById(columns, filter.column);
+  const isDateColumn = !!column && 'dataType' in column && column.dataType === 'date';
 
-/**
- * Converts a cell or filter value into an epoch-millisecond instant, or `NaN`
- * when it is not a date at all.
- *
- * Accepted: `Date` instances (`getTime()`), numbers (already epoch millis) and
- * ISO-8601 strings. String parsing is deliberately gated on the two ISO shapes
- * above and normalised to the exact grammar `Date.parse` is *specified* for —
- * every other string is `NaN` rather than being handed to the engine's lenient
- * fallback parser, whose results are implementation-defined and must not decide
- * which rows a filter shows.
- *
- * Time-zone rule (per the ECMAScript date-time string format): a date-only
- * string is UTC midnight, a date-time string *without* an offset is local time.
- */
-function toInstant(value: unknown): number {
-  if (value instanceof Date) return value.getTime();
-  if (typeof value === 'number') return value;
-  if (typeof value !== 'string') return Number.NaN;
+  return (item: TableItem): boolean => {
+    // The other way round, every operator asserts something about a value, so a row
+    // that has none matches none of them.
+    const raw = resolveValueById(columns, item, filter.column);
+    if (isEmptyValue(raw)) return false;
+    const text = toText(raw);
 
-  const text = value.trim();
-  if (!ISO_DATE_ONLY.test(text) && !ISO_DATE_TIME.test(text)) return Number.NaN;
-  return Date.parse(text.toUpperCase().replace(' ', 'T'));
-}
-
-/**
- * Date-aware `greaterThan`/`lessThan` ("after"/"before" for `dataType: 'date'`
- * columns), used only when the numeric comparison does not apply.
- *
- * When the *filter* value is a bare calendar date, both operators compare on
- * day granularity against UTC day boundaries — `after 2021-03-15` starts at
- * `2021-03-16T00:00Z`, `before 2021-03-15` ends at `2021-03-15T00:00Z` — so an
- * item at `2021-03-15T09:00Z` matches neither. A filter value *with* a time of
- * day compares instants strictly.
- *
- * Returns `false` when either side is not a date, so an empty or malformed
- * filter value never leaks a `NaN` comparison into a match.
- */
-function matchesDateComparison(
-  rawItemValue: unknown,
-  filterValue: string,
-  operator: 'greaterThan' | 'lessThan'
-): boolean {
-  const itemInstant = toInstant(rawItemValue);
-  if (Number.isNaN(itemInstant)) return false;
-
-  const text = filterValue.trim();
-  const filterInstant = toInstant(text);
-  if (Number.isNaN(filterInstant)) return false;
-
-  if (ISO_DATE_ONLY.test(text)) {
-    return operator === 'greaterThan'
-      ? itemInstant >= filterInstant + MS_PER_DAY
-      : itemInstant < filterInstant;
-  }
-
-  return operator === 'greaterThan' ? itemInstant > filterInstant : itemInstant < filterInstant;
-}
-
-/**
- * Date-aware `equals` ("on date" for `dataType: 'date'` columns).
- *
- * The generic `equals` compares lowercased strings, so it only ever matched a
- * column whose accessor returns the exact `YYYY-MM-DD` text — a `Date` instance
- * (`String(date)` → "Mon Mar 15 2021 …") or a timestamped ISO string never
- * matched what the UI labels "on date". Gated on `dataType: 'date'` so string
- * columns keep byte equality.
- *
- * A bare calendar filter value matches the whole UTC day (the same boundary
- * `after`/`before` use); a filter value with a time of day compares instants.
- */
-function matchesDateEquality(rawItemValue: unknown, filterValue: string): boolean {
-  const itemInstant = toInstant(rawItemValue);
-  if (Number.isNaN(itemInstant)) return false;
-
-  const text = filterValue.trim();
-  const filterInstant = toInstant(text);
-  if (Number.isNaN(filterInstant)) return false;
-
-  if (ISO_DATE_ONLY.test(text)) {
-    return itemInstant >= filterInstant && itemInstant < filterInstant + MS_PER_DAY;
-  }
-  return itemInstant === filterInstant;
+    switch (operator) {
+      case 'contains':
+        return text.toLowerCase().includes(wantedText);
+      case 'equals':
+        return isDateColumn ? compareDate(raw) === 0 : text.toLowerCase() === wantedText;
+      case 'startsWith':
+        return text.toLowerCase().startsWith(wantedText);
+      case 'endsWith':
+        return text.toLowerCase().endsWith(wantedText);
+      case 'greaterThan':
+      case 'lessThan': {
+        // As numbers where both sides are (prices, counts, epoch timestamps), else as
+        // dates, which is what the "after"/"before" operators of a `dataType: 'date'`
+        // column need.
+        //
+        // Read from the text, because a `Date` converts to its milliseconds, which are
+        // more than any year typed as `2021`.
+        const number = toNumber(text);
+        if (!Number.isNaN(number) && !Number.isNaN(wantedNumber)) {
+          return operator === 'greaterThan' ? number > wantedNumber : number < wantedNumber;
+        }
+        // No date on either side is `NaN`, so a malformed filter value never lets every
+        // row through.
+        return operator === 'greaterThan' ? compareDate(raw) > 0 : compareDate(raw) < 0;
+      }
+      default:
+        if (import.meta.env?.DEV)
+          console.warn(`[Table] Unknown filter operator "${operator}" — row excluded.`);
+        return false;
+    }
+  };
 }
 
 /**
@@ -121,13 +87,23 @@ function matchesDateEquality(rawItemValue: unknown, filterValue: string): boolea
  * resolves over `state.allColumns` — over the visible subset, a hidden
  * function-accessor column fell through to the raw string-path lookup,
  * yielded `undefined` for every row and emptied the table.
+ *
+ * `getZone` names the time zone of a column's dates.
  */
-export function useFiltering(state: TableState, view: TableView) {
+export function useFiltering(
+  state: TableState,
+  view: TableView,
+  getZone: (columnId: string) => string
+) {
   const filteredItems = $derived.by((): TableItem[] => {
     if (!state.items.length) return [];
 
     // In server mode, items are already filtered by the server
     if (state.mode !== 'client') return state.items;
+
+    const predicates = view.filters.map((filter) =>
+      toPredicate(filter, state.allColumns, () => getZone(filter.column))
+    );
 
     return state.items.filter((item) => {
       const matchesSearchTerm =
@@ -148,67 +124,7 @@ export function useFiltering(state: TableState, view: TableView) {
             return value.toLowerCase().includes(view.search.toLowerCase());
           });
 
-      const matchesFilters =
-        view.filters.length === 0 ||
-        view.filters.every((filter) => {
-          const raw = resolveValueById(state.allColumns, item, filter.column);
-          const value = String(raw ?? '').toLowerCase();
-          const filterValue = filter.value.toLowerCase();
-
-          // A filter carrying no value is not an assertion — it matches every
-          // row rather than silently meaning something. The text operators
-          // already behaved this way by accident (`''.includes('')` is true);
-          // the numeric path did not (`Number('')` is 0, so `greaterThan ''`
-          // meant "> 0") and the date path excluded every row. The filter menu
-          // guards on `.trim()`, so this is only reachable through
-          // the view's filter axis (defaults, URL, storage) or a programmatic addFilter.
-          if (filter.value.trim() === '') return true;
-
-          // Synthetic columns carry no `dataType`, so narrow before reading it —
-          // the same discrimination the filter menu does when it builds the
-          // operator list.
-          const filterColumn = findColumnById(state.allColumns, filter.column);
-          const isDateColumn =
-            !!filterColumn && 'dataType' in filterColumn && filterColumn.dataType === 'date';
-
-          switch (filter.operator) {
-            case 'contains':
-              return value.includes(filterValue);
-            case 'equals':
-              return isDateColumn ? matchesDateEquality(raw, filter.value) : value === filterValue;
-            case 'startsWith':
-              return value.startsWith(filterValue);
-            case 'endsWith':
-              return value.endsWith(filterValue);
-            case 'greaterThan':
-            case 'lessThan': {
-              // Numbers keep the historical `Number()` comparison (prices,
-              // counts, epoch timestamps) — unchanged for existing consumers.
-              // Only when that does not apply (either side not a number) do we
-              // retry as dates, which is what the "after"/"before" operators of
-              // a `dataType: 'date'` column need.
-              const itemNumber = Number(value);
-              const filterNumber = Number(filterValue);
-              if (!Number.isNaN(itemNumber) && !Number.isNaN(filterNumber)) {
-                return filter.operator === 'greaterThan'
-                  ? itemNumber > filterNumber
-                  : itemNumber < filterNumber;
-              }
-              // Both sides go in raw, not through the lowercased string: the
-              // date path needs the `Date`/number instance, not its `String()`
-              // rendering.
-              return matchesDateComparison(raw, filter.value, filter.operator);
-            }
-            default:
-              if (import.meta.env?.DEV)
-                console.warn(
-                  `[Table] Unknown filter operator "${filter.operator}" — row excluded.`
-                );
-              return false;
-          }
-        });
-
-      return matchesSearchTerm && matchesFilters;
+      return matchesSearchTerm && predicates.every((matches) => matches(item));
     });
   });
 

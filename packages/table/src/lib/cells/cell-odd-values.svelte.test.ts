@@ -18,6 +18,8 @@ const CELLS = {
   'a plain column': { accessor: 'v', title: 'V' },
   text: TableColumns.text<Row>('v', 'V'),
   number: TableColumns.number<Row>('v', 'V'),
+  date: TableColumns.date<Row>('v', 'V'),
+  'relative date': TableColumns.date<Row>('v', 'V', { format: 'relative', onClick: () => {} }),
   link: TableColumns.link<Row>('v', 'V', { maxLength: 5 }),
   'link, address and label from functions': TableColumns.link<Row>('v', 'V', {
     href: row,
@@ -35,6 +37,8 @@ const VALUES: Array<[string, unknown]> = [
   ['undefined', undefined],
   ['NaN', Number.NaN],
   ['a bigint', 7n],
+  ['an invalid Date', new Date(Number.NaN)],
+  ['a day that does not exist', '2026-02-30'],
   ['an object', { a: 1 }],
   ['an array', [1, 2]],
   ['a symbol', Symbol('s')],

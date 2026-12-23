@@ -25,9 +25,11 @@
   const tt = useTableI18n();
 
   // Resolved once per table and published on the context, not read per cell —
-  // see `attachCellLocale`. A getter, so a locale switch re-renders the cells.
+  // see `attachCellLocale`. A getter, so a locale switch re-renders the cells
+  // and re-orders the rows: the store sorts by the same one.
   const i18n = useI18n();
-  attachCellLocale(() => resolveDateLocale('auto', i18n.locale));
+  const locale = () => resolveDateLocale('auto', i18n.locale);
+  attachCellLocale(locale);
 
   export type TableProviderProps = {
     /** Shorthand for `source={{ processing: 'client', items }}` — just the rows. */
@@ -120,7 +122,8 @@
       rowClickSelects: () => rowClickSelects,
       activeRowId: () => activeRowId ?? null,
       virtualized: () => virtualized,
-      enableColumnVisibility: () => enableColumnVisibility
+      enableColumnVisibility: () => enableColumnVisibility,
+      locale
     },
     { selectedIds: selectedIds ?? initialSelectedIds }
   );

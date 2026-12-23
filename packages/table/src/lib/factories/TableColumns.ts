@@ -5,6 +5,7 @@ import CustomCell, { type CustomCellProps } from '../cells/CustomCell.svelte';
 import DateCell, { type DateCellProps } from '../cells/DateCell.svelte';
 import LinkCell, { type LinkCellProps } from '../cells/LinkCell.svelte';
 import NumberCell, { type NumberCellProps } from '../cells/NumberCell.svelte';
+import { formatNumber } from '../cells/number-format.js';
 import StatusBadge, { type StatusBadgeProps } from '../cells/StatusBadge.svelte';
 import UserAvatar, { type UserAvatarProps } from '../cells/UserAvatar.svelte';
 
@@ -346,7 +347,8 @@ export const TableColumns = {
   },
 
   /**
-   * Creates a DateCell column with locale-aware date formatting.
+   * Creates a DateCell column with locale-aware date formatting. `timezone` is the zone
+   * the cells show and the filter counts days in, the reader's own unless you name one.
    */
   date: <Item>(
     accessor: DataAccessor<Item>,
@@ -384,6 +386,7 @@ export const TableColumns = {
       groupable: groupable ?? true,
       summable: summable ?? false,
       dataType: dataType ?? 'date',
+      timezone: componentProps.timezone ?? 'local',
       priority,
       align,
       width,
@@ -442,7 +445,8 @@ export const TableColumns = {
   },
 
   /**
-   * Creates a NumberCell column with locale-aware number formatting.
+   * Creates a NumberCell column with locale-aware number formatting. The summary row
+   * writes sum, average, minimum and maximum in the same format.
    */
   number: <Item>(
     accessor: DataAccessor<Item>,
@@ -474,6 +478,9 @@ export const TableColumns = {
         valueKey: accessor,
         ...componentProps
       }),
+      // For the summary row; the cells are the component's.
+      formatter: (value, _item, locale) =>
+        typeof value === 'number' ? formatNumber(value, componentProps, locale) : null,
       sortable: sortable ?? true,
       sortDescFirst,
       searchable: searchable ?? true,
@@ -508,7 +515,7 @@ export const TableColumns = {
     accessor: DataAccessor<Item>,
     title: string,
     options: BaseColumnProps & {
-      formatter?: (value: unknown, item: Item) => string;
+      formatter?: (value: unknown, item: Item, locale: string) => string;
     } = {}
   ): Column<Item> => {
     const { formatter, ...columnProps } = options;

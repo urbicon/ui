@@ -112,7 +112,7 @@ export class TypedColumnBuilder<Item> {
     accessor: DataAccessor<Item>,
     title: string,
     options: BaseColumnProps & {
-      formatter?: (value: unknown, item: Item) => string;
+      formatter?: (value: unknown, item: Item, locale: string) => string;
     } = {}
   ): this {
     this.columns.push(TableColumns.text<Item>(accessor, title, options));
