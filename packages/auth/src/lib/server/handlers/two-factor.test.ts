@@ -1,5 +1,6 @@
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, type Mock, vi } from 'vitest';
+import type { AuthConfig } from '../../types.js';
 import type { AuthDeps } from '../deps.js';
 import { hashPassword } from '../password.js';
 import { setSessionCookie } from '../session.js';
@@ -17,6 +18,9 @@ const ENC_KEY = 'test-2fa-encryption-key-0123456789';
 /** Stands in for an operator having rotated `twoFactor.encryptionKey`. */
 const ROTATED_KEY = 'rotated-2fa-encryption-key-987654';
 const SECRET = generateTotpSecret();
+
+const PASSWORD = 'The-current-password-1';
+const PASSWORD_HASH = hashPassword(PASSWORD, { pbkdf2Iterations: 1000 });
 
 /** A currently-valid TOTP code for SECRET. */
 function currentCode(): Promise<string> {
@@ -74,107 +78,196 @@ describe('createTwoFactorHandlers — setup', () => {
 });
 
 describe('createTwoFactorHandlers — enable', () => {
-  it('returns 400 when no setup is in progress', async () => {
-    const user = createMockUser({ totpEnabled: false, totpSecret: null });
-    const deps = createMockAuthDeps({
-      config: { twoFactor: { encryptionKey: ENC_KEY } },
-      user: { findById: vi.fn().mockResolvedValue(user) },
-      backupCode: createMockBackupCodeRepository()
-    });
-    const res = await createTwoFactorHandlers(deps).enable.POST(
-      as(await authed(deps, { code: '123456' }))
-    );
-    expect(res.status).toBe(400);
-    expect(deps.repos.user.enableTotp).not.toHaveBeenCalled();
-  });
-
-  it('answers two_factor_setup_code_invalid/400 on a wrong code (no enable, no codes issued)', async () => {
-    const user = createMockUser({
+  /** An account whose setup is waiting for its confirmation. */
+  async function stagedUser(overrides: Parameters<typeof createMockUser>[0] = {}) {
+    return createMockUser({
       totpEnabled: false,
-      totpSecret: await encryptSecret(SECRET, ENC_KEY)
+      totpSecret: await encryptSecret(SECRET, ENC_KEY),
+      passwordHash: await PASSWORD_HASH,
+      ...overrides
     });
-    const backupCode = createMockBackupCodeRepository();
-    const deps = createMockAuthDeps({
-      config: { twoFactor: { encryptionKey: ENC_KEY } },
-      user: { findById: vi.fn().mockResolvedValue(user) },
-      backupCode
-    });
-    const res = await createTwoFactorHandlers(deps).enable.POST(
-      as(await authed(deps, { code: '000000' }))
-    );
-    // Enrolment authenticates nobody — the caller already is — so a wrong code
-    // is a rejected request (400), not a refused credential. It must NOT reuse
-    // the sign-in code: `invalid_code` answers 401 and would tell the client
-    // this session had failed to authenticate.
-    expect(res.status).toBe(400);
-    expect((await res.json()).code).toBe('two_factor_setup_code_invalid');
-    expect(deps.repos.user.enableTotp).not.toHaveBeenCalled();
-    expect(backupCode.createMany).not.toHaveBeenCalled();
-  });
+  }
 
-  it('enables 2FA and returns backup codes on a valid code', async () => {
-    const user = createMockUser({
-      totpEnabled: false,
-      totpSecret: await encryptSecret(SECRET, ENC_KEY)
-    });
-    const backupCode = createMockBackupCodeRepository();
-    const deps = createMockAuthDeps({
-      config: { twoFactor: { encryptionKey: ENC_KEY } },
-      user: { findById: vi.fn().mockResolvedValue(user) },
-      backupCode
-    });
-    const res = await createTwoFactorHandlers(deps).enable.POST(
-      as(await authed(deps, { code: await currentCode() }))
-    );
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.backupCodes).toHaveLength(10);
-    // Old codes cleared before new ones issued; then the flag flips.
-    expect(backupCode.deleteAll).toHaveBeenCalledWith('user-1');
-    expect(backupCode.createMany).toHaveBeenCalledWith('user-1', expect.any(Array));
-    expect(deps.repos.user.enableTotp).toHaveBeenCalledWith('user-1');
-  });
-
-  it('returns 400 when already enabled', async () => {
-    const user = createMockUser({
-      totpEnabled: true,
-      totpSecret: await encryptSecret(SECRET, ENC_KEY)
-    });
-    const deps = createMockAuthDeps({
-      config: { twoFactor: { encryptionKey: ENC_KEY } },
-      user: { findById: vi.fn().mockResolvedValue(user) },
-      backupCode: createMockBackupCodeRepository()
-    });
-    const res = await createTwoFactorHandlers(deps).enable.POST(
-      as(await authed(deps, { code: await currentCode() }))
-    );
-    expect(res.status).toBe(400);
-  });
-
-  // The report is deduped by user id, so each of these tests owns one — a
-  // shared id would have the first test swallow the others' line.
-  async function staleSecretDeps(userId: string) {
-    const user = createMockUser({
-      id: userId,
-      totpEnabled: false,
-      totpSecret: await encryptSecret(SECRET, ROTATED_KEY)
-    });
+  function enableDeps(
+    user: Awaited<ReturnType<typeof stagedUser>>,
+    { rateLimit, findById }: { rateLimit?: AuthConfig['rateLimit']; findById?: Mock } = {}
+  ) {
     return createMockAuthDeps({
-      config: { twoFactor: { encryptionKey: ENC_KEY } },
-      user: { findById: vi.fn().mockResolvedValue(user) },
+      config: { twoFactor: { encryptionKey: ENC_KEY }, rateLimit },
+      user: { findById: findById ?? vi.fn().mockResolvedValue(user) },
       backupCode: createMockBackupCodeRepository()
     });
   }
 
-  it('reports the unreadable staged secret once per user, not once per attempt', async () => {
-    // `enable` has no rate limiter, so per-occurrence logging would be an
-    // unbounded write into the operator's sink from one authenticated caller.
-    const deps = await staleSecretDeps('stale-repeat');
-    const enable = createTwoFactorHandlers(deps).enable;
+  async function enable<R extends string>(deps: AuthDeps<R>, body: unknown, ip?: string) {
+    const ev = await authed(deps, body);
+    if (ip) ev.getClientAddress = () => ip;
+    const res = await createTwoFactorHandlers(deps).enable.POST(as(ev));
+    return { status: res.status, headers: res.headers, json: await res.json() };
+  }
 
-    for (let i = 0; i < 5; i++) {
-      const res = await enable.POST(as(await authed(deps, { code: '000000' })));
-      expect(res.status).toBe(500);
+  function expectNothingWritten<R extends string>(deps: AuthDeps<R>) {
+    expect(deps.repos.user.enableTotp).not.toHaveBeenCalled();
+    expect(deps.repos.backupCode?.deleteAll).not.toHaveBeenCalled();
+    expect(deps.repos.backupCode?.createMany).not.toHaveBeenCalled();
+  }
+
+  it('returns 400 when no setup is in progress', async () => {
+    const deps = enableDeps(await stagedUser({ totpSecret: null }));
+    const res = await enable(deps, { code: '123456', currentPassword: PASSWORD });
+    expect(res).toMatchObject({ status: 400, json: { code: 'two_factor_setup_required' } });
+    expectNothingWritten(deps);
+  });
+
+  it('returns 400 when already enabled', async () => {
+    const deps = enableDeps(await stagedUser({ totpEnabled: true }));
+    const res = await enable(deps, { code: await currentCode(), currentPassword: PASSWORD });
+    expect(res).toMatchObject({ status: 400, json: { code: 'two_factor_already_enabled' } });
+    expectNothingWritten(deps);
+  });
+
+  it('enables 2FA and returns backup codes on a valid code with the current password', async () => {
+    const deps = enableDeps(await stagedUser());
+    const res = await enable(deps, { code: await currentCode(), currentPassword: PASSWORD });
+    expect(res.status).toBe(200);
+    expect(res.json.backupCodes).toHaveLength(10);
+    // Old codes cleared before new ones issued; then the flag flips.
+    const { user, backupCode } = deps.repos;
+    expect(backupCode?.deleteAll).toHaveBeenCalledExactlyOnceWith('user-1');
+    expect(backupCode?.createMany).toHaveBeenCalledExactlyOnceWith('user-1', expect.any(Array));
+    expect(user.enableTotp).toHaveBeenCalledExactlyOnceWith('user-1');
+    expect(user.disableTotp).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { missing: 'the password', body: { code: '123456' }, fields: ['currentPassword'] },
+    { missing: 'the code', body: { currentPassword: PASSWORD }, fields: ['code'] },
+    { missing: 'both', body: {}, fields: ['code', 'currentPassword'] }
+  ])('answers validation_error/400 without $missing', async ({ body, fields }) => {
+    const deps = enableDeps(await stagedUser());
+    const res = await enable(deps, body);
+    expect(res).toMatchObject({ status: 400, json: { code: 'validation_error' } });
+    expect(res.json.errors.map((e: { field: string }) => e.field)).toEqual(fields);
+    expectNothingWritten(deps);
+  });
+
+  it('answers two_factor_setup_code_invalid/400 on a wrong code, whatever the password', async () => {
+    const deps = enableDeps(await stagedUser());
+    for (const currentPassword of [PASSWORD, 'Not-the-password-1']) {
+      const res = await enable(deps, { code: '000000', currentPassword });
+      // Enrolment authenticates nobody — the caller already is — so a wrong code
+      // is a rejected request (400), not a refused credential. It must NOT reuse
+      // the sign-in code: `invalid_code` answers 401 and would tell the client
+      // this session had failed to authenticate.
+      expect(res).toMatchObject({ status: 400, json: { code: 'two_factor_setup_code_invalid' } });
+    }
+    expectNothingWritten(deps);
+  });
+
+  it('answers current_password_incorrect/403 on a valid code with a wrong password', async () => {
+    const deps = enableDeps(await stagedUser());
+    const res = await enable(deps, {
+      code: await currentCode(),
+      currentPassword: 'Not-the-password-1'
+    });
+    expect(res).toMatchObject({ status: 403, json: { code: 'current_password_incorrect' } });
+    expectNothingWritten(deps);
+  });
+
+  // The account is read for the session, for the password, before the codes are
+  // replaced, right before the factor is switched on and right after.
+  it.each([
+    { when: 'before the codes are', reads: 2, deleted: 0, switchedOff: 0 },
+    { when: 'before the factor is switched on', reads: 3, deleted: 2, switchedOff: 0 },
+    { when: 'while it is being switched on', reads: 4, deleted: 2, switchedOff: 1 }
+  ])('refuses the code of a setup that another one replaced $when', async (c) => {
+    const user = await stagedUser();
+    const other = { ...user, totpSecret: await encryptSecret(generateTotpSecret(), ENC_KEY) };
+    const findById = vi.fn().mockResolvedValue(other);
+    for (let i = 0; i < c.reads; i++) findById.mockResolvedValueOnce(user);
+    const deps = enableDeps(user, { findById });
+
+    const res = await enable(deps, { code: await currentCode(), currentPassword: PASSWORD });
+
+    expect(res).toMatchObject({ status: 400, json: { code: 'two_factor_setup_code_invalid' } });
+    expect(findById).toHaveBeenCalledTimes(c.reads + 1);
+    expect(deps.repos.user.enableTotp).toHaveBeenCalledTimes(c.switchedOff);
+    expect(deps.repos.user.disableTotp).toHaveBeenCalledTimes(c.switchedOff);
+    // Once before the new codes, once to take them back.
+    expect(deps.repos.backupCode?.deleteAll).toHaveBeenCalledTimes(c.deleted);
+  });
+
+  describe('rateLimit.twoFactorEnable', () => {
+    it('stops the sixth password, the right one included', async () => {
+      const deps = enableDeps(await stagedUser());
+      const code = await currentCode();
+      for (let i = 0; i < 5; i++) {
+        const res = await enable(deps, { code, currentPassword: `Wrong-guess-${i}` });
+        expect(res.status).toBe(403);
+      }
+      const res = await enable(deps, { code, currentPassword: PASSWORD });
+      expect(res).toMatchObject({ status: 429, json: { code: 'rate_limited' } });
+      expect(res.headers.get('Retry-After')).toBeTruthy();
+      expectNothingWritten(deps);
+    });
+
+    it('counts a success', async () => {
+      const deps = enableDeps(await stagedUser());
+      const body = { code: await currentCode(), currentPassword: PASSWORD };
+      for (let i = 0; i < 5; i++) expect((await enable(deps, body)).status).toBe(200);
+      expect((await enable(deps, body)).status).toBe(429);
+    });
+
+    it('does not count a wrong code', async () => {
+      const deps = enableDeps(await stagedUser());
+      for (let i = 0; i < 10; i++) {
+        const res = await enable(deps, { code: '000000', currentPassword: PASSWORD });
+        expect(res.status).toBe(400);
+      }
+      const res = await enable(deps, { code: await currentCode(), currentPassword: PASSWORD });
+      expect(res.status).toBe(200);
+    });
+
+    it('counts per account, not per address', async () => {
+      const code = await currentCode();
+      const deps = enableDeps(await stagedUser());
+      for (let i = 0; i < 5; i++) {
+        await enable(deps, { code, currentPassword: 'Not-the-password-1' }, `203.0.113.${i}`);
+      }
+      const address = '203.0.113.99';
+      const same = await enable(deps, { code, currentPassword: PASSWORD }, address);
+      expect(same.status).toBe(429);
+      // Another account at that address still has its own budget.
+      const other = enableDeps(await stagedUser({ id: 'user-2' }));
+      const colleague = await enable(other, { code, currentPassword: PASSWORD }, address);
+      expect(colleague.status).toBe(200);
+    });
+
+    it('null opts out', async () => {
+      const deps = enableDeps(await stagedUser(), { rateLimit: { twoFactorEnable: null } });
+      const code = await currentCode();
+      for (let i = 0; i < 6; i++) {
+        const res = await enable(deps, { code, currentPassword: 'Not-the-password-1' });
+        expect(res.status).toBe(403);
+      }
+    });
+  });
+
+  // The report is deduped by user id, so each of these tests owns one — a
+  // shared id would have the first test swallow the others' line.
+  const STALE = { code: '000000', currentPassword: PASSWORD };
+  const staleSecretDeps = async (userId: string) =>
+    enableDeps(
+      await stagedUser({ id: userId, totpSecret: await encryptSecret(SECRET, ROTATED_KEY) })
+    );
+
+  it('reports the unreadable staged secret once per user, not once per attempt', async () => {
+    // The request ends before `rateLimit.twoFactorEnable` counts it, so
+    // per-occurrence logging would be an unbounded write into the operator's
+    // sink from one authenticated caller. Ten is twice that limit.
+    const deps = await staleSecretDeps('stale-repeat');
+    for (let i = 0; i < 10; i++) {
+      expect((await enable(deps, STALE)).status).toBe(500);
     }
 
     expect(deps.logger.error).toHaveBeenCalledTimes(1);
@@ -187,7 +280,7 @@ describe('createTwoFactorHandlers — enable', () => {
     for (let i = 0; i < 5; i++) {
       const deps = await staleSecretDeps('stale-rebuilt');
       deps.logger = logger;
-      await createTwoFactorHandlers(deps).enable.POST(as(await authed(deps, { code: '000000' })));
+      await enable(deps, STALE);
     }
 
     expect(logger.error).toHaveBeenCalledTimes(1);
@@ -198,7 +291,7 @@ describe('createTwoFactorHandlers — enable', () => {
     for (const userId of ['stale-alice', 'stale-bob', 'stale-carol']) {
       const deps = await staleSecretDeps(userId);
       deps.logger = logger;
-      await createTwoFactorHandlers(deps).enable.POST(as(await authed(deps, { code: '000000' })));
+      await enable(deps, STALE);
     }
 
     expect(logger.error).toHaveBeenCalledTimes(3);
@@ -206,11 +299,8 @@ describe('createTwoFactorHandlers — enable', () => {
 
   it('logs the decryption failure behind the 500', async () => {
     const deps = await staleSecretDeps('stale-named');
-    const res = await createTwoFactorHandlers(deps).enable.POST(
-      as(await authed(deps, { code: await currentCode() }))
-    );
-    expect(res.status).toBe(500);
-    expect((await res.json()).code).toBe('totp_secret_unreadable');
+    const res = await enable(deps, { code: await currentCode(), currentPassword: PASSWORD });
+    expect(res).toMatchObject({ status: 500, json: { code: 'totp_secret_unreadable' } });
     expect(deps.repos.user.enableTotp).not.toHaveBeenCalled();
     expect(deps.logger.error).toHaveBeenCalledTimes(1);
     expect(vi.mocked(deps.logger.error).mock.calls[0][0]).toContain('stale-named');

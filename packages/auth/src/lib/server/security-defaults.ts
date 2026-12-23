@@ -11,12 +11,13 @@ import type { FailedLoginLock } from './adapters/types.js';
  */
 export type RateLimitKey = keyof NonNullable<AuthConfig['rateLimit']>;
 
-// Re-auth endpoints (change-password/-email, delete-account, 2FA-disable,
-// adding a passkey) all accept the account password, so they get login-strength
-// protection: a hijacked session must not get a better brute-force budget than
-// the login form — especially not at 2FA-disable, where success removes the second
-// factor. Failed re-auths do not feed the lockout (verifyCurrentPassword is
-// side-effect-free by design), making this limiter the only brake.
+// Re-auth endpoints (change-password/-email, delete-account, 2FA-enable and
+// -disable, adding a passkey) all accept the account password, so they get
+// login-strength protection: a hijacked session must not get a better
+// brute-force budget than the login form — especially not at 2FA-disable, where
+// success removes the second factor. Failed re-auths do not feed the lockout
+// (verifyCurrentPassword is side-effect-free by design), making this limiter
+// the only brake.
 const REAUTH: RateLimitConfig = { windowMs: 15 * 60_000, max: 5 };
 
 // Unauthenticated endpoints that act on a 256-bit single-use token
@@ -92,8 +93,8 @@ export const RATE_LIMIT_DEFAULTS: Record<RateLimitKey, RateLimitConfig> = {
   // so its refund gives back no live entry).
   passkeyAuth: { windowMs: 15 * 60_000, max: 30 },
 
-  // The authenticated half of the same feature, and with `passkeyConfirm` the
-  // only key in this table whose identifier is a user id rather than an address:
+  // The authenticated half of the same feature. Like `passkeyConfirm` and
+  // `twoFactorEnable` it is identified by a user id rather than an address:
   // enrolment sits behind a session, so a per-user key cannot be dodged by
   // rotating addresses, and an address key would brake a whole office enrolling
   // from one NAT address for an action each of them performs a handful of times.
@@ -124,6 +125,9 @@ export const RATE_LIMIT_DEFAULTS: Record<RateLimitKey, RateLimitConfig> = {
   changeEmail: REAUTH,
   deleteAccount: REAUTH,
   twoFactorDisable: REAUTH,
+  // Counts per user id, like `passkeyConfirm` and for the same reasons: a team
+  // switching its second factor on together does so from one office address.
+  twoFactorEnable: REAUTH,
 
   // A 6-digit code is 10^6 combinations, so the second factor is worthless
   // without a tight limiter. 10 / 15 min tolerates a few typos while making

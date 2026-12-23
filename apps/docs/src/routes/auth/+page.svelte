@@ -221,7 +221,7 @@ export const POST = createForgotPasswordHandler(authDeps);
         Active-session list with "this device" badge and per-session sign-out.
       </InfoCard>
       <InfoCard title="TwoFactorManager" href={resolve('/auth/components/two-factor-manager')}>
-        TOTP two-factor enrolment, backup codes, and re-auth-gated disable.
+        TOTP two-factor enrolment, backup codes, and disable, confirmed with the current password.
       </InfoCard>
     </div>
   </Section>

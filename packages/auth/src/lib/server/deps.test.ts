@@ -193,6 +193,7 @@ describe('re-auth rate-limit defaults (R4)', () => {
     expect(deps.config.rateLimit?.changeEmail).toEqual(expected);
     expect(deps.config.rateLimit?.deleteAccount).toEqual(expected);
     expect(deps.config.rateLimit?.twoFactorDisable).toEqual(expected);
+    expect(deps.config.rateLimit?.twoFactorEnable).toEqual(expected);
   });
 
   it('injects the twoFactorDisable default when 2FA is wired', () => {
@@ -463,6 +464,7 @@ describe('rate-limit defaults cover every declared key', () => {
         'resetPassword',
         'twoFactor',
         'twoFactorDisable',
+        'twoFactorEnable',
         'verifyEmail'
       ].sort()
     );

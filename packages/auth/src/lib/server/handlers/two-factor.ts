@@ -1,6 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
+import type { BackupCodeRepository, FullAuthUser } from '../adapters/types.js';
 import { sanitizeUser } from '../auth.js';
-import { readIfSameGeneration } from '../credential-generation.js';
+import { attempt, type Failure, readIfSameGeneration } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
 import { enforceRateLimit, sharedLimiter } from '../rate-limit.js';
 import { establishSession, resolveSessionMeta } from '../session.js';
@@ -21,7 +22,11 @@ import {
   resolveTotpOptions,
   verifyPending2faToken
 } from '../two-factor.js';
-import { validateDisable2faInput, validateTotpInput } from '../validation.js';
+import {
+  validateDisable2faInput,
+  validateEnable2faInput,
+  validateTotpInput
+} from '../validation.js';
 import {
   notifyHook,
   parseBody,
@@ -31,10 +36,10 @@ import {
 } from './_shared.js';
 import { authError } from './errors.js';
 
-// Users whose unreadable staged secret has been reported. `enable` carries no
-// rate limiter (unlike `verify` and `disable`), so one authenticated caller
-// would otherwise write into the operator's sink without bound — measured:
-// 50 POSTs, 50 lines, no 429. The key is the **user id**, so the cap holds
+// Users whose unreadable staged secret has been reported. `enable` stops at such
+// a secret before its rate limiter, which counts only requests whose code
+// matched, so one authenticated caller would otherwise write into the
+// operator's sink without bound. The key is the **user id**, so the cap holds
 // however the consumer assembles its config: a set keyed on the config object
 // caps nothing for a deployment that rebuilds it per request, and one keyed on
 // `encryptionKey` would park key material in a module global for the life of
@@ -61,9 +66,11 @@ const staleKeyReported = new Set<string>();
  *   (2FA not yet active) and return the `otpauth://` URI + Base32 secret.
  *   Refuses when already enabled, so a hijacked session can't silently
  *   re-enrol a new device.
- * - `enable` (authenticated) — `{ code }` proves possession against the staged
- *   secret, flips `totpEnabled` on and returns the backup codes (**once**, in
- *   plaintext). The old code set is cleared first.
+ * - `enable` (authenticated, re-auth) — `{ code, currentPassword }`: the code
+ *   proves possession against the staged secret, the password that the owner is
+ *   asking. Flips `totpEnabled` on and returns the backup codes (**once**, in
+ *   plaintext). The old code set is cleared first. The password is checked, and
+ *   counted against `rateLimit.twoFactorEnable`, only once the code matched.
  * - `disable` (authenticated, re-auth) — `{ currentPassword }` gates turning
  *   2FA off; clears the secret + every backup code. Rate-limited by default
  *   (`rateLimit.twoFactorDisable`) — success removes the second factor.
@@ -120,6 +127,8 @@ function setupHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHandl
 }
 
 function enableHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHandler } {
+  const rateLimiter = sharedLimiter(deps.config, 'twoFactorEnable');
+
   return {
     POST: async (event) => {
       const { config, repos } = deps;
@@ -136,7 +145,7 @@ function enableHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHand
         return authError('two_factor_setup_required');
       }
 
-      const body = await parseBody(event.request, validateTotpInput);
+      const body = await parseBody(event.request, validateEnable2faInput);
       if (body instanceof Response) return body;
 
       const secret = await decryptSecret(user.totpSecret, config.twoFactor.encryptionKey);
@@ -160,17 +169,95 @@ function enableHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHand
         return authError('two_factor_setup_code_invalid');
       }
 
-      // Issue backup codes BEFORE flipping the flag: if the flag write fails the
-      // user simply re-enables (deleteAll clears these first). Clearing first
-      // guarantees no stale, still-redeemable codes survive a re-enrol.
+      // The password comes after the code, so that a mistyped code costs none of
+      // its attempts. The order gives nothing away: whoever holds the session can
+      // have `setup` stage a secret they know.
+      const limited = await enforceRateLimit(rateLimiter, user.id);
+      if (limited) return limited;
+      if (!(await verifyCurrentPassword(user, body.data.currentPassword, deps))) {
+        return authError('current_password_incorrect');
+      }
+
+      // Another `enable` may have gone through since the account was read, and its
+      // codes are the ones the owner was shown. Asked only here: once the codes
+      // are replaced, a refusal for that reason would leave a factor on without any.
+      const reread = () => readIfSameGeneration(repos.user, user);
+      const now = await reread();
+      const early = now?.totpEnabled ? 'two_factor_already_enabled' : overtakenBy(user, now);
+      if (early) return authError(early);
+
+      // Issue backup codes BEFORE flipping the flag, so that a factor is never on
+      // without them. Clearing first guarantees no stale, still-redeemable codes
+      // survive a re-enrol.
       const { plain, hashes } = generateBackupCodes(resolveBackupCodeCount(config.twoFactor));
       await repos.backupCode.deleteAll(user.id);
       await repos.backupCode.createMany(user.id, hashes);
-      await repos.user.enableTotp(user.id);
+
+      // Checked right before the flag is set and again after it
+      // (credential-generation.ts): a factor that outlasts a new password would
+      // keep the owner out of the account.
+      const refusal = overtakenBy(user, await reread());
+      if (refusal) {
+        await repos.backupCode.deleteAll(user.id);
+        return authError(refusal);
+      }
+      let stands = false;
+      try {
+        await repos.user.enableTotp(user.id);
+        const late = overtakenBy(user, await reread());
+        if (late) return authError(late);
+        stands = true;
+      } finally {
+        // Also when the write or the read failed: a rejected write may have landed,
+        // and nobody is shown the backup codes.
+        if (!stands) await switchOffAgain(deps, repos.backupCode, user.id);
+      }
 
       return Response.json({ backupCodes: plain });
     }
   };
+}
+
+/**
+ * What came in after `user` was read that voids switching its second factor on,
+ * as the answer to give, or `null`. `row` is the account as it is now, `null`
+ * once its generation has ended.
+ *
+ * The password hash is compared beside the generation because a new password
+ * stores it first: in between, the generation still matches. The staged secret,
+ * because another `setup` may have replaced the one the code was checked against.
+ */
+function overtakenBy(
+  user: FullAuthUser,
+  row: FullAuthUser | null
+): 'current_password_incorrect' | 'two_factor_setup_code_invalid' | null {
+  if (row?.passwordHash !== user.passwordHash) return 'current_password_incorrect';
+  return row.totpSecret === user.totpSecret ? null : 'two_factor_setup_code_invalid';
+}
+
+/**
+ * Take back a second factor that must not stand, with its backup codes. The
+ * factor goes first: codes without it redeem nothing. Never throws, the request
+ * is refused either way.
+ */
+async function switchOffAgain<R extends string>(
+  { repos, logger }: Pick<AuthDeps<R>, 'repos' | 'logger'>,
+  backupCode: BackupCodeRepository,
+  userId: string
+): Promise<void> {
+  const failures: Failure<'repos.user.disableTotp' | 'repos.backupCode.deleteAll'>[] = [];
+  await attempt(failures, 'repos.user.disableTotp', () => repos.user.disableTotp(userId));
+  await attempt(failures, 'repos.backupCode.deleteAll', () => backupCode.deleteAll(userId));
+  if (failures.length === 0) return;
+  // The line may be read days later, when both calls would hit a factor the
+  // owner has set up properly since; the time in it is what tells the two apart. By
+  // a minute, because a database may stamp the row with a clock of its own, and
+  // setting a factor up again takes longer than clocks differ.
+  const calls = failures.map(({ step }) => step).join(' and ');
+  logger.error(
+    `[auth] 2fa-rollback: switching on the second factor of user ${userId} did not complete, and taking it back failed at ${calls}. If the user's totpConfirmedAt is more than a minute later than ${new Date().toISOString()}, the owner has set it up again since: leave it. Otherwise call ${calls} with this user id.`,
+    ...failures.map(({ error }) => error)
+  );
 }
 
 function disableHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHandler } {
