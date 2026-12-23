@@ -95,7 +95,8 @@
     "./dist/**/*.css"
   ],
   "peerDependencies": {
-    "svelte": "catalog:"
+    "svelte": "catalog:",
+    "@urbicon-ui/i18n": "^8.0.0"
   },
   "dependencies": {
     "@urbicon-ui/i18n": "^8.0.0"

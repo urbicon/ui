@@ -14,8 +14,8 @@ All crypto is implemented with the Web Crypto API — no `bcrypt`, no `jsonwebto
 bun add @urbicon-ui/auth @urbicon-ui/blocks
 ```
 
-Peer dependencies: `svelte` (^5.57.1), `@sveltejs/kit` (^3.0.0), `@urbicon-ui/blocks`. The one
-dependency, `@urbicon-ui/i18n`, installs with the package; there are **no third-party ones**.
+Peer dependencies: `svelte` (^5.57.1), `@sveltejs/kit` (^3.0.0), `@urbicon-ui/blocks`,
+`@urbicon-ui/i18n`. i18n is a dependency as well, the only one, so it installs with the package.
 
 Pin with `~`, not `^`: until the launch of ui.urbicon.de is announced, an 8.x minor may carry
 breaking changes ([VERSIONING.md § The pre-launch window](https://github.com/urbicon/ui/blob/main/docs/VERSIONING.md#the-pre-launch-window));

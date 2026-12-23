@@ -55,8 +55,8 @@ export function readConsumerDependencies(cwd: string = process.cwd()): Set<strin
 
 /**
  * The command that adds `pkg` to an app with these dependencies. It names blocks
- * when the app does not: every other package with components has it as a peer,
- * and a peer the app's `package.json` does not name answers 500 on the server.
+ * when the app does not: every other package with components has it as a peer
+ * only, and the page answers 500 when the app's `package.json` does not name it.
  */
 export function installCommand(pkg: string, deps: Set<string> | null): string {
   const names = new Set([pkg]);

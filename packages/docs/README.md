@@ -15,7 +15,7 @@ Everything after the first name (plus `svelte` ^5.57.1) is a **peer dependency**
 - **`@urbicon-ui/table`** — `ApiReference` and `TypesReference` render their prop/type tables via `<Table>`.
 - **`@urbicon-ui/shared-types`** — `PlaygroundConfigurator` control definitions.
 
-`@urbicon-ui/i18n` is a dependency and installs with the package: the built-in strings ship as a package-scoped `docs.*` namespace (EN/DE).
+`@urbicon-ui/i18n` is a peer too, but also a dependency, so it installs with the package: the built-in strings ship as a package-scoped `docs.*` namespace (EN/DE).
 
 ### Styles
 

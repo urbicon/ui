@@ -109,7 +109,8 @@
   "peerDependencies": {
     "svelte": "catalog:",
     "@sveltejs/kit": "catalog:",
-    "@urbicon-ui/blocks": "^8.0.0"
+    "@urbicon-ui/blocks": "^8.0.0",
+    "@urbicon-ui/i18n": "^8.0.0"
   },
   "dependencies": {
     "@urbicon-ui/i18n": "^8.0.0"

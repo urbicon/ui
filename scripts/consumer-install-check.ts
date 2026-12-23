@@ -65,11 +65,15 @@ const ROOT = resolve(import.meta.dir, '..');
 const SCOPE = '@urbicon-ui/';
 const START_TIMEOUT_MS = 60_000;
 
+export type Page = { script: string; markup: string; text: string };
+
 /**
  * What the test page renders per package: a component with translations where
- * the package has one, and `text` from what it renders.
+ * the package has one, and `text` from what it renders. `text` must not occur in
+ * a page that renders nothing: `vite dev` puts the package's CSS into the HTML,
+ * comments included.
  */
-const PAGES: Record<string, { script: string; markup: string; text: string }> = {
+export const PAGES: Record<string, Page> = {
   auth: {
     script: "import { LoginPage } from '@urbicon-ui/auth';",
     markup: '<LoginPage />',
@@ -78,7 +82,7 @@ const PAGES: Record<string, { script: string; markup: string; text: string }> = 
   blocks: {
     script: "import { Pagination } from '@urbicon-ui/blocks';",
     markup: '<Pagination currentPage={2} totalPages={5} />',
-    text: 'Previous'
+    text: 'aria-label="Page navigation"'
   },
   docs: {
     script: "import { CodePanel } from '@urbicon-ui/docs';",
@@ -116,10 +120,35 @@ export type Registry = {
   stop: () => void;
 };
 
+const running = new Set<Bun.Subprocess>();
+
+/** Ctrl-C and a cancelled CI step skip every `finally`. */
+export function removeOnSignal(dir: string): void {
+  for (const [signal, code] of [
+    ['SIGINT', 130],
+    ['SIGTERM', 143]
+  ] as const) {
+    process.once(signal, () => {
+      // Without an `await`, or a worker would start the next install meanwhile.
+      for (const proc of running) proc.kill('SIGKILL');
+      Bun.sleepSync(200);
+      rmSync(dir, { recursive: true, force: true });
+      process.exit(code);
+    });
+  }
+}
+
+function spawn(cmd: string[], cwd: string, env: Record<string, string | undefined>) {
+  const proc = Bun.spawn(cmd, { cwd, env, stdout: 'pipe', stderr: 'pipe' });
+  running.add(proc);
+  proc.exited.then(() => running.delete(proc));
+  return proc;
+}
+
 type Run = { code: number; output: string };
 
 async function run(cmd: string[], cwd: string, env = process.env): Promise<Run> {
-  const proc = Bun.spawn(cmd, { cwd, env, stdout: 'pipe', stderr: 'pipe' });
+  const proc = spawn(cmd, cwd, env);
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
@@ -186,9 +215,10 @@ export async function documentedLines(packages: string[]): Promise<Line[]> {
 
 /**
  * The `@urbicon-ui` scope as an npm registry: one version per package, the
- * unpacked tarballs of `tree`. The rest of the install comes from npm.
+ * unpacked tarballs of `tree`. The rest of the install comes from npm. `at` is
+ * where the projects go, and the caller's to remove.
  */
-export async function serveRegistry(tree: Tree): Promise<Registry> {
+export async function serveRegistry(tree: Tree, at: string): Promise<Registry> {
   const packages = new Map<string, { manifest: Record<string, unknown>; tarball: Buffer }>();
   for (const short of tree.installed) {
     const dir = join(tree.dir, 'node_modules', SCOPE + short);
@@ -220,15 +250,8 @@ export async function serveRegistry(tree: Tree): Promise<Registry> {
       });
     }
   });
-  const work = realpathSync(mkdtempSync(join(tmpdir(), 'consumer-install-')));
-  return {
-    url: String(server.url),
-    work,
-    stop: () => {
-      server.stop(true);
-      rmSync(work, { recursive: true, force: true });
-    }
-  };
+  const work = realpathSync(mkdtempSync(join(at, 'work-')));
+  return { url: String(server.url), work, stop: () => server.stop(true) };
 }
 
 /** The `node` on the PATH, refused when it is Bun's stand-in. */
@@ -253,7 +276,11 @@ export function assertIsolated(dir: string): void {
   }
 }
 
-/** The caller's environment without what `bun run` and `bun test` add to it. */
+/**
+ * The caller's environment without what `bun run` and `bun test` add to it, and
+ * with every cache of the package managers below `work`. `devdir` is node-gyp's:
+ * npm builds `fsevents` on macOS and downloads Node's headers for it.
+ */
 function consumerEnv(registry: Registry, node: string): Record<string, string | undefined> {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !/^(npm_|NODE_ENV$)/i.test(key))
@@ -262,11 +289,12 @@ function consumerEnv(registry: Registry, node: string): Record<string, string | 
     ...env,
     PATH: `${dirname(node)}:${env.PATH}`,
     BUN_INSTALL_CACHE_DIR: join(registry.work, 'cache-bun'),
-    npm_config_cache: join(registry.work, 'cache-npm')
+    npm_config_cache: join(registry.work, 'cache-npm'),
+    npm_config_devdir: join(registry.work, 'cache-node-gyp')
   };
 }
 
-function scaffold(cwd: string, registry: Registry, shorts: string[]): void {
+function scaffold(cwd: string, registry: Registry, pages: Page[]): void {
   create({ cwd, name: 'consumer', template: 'minimal', types: 'none' });
   const manifest = readManifest(cwd) as { devDependencies: Record<string, string> };
   for (const name of Object.keys(manifest.devDependencies)) {
@@ -275,7 +303,6 @@ function scaffold(cwd: string, registry: Registry, shorts: string[]): void {
   }
   writeFileSync(join(cwd, 'package.json'), JSON.stringify(manifest, null, 2));
   writeFileSync(join(cwd, '.npmrc'), `${SCOPE.slice(0, -1)}:registry=${registry.url}\n`);
-  const pages = shorts.map((short) => PAGES[short] as (typeof PAGES)[string]);
   writeFileSync(
     join(cwd, 'src/routes/+page.svelte'),
     `<script>\n  ${pages.map((page) => page.script).join('\n  ')}\n</script>\n\n` +
@@ -283,14 +310,18 @@ function scaffold(cwd: string, registry: Registry, shorts: string[]): void {
   );
 }
 
-/** The line of a log that names the error, without the path to the project. */
+/**
+ * What a log says went wrong, without the path to the project: from the first
+ * line that states an error up to the stack. For a component that does not
+ * compile that is the message, the file and the code frame.
+ */
 function reason(log: string, cwd: string): string {
-  const lines = log.split('\n').map((line) => line.trim());
-  const found =
-    lines.find((line) => line.includes('Unknown file extension')) ??
-    lines.find((line) => /\berror\b/i.test(line)) ??
-    lines.findLast((line) => line !== '');
-  return (found ?? 'no output').replaceAll(`${cwd}/`, '');
+  const lines = log.split('\n').filter((line) => line.trim() !== '');
+  const start = lines.findIndex((line) => /(^|\s)\w*error\b(?!\()/i.test(line));
+  const told = start < 0 ? lines.slice(-1) : lines.slice(start, start + 12);
+  const stack = told.findIndex((line) => /^\s+at /.test(line));
+  const found = told.slice(0, stack < 0 ? undefined : stack).join('\n');
+  return (found.trim() || 'no output').replaceAll(`${cwd}/`, '');
 }
 
 /** Start `vite dev` or `vite preview`, request `/` once, stop it. */
@@ -302,7 +333,7 @@ async function visit(
   texts: string[]
 ): Promise<string | undefined> {
   const vite = ['node_modules/vite/bin/vite.js', mode, '--host', '127.0.0.1', '--port', '0'];
-  const proc = Bun.spawn([node, ...vite], { cwd, env, stdout: 'pipe', stderr: 'pipe' });
+  const proc = spawn([node, ...vite], cwd, env);
   let log = '';
   const { promise: started, resolve: start } = Promise.withResolvers<string | undefined>();
   const read = async (stream: ReadableStream<Uint8Array>) => {
@@ -328,7 +359,10 @@ async function visit(
     const missing = texts.filter((text) => !html.includes(text));
     if (missing.length > 0) return `vite ${mode} → 200 without ${JSON.stringify(missing)}`;
   } catch (error) {
-    return `vite ${mode} did not answer: ${error}`;
+    // A server that crashed says why in its log, one that hangs says nothing.
+    const crashed = proc.exited.then(() => output).then(() => true);
+    const why = (await Promise.race([crashed, Bun.sleep(5000)])) ? reason(log, cwd) : error;
+    return `vite ${mode} did not answer: ${why}`;
   } finally {
     clearTimeout(timer);
     proc.kill('SIGKILL');
@@ -341,19 +375,20 @@ export async function follow(
   line: Omit<Line, 'at'>,
   manager: Manager,
   registry: Registry,
-  node: string
+  node: string,
+  pages = PAGES
 ): Promise<string[]> {
   assertIsolated(registry.work);
-  const shorts = line.packages.map(shortName).filter((short) => short in PAGES);
-  const cwd = mkdtempSync(join(registry.work, `${manager}-${shorts[0]}-`));
-  scaffold(cwd, registry, shorts);
+  const shown = line.packages.flatMap((name) => pages[shortName(name)] ?? []);
+  const cwd = mkdtempSync(join(registry.work, `${manager}-`));
+  scaffold(cwd, registry, shown);
   const env = consumerEnv(registry, node);
 
   const add = manager === 'bun' ? [process.execPath, 'add'] : ['npm', 'install', '--no-audit'];
   const install = await run([...add, ...(line.dev ? ['-D'] : []), ...line.packages], cwd, env);
   if (install.code !== 0) return [`install failed: ${reason(install.output, cwd)}`];
 
-  const texts = shorts.map((short) => (PAGES[short] as (typeof PAGES)[string]).text);
+  const texts = shown.map((page) => page.text);
   const dev = await visit('dev', cwd, node, env, texts);
   const build = await run([node, 'node_modules/vite/bin/vite.js', 'build'], cwd, env);
   const preview =
@@ -374,9 +409,11 @@ const c = {
 async function main(): Promise<number> {
   const t0 = performance.now();
   const node = await findNode();
-  const tree = await installTree();
-  const registry = await serveRegistry(tree);
+  const root = mkdtempSync(join(tmpdir(), 'consumer-install-'));
+  removeOnSignal(root);
   try {
+    const tree = await installTree(mkdtempSync(join(root, 'tree-')));
+    const registry = await serveRegistry(tree, root);
     const packages = sveltePackages(tree);
     const lines = await documentedLines(packages);
     const named = new Set(lines.flatMap((line) => line.packages.map(shortName)));
@@ -406,7 +443,7 @@ async function main(): Promise<number> {
         console.log(
           `${mark}${c.reset} ${c.bold}${what}${c.reset} ${c.gray}← ${line.at.join(', ')}${c.reset}`
         );
-        for (const finding of findings) console.log(`    ${finding}`);
+        for (const finding of findings) console.log(`    ${finding.replaceAll('\n', '\n    ')}`);
         if (findings.length > 0) failed += 1;
       }
     };
@@ -425,8 +462,7 @@ async function main(): Promise<number> {
     );
     return 0;
   } finally {
-    registry.stop();
-    rmSync(tree.dir, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   }
 }
 

@@ -66,7 +66,8 @@
     "@shikijs/langs": "^4.4.3",
     "@urbicon-ui/blocks": "^8.0.0",
     "@urbicon-ui/table": "^8.0.0",
-    "@urbicon-ui/shared-types": "^8.0.0"
+    "@urbicon-ui/shared-types": "^8.0.0",
+    "@urbicon-ui/i18n": "^8.0.0"
   },
   "scripts": {
     "dev": "svelte-package --watch",

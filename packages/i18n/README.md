@@ -20,17 +20,21 @@ Peer dependencies: `svelte` (^5.57.1 — uses runes + `createContext`-era contex
 
 ### One copy per app
 
-The provider's context belongs to the copy it was imported from. When your app and blocks load two copies, `<I18nProvider locale="de">` does not reach the blocks components: they stay English, and nothing reports it. Keep every `@urbicon-ui/*` package at the same version, and list the copies when a component ignores the locale:
+The provider's context belongs to the copy it was imported from. When your app and blocks load two copies, `<I18nProvider locale="de">` does not reach the blocks components: they stay English, and nothing reports it.
+
+**Keep every `@urbicon-ui/*` package at the same version, in every app of a workspace.** When a component ignores the locale, list the copies:
 
 ```bash
 npm ls @urbicon-ui/i18n
+pnpm why @urbicon-ui/i18n
 bun pm ls --all | grep @urbicon-ui/i18n
 ```
 
-A second copy appears in two cases:
+Three cases still lead to a second one:
 
-- **Your version lies outside the packages' range** (the same major). Both install; bring your version back into the range.
-- **Bun's lockfile already holds a newer copy** than the one you add. With blocks pinned below the latest release, adding `@urbicon-ui/i18n` at that older version leaves the newer copy to blocks, and `bun update` does not merge the two. Delete `bun.lock` and `node_modules`, then run `bun install`.
+- **i18n has another major than the packages.** npm, Bun and Yarn 1 install both. Add i18n again at the version of the packages.
+- **Two apps of a workspace are at different versions.** With Bun and Yarn 1 one of them gets two copies. Bring both to the same version and install.
+- **Bun's lockfile holds another i18n for blocks than the one you add**, for instance because blocks is pinned below the latest release. `bun update` does not merge the two. Set the same version for all, delete `bun.lock` and `node_modules`, then run `bun install`.
 
 ## Quick Start
 

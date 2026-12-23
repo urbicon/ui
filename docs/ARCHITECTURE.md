@@ -25,11 +25,11 @@ documentation tooling and an AI-native developer surface, all under one version 
 A solid arrow is a `peerDependency`: the consumer names that package in the install line, and
 the workspace wires the same edge as a `workspace:*` devDependency for local development. A
 dashed arrow is a runtime `dependency`. In a package that can reach a consumer's bundle the only
-one is `i18n`: a Svelte package that is only a peer makes every page that loads it answer 500
-([DECISIONS.md](DECISIONS.md#i18n-is-a-dependency-blocks-is-a-peer)). The dev-time tools have the
-rest: `docs-gen` (plus `glob`, the one third-party dependency), the `urbicon` CLI in `design`, and
-the unscoped `urbicon` name that forwards to it. The edges are read off the `package.json` files;
-this prints them:
+one is `i18n`, a peer of the same packages as well
+([DECISIONS.md](DECISIONS.md#i18n-is-a-dependency-and-a-peer-blocks-only-a-peer) says why). The
+dev-time tools have the rest: `docs-gen` (plus `glob`, the one third-party dependency), the
+`urbicon` CLI in `design`, and the unscoped `urbicon` name that forwards to it. The edges are read
+off the `package.json` files; this prints them, `i18n` under both kinds:
 
 ```sh
 bun -e 'for (const f of new Bun.Glob("packages/*/package.json").scanSync()) { const p = await Bun.file(f).json(); for (const k of ["dependencies", "peerDependencies"]) for (const d of Object.keys(p[k] ?? {})) if (d.startsWith("@urbicon-ui/")) console.log(`${d} → ${p.name} (${k})`) }'

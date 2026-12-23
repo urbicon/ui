@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import {
+  appendFileSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -18,7 +19,9 @@ import {
   follow,
   installLines,
   type Manager,
+  PAGES,
   type Registry,
+  removeOnSignal,
   serveRegistry,
   sveltePackages
 } from './consumer-install-check';
@@ -27,25 +30,25 @@ import {
  * Positive controls for the consumer-install gate. It would be green for any
  * reason if the app resolved `@urbicon-ui/i18n` from the workspace, if Vite ran
  * under Bun, or if a package manager served an earlier run's tarball. So the
- * same line is followed against two registries: the packages as they are, and
- * the same packages with `@urbicon-ui/i18n` as a peer dependency.
+ * same line is followed against three registries: the packages as they are, the
+ * same packages with `@urbicon-ui/i18n` as a peer alone, and the same packages
+ * with a component that does not compile.
  */
 
 const SCOPE = '@urbicon-ui/';
+const ACCORDION = `${SCOPE}blocks/dist/primitives/Accordion/Accordion.svelte`;
 const TIMEOUT = 180_000;
 const managers: Manager[] = ['npm', 'bun'];
 const line = (short: string) => ({ dev: false, packages: [SCOPE + short] });
 
-/** Turn the i18n dependency of every package in `tree` into a peer dependency. */
-function i18nAsPeer(tree: Tree): string[] {
+/** Drop i18n from `dependencies` in every package that declares it there and as a peer. */
+function leaveThePeer(tree: Tree): string[] {
   const name = `${SCOPE}i18n`;
-  return ['auth', 'blocks', 'docs', 'table'].filter((short) => {
+  return tree.installed.filter((short) => {
     const path = join(tree.dir, 'node_modules', SCOPE + short, 'package.json');
     const manifest = JSON.parse(readFileSync(path, 'utf-8'));
-    const range = manifest.dependencies?.[name];
-    if (!range) return false;
+    if (!manifest.dependencies?.[name] || !manifest.peerDependencies?.[name]) return false;
     delete manifest.dependencies[name];
-    manifest.peerDependencies[name] = range;
     writeFileSync(path, JSON.stringify(manifest));
     return true;
   });
@@ -55,29 +58,36 @@ let node: string;
 let packages: string[];
 let shipped: Registry;
 let asPeer: Registry;
-const trees: string[] = [];
+let broken: Registry;
+const root = mkdtempSync(join(tmpdir(), 'consumer-install-test-'));
+removeOnSignal(root);
 
 beforeAll(async () => {
   node = await findNode();
-  const tree = await installTree();
-  trees.push(tree.dir);
+  const tree = await installTree(mkdtempSync(join(root, 'tree-')));
   packages = sveltePackages(tree);
-  shipped = await serveRegistry(tree);
+  shipped = await serveRegistry(tree, root);
 
-  const sabotaged = { ...tree, dir: mkdtempSync(join(tmpdir(), 'consumer-install-peer-')) };
-  trees.push(sabotaged.dir);
-  cpSync(join(tree.dir, 'node_modules', SCOPE), join(sabotaged.dir, 'node_modules', SCOPE), {
-    recursive: true
-  });
-  expect(i18nAsPeer(sabotaged)).toEqual(['auth', 'blocks', 'docs', 'table']);
-  asPeer = await serveRegistry(sabotaged);
+  const copy = () => {
+    const dir = mkdtempSync(join(root, 'tree-'));
+    cpSync(join(tree.dir, 'node_modules', SCOPE), join(dir, 'node_modules', SCOPE), {
+      recursive: true
+    });
+    return { ...tree, dir };
+  };
+  const peers = copy();
+  expect(leaveThePeer(peers)).toEqual(['auth', 'blocks', 'docs', 'table']);
+  asPeer = await serveRegistry(peers, root);
+
+  const syntaxError = copy();
+  appendFileSync(join(syntaxError.dir, 'node_modules', ACCORDION), '\n{#if}\n');
+  broken = await serveRegistry(syntaxError, root);
 }, TIMEOUT);
 
 afterAll(() => {
-  shipped?.stop();
-  asPeer?.stop();
-  for (const dir of trees) rmSync(dir, { recursive: true, force: true });
-});
+  for (const registry of [shipped, asPeer, broken]) registry?.stop();
+  rmSync(root, { recursive: true, force: true });
+}, TIMEOUT);
 
 const refused = (mode: string, name: string) =>
   expect.stringMatching(
@@ -88,7 +98,7 @@ const refused = (mode: string, name: string) =>
 
 describe.each(managers)('following a line with %s', (manager) => {
   it.concurrent(
-    'serves the page with i18n as a dependency, and answers 500 with i18n as a peer',
+    'serves the page as shipped, and answers 500 with i18n only as a peer',
     async () => {
       const [now, before] = await Promise.all([
         follow(line('blocks'), manager, shipped, node),
@@ -107,6 +117,48 @@ describe.each(managers)('following a line with %s', (manager) => {
         refused('dev', 'blocks'),
         refused('preview', 'blocks')
       ]);
+    },
+    TIMEOUT
+  );
+});
+
+describe('what a finding says', () => {
+  it.concurrent(
+    'misses every text of PAGES in a page that renders nothing',
+    async () => {
+      const unrendered = Object.fromEntries(
+        Object.entries(PAGES).map(([short, page]) => [
+          short,
+          { ...page, markup: `{#if false}${page.markup}{/if}` }
+        ])
+      );
+      const all = {
+        dev: false,
+        packages: [
+          ...Object.keys(PAGES).map((short) => SCOPE + short),
+          ...[`${SCOPE}shared-types`, 'shiki', '@shikijs/langs']
+        ]
+      };
+      const missing = JSON.stringify(Object.values(PAGES).map((page) => page.text));
+      expect(await follow(all, 'bun', shipped, node, unrendered)).toEqual([
+        `vite dev → 200 without ${missing}`,
+        `vite preview → 200 without ${missing}`
+      ]);
+    },
+    TIMEOUT
+  );
+
+  it.concurrent(
+    'names the file and the error when a component does not compile',
+    async () => {
+      const at = new RegExp(`node_modules/${ACCORDION}:\\d+:\\d+ Expected whitespace`);
+      const [dev, build] = await follow(line('blocks'), 'bun', broken, node);
+      // Answers 500 or crashes before it does, whichever Vite gets to first.
+      expect(dev).toMatch(/^vite dev /);
+      expect(dev).toMatch(at);
+      expect(build).toMatch(/^vite build failed: /);
+      expect(build).toMatch(at);
+      expect(build).not.toContain(broken.work);
     },
     TIMEOUT
   );
@@ -149,8 +201,7 @@ describe('installLines', () => {
 
 describe('what would make the gate lie', () => {
   it('refuses a project that sees @urbicon-ui from above', () => {
-    const above = mkdtempSync(join(tmpdir(), 'consumer-install-above-'));
-    trees.push(above);
+    const above = mkdtempSync(join(root, 'above-'));
     const project = join(above, 'work', 'project');
     mkdirSync(project, { recursive: true });
     expect(() => assertIsolated(project)).not.toThrow();
@@ -159,8 +210,7 @@ describe('what would make the gate lie', () => {
   });
 
   it('refuses a node that is Bun', async () => {
-    const bin = mkdtempSync(join(tmpdir(), 'consumer-install-bin-'));
-    trees.push(bin);
+    const bin = mkdtempSync(join(root, 'bin-'));
     symlinkSync(process.execPath, join(bin, 'node'));
     await expect(findNode(`${bin}:${process.env.PATH}`)).rejects.toThrow('without `--bun`');
   });
