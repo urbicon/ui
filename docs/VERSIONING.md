@@ -42,9 +42,9 @@ What it means for anyone on 8.x:
   footer alike (`cliff.toml` reads the footer — a `body` matcher never sees one). **Wrap the
   footer, but never open a wrapped line with a word that holds a colon**: git-cliff joins the
   footer's first paragraph into one changelog note, and commitlint rejects a footer line over 100
-  characters — yet a line starting with `` `onError: `` or `changed:` reads as the next footer and
-  ends the note there (8.21.0's cron and required-marker notes ship cut that way). A blank line
-  ends the note as well.
+  characters — yet a line starting with `changed:` reads as the next footer and ends the note
+  there. Inline code is safe: `cliff.toml` joins a line that opens with a backtick to the one
+  before it. A blank line ends the note as well.
 
 The window closes with the launch announcement: that release is **9.0.0**, and from then on the
 table applies without exception.

@@ -56,6 +56,10 @@ postprocessors = [
 ]
 
 [git]
+# A wrapped line that opens with inline code holding a colon (`onError: …`) reads
+# as the next footer and ends the BREAKING note there. Joined to the line before
+# it, it cannot.
+commit_preprocessors = [{ pattern = '([^\n])\n`', replace = '${1} `' }]
 conventional_commits = true
 filter_unconventional = true
 split_commits = false
