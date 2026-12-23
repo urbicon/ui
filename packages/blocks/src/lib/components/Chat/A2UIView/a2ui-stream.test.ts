@@ -290,6 +290,19 @@ describe('A2uiStreamSplitter — markdown-fence awareness (quoted / indented fen
     expect(textJoined).toContain('Cheers.');
   });
 
+  it.each([
+    ['a line separator character', '~~~', 'md a\u2028b'],
+    ['a carriage return', '````', 'md\rb'],
+    ['a long run of spaces', '~~~', `${' '.repeat(30_000)}md a\u2028b`],
+    ['a long run of its marker', '~'.repeat(400_000), ' a\u2028b']
+  ])('reads a fence whose opening line holds %s, as the renderer does', (_, fence, info) => {
+    const surface = `\`\`\`a2ui\n${ENV_SURFACE}\n\`\`\`\n`;
+    const quoted = `${fence}${info}\n${surface}${fence}\n`;
+    const parts = runChunks([quoted, surface]).snapshot();
+    expect(parts.map((p) => p.type)).toEqual(['text', 'a2ui']);
+    expect(parts[0].type === 'text' && parts[0].text === quoted).toBe(true);
+  });
+
   it('handles two real a2ui blocks in one reply', () => {
     const source = `First:\n\`\`\`a2ui\n${ENV_SURFACE}\n\`\`\`\nSecond:\n\`\`\`a2ui\n${ENV_ROOT}\n\`\`\`\nfin`;
     const s = runChunked(source, 8);

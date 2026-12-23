@@ -1,4 +1,4 @@
-/** An opening code fence, as the block scanner and the tail repair both read it. */
+/** An opening code fence, as the block scanner, the tail repair and the A2UI splitter read it. */
 export interface Fence {
   marker: string;
   /** First word of the info string. */

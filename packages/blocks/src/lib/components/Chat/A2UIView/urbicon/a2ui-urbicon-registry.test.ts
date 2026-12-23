@@ -142,4 +142,29 @@ describe('urbiconA2uiCatalogSpec', () => {
     });
     expect(plain).toEqual([]);
   });
+  it.each([
+    ['**a**', true],
+    ['`a`', true],
+    ['x\n## a', true],
+    ['see [a](/b)', true],
+    ['[a](x) [b](/c_(d))', true],
+    ['[a] (b)', false],
+    ['[a]()', false],
+    ['[](b)', false],
+    ['[a](b', false],
+    ['see [a](https://b', false],
+    [') [a](b', false],
+    ['a * b ** c # d', false],
+    // Linear in the length: these would run into the test timeout otherwise.
+    ['['.repeat(400_000), false],
+    [`)${'[a](b'.repeat(80_000)}`, false]
+  ])('reads Markdown in a Text only where a construct is complete (%#)', (text, expected) => {
+    const issues = urbiconA2uiCatalogSpec.componentChecks?.Text({
+      id: 't',
+      props: new Map([['text', text]]),
+      surfaceId: 's',
+      base: ''
+    });
+    expect(issues?.length).toBe(expected ? 1 : 0);
+  });
 });

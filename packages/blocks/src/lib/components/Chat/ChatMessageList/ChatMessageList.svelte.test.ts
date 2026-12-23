@@ -343,6 +343,43 @@ describe('ChatMessageList — screen-reader announcements', () => {
   });
 });
 
+describe('ChatMessageList — a message nested deeper than the renderer goes', () => {
+  // Through the real ChatMessage: what one message holds decides whether the
+  // list mounts at all.
+  const nested = ['- ', '> ', '- [ ] ', '*a '].map((prefix) => `${prefix.repeat(1_000)}x`);
+
+  it('shows the whole conversation', () => {
+    const { target } = mountList({
+      message: undefined,
+      messages: [
+        msg('first'),
+        ...nested.map((text, i) => msg(`n${i}`, { parts: [{ type: 'text', text }] })),
+        msg('last')
+      ]
+    });
+    expect(target.textContent).toContain('Message first');
+    expect(target.textContent).toContain('Message last');
+    expect(target.querySelectorAll('blockquote')).toHaveLength(32);
+  });
+
+  it('keeps showing it while the nesting streams in', () => {
+    const stream = (length: number): ChatMessageData =>
+      msg('s', { status: 'streaming', parts: [{ type: 'text', text: `${'- '.repeat(length)}x` }] });
+    const reactive = $state({ message: undefined, messages: [msg('first'), stream(1)] });
+    const { target } = mountList(reactive);
+    for (const length of [31, 32, 33, 200, 1_000]) {
+      flushSync(() => {
+        reactive.messages = [reactive.messages[0], stream(length)];
+      });
+      expect(target.querySelectorAll('ul')).toHaveLength(Math.min(length, 32));
+    }
+    flushSync(() => {
+      reactive.messages = [...reactive.messages, msg('last')];
+    });
+    expect(target.textContent).toContain('Message last');
+  });
+});
+
 describe('ChatMessageList — instance API', () => {
   it('exposes scrollToBottom that re-sticks and scrolls', () => {
     const onStickChange = vi.fn();

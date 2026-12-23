@@ -14,7 +14,8 @@ import type {
  * @description Streaming-safe markdown renderer for LLM output. Parses a growing
  * `content` string incrementally (settled blocks are never re-rendered) and renders
  * to a real component tree — never through `{@html}`, so raw HTML in the source
- * stays inert text. Links and images pass a strict-by-default URL policy
+ * stays inert text. Lists, quotes, links and emphasis nest up to 32 levels, counted
+ * together; markup below that is shown as its source text. Links and images pass a strict-by-default URL policy
  * (external images blocked unless allowlisted). Citation markers like `[1]`
  * resolve to CitationChip when a matching entry exists in `sources`; code fences
  * render through CodeBlock. Per-node-type `renderers` snippets hook in syntax

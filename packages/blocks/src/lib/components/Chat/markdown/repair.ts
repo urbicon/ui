@@ -18,6 +18,7 @@
  */
 
 import { closesFence, type Fence, openFence } from './fence';
+import { type EmphasisMarker, OpenerStack } from './openers';
 
 // ── Character classes ────────────────────────────────────────────────────────
 
@@ -220,25 +221,25 @@ function stripDanglingLinkOrImage(text: string): string {
 // ── Emphasis / strike / inline-code marker balancing ─────────────────────────
 
 interface Delim {
-  char: '*' | '_' | '~';
+  marker: EmphasisMarker;
   len: number;
   canOpen: boolean;
   canClose: boolean;
 }
 
 interface OpenMarker {
-  char: '*' | '_' | '~';
+  marker: EmphasisMarker;
   remaining: number;
 }
 
 function flanking(
-  char: '*' | '_' | '~',
+  marker: EmphasisMarker,
   before: string | undefined,
   after: string | undefined
 ): { canOpen: boolean; canClose: boolean } {
   const leftFlanking = !isWs(after) && (!isPunct(after) || isWs(before) || isPunct(before));
   const rightFlanking = !isWs(before) && (!isPunct(before) || isWs(after) || isPunct(after));
-  if (char === '_') {
+  if (marker === '_') {
     // Underscore cannot open/close intra-word (so `snake_case` stays literal).
     return {
       canOpen: leftFlanking && (!rightFlanking || isPunct(before)),
@@ -292,7 +293,7 @@ function scanInline(s: string): { tokens: Delim[]; openCode: number } {
       }
       const { canOpen, canClose } = flanking(c, s[i - 1], s[i + run]);
       // Normalize `~` runs to a single strike delimiter (length 2).
-      tokens.push({ char: c, len: c === '~' ? 2 : run, canOpen, canClose });
+      tokens.push({ marker: c, len: c === '~' ? 2 : run, canOpen, canClose });
       i += run;
       continue;
     }
@@ -307,32 +308,25 @@ function scanInline(s: string): { tokens: Delim[]; openCode: number } {
  * text; only genuinely open markers are reported.
  */
 function resolveOpenMarkers(tokens: Delim[]): OpenMarker[] {
-  const stack: OpenMarker[] = [];
+  const opens = new OpenerStack<OpenMarker>();
   for (const tok of tokens) {
     let remaining = tok.len;
     if (tok.canClose) {
       while (remaining > 0) {
-        let idx = -1;
-        for (let k = stack.length - 1; k >= 0; k--) {
-          if (stack[k].char === tok.char) {
-            idx = k;
-            break;
-          }
-        }
+        const idx = opens.find(tok.marker);
         if (idx === -1) break;
-        // Openers stacked above the match cannot pair with this closer.
-        stack.length = idx + 1;
-        const opener = stack[idx];
-        let use = tok.char === '~' ? 2 : opener.remaining >= 2 && remaining >= 2 ? 2 : 1;
+        const opener = opens.items[idx];
+        let use = tok.marker === '~' ? 2 : opener.remaining >= 2 && remaining >= 2 ? 2 : 1;
         use = Math.min(use, opener.remaining, remaining);
         opener.remaining -= use;
         remaining -= use;
-        if (opener.remaining === 0) stack.pop();
+        // Openers stacked above the match cannot pair with this closer.
+        opens.cut(opener.remaining === 0 ? idx : idx + 1);
       }
     }
-    if (tok.canOpen && remaining > 0) stack.push({ char: tok.char, remaining });
+    if (tok.canOpen && remaining > 0) opens.push({ marker: tok.marker, remaining });
   }
-  return stack;
+  return opens.items;
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────
@@ -347,7 +341,7 @@ function repairInline(text: string): string {
   // emphasis stack is innermost-at-top.
   if (openCode > 0) out += '`'.repeat(openCode);
   for (let k = openMarkers.length - 1; k >= 0; k--) {
-    out += openMarkers[k].char.repeat(openMarkers[k].remaining);
+    out += openMarkers[k].marker.repeat(openMarkers[k].remaining);
   }
   return out;
 }
