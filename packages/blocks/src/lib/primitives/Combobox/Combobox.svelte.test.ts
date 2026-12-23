@@ -2007,6 +2007,44 @@ describe('Combobox (what queryFn is asked for)', () => {
 
     expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['', 'che', 'ba', 'Cherry', '']);
   });
+
+  // With `multiple` the text is the search and the value is an array, which a
+  // parent may build anew on every render.
+  it('is not asked again by picks in multi mode', async () => {
+    const user = userEvent.setup();
+    const queryFn = vi.fn(async (_q: string) => OPTIONS);
+    renderCombobox({ queryFn, debounceMs: 1, multiple: true, value: [] });
+    await user.click(screen.getByRole('combobox'));
+    await rounds();
+    for (const label of ['Apple', 'Banana']) {
+      await user.click(option(label));
+      await rounds();
+    }
+
+    expect(removeTagBtn('Banana')).toBeTruthy();
+    expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['']);
+  });
+
+  it('is not asked again by a new array of the same values', async () => {
+    let answers = $state(0);
+    const queryFn = vi.fn(async (_q: string) => {
+      answers += 1;
+      return OPTIONS;
+    });
+    renderCombobox({
+      queryFn,
+      debounceMs: 1,
+      multiple: true,
+      get value() {
+        void answers;
+        return ['apple'];
+      }
+    });
+    screen.getByRole('combobox').focus();
+    await rounds();
+
+    expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['']);
+  });
 });
 
 describe('Combobox (clearing the text at once)', () => {

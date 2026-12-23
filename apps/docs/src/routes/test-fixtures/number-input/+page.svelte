@@ -4,11 +4,21 @@
   // pointer events locally — jsdom cannot see pointer-events, so real-browser clicks are
   // the only guard that the buttons are actually clickable. The <output> elements mirror
   // the bound values so the spec can assert the numeric model, not just the input text.
+  // The last field sits in a form section that Escape closes, as an inline editor does;
+  // only in a form does the field watch for resets.
   import { NumberInput } from '@urbicon-ui/blocks';
 
   let qty = $state<number | null>(5);
   let rate = $state<number | null>(0.5);
+  let discount = $state<number | null>(1);
+  let editing = $state(true);
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') editing = false;
+  }
 </script>
+
+<svelte:window {onkeydown} />
 
 <svelte:head>
   <title>NumberInput Test Fixtures</title>
@@ -27,5 +37,14 @@
       <NumberInput label="Rate" bind:value={rate} min={0} max={1} step={0.1} precision={1} />
       <output class="text-text-secondary text-sm" data-testid="ni-decimal-value">{rate}</output>
     </div>
+
+    <form data-testid="ni-removable">
+      {#if editing}
+        <NumberInput label="Discount" bind:value={discount} />
+      {/if}
+      <output class="text-text-secondary text-sm" data-testid="ni-removable-value"
+        >{discount}</output
+      >
+    </form>
   </div>
 </div>

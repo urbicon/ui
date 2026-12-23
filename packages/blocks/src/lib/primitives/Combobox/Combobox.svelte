@@ -437,8 +437,9 @@
     // The search is for `text`, but a selected value's label is read untracked:
     // an answer can rename the option (a stock count in its label), and searching
     // for the new name would bring the next answer, without end. Another value is
-    // another search.
-    void heldValue;
+    // another search only where its label is the text: with `multiple` the value
+    // is an array, which a pick or a parent's render replaces.
+    if (!showsQuery) void heldValue;
     const valueLabel = showsQuery ? undefined : untrack(() => selectedOption?.label);
     const q = valueLabel ?? queryText;
     // Mark loading *synchronously*: a search is pending the moment the query

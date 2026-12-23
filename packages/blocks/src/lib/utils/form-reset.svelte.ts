@@ -1,3 +1,5 @@
+import { untrack } from 'svelte';
+
 export interface FormReset {
   /**
    * Whether a reset of the form is in flight: from the capture listener until
@@ -42,8 +44,13 @@ export function useFormReset(
   onReset?: () => () => void
 ): FormReset {
   let resetting = $state(false);
+  // Untracked: Chromium fires `change` on an edited field as it is removed, so
+  // this runs inside the block that removes it, where Svelte refuses a state
+  // write (`state_unsafe_mutation`).
   const settle = () => {
-    resetting = false;
+    untrack(() => {
+      resetting = false;
+    });
   };
 
   $effect(() => {
