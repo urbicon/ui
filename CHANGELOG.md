@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.48.0](https://github.com/urbicon/ui/compare/v8.47.0...v8.48.0) - 2026-12-23
+
+### Breaking Changes
+- **blocks**: Post what date pickers and Combobox show
+> **BREAKING:** a novalidate form can receive an empty date where it used to receive the previous one, the pickers ignore non-Gregorian calendars, and Combobox's bind:query no longer receives the label when code sets value (MIGRATION.md 8.48.0).
+- **auth**: Confirm with the password or a passkey before adding a passkey
+> **BREAKING:** clients of their own send { currentPassword } or { credential } to registration-options, which otherwise answers 403 passkey_confirmation_required. A complete locale bundle needs the new keys under auth.errors, auth.emails.passkeyAdded and passkeys. A ChallengeStore of their own receives longer keys (AUTH.md, Breaking in 8.48.0).
+
+### Bug Fixes
+- **auth**: End everything the old password started, and keep the app's CSP ([#656](https://github.com/urbicon/ui/issues/656))
+- Install i18n with the packages that need it
+
 ## [8.47.0](https://github.com/urbicon/ui/compare/v8.46.0...v8.47.0) - 2026-12-21
 
 ### Breaking Changes
