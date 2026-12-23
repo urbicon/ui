@@ -5,6 +5,7 @@ import {
   normalizeSummaryConfigs,
   resolveValueById
 } from '#lib/utils/index.js';
+import { countDecimals, toNumber } from '#lib/utils/values.js';
 import type { SummaryConfig } from '../TableStore.svelte';
 import type { TableState } from './types';
 
@@ -13,11 +14,13 @@ import type { TableState } from './types';
  * @param state - Shared table state.
  * @param getSortedItems - Getter for sorted items (used for global summary).
  * @param getGrouped - Getter for grouped items (used for per-group summary).
+ * @param getLocale - The language the results are written in.
  */
 export function useSummary(
   state: TableState,
   getSortedItems: () => TableItem[],
-  getGrouped: () => Record<string, TableItem[]>
+  getGrouped: () => Record<string, TableItem[]>,
+  getLocale: () => string
 ) {
   // Column-aware value resolver: looks up the accessor by column id so that
   // summaries on function-accessor columns aggregate the computed value
@@ -147,6 +150,28 @@ export function useSummary(
     state.showSummary = state.summaryConfigs.length > 0;
   }
 
+  /**
+   * How many decimals the values of an averaged column have. Its own come from the
+   * division, so the average is written with those of the values — over all rows, so
+   * that the averages of the groups and the total line up.
+   */
+  const averageDecimals = $derived.by((): Record<string, number> => {
+    const result: Record<string, number> = {};
+    for (const { column, type } of effectiveSummaryConfigs) {
+      if (type !== 'avg') continue;
+      result[column] = getSortedItems().reduce(
+        (most, item) => Math.max(most, countDecimals(toNumber(getValue(item, column)))),
+        0
+      );
+    }
+    return result;
+  });
+
+  /**
+   * A result as text: by the formatter of the summary, else by that of the column,
+   * else as a number in the language of the table with the decimals it needs. The
+   * formatter of the column writes values of the column, and a count is none.
+   */
   function getFormattedSummaryValue(column: string, value: number): string {
     if (Number.isNaN(value)) return '–';
 
@@ -156,10 +181,11 @@ export function useSummary(
       return config.formatter(value);
     }
 
+    const locale = getLocale();
     const col = findColumnById(state.allColumns, column);
-    if (col?.formatter) {
+    if (col?.formatter && config?.type !== 'count') {
       try {
-        const formatted = col.formatter(value, {} as TableItem);
+        const formatted = col.formatter(value, {} as TableItem, locale);
         if (formatted !== null) return formatted;
       } catch (err) {
         if (import.meta.env?.DEV)
@@ -167,17 +193,12 @@ export function useSummary(
       }
     }
 
-    switch (config?.type) {
-      case 'avg':
-        return Number(value).toFixed(2);
-      case 'sum':
-      case 'count':
-      case 'min':
-      case 'max':
-        return String(Math.round(Number(value)));
-      default:
-        return String(value);
-    }
+    const decimals =
+      config?.type === 'avg' ? Math.max(2, averageDecimals[column] ?? 0) : countDecimals(value);
+    // 20 is the most every `Intl` in use accepts; newer ones go to 100.
+    return new Intl.NumberFormat(locale, {
+      maximumFractionDigits: Math.min(decimals, 20)
+    }).format(value);
   }
 
   return {

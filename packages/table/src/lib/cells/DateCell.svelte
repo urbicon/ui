@@ -1,12 +1,25 @@
 <script lang="ts" generics="Item">
+  import { daysBetween } from '@urbicon-ui/blocks/date';
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { getNestedValue } from '#lib/utils/index.js';
+  import { isCalendarDay, parseCalendarDay } from '#lib/utils/values.js';
   import { type DateCellVariantProps, dateCellVariants } from '#lib/variants/index.js';
 
   export type DateCellProps<Item> = {
     item: Item;
+    /**
+     * The field with the date: a `Date`, milliseconds or text. Text without a time
+     * (`'2026-03-15'`) is that day wherever the reader is; `showTime` and `timezone`
+     * have nothing to change about it.
+     */
     dateKey?: keyof Item;
+    /**
+     * `'relative'` counts in whole minutes, hours or days ("in 2 hours"), a day without
+     * a time in days ("today"), and is a date from eight days on.
+     * @default 'medium'
+     */
     format?: 'short' | 'medium' | 'long' | 'relative' | 'datetime';
+    /** Writes the date yourself. A day without a time arrives as local midnight. */
     customFormat?: (date: Date) => string;
     /**
      * BCP 47 tag to format with, or `'auto'` (the default) to follow the active
@@ -49,31 +62,39 @@
   const i18n = useI18n();
   const resolvedLocale = $derived(resolveDateLocale(locale, i18n.locale));
 
-  // Extract date value from item
-  const extractDate = (row: Item, key?: keyof Item): Date | null => {
+  /**
+   * `day` is set where the value names a calendar day and no time. Such a day is the
+   * same everywhere: no time zone moves it, and it has no clock to show.
+   */
+  type CellDate = { date: Date; day?: string };
+
+  const readDate = (row: Item, key?: keyof Item): CellDate | null => {
     if (!key) return null;
 
     const value = getNestedValue(row, String(key));
     if (!value) return null;
 
-    if (value instanceof Date) return value;
-    if (typeof value === 'string' || typeof value === 'number') {
-      const parsed = new Date(value);
-      return Number.isNaN(parsed.getTime()) ? null : parsed;
+    if (isCalendarDay(value)) {
+      const date = parseCalendarDay(value);
+      return date && { date, day: value.trim() };
     }
-
-    return null;
+    if (!(value instanceof Date) && typeof value !== 'string' && typeof value !== 'number') {
+      return null;
+    }
+    const date = value instanceof Date ? value : new Date(value);
+    return Number.isNaN(date.getTime()) ? null : { date };
   };
 
-  // Get the date value
-  const dateValue = $derived.by(() => extractDate(item, dateKey));
+  const cellDate = $derived(readDate(item, dateKey));
+  const dateValue = $derived(cellDate?.date ?? null);
 
   // Check if date is clickable
   const isClickable = $derived(Boolean(onClick && dateValue));
 
   // Format the date based on options
-  const formatDate = (date: Date | null): string => {
-    if (!date) return fallback;
+  const formatDate = (value: CellDate | null): string => {
+    if (!value) return fallback;
+    const { date, day } = value;
 
     try {
       // Custom formatter takes precedence
@@ -95,16 +116,16 @@
           options.dateStyle = 'long';
           break;
         case 'relative':
-          return formatRelativeDate(date);
+          return formatRelativeDate(value);
         default:
           options.dateStyle = 'medium';
       }
 
-      if (showTime) {
+      if (showTime && !day) {
         options.timeStyle = 'short';
       }
 
-      if (timezone) {
+      if (timezone && !day) {
         options.timeZone = timezone;
       }
 
@@ -115,51 +136,45 @@
     }
   };
 
-  const formatRelativeDate = (date: Date): string => {
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffMinutes = Math.floor(diffMs / (1000 * 60));
+  const RELATIVE_UNITS = [
+    ['day', 86_400_000],
+    ['hour', 3_600_000],
+    ['minute', 60_000]
+  ] as const;
 
-    if (Math.abs(diffDays) > 7) {
+  const formatRelativeDate = ({ date, day }: CellDate): string => {
+    const now = new Date();
+    const ahead = date.getTime() - now.getTime();
+    // Cut off toward now in both directions, so 90 minutes are "1 hour" on either side.
+    const days = day ? daysBetween(now, date) : Math.trunc(ahead / 86_400_000);
+
+    if (Math.abs(days) > 7) {
       return new Intl.DateTimeFormat(resolvedLocale, { dateStyle: 'short' }).format(date);
     }
 
     const rtf = new Intl.RelativeTimeFormat(resolvedLocale, { numeric: 'auto' });
+    if (day) return rtf.format(days, 'day');
 
-    if (diffMs < 0) {
-      const futureDays = Math.abs(diffDays);
-      const futureHours = Math.abs(diffHours);
-      const futureMinutes = Math.abs(diffMinutes);
-
-      if (futureDays > 0) return rtf.format(futureDays, 'day');
-      if (futureHours > 0) return rtf.format(futureHours, 'hour');
-      if (futureMinutes > 0) return rtf.format(futureMinutes, 'minute');
-      return rtf.format(0, 'second');
+    for (const [unit, length] of RELATIVE_UNITS) {
+      const count = Math.trunc(ahead / length);
+      if (count !== 0) return rtf.format(count, unit);
     }
-
-    if (diffDays >= 1) return rtf.format(-diffDays, 'day');
-    if (diffHours >= 1) return rtf.format(-diffHours, 'hour');
-    if (diffMinutes >= 1) return rtf.format(-diffMinutes, 'minute');
     return rtf.format(0, 'second');
   };
 
   // Get formatted date string
-  const formattedDate = $derived.by(() => formatDate(dateValue));
+  const formattedDate = $derived(formatDate(cellDate));
 
   // Generate tooltip with full date info
   const tooltipText = $derived.by(() => {
-    const date = dateValue;
-    if (!date) return undefined;
+    if (!cellDate) return undefined;
 
-    const fullFormat = new Intl.DateTimeFormat(resolvedLocale, {
-      dateStyle: 'full',
-      timeStyle: 'medium',
-      timeZone: timezone
-    }).format(date);
-
-    return fullFormat;
+    return new Intl.DateTimeFormat(
+      resolvedLocale,
+      cellDate.day
+        ? { dateStyle: 'full' }
+        : { dateStyle: 'full', timeStyle: 'medium', timeZone: timezone }
+    ).format(cellDate.date);
   });
 
   const tooltipValue = $derived(tooltipText);
@@ -207,7 +222,7 @@
   role={isClickable ? 'button' : undefined}
   tabindex={isClickable ? 0 : undefined}
 >
-  <time datetime={dateValue?.toISOString()} class={styles.date()}>
+  <time datetime={cellDate?.day ?? cellDate?.date.toISOString()} class={styles.date()}>
     {formattedDate}
   </time>
 </div>

@@ -66,6 +66,15 @@
         and never had it.
       </p>
 
+      <p class="text-text-secondary text-sm">
+        Text sorts by the alphabet of your app's language, so <em>Ärzte</em> stands next to
+        <em>anna</em>, and <em>Room 9</em> before <em>Room 10</em>. Rows without a value come last
+        in both directions. If your numbers or dates arrive as strings, set
+        <code class="text-text-primary">dataType: 'number'</code> or
+        <code class="text-text-primary">dataType: 'date'</code> on the column, and
+        <code class="text-text-primary">'4.70'</code> sorts as the number it is.
+      </p>
+
       <CodeExample
         title="Start Sorted"
         description="`viewDefaults.sort` is the view's baseline: the header indicator shows it, and users can still change or clear it."
@@ -186,6 +195,15 @@
         <code class="text-text-primary">count</code> is the one that does not do arithmetic: it counts
         the rows that have a value at all. The four others skip rows whose value is not a number, and
         show a dash when none is.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        The result is written like the column: a
+        <code class="text-text-primary">TableColumns.number()</code> column with
+        <code class="text-text-primary">format: 'currency'</code> shows its sum as an amount, and on
+        a column you write by hand <code class="text-text-primary">column.formatter</code> formats
+        the cells and the total. A count stays a plain number. To write a summary differently, give
+        it a <code class="text-text-primary">formatter</code> of its own.
       </p>
 
       <p class="text-text-secondary text-sm">

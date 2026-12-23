@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Column, Filter, TableItem } from '#lib/types/tableTypes.js';
 import type { TableView, TableViewSnapshot } from '#lib/view/view.svelte.js';
+import { inTimeZone } from '../../../../../blocks/src/lib/date/__fixtures__/time-zones';
 import type { SummaryConfig } from '../TableStore.svelte';
 import type { TableState } from './types';
 import { useColumnOrder } from './useColumnOrder.svelte.js';
@@ -63,6 +64,9 @@ function fakeState(state: Record<string, unknown>): TableState {
   // declares the erased `Column[]`.
   return { allColumns: state.columns ?? [], ...state } as unknown as TableState;
 }
+
+/** The language the sorting and summary concerns are given. */
+const EN = () => 'en';
 
 // Concern tests for pure logic (non-reactive parts).
 // Reactive $derived chains are tested indirectly via the existing TableStore tests.
@@ -158,7 +162,7 @@ describe('useSorting', () => {
 
   it('contract: handleSort cycles through asc → desc → off', () => {
     const view = fakeView();
-    const sorting = useSorting(state, view, () => []);
+    const sorting = useSorting(state, view, () => [], EN);
 
     // First click: set column, asc
     sorting.handleSort('name');
@@ -175,7 +179,7 @@ describe('useSorting', () => {
 
   it('contract: a sortDescFirst column cycles desc → asc → off', () => {
     const view = fakeView();
-    const sorting = useSorting(state, view, () => []);
+    const sorting = useSorting(state, view, () => [], EN);
 
     sorting.handleSort('createdAt');
     expect(view.sort).toEqual({ column: 'createdAt', direction: 'desc' });
@@ -189,7 +193,7 @@ describe('useSorting', () => {
 
   it('contract: clicking a different column resets to asc', () => {
     const view = fakeView({ sort: { column: 'name', direction: 'desc' } });
-    const sorting = useSorting(state, view, () => []);
+    const sorting = useSorting(state, view, () => [], EN);
 
     sorting.handleSort('age');
     expect(view.sort).toEqual({ column: 'age', direction: 'asc' });
@@ -199,7 +203,7 @@ describe('useSorting', () => {
     // The previous column was left in `desc` — its own first direction, not a
     // state the next column inherits.
     const view = fakeView({ sort: { column: 'createdAt', direction: 'desc' } });
-    const sorting = useSorting(state, view, () => []);
+    const sorting = useSorting(state, view, () => [], EN);
 
     sorting.handleSort('name');
     expect(view.sort).toEqual({ column: 'name', direction: 'asc' });
@@ -207,7 +211,7 @@ describe('useSorting', () => {
 
   it('contract: leaving a default column for a sortDescFirst one starts it at desc', () => {
     const view = fakeView({ sort: { column: 'name', direction: 'asc' } });
-    const sorting = useSorting(state, view, () => []);
+    const sorting = useSorting(state, view, () => [], EN);
 
     sorting.handleSort('createdAt');
     expect(view.sort).toEqual({ column: 'createdAt', direction: 'desc' });
@@ -218,7 +222,7 @@ describe('useSorting', () => {
     // default, a URL, the header menu's explicit pick) — the cycle continues
     // from the state, not from the click count.
     const view = fakeView({ sort: { column: 'createdAt', direction: 'asc' } });
-    const sorting = useSorting(state, view, () => []);
+    const sorting = useSorting(state, view, () => [], EN);
 
     sorting.handleSort('createdAt');
     expect(view.sort).toBeNull();
@@ -226,7 +230,7 @@ describe('useSorting', () => {
 
   it('a column id the table does not define starts at asc', () => {
     const view = fakeView();
-    const sorting = useSorting(state, view, () => []);
+    const sorting = useSorting(state, view, () => [], EN);
 
     sorting.handleSort('unknown');
     expect(view.sort).toEqual({ column: 'unknown', direction: 'asc' });
@@ -337,7 +341,7 @@ describe('derived ops use the accessor (function or string)', () => {
     });
 
     const view = fakeView({ sort: { column: 'userName', direction: 'asc' } });
-    const sorting = useSorting(state, view, () => items);
+    const sorting = useSorting(state, view, () => items, EN);
     expect(sorting.sortedItems.map((r) => (r as Row).id)).toEqual([1, 2, 3]);
   });
 
@@ -363,7 +367,7 @@ describe('derived ops use the accessor (function or string)', () => {
     });
 
     const view = fakeView({ sort: { column: 'actions', direction: 'asc' } });
-    const sorting = useSorting(state, view, () => items);
+    const sorting = useSorting(state, view, () => items, EN);
     expect(sorting.sortedItems.map((r) => (r as Row).id)).toEqual([1, 2, 3]);
   });
 });
@@ -426,7 +430,8 @@ describe('useFiltering', () => {
 // `greaterThan`/`lessThan` are offered by the SmartFilterBar as "after"/"before"
 // for `dataType: 'date'` columns, with an `<input type="date">` that emits
 // `YYYY-MM-DD`. Before the date path existed, `Number('2021-03-15')` was NaN and
-// every such comparison was silently false. These tests pin both paths.
+// every such comparison was silently false. These tests pin both paths, with the
+// reader in UTC; `filter-values.test.ts` has the other time zones.
 describe('useFiltering — operator semantics', () => {
   type Row = { id: number; amount: number; iso: string; when: Date; label: string };
 
@@ -468,8 +473,10 @@ describe('useFiltering — operator semantics', () => {
       columns
     });
 
-    return useFiltering(state, fakeView({ filters: activeFilters })).filteredItems.map(
-      (r) => (r as Row).id
+    return inTimeZone('UTC', () =>
+      useFiltering(state, fakeView({ filters: activeFilters })).filteredItems.map(
+        (r) => (r as Row).id
+      )
     );
   };
 
@@ -501,7 +508,7 @@ describe('useFiltering — operator semantics', () => {
     ]);
   });
 
-  it('a bare filter date compares on UTC day boundaries, not on the instant', () => {
+  it('a bare filter date compares on day boundaries, not on the instant', () => {
     // Item 2 sits at 09:00Z on 2021-03-15 — "after 2021-03-15" means the whole
     // day is excluded, "before 2021-03-15" excludes it as well.
     expect(filterIds([{ column: 'iso', operator: 'greaterThan', value: '2021-03-15' }])).toEqual([
@@ -575,7 +582,7 @@ describe('useFiltering — operator semantics', () => {
       // could never equal "2021-03-15".
       expect(filterIds([{ column: 'when', operator: 'equals', value: '2021-03-15' }])).toEqual([2]);
       // `iso` row 2 is '2021-03-15T09:00:00Z' — a bare calendar filter value
-      // matches the whole UTC day.
+      // matches the whole day.
       expect(filterIds([{ column: 'iso', operator: 'equals', value: '2021-03-15' }])).toEqual([2]);
     });
 
@@ -619,10 +626,11 @@ describe('useSummary', () => {
     const s = useSummary(
       state,
       () => [],
-      () => ({})
+      () => ({}),
+      EN
     );
 
-    expect(s.getFormattedSummaryValue('salary', 50000.7)).toBe('50001');
+    expect(s.getFormattedSummaryValue('salary', 50000.7)).toBe('50,000.7');
     expect(s.getFormattedSummaryValue('age', 30.456)).toBe('30.46');
     expect(s.getFormattedSummaryValue('count', 42)).toBe('42');
   });
@@ -639,7 +647,8 @@ describe('useSummary', () => {
     const s = useSummary(
       state,
       () => [],
-      () => ({})
+      () => ({}),
+      EN
     );
 
     expect(s.getFormattedSummaryValue('salary', 50000)).toBe('$50000.00');
@@ -655,7 +664,8 @@ describe('useSummary', () => {
     const s = useSummary(
       state,
       () => [],
-      () => ({})
+      () => ({}),
+      EN
     );
 
     s.addSummaryConfig({ column: 'salary', type: 'sum' });
@@ -676,7 +686,8 @@ describe('useSummary', () => {
     const s = useSummary(
       state,
       () => [],
-      () => ({})
+      () => ({}),
+      EN
     );
 
     s.addSummaryConfig({ column: 'salary', type: 'max' });
@@ -699,7 +710,8 @@ describe('useSummary', () => {
     const s = useSummary(
       state,
       () => [],
-      () => ({})
+      () => ({}),
+      EN
     );
 
     s.setSummaryConfigs([
@@ -724,7 +736,8 @@ describe('useSummary', () => {
     const s = useSummary(
       state,
       () => [],
-      () => ({})
+      () => ({}),
+      EN
     );
 
     s.removeSummaryConfig('salary');
@@ -756,7 +769,8 @@ describe('useSummary', () => {
     const s = useSummary(
       state,
       () => [],
-      () => ({})
+      () => ({}),
+      EN
     );
 
     s.removeSummaryConfig('salary');
@@ -795,7 +809,8 @@ describe('useSummary', () => {
       useSummary(
         state,
         () => items,
-        () => ({ A: [items[0], items[1]], B: [items[2]] })
+        () => ({ A: [items[0], items[1]], B: [items[2]] }),
+        EN
       );
 
     // Positive control: shown, both derivations produce their totals.
@@ -841,18 +856,19 @@ describe('a hidden column keeps its definition', () => {
     const s = useSummary(
       state,
       () => [],
-      () => ({})
+      () => ({}),
+      EN
     );
 
     // Over the visible subset the formatter is unreachable and the sum falls
-    // back to the plain integer rendering.
+    // back to the plain number.
     expect(s.getFormattedSummaryValue('salary', 1000)).toBe('€1000');
   });
 
   it('reads a hidden date column as a date, not as a string of bytes', () => {
     const items = [
-      { id: 1, when: new Date('2021-03-15T09:00:00Z') },
-      { id: 2, when: new Date('2021-03-16T09:00:00Z') }
+      { id: 1, when: new Date(2021, 2, 15, 9) },
+      { id: 2, when: new Date(2021, 2, 16, 9) }
     ] as TableItem[];
     const state = fakeState({
       mode: 'client',
@@ -1059,7 +1075,7 @@ describe('server mode: concern passthrough', () => {
       { id: 2, name: 'Bob' }
     ];
 
-    const sorting = useSorting(state, view, () => items);
+    const sorting = useSorting(state, view, () => items, EN);
     // In server mode, items pass through unchanged (server sorted)
     expect(sorting.sortedItems).toBe(items); // Same reference = no copy/sort
   });

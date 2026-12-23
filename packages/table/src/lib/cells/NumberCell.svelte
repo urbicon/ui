@@ -1,8 +1,9 @@
 <script lang="ts" generics="Item">
-  import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
+  import { useI18n } from '@urbicon-ui/i18n';
   import { useTableI18n } from '#lib/i18n/index.js';
   import { getNestedValue } from '#lib/utils/index.js';
   import { type NumberCellVariantProps, numberCellVariants } from '#lib/variants/index.js';
+  import { formatNumber } from './number-format.js';
 
   const tt = useTableI18n();
   const i18n = useI18n();
@@ -38,18 +39,18 @@
     testId?: string;
   } & NumberCellVariantProps;
 
-  // Props with sensible defaults
+  // The defaults of the formatting options are in `formatNumber`.
   let {
     item,
     valueKey = undefined,
     value = undefined,
-    format = 'decimal',
-    currency = 'EUR',
-    locale = 'auto',
-    decimals = 2,
+    format = undefined,
+    currency = undefined,
+    locale = undefined,
+    decimals = undefined,
     customFormatter = undefined,
-    prefix = '',
-    suffix = '',
+    prefix = undefined,
+    suffix = undefined,
     fallback = '—',
     colorMode = 'none',
     thresholds = {},
@@ -60,12 +61,6 @@
     align = 'right',
     variant = 'default'
   }: NumberCellProps<Item> = $props();
-
-  // `explicit prop → provider → base locale`, the same chain DateCell and the
-  // blocks date components resolve through. Never `undefined` (that follows the
-  // runtime, which differs across the SSR boundary) and no longer a hardcoded
-  // language. See @urbicon-ui/i18n's resolve-date-locale.ts.
-  const resolvedLocale = $derived(resolveDateLocale(locale, i18n.locale));
 
   // Extract numeric value from item or prop
   const extractValue = (row: Item): number | null => {
@@ -93,53 +88,15 @@
   const isClickable = $derived(Boolean(onClick && numericValue !== null));
 
   // Format the number based on options
-  const formatNumber = (num: number | null): string => {
+  const formatValue = (num: number | null): string => {
     if (num === null) return fallback;
 
     try {
-      // Custom formatter takes precedence
-      if (customFormatter) {
-        return prefix + customFormatter(num) + suffix;
-      }
-
-      let formatted: string;
-
-      switch (format) {
-        case 'integer':
-          formatted = new Intl.NumberFormat(resolvedLocale, {
-            maximumFractionDigits: 0
-          }).format(num);
-          break;
-
-        case 'decimal':
-          formatted = new Intl.NumberFormat(resolvedLocale, {
-            minimumFractionDigits: decimals,
-            maximumFractionDigits: decimals
-          }).format(num);
-          break;
-
-        case 'currency':
-          formatted = new Intl.NumberFormat(resolvedLocale, {
-            style: 'currency',
-            currency: currency,
-            minimumFractionDigits: decimals,
-            maximumFractionDigits: decimals
-          }).format(num);
-          break;
-
-        case 'percentage':
-          formatted = new Intl.NumberFormat(resolvedLocale, {
-            style: 'percent',
-            minimumFractionDigits: decimals,
-            maximumFractionDigits: decimals
-          }).format(num / 100);
-          break;
-
-        default:
-          formatted = new Intl.NumberFormat(resolvedLocale).format(num);
-      }
-
-      return prefix + formatted + suffix;
+      return formatNumber(
+        num,
+        { format, currency, locale, decimals, customFormatter, prefix, suffix },
+        i18n.locale
+      );
     } catch (error) {
       console.warn('NumberCell: Error formatting number', error);
       return fallback;
@@ -147,7 +104,7 @@
   };
 
   // Get formatted number string
-  const formattedNumber = $derived.by(() => formatNumber(numericValue));
+  const formattedNumber = $derived.by(() => formatValue(numericValue));
 
   // Determine color variant based on value
   type NumberVariant = 'default' | 'neutral' | 'positive' | 'negative' | 'currency';

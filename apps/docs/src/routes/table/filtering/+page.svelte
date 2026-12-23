@@ -145,7 +145,7 @@
     },
     {
       op: 'equals',
-      matches: 'The whole stringified value, case-insensitive; on a date column, the whole UTC day',
+      matches: 'The whole stringified value, case-insensitive; on a date column, the whole day',
       offeredFor: 'text, number, date (labelled “on date”)'
     },
     { op: 'startsWith', matches: 'Prefix, case-insensitive', offeredFor: 'text' },
@@ -403,18 +403,28 @@ ${scriptClose}
       </p>
 
       <p class="text-text-secondary text-sm">
-        A <code class="text-text-primary">date</code> column's filter input emits a bare calendar
-        date (<code class="text-text-primary">YYYY-MM-DD</code>), and for that shape
-        <em>on date</em>, <em>after</em> and <em>before</em> compare on
-        <strong class="text-text-primary">UTC day boundaries</strong>: "after 2021-03-15" starts at
-        the following midnight UTC, "before 2021-03-15" ends at that day's midnight UTC, and a row
-        stamped <code class="text-text-primary">2021-03-15T09:00Z</code> matches neither. A filter
-        value that carries a time of day compares instants strictly. Store ISO strings or
-        UTC-constructed dates in those columns: a date-only string parses as UTC midnight while a
-        date-time string without an offset parses as local time, so a
-        <code class="text-text-primary">Date</code> built from local parts (<code
-          class="text-text-primary">new Date(2021, 2, 15)</code
-        >) can land in the neighbouring UTC day.
+        A row without a value (<code class="text-text-primary">null</code>,
+        <code class="text-text-primary">undefined</code>,
+        <code class="text-text-primary">NaN</code>, an invalid
+        <code class="text-text-primary">Date</code>, blank text) matches no filter that carries one.
+        "Less than 10" lists the rows with a number below 10, not the rows where the number is
+        missing.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        A <code class="text-text-primary">date</code> column's filter input emits a calendar day (<code
+          class="text-text-primary">YYYY-MM-DD</code
+        >). That is <strong class="text-text-primary">the day where the reader is</strong>, from its
+        first moment to its last: a row stamped 09:00 on March 15 is <em>on</em> 2021-03-15, and
+        neither <em>after</em> nor <em>before</em> it. A filter value that carries a time of day compares
+        instants strictly.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        A day in your rows is best kept as text, too:
+        <code class="text-text-primary">'2021-03-15'</code> is that day in every time zone.
+        <code class="text-text-primary">new Date('2021-03-15')</code> is midnight UTC, which west of Greenwich
+        is still March 14.
       </p>
 
       <p class="text-text-secondary text-sm">

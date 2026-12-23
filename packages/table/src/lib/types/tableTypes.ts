@@ -108,8 +108,14 @@ interface BaseColumn<T> {
   priority?: 1 | 2 | 3;
   /** Text alignment within the column */
   align?: 'left' | 'center' | 'right';
-  /** Custom formatter for cell values (only when no component/cell is set) */
-  formatter?: (value: unknown, item: T) => string | null;
+  /**
+   * Writes a value of this column as text: in the cell, where neither `component` nor
+   * `cell` draws it, and in the summary row for sum, average, minimum and maximum,
+   * whatever draws the cell. There `item` is an empty object, because the value belongs
+   * to no single row. `locale` is the BCP 47 tag of the table's language. Return `null`
+   * for the default text.
+   */
+  formatter?: (value: unknown, item: T, locale: string) => string | null;
   /**
    * Per-column snippet for custom cell rendering. Define in the template area of your
    * `.svelte` file and reference here. Receives the row item and the resolved cell value.
@@ -203,6 +209,9 @@ interface DerivableMixin {
    * quick-values list and summability — so declaring it is how a numeric column
    * becomes numeric. `TableColumns.number()` sets it for you.
    *
+   * It also says how text is read when the column is sorted: `'4.70'` as a number
+   * under `'number'`, `'2021-03-15T09:00Z'` as an instant under `'date'`.
+   *
    * It does **not** drive alignment: cells read `align` and nothing else
    * (`TableCell.svelte`). What made numeric columns look self-aligning is the
    * `TableColumns.number()` / `.currency()` factories, which set `align: 'right'`
@@ -293,6 +302,9 @@ export type Column<T = TableItem> =
  * empty value can only arrive through `viewDefaults`, a URL or storage binding,
  * or a programmatic `addFilter`.
  *
+ * The other way round, a row without a value (`undefined`, `null`, `NaN`, an
+ * invalid `Date`, blank text) matches no operator.
+ *
  * The comparing operators resolve in two steps:
  *
  * 1. **Numeric** — when both the cell value and `value` convert via `Number()`,
@@ -302,16 +314,10 @@ export type Column<T = TableItem> =
  *    `2021-03-15T09:00`, `2021-03-15T09:00:00Z`). Anything else — and any other
  *    string format — never matches.
  *
- * Date semantics: when `value` is a bare calendar date (`YYYY-MM-DD`, what the
- * SmartFilterBar's date input emits), both operators compare on **UTC day
- * boundaries** — `greaterThan` ("after") starts at the following midnight UTC,
- * `lessThan` ("before") ends at the filter day's midnight UTC, so a cell at
- * `2021-03-15T09:00Z` matches neither for `2021-03-15`. A `value` *with* a time
- * of day compares instants strictly. Per the ECMAScript date-time string
- * format a date-only string is UTC midnight while a date-time string without an
- * offset is local time, so a `Date` built from local parts
- * (`new Date(2021, 2, 15)`) can land on the neighbouring UTC day — store ISO
- * strings or UTC-constructed dates for day-exact filtering.
+ * A calendar day (`YYYY-MM-DD`, what the SmartFilterBar's date input emits) is the
+ * day where the reader is, in `value` as in a cell. The operators take it whole: a
+ * cell at 09:00 of that day is on it, and neither after nor before it. A `value`
+ * *with* a time of day compares instants strictly.
  */
 export interface Filter {
   /** Column ID the filter applies to (must match a column's resolved id) */

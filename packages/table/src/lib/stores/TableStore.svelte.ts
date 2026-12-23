@@ -38,7 +38,10 @@ export interface SummaryConfig {
    * types cannot drift apart (#251).
    */
   type: SummaryType;
-  /** Optional custom formatter for the aggregated value */
+  /**
+   * Writes the result. Without one, sum, average, minimum and maximum take the
+   * formatter of the column, and otherwise a number in the language of the table.
+   */
   formatter?: (value: number) => string;
 }
 
@@ -120,6 +123,8 @@ export interface TablePropSources {
   activeRowId?: () => string | number | null;
   virtualized?: () => boolean;
   enableColumnVisibility?: () => boolean;
+  /** The resolved language: what text is ordered by and the summary written in. */
+  locale?: () => string;
 }
 
 /** Construction-time seeds that are neither view nor preference state. */
@@ -556,7 +561,8 @@ export function createTableState(
   // ── Concerns (composed in derived-chain order) ──
   const search = useSearch(tableView);
   const filtering = useFiltering(state, tableView);
-  const sorting = useSorting(state, tableView, () => filtering.filteredItems);
+  const locale = () => props?.locale?.() ?? BASE_LOCALE;
+  const sorting = useSorting(state, tableView, () => filtering.filteredItems, locale);
   const grouping = useGrouping(state, tableView, () => sorting.sortedItems);
   const pagination = usePagination(
     state,
@@ -576,7 +582,8 @@ export function createTableState(
     state,
     () => sorting.sortedItems,
     // The totals are looked up by name, never listed, so an object will do.
-    () => Object.fromEntries(grouping.grouped)
+    () => Object.fromEntries(grouping.grouped),
+    locale
   );
   // Bind the in-force summary view now that the concern exists — same contract
   // as the column view above: before this line `state.effectiveSummaryConfigs`
