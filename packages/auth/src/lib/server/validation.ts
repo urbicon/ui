@@ -236,9 +236,8 @@ export function validatePasskeyNameInput(body: unknown): ValidationResult<{ name
   return validateDisplayName(body);
 }
 
-export function validateDeleteAccountInput(
-  body: unknown
-): ValidationResult<{ currentPassword: string }> {
+/** The one field of every request that confirms with the current password and nothing else. */
+function validateCurrentPassword(body: unknown): ValidationResult<{ currentPassword: string }> {
   const obj = body as Record<string, unknown>;
   if (!isNonEmpty(obj?.currentPassword))
     return {
@@ -248,6 +247,19 @@ export function validateDeleteAccountInput(
   const curLen = tooLong(obj?.currentPassword, MAX_PASSWORD_LENGTH, 'currentPassword');
   if (curLen) return { success: false, errors: [curLen] };
   return { success: true, data: { currentPassword: obj.currentPassword as string } };
+}
+
+export function validateDeleteAccountInput(
+  body: unknown
+): ValidationResult<{ currentPassword: string }> {
+  return validateCurrentPassword(body);
+}
+
+/** The password half of a passkey registration's confirmation. */
+export function validatePasskeyPasswordInput(
+  body: unknown
+): ValidationResult<{ currentPassword: string }> {
+  return validateCurrentPassword(body);
 }
 
 /**
@@ -276,15 +288,7 @@ export function validateTotpInput(body: unknown): ValidationResult<{ code: strin
 export function validateDisable2faInput(
   body: unknown
 ): ValidationResult<{ currentPassword: string }> {
-  const obj = body as Record<string, unknown>;
-  if (!isNonEmpty(obj?.currentPassword))
-    return {
-      success: false,
-      errors: [{ field: 'currentPassword', message: 'Current password is required.' }]
-    };
-  const curLen = tooLong(obj?.currentPassword, MAX_PASSWORD_LENGTH, 'currentPassword');
-  if (curLen) return { success: false, errors: [curLen] };
-  return { success: true, data: { currentPassword: obj.currentPassword as string } };
+  return validateCurrentPassword(body);
 }
 
 export function validateInvitationInput(

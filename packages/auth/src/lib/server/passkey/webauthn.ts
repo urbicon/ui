@@ -61,6 +61,10 @@ export interface WebAuthnConfig {
    * TOTP gate, so combined with `config.twoFactor` the opt-out makes a passkey
    * login a single-factor login for a TOTP-enrolled user;
    * `createPasskeyHandlers` warns about that pairing at wiring time.
+   *
+   * The opt-out does not reach the confirmation that precedes adding a passkey:
+   * an existing passkey counts there only with the UV bit set. A user whose
+   * authenticator cannot do UV confirms with the password.
    */
   requireUserVerification?: boolean;
 }
@@ -134,14 +138,25 @@ function userVerificationRequired(config: WebAuthnConfig): boolean {
 
 // ---- Registration Options ----
 
+/**
+ * Generate WebAuthn registration options and persist the challenge under
+ * `challengeKey`, by default the user's id. `verifyRegistration` must later be
+ * called with the **same** key.
+ *
+ * Whoever receives these options can register a passkey, so a caller that
+ * mounts its own endpoint has to establish first that the account's owner is
+ * asking. `createPasskeyHandlers` does that with the current password or an
+ * existing passkey.
+ */
 export async function generateRegistrationOptions(
   config: WebAuthnConfig,
   user: { id: string; name: string; displayName: string },
-  existingCredentialIds: string[] = []
+  existingCredentialIds: string[] = [],
+  challengeKey: string = user.id
 ): Promise<PublicKeyCredentialCreationOptionsJSON> {
   const challenge = generateChallenge();
   const timeoutMs = resolveChallengeTimeoutMs(config);
-  await storeChallenge(resolveChallengeStore(config), user.id, challenge, timeoutMs);
+  await storeChallenge(resolveChallengeStore(config), challengeKey, challenge, timeoutMs);
 
   return {
     challenge,
@@ -225,15 +240,19 @@ function parseClientDataJson(raw: Uint8Array): Record<string, unknown> {
 
 // ---- Registration Verification ----
 
+/**
+ * Verify a WebAuthn registration. `challengeKey` must match the key
+ * `generateRegistrationOptions` stored the challenge under.
+ */
 export async function verifyRegistration(
   config: WebAuthnConfig,
-  userId: string,
+  challengeKey: string,
   credential: RegistrationCredentialJSON
 ): Promise<VerifiedRegistration> {
   // 1. Verify challenge
   const expectedChallenge = await consumeChallenge(
     resolveChallengeStore(config),
-    userId,
+    challengeKey,
     config.logger
   );
   if (!expectedChallenge) {

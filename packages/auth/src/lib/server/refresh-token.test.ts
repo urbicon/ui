@@ -251,21 +251,28 @@ describe('rotateRefreshToken', () => {
   });
 
   it.each([
-    { rotations: 20, kind: 'race_ok' },
-    { rotations: 21, kind: 'superseded' }
-  ])('follows a spent token through $rotations rotations: $kind', async ({ rotations, kind }) => {
-    const repo = createInMemoryRefreshTokenRepository(createInMemoryStore());
-    const first = await issueRefreshToken(repo, 'user-1', config);
-    let token = first.token;
-    for (let i = 0; i < rotations; i++) {
-      const next = await rotateRefreshToken(repo, token, findUser, config);
-      if (next.kind !== 'rotated') throw new Error(next.kind);
-      token = next.token;
-    }
+    { rotations: 20, kind: 'race_ok', after: 'nothing' },
+    { rotations: 21, kind: 'superseded', after: 'nothing' },
+    // The last row the walk reaches is spent and names no successor.
+    { rotations: 20, kind: 'reused', after: 'revokeAllForUser' }
+  ])(
+    'follows a spent token through $rotations rotations, then $after: $kind',
+    async ({ rotations, kind, after }) => {
+      const repo = createInMemoryRefreshTokenRepository(createInMemoryStore());
+      const first = await issueRefreshToken(repo, 'user-1', config);
+      let token = first.token;
+      for (let i = 0; i < rotations; i++) {
+        const next = await rotateRefreshToken(repo, token, findUser, config);
+        if (next.kind !== 'rotated') throw new Error(next.kind);
+        token = next.token;
+      }
+      const revoked = after === 'revokeAllForUser';
+      if (revoked) await repo.revokeAllForUser('user-1');
 
-    expect((await rotateRefreshToken(repo, first.token, findUser, config)).kind).toBe(kind);
-    expect(await repo.listActiveByUser('user-1'), 'the session stays').toHaveLength(1);
-  });
+      expect((await rotateRefreshToken(repo, first.token, findUser, config)).kind).toBe(kind);
+      expect(await repo.listActiveByUser('user-1')).toHaveLength(revoked ? 0 : 1);
+    }
+  );
 
   describe.each([
     { adapter: 'with findById', chain: true },

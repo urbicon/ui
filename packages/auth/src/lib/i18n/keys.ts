@@ -77,11 +77,11 @@ export interface AuthLocale {
        */
       csrfFailed: string;
       /**
-       * 400 — a passkey ceremony (sign-in or registration) did not verify and
-       * a retry can succeed. One string for all of those: the server's causes
-       * are either not actionable by the user (expired challenge) or must not
-       * be shown to them at all (the cloned-authenticator signal); they are
-       * separated in the audit hook and the log instead.
+       * 401 — a passkey sign-in did not verify and a retry can succeed. One
+       * string for all the causes: they are either not actionable by the user
+       * (expired challenge) or must not be shown to them at all (the
+       * cloned-authenticator signal); they are separated in the audit hook and
+       * the log instead.
        */
       passkeyVerificationFailed: string;
       /**
@@ -91,6 +91,16 @@ export interface AuthLocale {
        * a step they can take.
        */
       passkeyRegistrationVerificationFailed: string;
+      /**
+       * 403 — a passkey was to be added without a confirmation. Also what the
+       * panel shows when a confirmation has expired.
+       */
+      passkeyConfirmationRequired: string;
+      /**
+       * 403 — the existing passkey offered as the confirmation was refused. The
+       * password is the other way, so the copy names it.
+       */
+      passkeyConfirmationFailed: string;
       /**
        * 401 — the passkey the browser offered at sign-in is not stored on the
        * server (deleted from another device). A retry offers the same passkey
@@ -195,9 +205,11 @@ export interface AuthLocale {
     };
     /**
      * Copy for the default transactional emails the server sends (verification,
-     * password-reset, email-change, invitation). Localized via `config.email.locale`;
-     * a per-mail builder hook (`verificationEmail`, `resetEmail`, …) replaces these.
-     * Placeholders: `{name}`, `{appName}`, `{email}` — substituted by the builder.
+     * password-reset, email-change, invitation, passkey notice). Localized via
+     * `config.email.locale`; a per-mail builder hook (`verificationEmail`,
+     * `resetEmail`, …) replaces these. Placeholders: `{name}`, `{appName}`, `{email}`,
+     * and in the passkey notice `{passkeyName}` and `{date}` — substituted by the
+     * builder.
      */
     emails: {
       verification: {
@@ -230,6 +242,13 @@ export interface AuthLocale {
       };
       /** Awareness notice sent to the OLD address when an email change is requested. */
       changeEmailNotice: {
+        subject: string;
+        heading: string;
+        body: string;
+        ignore: string;
+      };
+      /** Notice to the account's address once a passkey has been added. */
+      passkeyAdded: {
         subject: string;
         heading: string;
         body: string;
@@ -299,6 +318,22 @@ export interface AuthLocale {
     cancelled: string;
     /** Registering a new passkey failed client-side. */
     addFailed: string;
+    /** The device the user chose already holds a passkey of this account; a retry on it ends the same. */
+    alreadyAdded: string;
+    /** Heading and accessible name of the form that confirms before a passkey is added. */
+    confirmTitle: string;
+    /** Label of the password field in that form. */
+    confirmPassword: string;
+    /** Submits the password. */
+    confirmSubmit: string;
+    /** Confirms with a passkey the account already has, instead of the password. */
+    confirmWithPasskey: string;
+    /** Closes the form without adding anything. */
+    confirmCancel: string;
+    /** Opens the browser's prompt again after it was cancelled; the confirmation still holds. */
+    addRetry: string;
+    /** Announced through the panel's live region once the passkey is stored. */
+    added: string;
     /** Opens the inline rename form on one row; also names it for a screen reader. */
     rename: string;
     /** Label of the rename field. Visible, so the form is not an unlabelled box. */

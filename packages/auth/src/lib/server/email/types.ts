@@ -1,6 +1,10 @@
 import '../server-only.js';
 
 export interface EmailTransport {
+  /**
+   * Must settle in bounded time, by resolving or by rejecting: a handler that
+   * mails within the request waits for it before it answers.
+   */
   send(params: SendEmailParams): Promise<void>;
 }
 

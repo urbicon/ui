@@ -6,6 +6,7 @@ import {
   buildChangeEmail,
   buildChangeEmailNotice,
   buildInvitationEmail,
+  buildPasskeyAddedNotice,
   buildPasswordResetEmail,
   buildVerificationEmail,
   escapeHtml
@@ -84,6 +85,43 @@ describe('default mail builders', () => {
     expect(mail.text).toContain('new@acme.test');
     // Notice-only: no button/link.
     expect(mail.html).not.toContain('<a ');
+  });
+
+  const passkeyCtx = {
+    name: 'Aya',
+    appName: 'Cookery',
+    passkeyName: 'Office laptop',
+    addedAt: new Date('2026-03-01T23:30:00Z'),
+    locale: 'en' as const
+  };
+
+  it('passkey notice names the passkey and the time in UTC, and carries no link', () => {
+    const mail = buildPasskeyAddedNotice(passkeyCtx, en);
+    expect(mail.subject).toBe('Passkey added — Cookery');
+    for (const part of [mail.html, mail.text]) {
+      expect(part).toContain('Office laptop');
+      expect(part).toMatch(/March 1, 2026 at 11:30:00\sPM UTC/);
+      expect(part).not.toContain('href=');
+      expect(part).not.toMatch(/\{\w+\}/);
+    }
+  });
+
+  it("passkey notice writes the date in the bundle's locale", () => {
+    const mail = buildPasskeyAddedNotice({ ...passkeyCtx, locale: 'de' }, de);
+    expect(mail.subject).toBe('Passkey hinzugefügt — Cookery');
+    expect(mail.text).toContain('Office laptop');
+    expect(mail.text).toContain('1. März 2026 um 23:30:00 UTC');
+  });
+
+  it('passkey notice escapes the label and keeps it on one line and out of the subject', () => {
+    const mail = buildPasskeyAddedNotice(
+      { ...passkeyCtx, passkeyName: '<a href="https://x.test">x</a>\n\nYour  account' },
+      en
+    );
+    expect(mail.html).not.toContain('<a href="https://x.test"');
+    expect(mail.html).toContain('&lt;a href=&quot;https://x.test&quot;&gt;');
+    expect(mail.text).toContain('x</a> Your account');
+    expect(mail.subject).toBe('Passkey added — Cookery');
   });
 
   it('escapes interpolated values to prevent HTML injection in the name', () => {

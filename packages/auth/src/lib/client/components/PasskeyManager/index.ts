@@ -4,6 +4,7 @@ import type { CsrfClientOptions } from '../../csrf.js';
 /**
  * @summary Add, rename and remove the passkeys on an account.
  * @description Self-service panel for managing passkeys (WebAuthn credentials). Register, list, rename and delete passkeys.
+ * Adding one opens a form first, because the server issues creation options only against a confirmation: the current password, or a passkey the account already has. A cancelled browser prompt can be opened again without confirming a second time, for as long as the server accepts the first.
  * Renaming happens inline on the row: the name becomes a text field, Enter or Save commits, Escape or Cancel restores it, and focus returns to the row's rename button either way.
  * Communicates with `apiPath` (default `/api/auth/passkey`). Pair with `createPasskeyHandlers` — this panel uses its `registrationOptions`, `registrationVerify`, `list` (GET `${apiPath}/list`) and `item` (DELETE and PATCH on `${apiPath}/[credentialId]`) groups; the login flow additionally uses `authenticationOptions` and `authenticationVerify`.
  *
@@ -50,6 +51,8 @@ export interface PasskeyManagerProps {
       | 'list'
       | 'item'
       | 'empty'
+      | 'confirmForm'
+      | 'confirmField'
       | 'renameForm'
       | 'renameField',
       string

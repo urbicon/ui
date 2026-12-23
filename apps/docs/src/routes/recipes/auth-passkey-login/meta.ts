@@ -17,6 +17,6 @@ export const recipeMeta: RecipeMeta = {
     'createPasskeyHandlers returns all six passkey handlers; the recipe mounts authenticationOptions and authenticationVerify as SvelteKit routes.',
     'Per-ceremony challenge kept in the webauthn challengeStore and pinned to the browser by a single-use HttpOnly cookie; pass a persistent ChallengeStore when running more than one instance.',
     'CSRF-protected requests through the bundled csrfFetch.',
-    'passkey.registrationOptions/Verify and passkey.list/item serve the separate PasskeyManager component, where signed-in users add and remove credentials.'
+    'passkey.registrationOptions/Verify and passkey.list/item serve the separate PasskeyManager component, where signed-in users add and remove credentials; adding one takes the current password or an existing passkey.'
   ]
 };

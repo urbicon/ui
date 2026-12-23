@@ -22,6 +22,7 @@ vi.mock('./webauthn.js', async (importActual) => {
 import { resetRateLimiters } from '../../secret-registry.js';
 import type { Passkey, PasskeyRepository } from '../adapters/types.js';
 import type { AuthDeps } from '../deps.js';
+import { hashPassword } from '../password.js';
 import { setSessionCookie } from '../session.js';
 import { createMockAuthDeps, createMockUser } from '../test-utils.js';
 import { createInMemoryChallengeStore } from './challenge-store.js';
@@ -152,8 +153,14 @@ describe('createPasskeyHandlers — registrationOptions', () => {
         .mockResolvedValue([mkPasskey({ credentialId: 'c1' }), mkPasskey({ credentialId: 'c2' })])
     });
     const deps = makeDeps(passkey);
+    const user = {
+      ...SESSION_USER,
+      passwordHash: await hashPassword('The-password-1', { pbkdf2Iterations: 1000 })
+    };
 
-    const res = await passkeyHandlers(deps).registrationOptions.POST(await authedEvent(deps, {}));
+    const res = await passkeyHandlers(deps).registrationOptions.POST(
+      await authedEvent(deps, { currentPassword: 'The-password-1' }, user)
+    );
     expect(res.status).toBe(200);
     const { options } = await res.json();
 
@@ -163,19 +170,6 @@ describe('createPasskeyHandlers — registrationOptions', () => {
     // …and the user's existing keys are excluded so they can't double-register.
     expect(options.excludeCredentials.map((c: { id: string }) => c.id)).toEqual(['c1', 'c2']);
     expect(passkey.findByUserId).toHaveBeenCalledWith('user-1');
-  });
-
-  it("carries no rate limit: repeat calls only overwrite the caller's own challenge entry", async () => {
-    const deps = makeDeps();
-    const handlers = passkeyHandlers(deps);
-
-    // One past the default the sibling `registrationVerify` carries — the
-    // entry point must not spend it.
-    for (let i = 0; i < 11; i++) {
-      expect((await handlers.registrationOptions.POST(await authedEvent(deps, {}))).status).toBe(
-        200
-      );
-    }
   });
 });
 

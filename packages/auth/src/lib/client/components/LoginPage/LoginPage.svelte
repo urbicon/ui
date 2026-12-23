@@ -12,7 +12,7 @@
     wireError
   } from '../../utils/http.js';
   import { resolveAuthSlotClasses, slotClass } from '../../utils/slot-class.js';
-  import { base64UrlToBuffer, bufferToBase64Url } from '../../utils/webauthn.js';
+  import { getAssertion } from '../../utils/webauthn.js';
   import AuthPageShell from '../_shared/AuthPageShell.svelte';
   import type { LoginPageProps } from './index.js';
 
@@ -162,48 +162,18 @@
       }
       const { options } = await optRes.json();
 
-      const publicKeyOptions: PublicKeyCredentialRequestOptions = {
-        ...options,
-        challenge: base64UrlToBuffer(options.challenge),
-        allowCredentials: (options.allowCredentials ?? []).map(
-          (c: { id: string; type?: string; transports?: string[] }) => ({
-            ...c,
-            id: base64UrlToBuffer(c.id)
-          })
-        )
-      };
-
-      const credential = (await navigator.credentials.get({
-        publicKey: publicKeyOptions
-      })) as PublicKeyCredential;
-
+      const credential = await getAssertion(options);
       if (!credential) {
         error = t.passkeys.cancelled;
         return;
       }
-
-      const assertionResponse = credential.response as AuthenticatorAssertionResponse;
 
       const verifyRes = await csrfFetch(
         `${passkeyApiPath}/authentication-verify`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            credential: {
-              id: credential.id,
-              rawId: bufferToBase64Url(credential.rawId),
-              type: credential.type,
-              response: {
-                clientDataJSON: bufferToBase64Url(assertionResponse.clientDataJSON),
-                authenticatorData: bufferToBase64Url(assertionResponse.authenticatorData),
-                signature: bufferToBase64Url(assertionResponse.signature),
-                userHandle: assertionResponse.userHandle
-                  ? bufferToBase64Url(assertionResponse.userHandle)
-                  : undefined
-              }
-            }
-          })
+          body: JSON.stringify({ credential })
         },
         csrf,
         fetcher
