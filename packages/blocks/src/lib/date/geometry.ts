@@ -4,6 +4,8 @@
  * month grids, week rows, ISO week numbers, year month-lists.
  */
 
+import { nextDay } from './compare';
+
 /**
  * Generate a 2D grid of dates for a month view.
  * Each row is a 7-element array representing one week. Includes padding days
@@ -32,10 +34,9 @@ export function getMonthGrid(
   const daysBefore = (firstDayOfWeek - weekStartsOn + 7) % 7;
 
   // Start date: go back daysBefore days from the 1st
-  const startDate = new Date(year, month, 1 - daysBefore);
+  let current = new Date(year, month, 1 - daysBefore);
 
   const weeks: Date[][] = [];
-  const current = new Date(startDate);
 
   // Generate enough weeks to cover the entire month
   const lastOfMonth = new Date(year, month + 1, 0);
@@ -48,8 +49,8 @@ export function getMonthGrid(
   ) {
     const week: Date[] = [];
     for (let i = 0; i < 7; i++) {
-      week.push(new Date(current));
-      current.setDate(current.getDate() + 1);
+      week.push(current);
+      current = nextDay(current);
     }
     weeks.push(week);
 
@@ -70,14 +71,8 @@ export function getMonthGrid(
 export function getWeekDates(date: Date, weekStartsOn: number = 1): Date[] {
   const dayOfWeek = date.getDay();
   const diff = (dayOfWeek - weekStartsOn + 7) % 7;
-  const weekStart = new Date(date.getFullYear(), date.getMonth(), date.getDate() - diff);
-
-  const dates: Date[] = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(weekStart);
-    d.setDate(weekStart.getDate() + i);
-    dates.push(d);
-  }
+  const dates = [new Date(date.getFullYear(), date.getMonth(), date.getDate() - diff)];
+  while (dates.length < 7) dates.push(nextDay(dates[dates.length - 1]));
   return dates;
 }
 

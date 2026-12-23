@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { inTimeZone, ZONES } from './__fixtures__/time-zones';
 import {
   addDays,
   eachDayOfRange,
@@ -151,6 +152,14 @@ describe('endOfWeek', () => {
     expect(result.getDay()).toBe(6); // Saturday
     expect(result.getDate()).toBe(14);
   });
+
+  it('is midnight even when the week opens on a day without one', () => {
+    // Chile has no 00:00 on Sunday 6 September 2026.
+    inTimeZone('America/Santiago', () => {
+      expect(startOfWeek(new Date(2026, 8, 8), 0)).toEqual(new Date(2026, 8, 6, 1));
+      expect(endOfWeek(new Date(2026, 8, 8), 0)).toEqual(new Date(2026, 8, 12));
+    });
+  });
 });
 
 describe('eachDayOfRange', () => {
@@ -191,5 +200,34 @@ describe('eachDayOfRange', () => {
     const days = eachDayOfRange(new Date(2026, 2, 28), new Date(2026, 2, 30));
     expect(days).toHaveLength(3);
     expect(days.map((d) => d.getDate())).toEqual([28, 29, 30]);
+  });
+
+  it.each(ZONES)(
+    '%s: lists every day of every month from 2018 to 2036, each at its start',
+    (zone) => {
+      // The expectation is counted in UTC, where every day starts at 00:00.
+      inTimeZone(zone, () => {
+        for (let month = 0; month < 19 * 12; month++) {
+          const length = new Date(Date.UTC(2018, month + 1, 0)).getUTCDate();
+          const days = eachDayOfRange(new Date(2018, month, 1), new Date(2018, month, length));
+          expect(days.map(toIso)).toEqual(
+            Array.from({ length }, (_, i) =>
+              new Date(Date.UTC(2018, month, i + 1)).toISOString().slice(0, 10)
+            )
+          );
+          for (const day of days) {
+            expect(day).toEqual(new Date(day.getFullYear(), day.getMonth(), day.getDate()));
+          }
+        }
+      });
+    }
+  );
+
+  it('steps over a day the zone never had, without repeating its neighbour', () => {
+    // Samoa crossed the date line: 30 December 2011 does not exist there.
+    inTimeZone('Pacific/Apia', () => {
+      const days = eachDayOfRange(new Date(2011, 11, 28), new Date(2012, 0, 1));
+      expect(days.map(toIso)).toEqual(['2011-12-28', '2011-12-29', '2011-12-31', '2012-01-01']);
+    });
   });
 });

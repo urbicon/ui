@@ -3,29 +3,63 @@
  *
  * Pure date geometry (grids, week numbers, ranges, comparison, formatting)
  * lives in the Svelte-free `#lib/date/index.js` layer and is imported from there. This
- * module keeps only the Calendar-specific concerns: positioning timed and
- * multi-day events, expanding recurrence rules and time-slot generation.
- * No Svelte dependencies — fully testable in isolation.
+ * module keeps only the Calendar-specific concerns: which days an event covers,
+ * positioning timed and multi-day events, expanding recurrence rules and
+ * time-slot generation. No Svelte dependencies — fully testable in isolation.
+ *
+ * Days are counted and clock times are read off the clock; neither is measured in
+ * elapsed milliseconds. The two agree except across a clock change, where a day
+ * has 23 or 25 hours.
  */
 
-import { daysBetween, stripTime, toIso } from '#lib/date/index.js';
+import {
+  DAY_MS,
+  dayFromNumber,
+  dayNumber,
+  daysBetween,
+  isSameDay,
+  lastDayBefore,
+  stripTime
+} from '#lib/date/compare.js';
 import { packSpans } from '#lib/internal/date-grid/pack-spans.js';
 import type { CalendarEvent, PositionedEvent, RecurrenceRule, TimeSlot } from './calendar.types';
+
+/** What decides when an event happens. */
+type EventTimes = Pick<CalendarEvent, 'start' | 'end' | 'allDay'>;
+
+/**
+ * An event's `end` when it lies after the `start`, `undefined` when it says
+ * nothing: not set, no later than the `start`, or no valid date. Every reader takes
+ * the end from here, so such an event looks the same in all of them: like one
+ * without an `end`.
+ */
+export function getEventEnd({ start, end }: EventTimes): Date | undefined {
+  return end && end > start ? end : undefined;
+}
+
+/**
+ * The first and last calendar day an event covers. An all-day event includes the
+ * day its `end` falls on; a timed one that ends at 00:00 is over with the day
+ * before.
+ */
+export function getEventDays(event: EventTimes): { first: Date; last: Date } {
+  const first = stripTime(event.start);
+  const end = getEventEnd(event);
+  if (!end) return { first, last: first };
+  return { first, last: event.allDay === false ? lastDayBefore(end) : stripTime(end) };
+}
 
 /**
  * Get day info for a multi-day event on a specific date.
  * Returns the 0-based day index, total days, and start/end flags.
  */
 export function getEventDayInfo(
-  event: { start: Date; end?: Date },
+  event: EventTimes,
   date: Date
 ): { dayIndex: number; totalDays: number; isStart: boolean; isEnd: boolean } {
-  const startDay = stripTime(event.start);
-  const endDay = event.end ? stripTime(event.end) : startDay;
-  const currentDay = stripTime(date);
-
-  const totalDays = daysBetween(startDay, endDay) + 1;
-  const dayIndex = daysBetween(startDay, currentDay);
+  const { first, last } = getEventDays(event);
+  const totalDays = daysBetween(first, last) + 1;
+  const dayIndex = daysBetween(first, date);
 
   return {
     dayIndex,
@@ -33,6 +67,56 @@ export function getEventDayInfo(
     isStart: dayIndex === 0,
     isEnd: dayIndex === totalDays - 1
   };
+}
+
+/**
+ * An event's start and end moved to start on `day`, for a recurring instance and
+ * for a dropped event alike. It keeps its clock times and the number of days
+ * between them, not its elapsed length: a 22:00–06:00 shift ends at 06:00 in the
+ * night the clocks change too.
+ *
+ * On the day the event already starts on, both stay the very instants they were.
+ */
+export function moveEventToDay(
+  event: EventTimes,
+  day: Date
+): { start: Date; end: Date | undefined } {
+  const { start } = event;
+  const end = getEventEnd(event);
+  if (isSameDay(start, day)) {
+    return { start: new Date(start), end: event.end && new Date(end ?? start) };
+  }
+
+  const allDay = event.allDay !== false;
+  const movedStart = atClockOf(start, day, allDay);
+  if (!end) return { start: movedStart, end: event.end && new Date(movedStart) };
+
+  const endDay = dayFromNumber(dayNumber(day) + daysBetween(start, end));
+  const movedEnd = atClockOf(end, endDay, allDay);
+  // 02:30–03:00 on the day that skips from 02:00 to 03:00: the start is read as
+  // 03:30 and passes the end. The event keeps its length there.
+  if (!allDay && movedEnd <= movedStart) {
+    return { start: movedStart, end: new Date(movedStart.getTime() + (+end - +start)) };
+  }
+  return { start: movedStart, end: movedEnd };
+}
+
+/**
+ * The clock time of `time` on `day`. A time the day skips is read as the time
+ * after the gap, which can be the next day where the clock moves at 23:00. An
+ * all-day event is its days, so it stays on this one.
+ */
+function atClockOf(time: Date, day: Date, allDay: boolean): Date {
+  const at = new Date(
+    day.getFullYear(),
+    day.getMonth(),
+    day.getDate(),
+    time.getHours(),
+    time.getMinutes(),
+    time.getSeconds(),
+    time.getMilliseconds()
+  );
+  return allDay && !isSameDay(at, day) ? stripTime(day) : at;
 }
 
 /**
@@ -56,10 +140,7 @@ export function getEventDayInfo(
  * same events stack in the grid. `Array.prototype.sort` is stable, so events
  * that are equal under both keys keep the order they were passed in.
  */
-export function compareDayEvents(
-  a: { start: Date; end?: Date; allDay?: boolean },
-  b: { start: Date; end?: Date; allDay?: boolean }
-): number {
+export function compareDayEvents(a: EventTimes, b: EventTimes): number {
   const aAllDay = a.allDay !== false;
   const bAllDay = b.allDay !== false;
   if (aAllDay !== bAllDay) return aAllDay ? -1 : 1;
@@ -67,9 +148,7 @@ export function compareDayEvents(
   const byStart = a.start.getTime() - b.start.getTime();
   if (byStart !== 0) return byStart;
 
-  const aEnd = a.end ? a.end.getTime() : a.start.getTime();
-  const bEnd = b.end ? b.end.getTime() : b.start.getTime();
-  return bEnd - aEnd;
+  return +(getEventEnd(b) ?? b.start) - +(getEventEnd(a) ?? a.start);
 }
 
 /**
@@ -92,7 +171,7 @@ export { getContrastTextColor } from '#lib/internal/contrast.js';
  * @returns Per-week array of bar segments and overflow counts
  */
 export function getMultiDayEventLayout(
-  events: Array<{ id: string; start: Date; end?: Date }>,
+  events: Array<EventTimes & { id: string }>,
   grid: Date[][],
   maxRows: number = 3
 ): Array<{
@@ -106,26 +185,11 @@ export function getMultiDayEventLayout(
   }>;
   overflow: number;
 }> {
-  // Filter to multi-day events only
-  const multiDay = events.filter((e) => {
-    if (!e.end) return false;
-    const s = stripTime(e.start);
-    const ed = stripTime(e.end);
-    return ed.getTime() > s.getTime();
-  });
-
-  // Sort by start date, then by duration (longer events first for stable stacking)
-  multiDay.sort((a, b) => {
-    const diff = stripTime(a.start).getTime() - stripTime(b.start).getTime();
-    if (diff !== 0) return diff;
-    const aDur =
-      (a.end ? stripTime(a.end).getTime() : stripTime(a.start).getTime()) -
-      stripTime(a.start).getTime();
-    const bDur =
-      (b.end ? stripTime(b.end).getTime() : stripTime(b.start).getTime()) -
-      stripTime(b.start).getTime();
-    return bDur - aDur;
-  });
+  const multiDay = events
+    .map((event) => ({ id: event.id, ...getEventDays(event) }))
+    .filter(({ first, last }) => last > first)
+    // By start day, then longer events first for stable stacking.
+    .sort((a, b) => +a.first - +b.first || +b.last - +a.last);
 
   return grid.map((week) => {
     const weekStart = stripTime(week[0]);
@@ -143,10 +207,7 @@ export function getMultiDayEventLayout(
       isLastSegment: boolean;
     }> = [];
 
-    for (const event of multiDay) {
-      const evStart = stripTime(event.start);
-      const evEnd = event.end ? stripTime(event.end) : evStart;
-
+    for (const { id, first: evStart, last: evEnd } of multiDay) {
       if (evEnd < weekStart || evStart > weekEnd) continue;
 
       // biome-ignore-start lint/complexity/useMathMinMax: Date operands; Math.max/min return a number timestamp, daysBetween needs the Date
@@ -158,7 +219,7 @@ export function getMultiDayEventLayout(
       const endCol = daysBetween(weekStart, visEnd);
 
       clipped.push({
-        eventId: event.id,
+        eventId: id,
         startCol,
         endCol,
         spanCols: endCol - startCol + 1,
@@ -219,10 +280,22 @@ export function generateTimeSlots(
   return slots;
 }
 
+const MINUTES_PER_DAY = 24 * 60;
+
+/** The clock time of `time` in minutes since 00:00. */
+const clockMinutes = (time: Date): number =>
+  time.getHours() * 60 +
+  time.getMinutes() +
+  time.getSeconds() / 60 +
+  time.getMilliseconds() / 60_000;
+
 /**
  * Position timed events within a time grid for a single day.
  * Calculates top/height as percentages and resolves overlapping columns
  * via a sweep-line algorithm for O(n log n) performance.
+ *
+ * Placed by the clock, because the grid's rows are clock hours: minutes counted
+ * from midnight are an hour off for the rest of a day whose clock moves.
  *
  * @param events - Timed events for a single day
  * @param forDate - The specific day being rendered
@@ -240,21 +313,30 @@ export function positionEvents(
 
   const totalMinutes = (endHour - startHour) * 60;
   const gridStartMinutes = startHour * 60;
-  const dayStartMs = stripTime(forDate).getTime();
-  const dayEndMs = dayStartMs + 24 * 60 * 60 * 1000;
+  const day = stripTime(forDate);
 
   const positioned: PositionedEvent[] = [];
 
   for (const event of events) {
-    const evStartMs = event.start.getTime();
-    const evEndMs = event.end ? event.end.getTime() : evStartMs + 60 * 60 * 1000; // default 1h duration
+    const { first, last } = getEventDays(event);
+    if (day < first || day > last) continue;
 
-    // Calculate minutes within this day (clamped to day boundaries)
-    const startMins = evStartMs < dayStartMs ? 0 : (evStartMs - dayStartMs) / 60000;
-    let endMins = evEndMs > dayEndMs ? 24 * 60 : (evEndMs - dayStartMs) / 60000;
-
-    // Handle midnight end (00:00 next day)
-    if (endMins === 0 && evEndMs > dayStartMs) endMins = 24 * 60;
+    const end = getEventEnd(event);
+    const startMins = first < day ? 0 : clockMinutes(event.start);
+    let endMins: number;
+    if (!end) {
+      endMins = startMins + 60; // no end: one hour
+    } else if (stripTime(end) > day) {
+      endMins = MINUTES_PER_DAY; // runs on, or ends at the midnight that closes this day
+    } else {
+      endMins = clockMinutes(end);
+      // The hour an autumn night has twice: from its first pass to its second an
+      // event can end at an earlier clock time than it starts.
+      if (endMins <= startMins) {
+        const startsAt = Math.max(event.start.getTime(), day.getTime());
+        endMins = startMins + (end.getTime() - startsAt) / 60_000;
+      }
+    }
 
     // Clamp to visible grid range
     const clampedStart = Math.max(startMins - gridStartMinutes, 0);
@@ -332,164 +414,316 @@ function resolveOverlaps(events: PositionedEvent[]): void {
   }
 }
 
+// ─── Events by day ────────────────────────────────────────────
+
+/** An event with the days it covers, as day numbers (`dayNumber`). */
+interface PlacedEvent {
+  event: CalendarEvent;
+  first: number;
+  last: number;
+}
+
+/** What one entry of `events` contributes to the days `from`…`to`, both inclusive. */
+type EventSource = (from: number, to: number) => PlacedEvent[];
+
+/** The events of a calendar, recurring ones expanded, by day. */
+export interface EventIndex {
+  /** The events of one day, in reading order ({@link compareDayEvents}). */
+  on(day: Date): CalendarEvent[];
+  /** The events that touch any day from `from` to `to`, in the order of `events`. */
+  between(from: Date, to: Date): CalendarEvent[];
+}
+
 /**
- * Expand a recurring event into concrete instances within a date range.
- * Only generates occurrences that fall within [rangeStart, rangeEnd].
+ * Index `events` by calendar day.
+ *
+ * Days are filled in a month at a time, when they are asked for. No reader has to
+ * announce a window, so none can be shown a day the window left out: the mini
+ * calendar, the event list and a view composed next to another one all ask for
+ * days the active view does not cover. It also bounds an event that ends in the
+ * year 9999 to the days somebody looks at.
+ *
+ * What the index is made of is read here and not while a month is filled in: which
+ * days an event covers, its rule, and its clock times. The `$derived` this runs in
+ * depends on all of it, whoever asks first.
+ */
+export function createEventIndex(events: readonly CalendarEvent[]): EventIndex {
+  warnUnusableEnds(events);
+  const sources = events.map((event) => createSeries(event) ?? createSingle(event));
+  const collect = (from: number, to: number) => sources.flatMap((source) => source(from, to));
+
+  const months = new Map<string, CalendarEvent[][]>();
+  const fillMonth = (year: number, month: number): CalendarEvent[][] => {
+    const from = dayNumber(new Date(year, month, 1));
+    const to = dayNumber(new Date(year, month + 1, 0));
+    const days: CalendarEvent[][] = Array.from({ length: to - from + 1 }, () => []);
+    for (const { event, first, last } of collect(from, to)) {
+      for (let day = Math.max(first, from); day <= Math.min(last, to); day++) {
+        days[day - from].push(event);
+      }
+    }
+    for (const dayEvents of days) dayEvents.sort(compareDayEvents);
+    return days;
+  };
+
+  return {
+    on(day) {
+      const key = `${day.getFullYear()}-${day.getMonth()}`;
+      let month = months.get(key);
+      if (!month) {
+        month = fillMonth(day.getFullYear(), day.getMonth());
+        months.set(key, month);
+      }
+      return month[day.getDate() - 1] ?? [];
+    },
+    between: (from, to) => collect(dayNumber(from), dayNumber(to)).map(({ event }) => event)
+  };
+}
+
+function place(event: CalendarEvent): PlacedEvent {
+  const { first, last } = getEventDays(event);
+  return { event, first: dayNumber(first), last: dayNumber(last) };
+}
+
+function createSingle(event: CalendarEvent): EventSource {
+  // For a `SvelteDate`, the read that notices a new clock time: the days alone
+  // do not, and the order within a day depends on it.
+  event.start.getTime();
+  const placed = [place(event)];
+  return (from, to) => placed.filter(({ first, last }) => last >= from && first <= to);
+}
+
+/**
+ * Warn about an `end` that {@link getEventEnd} ignores. Two are fine as they are:
+ * one equal to `start`, which is how a point in time is commonly stored, and one on
+ * the day an all-day event starts, whose clock times mean nothing.
+ */
+function warnUnusableEnds(events: readonly CalendarEvent[]): void {
+  if (!import.meta.env?.DEV) return;
+  const unusable = events.filter((event) => {
+    const { start, end, allDay } = event;
+    if (!end || getEventEnd(event)) return false;
+    return allDay === false ? +end !== +start : !isSameDay(end, start);
+  });
+  if (unusable.length === 0) return;
+  console.warn(
+    `[Calendar] ${unusable.length} event(s) have an \`end\` before their \`start\`, or one that is ` +
+      `no valid date (first: ${JSON.stringify(unusable[0].id)}) — it is ignored, and the event is ` +
+      `shown on its start day like one without an \`end\`.`
+  );
+}
+
+// ─── Recurrence ───────────────────────────────────────────────
+
+/**
+ * Expand a recurring event into its instances between two days, both inclusive.
+ * An instance that starts earlier and reaches into the range is part of it. An
+ * event without a recurrence rule comes back as it is.
+ *
  * Each instance gets a unique ID (`${originalId}-${YYYY-MM-DD}`) and
  * preserves all other event properties with adjusted dates.
  *
- * @param event - Source event with a recurrence rule
- * @param rangeStart - Start of the visible range (inclusive)
- * @param rangeEnd - End of the visible range (inclusive)
- * @returns Array of concrete CalendarEvent instances
+ * The range only cuts: a small one returns exactly what a large one returns for
+ * those days.
  */
 export function expandRecurrence(
   event: CalendarEvent,
   rangeStart: Date,
   rangeEnd: Date
 ): CalendarEvent[] {
-  const rule = event.recurrence;
-  if (!rule) return [event];
-
-  warnUnusableByDay(rule, event.id);
-
-  // An interval that does not move the cursor forward is not a slower series,
-  // it is a loop that never ends: the only exits below are "cursor past the
-  // range", "cursor past `until`" and the occurrence counter, and the first two
-  // depend entirely on the cursor advancing. `0` is one keystroke away in any
-  // form (`Number('')` is 0, `parseInt('')` is NaN), and nothing between a
-  // consumer's input and here validates the rule.
-  //
-  // This used to be survivable by accident: the counter advanced once per
-  // cursor step, so the 1000 cap below stopped it after rendering 1000 events
-  // stacked on one day — wrong, but recoverable. Once `byDay` could filter a
-  // step out (#136), the counter stopped advancing too and the last bound was
-  // gone. Both readings of a degenerate interval are nonsense; the one that
-  // keeps the tab alive wins.
-  const interval = Math.max(1, Math.trunc(rule.interval ?? 1) || 1);
-  const eventDuration = event.end ? event.end.getTime() - event.start.getTime() : 0;
-
-  const exceptions = new Set((rule.exceptions ?? []).map((d) => toIso(d)));
-
-  const results: CalendarEvent[] = [];
-  let occurrenceCount = 0;
-  // Caps an unbounded series at a sane page's worth. NOT what keeps the loop
-  // finite — a filtered-out day never reaches this counter, so termination
-  // rests on the cursor advancing (see `interval` above) into `rangeEnd`/`until`.
-  const maxOccurrences = rule.count ?? 1000;
-  const untilDate = rule.until ? stripTime(rule.until) : null;
-
-  // Use a cursor starting from the event's original start date
-  let cursor = new Date(event.start);
-
-  // Fast-forward cursor to near rangeStart to avoid iterating through
-  // thousands of periods for old recurring events
-  const eventStart = stripTime(event.start);
-  const rangeStartDay = stripTime(rangeStart);
-  if (eventStart < rangeStartDay && !rule.count) {
-    const gap = daysBetween(eventStart, rangeStartDay);
-    switch (rule.frequency) {
-      case 'daily': {
-        const periodsToSkip = Math.max(0, Math.floor(gap / interval) - 1) * interval;
-        cursor = new Date(eventStart);
-        cursor.setDate(cursor.getDate() + periodsToSkip);
-        break;
-      }
-      case 'weekly': {
-        const weeksGap = Math.floor(gap / 7);
-        const periodsToSkip = Math.max(0, Math.floor(weeksGap / interval) - 1) * interval;
-        cursor = new Date(eventStart);
-        cursor.setDate(cursor.getDate() + periodsToSkip * 7);
-        break;
-      }
-      case 'monthly': {
-        const monthsGap =
-          (rangeStartDay.getFullYear() - eventStart.getFullYear()) * 12 +
-          (rangeStartDay.getMonth() - eventStart.getMonth());
-        const periodsToSkip = Math.max(0, Math.floor(monthsGap / interval) - 1) * interval;
-        cursor = new Date(eventStart);
-        cursor.setMonth(cursor.getMonth() + periodsToSkip);
-        break;
-      }
-      case 'yearly': {
-        const yearsGap = rangeStartDay.getFullYear() - eventStart.getFullYear();
-        const periodsToSkip = Math.max(0, Math.floor(yearsGap / interval) - 1) * interval;
-        cursor = new Date(eventStart);
-        cursor.setFullYear(cursor.getFullYear() + periodsToSkip);
-        break;
-      }
-    }
-  }
-
-  // For frequencies that need day-level iteration
-  let isFirstIteration = true;
-  while (occurrenceCount < maxOccurrences) {
-    // Check if we've passed the end of the range or the until date
-    if (stripTime(cursor) > stripTime(rangeEnd)) break;
-    if (untilDate && stripTime(cursor) > untilDate) break;
-
-    const occurrences = getOccurrencesForCursor(cursor, rule, event.start, isFirstIteration);
-    isFirstIteration = false;
-
-    for (const occDate of occurrences) {
-      if (occurrenceCount >= maxOccurrences) break;
-      if (untilDate && stripTime(occDate) > untilDate) break;
-
-      const occKey = toIso(occDate);
-
-      // Skip exceptions — don't count against the occurrence limit
-      if (exceptions.has(occKey)) {
-        continue;
-      }
-
-      // Only include if within visible range
-      const occEnd = eventDuration > 0 ? new Date(occDate.getTime() + eventDuration) : undefined;
-      const occStart = stripTime(occDate);
-      const occEndDay = occEnd ? stripTime(occEnd) : occStart;
-
-      if (occEndDay >= stripTime(rangeStart) && occStart <= stripTime(rangeEnd)) {
-        // Create instance preserving time-of-day from original
-        const instanceStart = new Date(occDate);
-        instanceStart.setHours(
-          event.start.getHours(),
-          event.start.getMinutes(),
-          event.start.getSeconds()
-        );
-
-        const instanceEnd =
-          eventDuration > 0
-            ? new Date(instanceStart.getTime() + eventDuration)
-            : event.end
-              ? new Date(instanceStart)
-              : undefined;
-
-        results.push({
-          ...event,
-          id: `${event.id}-${occKey}`,
-          start: instanceStart,
-          end: instanceEnd
-        });
-      }
-
-      occurrenceCount++;
-    }
-
-    // Advance cursor based on frequency
-    cursor = advanceCursor(cursor, rule.frequency, interval);
-  }
-
-  return results;
+  const series = createSeries(event);
+  if (!series) return [event];
+  return series(dayNumber(rangeStart), dayNumber(rangeEnd)).map((placed) => placed.event);
 }
 
 /**
- * Warn once per expansion about `byDay` entries no weekday can equal.
+ * The repeating period of a rule. Every day comes from the start of the series
+ * plus `n` periods, never from the occurrence before it: a step from 31 January
+ * lands on 3 March, and each further step would carry that on.
+ */
+interface Cadence {
+  /** The last period that begins on or before `day`. */
+  periodAt(day: number): number;
+  /** The first day of period `n`. Grows with `n`, which is what ends every loop over it. */
+  startOf(n: number): number;
+  /** The days the rule names in period `n`, ascending and each once; none, if it names none. */
+  daysIn(n: number): number[];
+}
+
+/**
+ * The cadence of a rule for a series that starts on `start`, or `undefined` for a
+ * frequency that does not exist.
+ */
+function cadenceOf(rule: RecurrenceRule, start: Date): Cadence | undefined {
+  // Read as 1 when it is no number of periods to step by: a form field hands out
+  // `Number('') === 0`, and a period of no length would never reach the range.
+  const every = Math.trunc(rule.interval ?? 1);
+  const interval = every >= 1 && every < Infinity ? every : 1;
+  const startDay = dayNumber(start);
+  // An empty list is no restriction. One that names no weekday is: to nothing.
+  const weekdays = rule.byDay?.length
+    ? rule.byDay.map((day) => (day === 7 ? 0 : day)).filter(isWeekday)
+    : undefined;
+
+  switch (rule.frequency) {
+    case 'daily': {
+      // RFC 5545 reads BYDAY under FREQ=DAILY as a FILTER on the days the interval
+      // produces, and under FREQ=WEEKLY, below, as the list of days to GENERATE.
+      // With `interval: 2`, `daily` means "every other day, but only on weekdays"
+      // and `weekly` "the weekdays of every other week"; neither can express the
+      // other.
+      const startOf = (n: number) => startDay + n * interval;
+      return {
+        periodAt: (day) => Math.floor((day - startDay) / interval),
+        startOf,
+        daysIn: (n) => (!weekdays || weekdays.includes(weekdayOf(startOf(n))) ? [startOf(n)] : [])
+      };
+    }
+
+    case 'weekly': {
+      // The rule's week starts on Monday, the RFC 5545 default for WKST, whatever
+      // the calendar's `weekStartsOn` is: how a week is displayed must not decide
+      // which weeks a series takes place in.
+      const sinceMonday = (weekday: number) => (weekday + 6) % 7;
+      const firstMonday = startDay - sinceMonday(start.getDay());
+      const offsets = ascending((weekdays ?? [start.getDay()]).map(sinceMonday));
+      const startOf = (n: number) => firstMonday + n * 7 * interval;
+      return {
+        periodAt: (day) => Math.floor((day - firstMonday) / (7 * interval)),
+        startOf,
+        daysIn: (n) => offsets.map((offset) => startOf(n) + offset)
+      };
+    }
+
+    case 'monthly':
+      return monthCadence(
+        start,
+        interval,
+        rule.byMonthDay?.length
+          ? ascending(rule.byMonthDay.filter(Number.isInteger))
+          : [start.getDate()]
+      );
+
+    case 'yearly':
+      return monthCadence(start, 12 * interval, [start.getDate()]);
+  }
+}
+
+/**
+ * Every `interval` months, on `daysOfMonth`. A day the month does not have (the
+ * 31st of April, 29 February outside a leap year) is no occurrence there: RFC 5545
+ * skips it rather than moving it to another day.
+ */
+function monthCadence(start: Date, interval: number, daysOfMonth: number[]): Cadence {
+  // Months counted on from 1970: `Date.UTC` reads the years 0 to 99 as 1900 to 1999.
+  const firstDayOf = (month: number) => Date.UTC(1970, month - 1970 * 12, 1) / DAY_MS;
+  const startMonth = start.getFullYear() * 12 + start.getMonth();
+  return {
+    periodAt(day) {
+      const utc = new Date(day * DAY_MS);
+      const month = utc.getUTCFullYear() * 12 + utc.getUTCMonth();
+      return Math.floor((month - startMonth) / interval);
+    },
+    startOf: (n) => firstDayOf(startMonth + n * interval),
+    daysIn(n) {
+      const month = startMonth + n * interval;
+      const first = firstDayOf(month);
+      const length = firstDayOf(month + 1) - first;
+      return daysOfMonth.filter((day) => day >= 1 && day <= length).map((day) => first + day - 1);
+    }
+  };
+}
+
+const ascending = (days: number[]): number[] => [...new Set(days)].sort((a, b) => a - b);
+const isWeekday = (day: number): boolean => Number.isInteger(day) && day >= 0 && day <= 6;
+/** Day 0 is 1 January 1970, a Thursday. */
+const weekdayOf = (day: number): number => (((day + 4) % 7) + 7) % 7;
+
+/**
+ * Read a recurring event once and answer for any range of days. `undefined` for an
+ * event that does not recur, which includes a `frequency` that does not exist.
+ */
+function createSeries(event: CalendarEvent): EventSource | undefined {
+  const rule = event.recurrence;
+  const cadence = rule && cadenceOf(rule, event.start);
+  if (!cadence) return undefined;
+  warnUnusableByDay(rule, event.id);
+
+  // A copy, times included, so that no range asked for later reads the consumer's
+  // object again. The fields read by name are those the engine needs: a spread
+  // leaves out what a class instance keeps behind getters. `getTime()`, because
+  // `new Date(svelteDate)` takes the value without a tracked read.
+  const source: CalendarEvent = {
+    ...event,
+    id: event.id,
+    start: new Date(event.start.getTime()),
+    end: event.end && new Date(event.end.getTime()),
+    allDay: event.allDay
+  };
+  const startDay = dayNumber(source.start);
+  const end = getEventEnd(source);
+  const spanDays = end ? dayNumber(end) - startDay : 0;
+  const exceptions = new Set((rule.exceptions ?? []).map(dayNumber));
+  const isOccurrence = (day: number) => day >= startDay && !exceptions.has(day);
+
+  // The last day an occurrence can start on: `until`, or the day `count` runs out,
+  // once that is known.
+  const until = rule.until ? dayNumber(rule.until) : Number.NaN;
+  let lastDay = Number.isNaN(until) ? Infinity : until;
+
+  // `count` is spent from the start of the series, by occurrences only: a day the
+  // rule does not name and an exception cost nothing. The walk is made once,
+  // however many ranges are asked for, and only as far as the latest of them, so a
+  // rule that never names a day ends there too.
+  let remaining = rule.count ?? Infinity;
+  if (!(remaining > 0)) lastDay = -Infinity;
+  let counted = 0;
+  const spendCount = (to: number) => {
+    while (remaining > 0 && remaining < Infinity && cadence.startOf(counted) <= to) {
+      for (const day of cadence.daysIn(counted++)) {
+        if (!isOccurrence(day) || --remaining > 0) continue;
+        lastDay = Math.min(lastDay, day);
+        break;
+      }
+    }
+  };
+
+  // Kept, so that two ranges hand out the same object for the same occurrence.
+  const instances = new Map<number, PlacedEvent>();
+  const instanceOn = (day: number): PlacedEvent => {
+    let instance = instances.get(day);
+    if (!instance) {
+      const id = `${source.id}-${new Date(day * DAY_MS).toISOString().slice(0, 10)}`;
+      instance = place({ ...source, id, ...moveEventToDay(source, dayFromNumber(day)) });
+      instances.set(day, instance);
+    }
+    return instance;
+  };
+
+  return (from, to) => {
+    spendCount(to);
+    // From the earliest start that can still reach `from`; one day more, because a
+    // start time the day skips can move the instance to the next day.
+    const earliest = Math.max(startDay, from - spanDays - 1);
+    const latest = Math.min(to, lastDay);
+    const found: PlacedEvent[] = [];
+    for (let n = Math.max(0, cadence.periodAt(earliest)); cadence.startOf(n) <= latest; n++) {
+      for (const day of cadence.daysIn(n)) {
+        if (day < earliest || day > latest || !isOccurrence(day)) continue;
+        const instance = instanceOn(day);
+        if (instance.last >= from && instance.first <= to) found.push(instance);
+      }
+    }
+    return found;
+  };
+}
+
+/**
+ * Warn about `byDay` entries outside 0–6, the numbers `getDay()` uses.
  *
- * `getDay()` returns 0–6, so a `7` (a reader counting Monday-as-1 through
- * Sunday-as-7, which is how ISO-8601 and RFC 5545's `SU`/`MO` ordering read to
- * many) or a `-1` matches nothing. On a `daily` rule that silently empties the
- * series; on `weekly` it silently shifts the occurrence into the next week.
- * Both are worse than the bug this file just fixed, because neither shows up as
- * anything on screen — the series simply is not there.
+ * `7` is ISO 8601's Sunday and is read as that. Anything else, a `-1` say, names
+ * no day: the occurrences it was meant to name are missing, and nothing on screen
+ * says so.
  *
  * A warning rather than a rejection: reading tolerantly and reporting loudly is
  * the house rule, and a thrown error in a `$derived` would take the calendar
@@ -497,103 +731,18 @@ export function expandRecurrence(
  */
 function warnUnusableByDay(rule: RecurrenceRule, eventId: string): void {
   if (!import.meta.env?.DEV || !rule.byDay?.length) return;
-  const unusable = rule.byDay.filter((d) => !Number.isInteger(d) || d < 0 || d > 6);
+  const outside = rule.byDay.filter((day) => !isWeekday(day));
+  const unusable = outside.filter((day) => day !== 7);
+  if (unusable.length < outside.length) {
+    console.warn(
+      `[Calendar] Event "${eventId}": recurrence.byDay contains 7, which is read as Sunday. ` +
+        `Write 0: byDay is 0=Sunday through 6=Saturday.`
+    );
+  }
   if (unusable.length === 0) return;
   console.warn(
     `[Calendar] Event "${eventId}": recurrence.byDay contains ${JSON.stringify(unusable)}, ` +
       `which no weekday can equal — byDay is 0=Sunday through 6=Saturday. ` +
-      `On a "${rule.frequency}" rule these entries ` +
-      (rule.frequency === 'daily' ? 'drop occurrences silently.' : 'shift into the next week.')
+      `These entries name no day, so their occurrences are missing.`
   );
-}
-
-/** Get occurrence dates for a single cursor position. */
-function getOccurrencesForCursor(
-  cursor: Date,
-  rule: RecurrenceRule,
-  originalStart: Date,
-  isFirstIteration: boolean
-): Date[] {
-  switch (rule.frequency) {
-    case 'daily':
-      // RFC 5545 reads BYDAY under FREQ=DAILY as a FILTER, not a generator: the
-      // cursor still advances one interval at a time, and an occurrence is kept
-      // only when it lands on a listed weekday. That is deliberately NOT what
-      // the `weekly` branch below does — it GENERATES one occurrence per listed
-      // day within the week — and the difference is why both spellings are
-      // needed. With `interval: 2`, `daily` means "every other day, but only on
-      // weekdays" while `weekly` means "weekdays of every other week"; neither
-      // can express the other.
-      //
-      // Returning an empty array rather than skipping the cursor is what keeps
-      // `count` honest: the caller only increments its occurrence counter per
-      // returned date, so a filtered-out day costs nothing against the limit —
-      // `{ daily, byDay: [1..5], count: 10 }` yields ten weekdays, not ten
-      // calendar days of which four were dropped (#136).
-      if (rule.byDay && rule.byDay.length > 0 && !rule.byDay.includes(cursor.getDay())) {
-        return [];
-      }
-      return [new Date(cursor)];
-
-    case 'weekly': {
-      if (rule.byDay && rule.byDay.length > 0) {
-        // Generate occurrences for each specified day in this week
-        const weekStart = new Date(cursor);
-        weekStart.setDate(weekStart.getDate() - weekStart.getDay());
-        const days = rule.byDay.map((day) => {
-          const d = new Date(weekStart);
-          d.setDate(weekStart.getDate() + day);
-          return d;
-        });
-        // Only filter out days before the original start in the first iteration
-        if (isFirstIteration) {
-          return days.filter((d) => stripTime(d) >= stripTime(originalStart));
-        }
-        return days;
-      }
-      return [new Date(cursor)];
-    }
-
-    case 'monthly': {
-      if (rule.byMonthDay && rule.byMonthDay.length > 0) {
-        return rule.byMonthDay
-          .map((dayNum) => {
-            const d = new Date(cursor.getFullYear(), cursor.getMonth(), dayNum);
-            return d;
-          })
-          .filter((d) => d.getMonth() === cursor.getMonth());
-      }
-      return [new Date(cursor)];
-    }
-
-    case 'yearly':
-      return [new Date(cursor)];
-
-    default:
-      return [new Date(cursor)];
-  }
-}
-
-/** Advance the cursor by one period based on frequency and interval. */
-function advanceCursor(
-  cursor: Date,
-  frequency: RecurrenceRule['frequency'],
-  interval: number
-): Date {
-  const next = new Date(cursor);
-  switch (frequency) {
-    case 'daily':
-      next.setDate(next.getDate() + interval);
-      break;
-    case 'weekly':
-      next.setDate(next.getDate() + 7 * interval);
-      break;
-    case 'monthly':
-      next.setMonth(next.getMonth() + interval);
-      break;
-    case 'yearly':
-      next.setFullYear(next.getFullYear() + interval);
-      break;
-  }
-  return next;
 }

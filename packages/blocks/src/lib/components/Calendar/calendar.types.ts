@@ -23,7 +23,15 @@ export interface CalendarEvent {
   title: string;
   /** Start date/time. */
   start: Date;
-  /** End date/time. Optional for all-day events. */
+  /**
+   * End date/time. An all-day event includes the day `end` falls on. A timed one
+   * (`allDay: false`) ends at the instant: at 00:00 it is over with the day before.
+   *
+   * A timed event with no `end`, or with one equal to `start`, is shown as a point
+   * in time: the hour grid draws it one hour tall. An `end` before `start` is
+   * ignored, for an all-day event too, and warns in DEV unless that all-day event
+   * ends on the day it starts.
+   */
   end?: Date;
   /**
    * Whether this is an all-day event. An explicit `false` is what marks an
@@ -32,9 +40,9 @@ export interface CalendarEvent {
    * of the title and sort it after the day's all-day events.
    *
    * A timed event spanning several days states one time per row, the one that
-   * is true for that day: `start` (with `end`, when `end` falls on the same
-   * calendar day) on its first day, "until <end>" on its last, and nothing on
-   * the days in between — those rows carry the "Day 2 of 3" badge instead.
+   * is true for that day: `start` on its first day, "until <end>" on its last,
+   * and nothing on the days in between — those rows carry the "Day 2 of 3" badge
+   * instead.
    * @default true
    */
   allDay?: boolean;
@@ -50,16 +58,30 @@ export interface CalendarEvent {
   recurrence?: RecurrenceRule;
 }
 
-/** Recurrence rule for repeating events. */
+/**
+ * Recurrence rule for repeating events. `start` anchors it: no occurrence is
+ * earlier, and `start` itself is one only if the rule names its day.
+ *
+ * Every occurrence keeps the event's clock times and the number of days between
+ * them, across a clock change too: a 22:00–06:00 shift always ends at 06:00.
+ */
 export interface RecurrenceRule {
   /** How often the event repeats. */
   frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
-  /** Repeat every N periods (e.g. 2 = every 2 weeks). @default 1 */
+  /**
+   * Repeat every N periods, counted from the one `start` is in (e.g. 2 = every 2
+   * weeks). A week here runs from Monday to Sunday (RFC 5545), whatever the
+   * calendar's `weekStartsOn` is. So `{ weekly, interval: 2, byDay: [6, 0] }` is
+   * every other weekend, and a `start` on a Sunday is in the week that ends that
+   * day: `byDay: [1]` with `interval: 2` then begins on the Monday 8 days later.
+   * @default 1
+   */
   interval?: number;
   /**
-   * Weekdays the rule applies to — 0=Sun, 1=Mon, ..., 6=Sat. Values outside
-   * that range match no day at all and warn in DEV. An empty array reads as
-   * "no restriction", not "exclude everything".
+   * Weekdays the rule applies to — 0=Sun, 1=Mon, ..., 6=Sat. `7` is read as
+   * Sunday and warns in DEV; any other value outside the range matches no day at
+   * all and warns too. An empty array reads as "no restriction", not "exclude
+   * everything".
    *
    * Its meaning depends on `frequency`, following RFC 5545:
    * - `weekly` — GENERATES one occurrence per listed day, in every interval-th
@@ -76,15 +98,21 @@ export interface RecurrenceRule {
    * `weekly` only; `monthly` uses `byMonthDay`, `yearly` repeats the start date.
    */
   byDay?: number[];
-  /** Specific day(s) of month, 1-31. Read by `monthly` only. */
+  /**
+   * Specific day(s) of month, 1-31; without it, the day of `start`. Read by
+   * `monthly` only. A month that does not have the day is skipped, so `[31]` names
+   * seven days a year. `yearly` skips the same way: an event on 29 February is
+   * shown in leap years.
+   */
   byMonthDay?: number[];
   /** End date — recurrence stops after this date (inclusive). */
   until?: Date;
   /**
-   * Maximum number of occurrences the series yields. Days removed by `byDay`
-   * are not occurrences and do not count against it — `{ daily, count: 3,
-   * byDay: [1..5] }` starting on a Sunday yields the following Mon/Tue/Wed. The
-   * original start date counts when it is itself an occurrence.
+   * Maximum number of occurrences the series yields. Days removed by `byDay` or
+   * `exceptions`, and days a month does not have, are not occurrences and do not
+   * count against it — `{ daily, count: 3, byDay: [1..5] }` starting on a Sunday
+   * yields the following Mon/Tue/Wed. The original start date counts when it is
+   * itself an occurrence.
    */
   count?: number;
   /** Exception dates where the event does NOT occur. */

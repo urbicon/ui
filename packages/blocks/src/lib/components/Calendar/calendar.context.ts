@@ -36,10 +36,12 @@ export interface CalendarContext {
   readonly selectedRange: DateRange | null;
 
   // Events
-  readonly events: CalendarEvent[];
   readonly categories: DateCategory[];
+  /** The events of one day, recurring ones included. Any day, on screen or not. */
   getEventsForDate: (date: Date) => CalendarEvent[];
   getEventsWithDayInfo: (date: Date) => EventDayInfo[];
+  /** The events that touch any day from `start` to `end`, both inclusive. */
+  getEventsBetween: (start: Date, end: Date) => CalendarEvent[];
   getCategoryById: (id: string) => DateCategory | undefined;
 
   // Styling

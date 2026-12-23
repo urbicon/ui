@@ -199,6 +199,11 @@ export interface ResizableEventOptions {
   /** The event being resized. */
   event: CalendarEvent;
   /**
+   * The day `dayColumnEl` shows. The new end is a time on this day, which is not
+   * the day the event starts on when the handle belongs to its second day.
+   */
+  date: Date;
+  /**
    * The box that spans exactly `startHour`…`endHour` — the event's own day
    * column (`[data-day-column]` in CalendarTimeGrid), which is what pixels are
    * mapped to minutes against.
@@ -288,17 +293,20 @@ export function resizableEvent(opts: ResizableEventOptions): Attachment<HTMLElem
       const snap = opts.snapMinutes ?? 15;
       const snappedMinutes = Math.round(bottomMinutes / snap) * snap;
 
-      // Enforce minimum duration
-      const minDuration = opts.minDuration ?? 15;
-      const eventStartMinutes = opts.event.start.getHours() * 60 + opts.event.start.getMinutes();
-      const finalMinutes = Math.max(snappedMinutes, eventStartMinutes + minDuration);
-
-      // Clamp to grid bounds
-      const clampedMinutes = Math.min(finalMinutes, opts.endHour * 60);
-
-      // Compute new end date
-      const newEnd = new Date(opts.event.start);
-      newEnd.setHours(Math.floor(clampedMinutes / 60), clampedMinutes % 60, 0, 0);
+      // The dropped clock time on the column's day, at least the minimum duration
+      // after the start and at most the end of the grid.
+      const timeAt = (minutes: number) =>
+        new Date(
+          opts.date.getFullYear(),
+          opts.date.getMonth(),
+          opts.date.getDate(),
+          0,
+          minutes
+        ).getTime();
+      const shortest = opts.event.start.getTime() + (opts.minDuration ?? 15) * 60_000;
+      const newEnd = new Date(
+        Math.min(Math.max(timeAt(snappedMinutes), shortest), timeAt(opts.endHour * 60))
+      );
 
       cleanup();
 

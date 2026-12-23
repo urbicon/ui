@@ -204,6 +204,18 @@ describe('formatTimeRange', () => {
     expect(formatTimeRange(start, nextDay, 'de-DE')).not.toMatch(/2026/);
   });
 
+  it('states an end at the midnight that closes the day', () => {
+    // 00:00 is the next calendar day, but the day the appointment belongs to is
+    // over at that moment, not two days long.
+    const evening = new Date(2026, 5, 16, 20, 0);
+    const midnight = new Date(2026, 5, 17);
+    expect(formatTimeRange(evening, midnight, 'en-US')).toBe('8:00 PM – 12:00 AM');
+    expect(formatTimeRange(evening, midnight, 'de-DE')).toBe('20:00 – 0:00');
+    // One minute later the end is on another day, and one day later too.
+    expect(formatTimeRange(evening, new Date(2026, 5, 17, 0, 1), 'en-US')).toBe('8:00 PM');
+    expect(formatTimeRange(evening, new Date(2026, 5, 18), 'en-US')).toBe('8:00 PM');
+  });
+
   it('survives an unparseable end instead of throwing inside a derived', () => {
     // Intl.formatRange throws a RangeError on an invalid date; the same-day
     // guard filters it out first (NaN is never "the same day").

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { inTimeZone, ZONES } from './__fixtures__/time-zones';
 import {
   clampMonth,
   daysInMonth,
@@ -95,6 +96,59 @@ describe('getMonthGrid', () => {
     const hasJanuary = lastWeek.some((d) => d.getMonth() === 0 && d.getFullYear() === 2027);
     // December 2026 ends on Thursday, so last row should have Jan padding
     expect(hasJanuary).toBe(true);
+  });
+});
+
+/** The day after `date` as `YYYY-MM-DD`, counted in UTC, where every day starts at 00:00. */
+const isoAfter = (date: Date, days: number) =>
+  new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate() + days))
+    .toISOString()
+    .slice(0, 10);
+const localIso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const atDayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+describe('a zone whose clock moves at midnight', () => {
+  it.each(ZONES)('%s: a month grid is consecutive days and holds the whole month', (zone) => {
+    inTimeZone(zone, () => {
+      for (let month = 0; month < 19 * 12; month++) {
+        const last = new Date(Date.UTC(2018, month + 1, 0)).toISOString().slice(0, 10);
+        for (const weekStartsOn of [0, 1, 6]) {
+          for (const fixedWeeks of [false, true]) {
+            const cells = getMonthGrid(2018, month, weekStartsOn, fixedWeeks).flat();
+            const label = `${last} weekStartsOn ${weekStartsOn}`;
+            expect(cells.map(localIso), label).toEqual(cells.map((_, i) => isoAfter(cells[0], i)));
+            expect(cells.map(localIso), label).toContain(last);
+            expect(cells, label).toEqual(cells.map(atDayStart));
+          }
+        }
+      }
+    });
+  });
+
+  it.each(ZONES)('%s: a week is seven consecutive days, each at its start', (zone) => {
+    inTimeZone(zone, () => {
+      for (let day = 0; day < 1100; day += 3) {
+        for (const weekStartsOn of [0, 1, 5]) {
+          const week = getWeekDates(new Date(2026, 0, 1 + day), weekStartsOn);
+          expect(week.map(localIso)).toEqual(week.map((_, i) => isoAfter(week[0], i)));
+          expect(week).toEqual(week.map(atDayStart));
+        }
+      }
+    });
+  });
+
+  it('never repeats a day where the zone skipped one', () => {
+    // Samoa crossed the date line: 30 December 2011 does not exist there. A
+    // repeated day would be a repeated key in the grids drawn from these cells.
+    inTimeZone('Pacific/Apia', () => {
+      for (const cells of [
+        getMonthGrid(2011, 11, 1).flat(),
+        getWeekDates(new Date(2011, 11, 28), 1)
+      ]) {
+        expect(new Set(cells.map(localIso)).size).toBe(cells.length);
+      }
+    });
   });
 });
 

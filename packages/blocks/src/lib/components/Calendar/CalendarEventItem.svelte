@@ -4,6 +4,7 @@
   import { Badge } from '#lib/primitives/Badge/index.js';
   import { createSlotHelper, getCalendarContext } from './calendar.context';
   import { draggableEvent } from './calendar.drag';
+  import { getEventEnd, moveEventToDay } from './calendar.engine';
   import type { CalendarEvent, DateCategory } from './calendar.types';
 
   const bt = useBlocksI18n();
@@ -57,13 +58,14 @@
   // Without dayIndex/totalDays the item stands alone — the single-day case.
   const eventTime = $derived.by(() => {
     if (event.allDay !== false) return null;
+    const end = getEventEnd(event);
     if (!isMultiDay || isStart === true) {
-      return { at: event.start, text: formatTimeRange(event.start, event.end, ctx.locale) };
+      return { at: event.start, text: formatTimeRange(event.start, end, ctx.locale) };
     }
-    if (isEnd === true && event.end) {
+    if (isEnd === true && end) {
       return {
-        at: event.end,
-        text: bt('calendar.untilTime', { time: formatTimeRange(event.end, undefined, ctx.locale) })
+        at: end,
+        text: bt('calendar.untilTime', { time: formatTimeRange(end, undefined, ctx.locale) })
       };
     }
     return null;
@@ -71,13 +73,8 @@
 
   function handleDragEnd(targetDate: Date | null) {
     if (!targetDate || !ctx.onEventMove) return;
-    const eventDuration = event.end ? event.end.getTime() - event.start.getTime() : 0;
-    // Local computation — Date mutation is confined to this scope, not $state.
-    const newStart = new Date(targetDate);
-    newStart.setHours(event.start.getHours(), event.start.getMinutes(), event.start.getSeconds());
-    const newEnd =
-      eventDuration > 0 ? new Date(newStart.getTime() + eventDuration) : new Date(newStart);
-    ctx.onEventMove(event, newStart, newEnd);
+    const { start, end } = moveEventToDay(event, targetDate);
+    ctx.onEventMove(event, start, end ?? new Date(start));
   }
 </script>
 

@@ -10,8 +10,7 @@
     formatDayTitle,
     getYearMonths,
     isInMonth,
-    stripTime,
-    toIso
+    stripTime
   } from '#lib/date/index.js';
   import type { DateGridSelection, DateGridView } from '#lib/internal/date-grid/index.js';
   import { DateGridController } from '#lib/internal/date-grid/index.js';
@@ -28,7 +27,7 @@
   import CalendarWeekGrid from './CalendarWeekGrid.svelte';
   import CalendarYearGrid from './CalendarYearGrid.svelte';
   import { type CalendarContext, setCalendarContext } from './calendar.context';
-  import { compareDayEvents, expandRecurrence, getEventDayInfo } from './calendar.engine';
+  import { createEventIndex, getEventDayInfo } from './calendar.engine';
   import type {
     CalendarEvent,
     CalendarViewMode,
@@ -270,9 +269,9 @@
   // The controller hands back its own cell range, which is right for month/week/
   // day but wrong for the two views whose window Calendar owns: year spans a
   // whole year, agenda `agendaDays` from the reference date. `visibleRange`
-  // already computes exactly that per view (recurrence expansion relies on it), so
-  // onNavigate reports it rather than the controller's argument. Read after the
-  // `referenceDate` assignment, so the $derived has already been invalidated.
+  // computes exactly that per view, so onNavigate reports it rather than the
+  // controller's argument. Read after the `referenceDate` assignment, so the
+  // $derived has already been invalidated.
   //
   // INVARIANT: every path that moves `referenceDate` must end here. Paths that
   // go through the controller are covered by `handleNavigate`; the ones that
@@ -433,7 +432,7 @@
 
   const yearMonths = $derived(getYearMonths(displayedYear));
 
-  // --- Derived: visible range for recurrence expansion ---
+  // --- Derived: visible range, as `onNavigate` reports it ---
   const visibleRange = $derived.by(() => {
     if (view === 'year') {
       return { start: new Date(displayedYear, 0, 1), end: new Date(displayedYear, 11, 31) };
@@ -445,44 +444,10 @@
     return { start: controller.rangeStart, end: controller.rangeEnd };
   });
 
-  // --- Derived: expand recurring events for the visible range ---
-  const expandedEvents = $derived.by(() => {
-    const hasRecurring = events.some((e) => e.recurrence);
-    if (!hasRecurring) return events;
-    return events.flatMap((e) =>
-      e.recurrence ? expandRecurrence(e, visibleRange.start, visibleRange.end) : [e]
-    );
-  });
-
-  // --- Derived: event index (O(1) lookup by date, supports multi-day events) ---
-  const eventsByDate = $derived.by(() => {
-    const map = new SvelteMap<string, CalendarEvent[]>();
-    for (const event of expandedEvents) {
-      const startDay = stripTime(event.start);
-      const endDay = event.end ? stripTime(event.end) : startDay;
-      let current = startDay;
-      while (current <= endDay) {
-        const key = toIso(current);
-        const arr = map.get(key);
-        if (arr) {
-          arr.push(event);
-        } else {
-          map.set(key, [event]);
-        }
-        current = addDays(current, 1);
-      }
-    }
-    // One sort per day, here rather than in each list view: every view reads its
-    // day through this index, so ordering it once is what keeps the agenda, the
-    // month event list, the day-view all-day band and the "+n" popover telling
-    // the same story. The two order-sensitive consumers are unaffected — the
-    // time grid re-sorts by position (`resolveOverlaps`), and the multi-day bar
-    // layout re-sorts by start day and duration (`getMultiDayEventLayout`).
-    for (const dayEvents of map.values()) {
-      dayEvents.sort(compareDayEvents);
-    }
-    return map;
-  });
+  // --- Derived: events by day ---
+  // Not bound to `visibleRange`: the mini calendar, the event list and a composed
+  // sub-component ask for days the active view does not cover.
+  const eventIndex = $derived(createEventIndex(events));
 
   // --- Derived: category lookup ---
   const categoryMap = $derived.by(() => {
@@ -507,7 +472,7 @@
 
   // --- Event helpers ---
   function getEventsForDate(date: Date): CalendarEvent[] {
-    return eventsByDate.get(toIso(date)) ?? [];
+    return eventIndex.on(date);
   }
 
   function getEventsWithDayInfo(date: Date): EventDayInfo[] {
@@ -729,14 +694,12 @@
       if (!value || value instanceof Date || Array.isArray(value)) return null;
       return value as DateRange;
     },
-    get events() {
-      return expandedEvents;
-    },
     get categories() {
       return categories;
     },
     getEventsForDate,
     getEventsWithDayInfo,
+    getEventsBetween: (start: Date, end: Date) => eventIndex.between(start, end),
     getCategoryById,
     get size() {
       return size;

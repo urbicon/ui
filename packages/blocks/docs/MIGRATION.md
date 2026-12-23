@@ -11,6 +11,91 @@ Only this package. The table's v8 view-state rewrite has its own guide,
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change),
 and ships in the `@urbicon-ui/table` tarball.
 
+## 8.49.0
+
+### Calendar: a recurring event falls on the same days in every view
+
+Which occurrences you saw used to depend on the view: a weekend series lost its Sunday in the week
+view, and a monthly event starting on the 31st moved to the 3rd and stayed there. Every occurrence
+is now computed from the start of the series. Four readings of a rule change with it, and nothing
+reports the first three:
+
+- **Weeks run from Monday to Sunday** (the RFC 5545 default), whatever `weekStartsOn` is. This shows
+  in a `weekly` rule with an `interval` of 2 or more, in two cases. With a Sunday in `byDay`, every
+  second week with `byDay: [6, 0]` is now every other weekend, where the Sunday used to come six days
+  before the Saturday. With a `start` on a Sunday, the whole series moves: `byDay: [1]` with
+  `interval: 2` from Sunday 1 March 2026 takes place on 9 and 23 March, and used to on 2, 16 and 30
+  March.
+- **A day that a month does not have is skipped.** A `monthly` event on the 31st takes place in seven
+  months, a `yearly` one on 29 February in leap years. Both used to move to the start of the next
+  month. For the last day of every month, list the dates as events of their own.
+- **No occurrence is earlier than `start`.** A `monthly` rule with `byMonthDay` used to show the days
+  of the first month that lie before `start` as well, and counted them. `byMonthDay: [1, 15]` with
+  `count: 4` from 20 January now runs from 1 February to 15 March, and used to run from 1 January to
+  15 February.
+- **`7` in `byDay` is Sunday** in a `daily` rule too, where it used to name no day. In a `weekly` rule
+  it already came out as the Sunday; one that starts on a Sunday now has that day as well. Write `0`:
+  `7` warns in development. Any other number outside 0 to 6 names no day and warns; in a `weekly`
+  rule, `-1` used to come out as the Saturday and `8` as the Monday.
+
+Rules often live in a database or come from an API. Look there for the same four things.
+
+```sh
+rg -nU "frequency[\"']?\s*:\s*[\"'](weekly|monthly|yearly)" .
+rg -nU "byMonthDay[\"']?\s*:\s*\[" .
+rg -nU "byDay[\"']?\s*:\s*\[[^\]]*\b7\b" .
+```
+
+### Calendar: a timed event that ends at 00:00 ends with the day before
+
+An event with `allDay: false` from 20:00 to 00:00 used to appear on the next day as well, as "Day 2 of
+2" and as a bar in the month. It now takes one day, and its row reads "20:00 – 0:00". If you wrote
+`end` as 00:00 of the last day and meant to include that day, make the event all-day or end it at
+00:00 of the day after. An all-day event still includes the day its `end` falls on.
+
+An `end` that is not after `start` now counts as no `end`. Such an event was missing from the hour
+grid, and from every view when the `end` was on an earlier day; it is now shown on its start day. An
+`end` before `start` warns in development; for an all-day event, only one on an earlier day does.
+
+The first pattern finds timed events, the second an `end` written out as midnight. Stored events need
+the same look.
+
+```sh
+rg -nU "allDay[\"']?\s*:\s*false" .
+rg -nU "\bend[\"']?\s*:\s*(new Date\(\s*)?([\"'][^\"']*[T ]00:00|\d+,\s*\d+,\s*\d+\s*(,\s*0\s*)*\))" .
+```
+
+### Calendar: moving and resizing keep the clock
+
+- An event keeps its clock times when it recurs or is dropped on another day: a 22:00–06:00 shift
+  ends at 06:00 in the night of a clock change, where it used to end at 05:00 or 07:00. `newEnd` in
+  `onEventMove` is then an hour more or less away from `newStart` than before.
+- `onEventMove` for a timed event without `end`, dragged from the hour grid, passes `newEnd` equal to
+  `newStart`, as the list views already did. It used to be one hour later. A handler that stores
+  `newEnd` no longer gives such an event a length.
+- `onEventResize` on the second day of an overnight event passes the time on that day. It used to
+  shorten the event to 15 minutes on its first day.
+
+```sh
+rg -n "onEventMove|onEventResize" .
+```
+
+### Calendar: `CalendarTimeEvent` needs `date`, `CalendarContext` has no `events`
+
+Pass `date`, the day of the column you draw the block in, when you render `CalendarTimeEvent`
+yourself. The exported `CalendarContext` type offers `getEventsBetween(start, end)` in place of
+`events`. Both are reported by the type checker.
+
+### `@urbicon-ui/blocks/date`: days without a midnight, and an end at midnight
+
+Where the clock moves at midnight (Chile, Egypt, Lebanon), one day a year starts at 01:00.
+`eachDayOfRange`, `getMonthGrid` and `getWeekDates` carried that hour on to every day after it, and
+`eachDayOfRange` lost its last day. Each day now starts at its own first moment. The same fix reaches
+the columns of `ResourceTimeline`.
+
+`formatTimeRange(start, end)` now prints an `end` at the midnight that closes the day of `start`
+("8:00 PM – 12:00 AM"). It used to leave it out, like any other `end` on another day.
+
 ## 8.48.0
 
 ### DatePicker and DateRangePicker: text that is no date no longer submits the old one
