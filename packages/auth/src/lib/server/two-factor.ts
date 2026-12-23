@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 import type { AuthConfig, TwoFactorConfig } from '../types.js';
+import type { FullAuthUser } from './adapters/types.js';
 import { hashToken } from './auth.js';
 import { isSecureDeployment } from './cookie-policy.js';
 import { parseDurationSeconds } from './duration.js';
@@ -86,23 +87,32 @@ interface Pending2faClaims extends Record<string, unknown> {
   pending2fa: true;
   /** The user who passed the password step and now owes a second factor. */
   sub: string;
+  /** The account's `tokenVersion` when the password was checked. */
+  tokenVersion: number;
 }
+
+/** Whose password step a pending-2FA token stands for, and in which generation. */
+export type Pending2fa = Pick<FullAuthUser, 'id' | 'tokenVersion'>;
 
 /**
  * Mint the signed pending-2FA token issued after a correct password when the
  * account has 2FA on. Purpose-bound (`'2fa-pending'`) — `verifySessionToken`
  * rejects it in the primitive (its purpose is not `'session'`), so it can
- * never act as a session; the claim shape (`{ pending2fa: true, sub }`, no
- * email/role/tokenVersion) stays as defense in depth. Short-lived
+ * never act as a session; the claim shape (`{ pending2fa: true, sub,
+ * tokenVersion }`, no email/role) stays as defense in depth. Short-lived
  * (`twoFactor.pendingTokenTtl`, default 5 min). Signed with the existing
  * `jwt.secret`.
  */
 export function createPending2faToken<R extends string>(
-  userId: string,
+  user: Pending2fa,
   config: AuthConfig<R>
 ): Promise<string> {
   return createSignedToken(
-    { pending2fa: true, sub: userId } satisfies Pending2faClaims,
+    {
+      pending2fa: true,
+      sub: user.id,
+      tokenVersion: user.tokenVersion
+    } satisfies Pending2faClaims,
     config.jwt.secret,
     pendingTtlSeconds(config.twoFactor),
     PENDING_2FA_TOKEN_PURPOSE
@@ -110,16 +120,17 @@ export function createPending2faToken<R extends string>(
 }
 
 /**
- * Verify a pending-2FA token and return the user id, or `null` when it is
- * missing/expired/forged or not actually a pending-2FA token. The purpose
- * binding in `verifySignedToken` rejects any token minted for another purpose
- * (session tokens included); the strict `pending2fa === true` + string-`sub`
- * check stays on top as the domain-shape guard.
+ * Verify a pending-2FA token and return the user id and `tokenVersion` it was
+ * minted for, or `null` when it is missing/expired/forged or not actually a
+ * pending-2FA token. The caller compares the version with the account's: a new
+ * password ends the step. The purpose binding in `verifySignedToken` rejects
+ * any token minted for another purpose (session tokens included); the strict
+ * claim-shape check stays on top as the domain-shape guard.
  */
 export async function verifyPending2faToken<R extends string>(
   token: string,
   config: AuthConfig<R>
-): Promise<string | null> {
+): Promise<Pending2fa | null> {
   const claims = await verifySignedToken<Pending2faClaims>(
     token,
     config.jwt.secret,
@@ -128,7 +139,8 @@ export async function verifyPending2faToken<R extends string>(
   if (!claims) return null;
   if (claims.pending2fa !== true) return null;
   if (typeof claims.sub !== 'string' || claims.sub.length === 0) return null;
-  return claims.sub;
+  if (typeof claims.tokenVersion !== 'number') return null;
+  return { id: claims.sub, tokenVersion: claims.tokenVersion };
 }
 
 // ---- TOTP option resolution -----------------------------------------------

@@ -3,12 +3,15 @@ import './server-only.js';
 /**
  * Response security headers applied by `createAuthHandle`.
  *
- * Always emitted (no config needed): `X-Content-Type-Options`,
- * `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`.
+ * There is a default for `X-Content-Type-Options`, `X-Frame-Options`,
+ * `Referrer-Policy`, `Permissions-Policy`, CSP and — over HTTPS — HSTS. The
+ * defaults fill gaps: a header the app put on the response itself (a route's
+ * `setHeaders`, a handle further in, SvelteKit's own `csp` option) stays as it
+ * is. Two things override it: a policy string configured here, and
+ * `X-Content-Type-Options`, whose only value is `nosniff`.
  *
  * Configurable (via {@link SecurityHeadersConfig}, exposed as
- * `AuthConfig.securityHeaders`): HSTS and CSP — both carry secure defaults so
- * doing nothing still hardens the response.
+ * `AuthConfig.securityHeaders`): HSTS and CSP.
  */
 export interface SecurityHeadersConfig {
   /**
@@ -19,9 +22,11 @@ export interface SecurityHeadersConfig {
    * HTTPS. Behind a TLS-terminating proxy keep `cookieSecure` truthy on all
    * three cookie configs (the standard setup) so HSTS stays enabled.
    *
-   * - omitted → default `max-age=63072000; includeSubDomains` (2 years).
-   * - string → used verbatim (e.g. add `; preload` once you are sure).
-   * - `false` → never emit HSTS.
+   * - omitted → default `max-age=63072000; includeSubDomains` (2 years), unless
+   *   the response already carries the header.
+   * - string → used verbatim (e.g. add `; preload` once you are sure), over any
+   *   value the response carries.
+   * - `false` → add nothing; a header the app sets itself stays.
    */
   hsts?: string | false;
   /**
@@ -31,15 +36,26 @@ export interface SecurityHeadersConfig {
    *
    * - omitted → safe baseline `frame-ancestors 'none'`, which blocks framing
    *   (clickjacking) — the modern complement to `X-Frame-Options: DENY` —
-   *   without restricting the app's own resources.
-   * - string → used verbatim (supply your full policy to harden further).
-   * - `false` → never emit CSP.
+   *   without restricting the app's own resources. A response that carries a
+   *   CSP keeps it, and one that carries `X-Frame-Options: DENY` or `SAMEORIGIN`
+   *   gets no baseline: browsers follow `frame-ancestors` over that header, so
+   *   adding it would overrule the app's framing decision. Any other value of
+   *   the header has no effect in a browser, so the baseline stays.
+   * - string → used verbatim, over any policy the response carries. For a policy
+   *   with nonces or hashes use SvelteKit's `csp` option and leave this unset.
+   * - `false` → add nothing; a policy the app sets itself stays.
    */
   csp?: string | false;
 }
 
 const DEFAULT_HSTS = 'max-age=63072000; includeSubDomains';
 const DEFAULT_CSP = "frame-ancestors 'none'";
+
+/**
+ * The `X-Frame-Options` values browsers act on; they ignore the header for any
+ * other. One that is set twice reads as a comma-separated list.
+ */
+const EFFECTIVE_FRAME_OPTIONS = /(^|,)\s*(deny|sameorigin)\s*(,|$)/i;
 
 export interface ApplySecurityHeadersOptions extends SecurityHeadersConfig {
   /**
@@ -55,19 +71,25 @@ export function applySecurityHeaders(
   options?: ApplySecurityHeadersOptions
 ): Response {
   const headers = new Headers(response.headers);
+  const appDecidesFraming = EFFECTIVE_FRAME_OPTIONS.test(headers.get('X-Frame-Options') ?? '');
+  const fill = (name: string, value: string) => {
+    if (!headers.has(name)) headers.set(name, value);
+  };
   headers.set('X-Content-Type-Options', 'nosniff');
-  headers.set('X-Frame-Options', 'DENY');
-  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  fill('X-Frame-Options', 'DENY');
+  fill('Referrer-Policy', 'strict-origin-when-cross-origin');
+  fill('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
   // HSTS — only meaningful over HTTPS. A consumer can opt out with `hsts: false`.
-  if (options?.secure !== false && options?.hsts !== false) {
-    headers.set('Strict-Transport-Security', options?.hsts ?? DEFAULT_HSTS);
+  if (options?.secure !== false) {
+    if (options?.hsts) headers.set('Strict-Transport-Security', options.hsts);
+    else if (options?.hsts !== false) fill('Strict-Transport-Security', DEFAULT_HSTS);
   }
 
   // CSP — safe framing baseline by default; opt out with `csp: false`.
-  if (options?.csp !== false) {
-    headers.set('Content-Security-Policy', options?.csp ?? DEFAULT_CSP);
+  if (options?.csp) headers.set('Content-Security-Policy', options.csp);
+  else if (options?.csp !== false && !appDecidesFraming) {
+    fill('Content-Security-Policy', DEFAULT_CSP);
   }
 
   return new Response(response.body, {

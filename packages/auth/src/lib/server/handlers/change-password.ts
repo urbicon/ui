@@ -1,4 +1,5 @@
 import type { RequestHandler } from '@sveltejs/kit';
+import { endCredentialGeneration, replacePasswordHash } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
 import { hashPassword } from '../password.js';
 import { enforceRateLimit, sharedLimiter } from '../rate-limit.js';
@@ -17,7 +18,9 @@ import { authError } from './errors.js';
 /**
  * Authenticated password change. Re-auth (current password) is required, the
  * new password must pass the configured strength policy, and on success every
- * *other* session is invalidated while the current device stays signed in.
+ * *other* session is invalidated while the current device stays signed in. A
+ * pending address change ends with the old password too; an outstanding reset
+ * link does not, because it belongs to the mailbox.
  */
 export function createChangePasswordHandler<R extends string>(
   deps: AuthDeps<R>
@@ -46,31 +49,39 @@ export function createChangePasswordHandler<R extends string>(
       if (weakPassword) return weakPassword;
 
       const newHash = await hashPassword(newPassword, deps.config.password);
-      await deps.repos.user.updatePassword(user.id, newHash);
+      // Only over the hash the current password was checked against: a reset
+      // that landed while hashing has set a newer password, and that one stands.
+      if (!(await replacePasswordHash(deps.repos.user, user, newHash))) {
+        return authError('current_password_incorrect');
+      }
 
-      // Invalidate every existing session: the tokenVersion bump refuses stale
-      // access cookies and every refresh family is revoked, so a stolen
-      // pre-change refresh cookie cannot mint fresh tokens. This is the same
-      // teardown reset-password does — but because a voluntary change isn't a
-      // compromise, we immediately re-establish THIS device's session with the
-      // bumped version so the user stays signed in here while all others drop.
-      await deps.repos.user.incrementTokenVersion(user.id);
-      await deps.repos.refreshToken?.revokeAllForUser(user.id);
+      // The same teardown reset-password does — but because a voluntary change
+      // isn't a compromise, THIS device is signed in again in the new
+      // generation while all others drop. Unless the password on the returned
+      // row is no longer the one just set: then a reset came right behind, and
+      // this device belongs to what it ended.
+      const renewed = await endCredentialGeneration(deps, user.id);
+      if (renewed?.passwordHash === newHash) {
+        // Post-commit like the hook below: a retry would fail on the current
+        // password, so a store failure here costs this device its session, not
+        // the answer.
+        try {
+          await establishSession(
+            cookies,
+            renewed,
+            deps.config,
+            deps.repos,
+            resolveSessionMeta(event, deps.config)
+          );
+        } catch (err) {
+          deps.logger.error(
+            `[auth] change-password: the password is changed, but this device could not be signed in again (user ${user.id}); signing in with the new password works`,
+            err
+          );
+        }
+      }
 
-      // Re-read so establishSession mints the new access cookie with the bumped
-      // tokenVersion (our local `user` snapshot still holds the pre-bump value).
-      const refreshed = await deps.repos.user.findById(user.id);
-      if (refreshed)
-        await establishSession(
-          cookies,
-          refreshed,
-          deps.config,
-          deps.repos,
-          resolveSessionMeta(event, deps.config)
-        );
-
-      // Post-commit: the password is already changed and every other session
-      // already dropped.
+      // Post-commit: the password is already changed.
       await notifyHook(
         deps,
         { site: 'change-password', subject: user.id },

@@ -540,10 +540,10 @@ export interface AuthConfig<R extends string = string> {
   csrf?: CsrfConfig;
   /**
    * Optional overrides for the response security headers `createAuthHandle`
-   * applies. The always-on headers (nosniff, X-Frame-Options, Referrer-Policy,
-   * Permissions-Policy) need no config; HSTS (emitted only on an HTTPS
-   * deployment — no `cookieSecure: false` on the session, CSRF or refresh
-   * cookie) and CSP carry secure defaults you can tune or disable here.
+   * applies. Every one has a secure default that yields to a header the app set
+   * on the response itself (nosniff alone does not); HSTS (emitted only on an
+   * HTTPS deployment — no `cookieSecure: false` on the session, CSRF or refresh
+   * cookie) and CSP can be replaced or switched off here.
    */
   securityHeaders?: import('./server/security-headers.js').SecurityHeadersConfig;
   refreshToken?: RefreshTokenConfig;
@@ -613,12 +613,15 @@ export interface AuthConfig<R extends string = string> {
      */
     onLoginSuccess?: (user: AuthUser<R>) => Promise<void>;
     /**
-     * Fires on every rejected login. `reason` is `user_not_found` or
-     * `invalid_password` on the password path, and one of `challenge_missing`,
-     * `unknown_credential`, `user_handle_mismatch`, `credential_deleted`,
-     * `counter_regression`, `user_not_found`, `invalid_assertion` on the
-     * passkey path — where `email` is `''`, because those ceremonies resolve no
-     * address (the reason disambiguates).
+     * Fires on every rejected login. `reason` is `user_not_found`,
+     * `invalid_password` or `credentials_changed` on the password path, and one
+     * of `challenge_missing`, `unknown_credential`, `user_handle_mismatch`,
+     * `credential_deleted`, `counter_regression`, `user_not_found`,
+     * `invalid_assertion`, `credentials_changed` on the passkey path — where
+     * `email` is `''`, because those ceremonies resolve no address (the reason
+     * disambiguates). `credentials_changed` is a sign-in that was correct when
+     * it was checked and was overtaken by a password reset or change before its
+     * session was issued.
      *
      * A throw is caught and logged. On the `invalid_password` path the failed
      * attempt has already been counted towards the lockout, so a `500` would
@@ -687,6 +690,9 @@ export interface AuthConfig<R extends string = string> {
      * so a throw **aborts** the deletion (fail-closed: don't erase if archiving
      * failed). Make your handler resilient/idempotent if you don't want a
      * transient failure to block erasure.
+     *
+     * The deletion can still be refused after the hook has run: a new password
+     * stored in the meantime keeps the account, one this hook stores included.
      */
     onBeforeAccountDelete?: (user: AuthUser<R>) => Promise<void>;
     /**

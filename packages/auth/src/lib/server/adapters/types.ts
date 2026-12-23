@@ -213,6 +213,25 @@ export interface FailedLoginLock {
  * feature may stub that section with throwing methods — nothing in the package
  * calls a section whose feature is not mounted — but the shipped adapters
  * implement everything.
+ *
+ * **The account shows its tokens:** a new password voids a pending address
+ * change, a confirmed address change voids an outstanding reset link, and both
+ * find the token on the row {@link UserRepository.findById} returns. An adapter
+ * that leaves `passwordResetToken` or `emailChangeToken` out of that row keeps
+ * those links alive. Enforced by the conformance suite.
+ *
+ * **Reads are snapshots:** `findById` and `findByEmail` return a copy, never an
+ * object a later write or a later read changes. The handlers compare the account
+ * they read with the account as it is now, and an object that follows the store
+ * always matches. Two kinds of adapter need care: one over a `Map` that hands
+ * out the stored object, and one over an ORM session that keeps a single
+ * instance per row and refreshes it on every read. Enforced by the conformance
+ * suite.
+ *
+ * **Reads see every finished write:** `findById` here, and `findById`,
+ * `findByHash` and `listActiveByUser` on {@link RefreshTokenRepository}, read
+ * from the primary, never from a replica that may lag. They decide whether a
+ * sign-in was overtaken by a new password and whether a session is still alive.
  */
 export interface UserRepository<R extends string = string> {
   // ---- Identity & credentials (core) ----
@@ -220,6 +239,22 @@ export interface UserRepository<R extends string = string> {
   findByEmail(email: string): Promise<FullAuthUser<R> | null>;
   create(data: CreateUserData<R>): Promise<AuthUser<R>>;
   updatePassword(id: string, passwordHash: string): Promise<void>;
+  /**
+   * Store a new hash only while the stored one is still `expectedHash`, compared
+   * verbatim, as one conditional write. Returns whether it was stored; a
+   * missing user is `false`.
+   *
+   * The password change and the login's hash upgrade write a hash derived from
+   * a password they verified a moment earlier, and a reset can land in between.
+   * **Optional, and worth implementing**: without it the package re-reads the
+   * account right before {@link UserRepository.updatePassword}, which narrows
+   * that window to one round trip and cannot close it.
+   */
+  updatePasswordIfCurrent?(
+    id: string,
+    expectedHash: string,
+    passwordHash: string
+  ): Promise<boolean>;
   /**
    * Mark a user's email as verified outright. **Consumer-facing**: nothing in
    * this package calls it. The built-in flow never needs it — registration
@@ -735,6 +770,18 @@ export interface RefreshTokenRepository {
   create(data: CreateRefreshTokenData): Promise<RefreshTokenRecord>;
   findByHash(tokenHash: string): Promise<RefreshTokenRecord | null>;
   /**
+   * The row with this id, revoked and expired ones included, or `null`.
+   *
+   * The rotation follows `replacedById` through it: a spent token presented
+   * inside the ten-second grace window passes as the loser of a concurrent
+   * rotation only when its successors lead to a live one. **Optional, and worth
+   * implementing**: without it only the direct successor can be checked, so a
+   * request that arrives after its session has rotated twice within those ten
+   * seconds (several tabs calling the refresh endpoint) is refused. The session
+   * stays, but a page navigation refused this way lands on the login page.
+   */
+  findById?(id: string): Promise<RefreshTokenRecord | null>;
+  /**
    * Compare-and-set revoke of a single token: flip `revokedAt` from null to now
    * (optionally recording the successor) **only if the token is still live**.
    * Returns `true` when this call performed the transition, `false` when the
@@ -762,12 +809,13 @@ export interface RefreshTokenRepository {
   /**
    * List a user's currently-active refresh tokens — non-revoked and unexpired,
    * in any order. Rotation keeps exactly one live token per family, so each row
-   * corresponds to one active session. Two readers: the session-listing feature
-   * (`createSessionsHandlers().list`, which sorts by `createdAt` itself), and
-   * the rotation's race tolerance — a spent token presented inside the grace
-   * window passes as the loser of a concurrent rotation only while this reports
-   * a live token of its family. A revoked or expired row reported live would
-   * keep a "sign out everywhere" open for ten seconds.
+   * corresponds to one active session. Three readers: the session-listing feature
+   * (`createSessionsHandlers().list`, which sorts by `createdAt` itself); ending
+   * all sessions of an account, which revokes until this lists nothing; and,
+   * without {@link RefreshTokenRepository.findById}, the rotation's race
+   * tolerance. A revoked or expired row reported live would have a password
+   * reset revoking for nothing, and without `findById` keep a "sign out
+   * everywhere" open for ten seconds.
    */
   listActiveByUser(userId: string): Promise<RefreshTokenRecord[]>;
   /**

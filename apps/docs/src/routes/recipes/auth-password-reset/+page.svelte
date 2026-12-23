@@ -99,7 +99,8 @@ export const { POST } = createResetPasswordHandler(authDeps);
           link spends once even when submitted twice. A successful reset then bumps the user's
           <code class="text-text-primary">tokenVersion</code> and revokes every refresh token: access
           cookies issued before the reset fail their next check, and a stolen pre-reset refresh cookie
-          cannot mint new ones.
+          cannot mint new ones. A sign-in still waiting for its second factor and a pending address change
+          end with them.
         </p>
       </Note>
     </NoteList>

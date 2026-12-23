@@ -1,4 +1,5 @@
 import type { RequestHandler } from '@sveltejs/kit';
+import { endAllSessions } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
 import { revokeRefreshFromCookie } from '../refresh-token.js';
 import { endSession } from '../session.js';
@@ -50,26 +51,28 @@ export function createLogoutHandler<R extends string>(
   return privateEndpoints({
     POST: async ({ cookies }) => {
       // Resolves the user from the session cookie, so this runs before the
-      // `finally` below clears it. Both writes are best-effort and reported
-      // separately: an operator has to be able to tell a bump that landed
-      // without its family revoke — access tokens dead everywhere, refresh
-      // families alive, so every other device rotates back in on its next page
-      // navigation — from a logout that invalidated nothing.
+      // `finally` below clears it. Every write is best-effort, and bump and
+      // revoke are reported separately: an operator has to be able to tell a
+      // bump that landed without its family revoke — access tokens dead
+      // everywhere, refresh families alive, so every other device rotates back
+      // in on its next page navigation — from a logout that invalidated nothing.
       if (options.invalidateAccessTokens) {
-        let userId: string | null = null;
+        const { user, refreshToken } = deps.repos;
+        const reports = {
+          'token-version bump': '[auth] logout: token-version bump failed',
+          'refresh-token revoke': '[auth] logout: refresh-family revoke failed'
+        };
         try {
-          const user = await requireSessionUser(deps, cookies);
-          userId = user?.id ?? null;
-          if (user) await deps.repos.user.incrementTokenVersion(user.id);
+          const caller = await requireSessionUser(deps, cookies);
+          const failures = caller
+            ? await endAllSessions(
+                { user, refreshToken: deps.config.refreshToken && refreshToken },
+                caller.id
+              )
+            : [];
+          for (const { step, error } of failures) deps.logger.error(reports[step], error);
         } catch (err) {
-          deps.logger.error('[auth] logout: token-version bump failed', err);
-        }
-        if (userId && deps.config.refreshToken && deps.repos.refreshToken) {
-          try {
-            await deps.repos.refreshToken.revokeAllForUser(userId);
-          } catch (err) {
-            deps.logger.error('[auth] logout: refresh-family revoke failed', err);
-          }
+          deps.logger.error(reports['token-version bump'], err);
         }
       }
 

@@ -337,8 +337,12 @@ export async function requireSessionUser<R extends string>(
  * bcrypt hash still verifies, but unlike login it performs **no** side effects:
  * it neither transparently rehashes nor records a failed attempt. Keeping it a
  * pure check means a caller that is about to delete the account — or set a
- * brand-new hash anyway — doesn't trigger a pointless write. Returns `true`
- * iff `password` matches `user.passwordHash`.
+ * brand-new hash anyway — doesn't trigger a pointless write.
+ *
+ * Returns `true` iff `password` matches `user.passwordHash` and the account is
+ * still in the generation `user` was read in. The hash alone would answer for
+ * the past: verifying takes tens of milliseconds, and a password reset can
+ * complete meanwhile.
  *
  * Passkey-only accounts are out of scope for now: every user created through
  * this package has a password set at registration, so a password re-auth always
@@ -354,7 +358,11 @@ export async function verifyCurrentPassword<R extends string>(
     user.passwordHash,
     deps.config.password
   );
-  return result.valid;
+  if (!result.valid) return false;
+  const row = await deps.repos.user.findById(user.id);
+  // A deleted account has nothing left to protect, and every write on it is a
+  // no-op by contract: a repeated delete-account keeps answering 200.
+  return !row || row.tokenVersion === user.tokenVersion;
 }
 
 /**

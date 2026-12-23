@@ -20,22 +20,28 @@ const DEFAULT_COOKIE_PATH = '/';
 // loser of a concurrent rotation" instead of being flagged as a reuse. Real
 // browsers fire parallel requests the moment the access cookie expires; two
 // of them racing through the handle hook would otherwise revoke the whole
-// family and log the user out. The window only ever applies to a family that
-// still has a live head — see `familyAlive`.
+// family and log the user out. The window only ever applies while the token
+// that replaced it leads to a live one — see `successorState`.
 const ROTATION_GRACE_MS = 10_000;
 
+// How many successors a spent token is followed through. Far more than parallel
+// tabs rotate within the grace window; it bounds what one request can cost.
+const MAX_SUCCESSOR_STEPS = 20;
+
 /**
- * Whether `family` still has a live token. A rotation race can only be lost
- * against a living family: the winner's successor is live. A family that was
- * killed after the rotation (`revokeFamily`, `revokeAllForUser`) keeps the
- * predecessor's rotation stamp and `replacedById` untouched — both only touch
- * rows with `revokedAt: null` — so the stamp alone reads exactly like a race,
- * and a replay of the spent token would be waved through as one.
+ * Whether the rotation that spent `spent` leads to a live token: `replacedById`
+ * from row to row until one is live. A rotation race can only be lost against a
+ * living session, and a token revoked by anything but a rotation (`revokeFamily`,
+ * `revokeAllForUser`, a logout) names no successor, so the chain ends there.
  *
- * Read through `listActiveByUser`, the contract's one family-scoped live read.
- * Only a contested rotation asks — a replay inside the grace window, or a lost
- * CAS — which does not justify a dedicated lookup every adapter author would
- * have to implement.
+ * A live row in the same family is not the same thing. A rotation stores its
+ * successor before it spends the predecessor, so one that loses to a kill
+ * leaves a live row nobody holds the token of, until it takes it back.
+ *
+ * Without the optional `findById` only the first link can be checked. A family
+ * that is live through some other row is then `unknown`: rotated on since, or
+ * killed with such a leftover in it. So is a chain longer than
+ * {@link MAX_SUCCESSOR_STEPS}.
  *
  * Wherever it is called it is the **last read before the mint**: a kill can
  * land between any two awaits, and the read that decides has to be the one
@@ -46,13 +52,22 @@ const ROTATION_GRACE_MS = 10_000;
  * before it, the worst a late kill leaves is a session on the old generation,
  * which the next request's generation check refuses.
  */
-async function familyAlive(
+async function successorState(
   repo: RefreshTokenRepository,
-  userId: string,
-  family: string
-): Promise<boolean> {
-  const live = await repo.listActiveByUser(userId);
-  return live.some((record) => record.family === family);
+  spent: RefreshTokenRecord
+): Promise<'live' | 'dead' | 'unknown'> {
+  if (repo.findById) {
+    let row: RefreshTokenRecord | null = spent;
+    for (let step = 0; step < MAX_SUCCESSOR_STEPS && row?.revokedAt; step++) {
+      row = row.replacedById ? await repo.findById(row.replacedById) : null;
+    }
+    if (row?.revokedAt && row.replacedById) return 'unknown';
+    return row && !row.revokedAt && row.expiresAt.getTime() > Date.now() ? 'live' : 'dead';
+  }
+  if (!spent.replacedById) return 'dead';
+  const live = await repo.listActiveByUser(spent.userId);
+  if (live.some(({ id }) => id === spent.replacedById)) return 'live';
+  return live.some(({ family }) => family === spent.family) ? 'unknown' : 'dead';
 }
 
 /**
@@ -145,6 +160,7 @@ export function readRefreshCookie(cookies: Cookies, config: RefreshTokenConfig):
 export type RotateOutcome<R extends string = string> =
   | { kind: 'rotated'; user: FullAuthUser<R>; token: string; record: RefreshTokenRecord }
   | { kind: 'race_ok'; user: FullAuthUser<R> }
+  | { kind: 'superseded' }
   | { kind: 'reused'; userId: string }
   | { kind: 'expired' }
   | { kind: 'revoked' }
@@ -156,9 +172,11 @@ export type RotateOutcome<R extends string = string> =
  *
  *   - token not found                           → `not_found`
  *   - token already revoked, outside grace      → `reused` (full family is revoked)
- *   - token already revoked, inside grace + has successor + family still live
+ *   - token already revoked, inside grace, its successors lead to a live token
  *                                               → `race_ok` (concurrent rotation)
- *   - token already revoked, family dead        → `reused` (a killed family has no race to lose)
+ *   - the same, but they lead nowhere           → `reused` (a killed family has no race to lose)
+ *   - the same, but that cannot be told         → `superseded` (no `findById` and rotated more than
+ *                                                 once, or too many rotations to follow)
  *   - token past `expiresAt`                    → `expired`
  *
  * On success the old token is marked revoked with `replacedById` pointing at
@@ -166,10 +184,12 @@ export type RotateOutcome<R extends string = string> =
  * returned so the caller can set the new cookie.
  *
  * Callers are responsible for (a) reading the user with `findUserById` and
- * passing it in, (b) clearing the cookie on any failure outcome, and (c)
+ * passing it in, (b) clearing the cookie on any other failure outcome, and (c)
  * setting the new cookie on `rotated`. On `race_ok`, callers should re-issue
  * the access token but leave the refresh cookie untouched — the winner of
  * the race has already written the successor cookie to the same browser jar.
+ * On `superseded` they refuse the request and leave both cookies untouched, for
+ * the same reason.
  */
 export async function rotateRefreshToken<R extends string = string>(
   repo: RefreshTokenRepository,
@@ -190,12 +210,12 @@ export async function rotateRefreshToken<R extends string = string>(
     if (existing.replacedById && age <= ROTATION_GRACE_MS) {
       const user = await findUser(existing.userId);
       if (!user) return { kind: 'revoked' };
-      // Last read before the mint — after `findUser`, see `familyAlive`.
-      if (await familyAlive(repo, existing.userId, existing.family)) {
-        return { kind: 'race_ok', user };
-      }
+      // Last read before the mint — after `findUser`, see `successorState`.
+      const state = await successorState(repo, existing);
+      if (state === 'live') return { kind: 'race_ok', user };
+      if (state === 'unknown') return { kind: 'superseded' };
     }
-    // Outside grace, or no live head left: genuine reuse → compromise the
+    // Outside grace, or no live successor left: genuine reuse → compromise the
     // entire family. After a kill this revokes nothing further, but it keeps
     // the two rejections on one path.
     await repo.revokeFamily(existing.family);
@@ -258,15 +278,72 @@ export async function rotateRefreshToken<R extends string = string>(
     // report a race — the caller reissues just the access token and leaves
     // the refresh cookie alone (the winner's value stands).
     await repo.revoke(successor.id).catch(() => {});
-    // Unless nothing revoked it *for* a successor: a family kill that landed
-    // between our read and the CAS leaves no live head, and the token that was
-    // live a moment ago is now simply revoked — not raced. Last read before
-    // the mint (`user` was read above).
-    if (!(await familyAlive(repo, existing.userId, existing.family))) return { kind: 'revoked' };
-    return { kind: 'race_ok', user };
+    // Unless nothing revoked it *for* a successor: a kill that landed between
+    // our read and the CAS names none, and the token that was live a moment ago
+    // is now simply revoked — not raced. Last read before the mint (`user` was
+    // read above).
+    const spent = await repo.findByHash(tokenHash);
+    const state = spent ? await successorState(repo, spent) : 'dead';
+    if (state === 'unknown') return { kind: 'superseded' };
+    return state === 'live' ? { kind: 'race_ok', user } : { kind: 'revoked' };
   }
 
   return { kind: 'rotated', user, token: successorToken, record: successor };
+}
+
+// Plenty for a client that has to wait for its answer before it rotates again,
+// few enough that a store whose listing never empties cannot hold the request.
+const MAX_REVOKE_ROUNDS = 20;
+
+/**
+ * Revoke every live refresh token of an account, the ones rotations hand out in
+ * the meantime included. Throws when the store failed or tokens were still live
+ * after {@link MAX_REVOKE_ROUNDS} rounds, or after two in a row in which every
+ * revoke failed: the request is waiting, and a store that is down stays down.
+ *
+ * `revokeAllForUser` alone does not reach them. In a database it is one
+ * statement over the rows it saw when it started, and a rotation that inserts
+ * its successor and spends the predecessor while that statement runs leaves the
+ * successor live. An empty listing proves that no token anyone holds is left: a
+ * successor is stored before its predecessor is spent, so one of the two is
+ * always in it. A rotation that read its token before the revoke can still
+ * store a successor afterwards; it finds the token spent, keeps the successor
+ * to itself, and `successorState` does not take it for a session.
+ */
+export async function revokeAllSessions(
+  repo: RefreshTokenRepository,
+  userId: string
+): Promise<void> {
+  // A write that fails must not spare the tokens the others still reach, but it
+  // is reported either way.
+  const failures: unknown[] = [];
+  const attempt = async (write: () => Promise<unknown>) => {
+    try {
+      await write();
+      return true;
+    } catch (err) {
+      failures.push(err);
+      return false;
+    }
+  };
+
+  await attempt(() => repo.revokeAllForUser(userId));
+  let failedRounds = 0;
+  for (let round = 0; round < MAX_REVOKE_ROUNDS; round++) {
+    const live = await repo.listActiveByUser(userId);
+    if (live.length === 0) {
+      if (failures.length > 0) throw failures[0];
+      return;
+    }
+    let reached = false;
+    for (const { id } of live) if (await attempt(() => repo.revoke(id))) reached = true;
+    failedRounds = reached ? 0 : failedRounds + 1;
+    if (failedRounds === 2) throw failures[0];
+  }
+  throw new Error(
+    `refresh tokens still listed as live after ${MAX_REVOKE_ROUNDS} rounds of revoking: check that the adapter's listActiveByUser leaves out revoked rows`,
+    { cause: failures[0] }
+  );
 }
 
 /**
@@ -274,9 +351,10 @@ export async function rotateRefreshToken<R extends string = string>(
  * logout to invalidate the current device's token without touching other
  * active sessions. No-ops when the cookie is absent or the DB row is missing.
  *
- * Replay of an already-revoked token at `/logout` is treated the same as at
- * the rotation path: the whole family is revoked (someone with a stolen copy
- * is presenting it, the stolen-token threat model applies).
+ * A token that is already revoked — before the read, or between the read and
+ * the revoke — takes its whole family with it. Either a stolen copy is being
+ * presented, as on the rotation path, or a parallel request of this browser
+ * has just rotated it, and the successor belongs to the session being ended.
  */
 export async function revokeRefreshFromCookie(
   cookies: Cookies,
@@ -287,9 +365,7 @@ export async function revokeRefreshFromCookie(
   if (!raw) return;
   const record = await repo.findByHash(hashToken(raw));
   if (!record) return;
-  if (record.revokedAt) {
+  if (record.revokedAt || !(await repo.revoke(record.id))) {
     await repo.revokeFamily(record.family);
-    return;
   }
-  await repo.revoke(record.id);
 }

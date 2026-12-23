@@ -175,14 +175,16 @@ describe('createLogoutHandler — invalidateAccessTokens', () => {
 
     const response = await handler.POST(asEvent(event));
     expect(response.status).toBe(200);
-    expect(deps.repos.user.incrementTokenVersion).toHaveBeenCalledTimes(1);
     expect(deps.repos.user.incrementTokenVersion).toHaveBeenCalledWith('user-1');
-    // Both writes read the session cookie's user, so they must land while the
-    // cookie is still in the jar. The cookie's own token is already revoked by
-    // then, which sends the per-cookie revoke down its family branch.
+    // The writes read the session cookie's user, so they must land while the
+    // cookie is still in the jar. The second bump is for a rotation that read
+    // the account between the first one and the revoke. The cookie's own token is
+    // already revoked by then, which sends the per-cookie revoke down its family
+    // branch.
     expect(trace).toEqual([
       'bump',
       'revokeAllForUser',
+      'bump',
       'revokeFamily',
       'clear:session',
       'clear:refresh'

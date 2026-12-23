@@ -1,5 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { sanitizeUser } from '../auth.js';
+import { readIfSameGeneration } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
 import { enforceRateLimit, sharedLimiter } from '../rate-limit.js';
 import { establishSession, resolveSessionMeta } from '../session.js';
@@ -214,8 +215,10 @@ function disableHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHan
   };
 }
 
-// A wrong code does NOT consume the pending cookie (the user retries within
-// the TTL); a correct one does (single-use).
+// A wrong code leaves the pending cookie in place (the user retries within the
+// TTL); a correct one clears it. The token inside is not tracked: until its TTL
+// or a new password ends it, a copy can start another session, and like the
+// first it needs a second factor of its own.
 function verifyHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHandler } {
   const rateLimiter = sharedLimiter(deps.config, 'twoFactor');
 
@@ -237,17 +240,17 @@ function verifyHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHand
         return authError('no_2fa_challenge');
       }
 
-      const userId = await verifyPending2faToken(pending, config);
-      if (!userId) {
+      const passwordStep = await verifyPending2faToken(pending, config);
+      if (!passwordStep) {
         // Expired or forged — drop the dead cookie so the client restarts login.
         clearPending2faCookie(cookies, config);
         return authError('two_factor_challenge_expired');
       }
 
-      const user = await repos.user.findById(userId);
+      const user = await readIfSameGeneration(repos.user, passwordStep);
       if (!user?.totpEnabled || !user.totpSecret) {
-        // The user vanished or 2FA was disabled since the password step — the
-        // pending cookie is meaningless now.
+        // The user vanished, the password was replaced or 2FA was disabled since
+        // the password step — the pending cookie is meaningless now.
         clearPending2faCookie(cookies, config);
         return authError('two_factor_challenge_expired');
       }
@@ -294,14 +297,21 @@ function verifyHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHand
       // complete a verify on an account of his own must not be able to clear
       // the budget he spent guessing at someone else's (two-factor.test.ts).
       await rateLimiter?.refund(getClientAddress());
-      // Consume the single-use pending cookie and start the real session
-      // (tagged with device metadata for the session list).
+      // Drop the pending cookie and start the real session (tagged with device
+      // metadata for the session list).
       clearPending2faCookie(cookies, config);
-      await establishSession(cookies, user, config, repos, resolveSessionMeta(event, config));
+      const established = await establishSession(
+        cookies,
+        user,
+        config,
+        repos,
+        resolveSessionMeta(event, config)
+      );
+      if (!established) return authError('two_factor_challenge_expired');
 
       const safeUser = sanitizeUser(user);
-      // Post-commit: the session is established and the single-use pending
-      // cookie is spent — there is no second attempt to fall back to.
+      // Post-commit: the session is established and the pending cookie is gone
+      // — there is no second attempt to fall back to.
       await notifyHook(deps, { site: 'two-factor', subject: user.id }, 'onLoginSuccess', safeUser);
 
       return Response.json({ user: safeUser });

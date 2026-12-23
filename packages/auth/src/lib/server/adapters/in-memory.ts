@@ -285,6 +285,13 @@ export function createInMemoryUserRepository<R extends string = string>(
       if (u) u.passwordHash = passwordHash;
     },
 
+    async updatePasswordIfCurrent(id, expectedHash, passwordHash) {
+      const u = byId.get(id);
+      if (u?.passwordHash !== expectedHash) return false;
+      u.passwordHash = passwordHash;
+      return true;
+    },
+
     async setEmailVerified(id) {
       const u = byId.get(id);
       if (u) u.emailVerified = true;
@@ -824,6 +831,11 @@ export function createInMemoryRefreshTokenRepository<R extends string = string>(
     async findByHash(tokenHash: string): Promise<RefreshTokenRecord | null> {
       const id = byHash.get(tokenHash);
       if (!id) return null;
+      const record = byId.get(id);
+      return record ? cloneRecord(record) : null;
+    },
+
+    async findById(id: string): Promise<RefreshTokenRecord | null> {
       const record = byId.get(id);
       return record ? cloneRecord(record) : null;
     },

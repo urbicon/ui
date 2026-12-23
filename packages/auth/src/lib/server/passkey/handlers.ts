@@ -482,13 +482,19 @@ function authenticationVerifyHandler<R extends string>(
         // a strong, phishing-resistant factor, so a successful assertion
         // establishes the session directly even when `user.totpEnabled` is set.
         // The 2FA gate applies only to the password login path (see login.ts).
-        await establishSession(
+        const established = await establishSession(
           cookies,
           user,
           deps.config,
           deps.repos,
           resolveSessionMeta(event, deps.config)
         );
+        if (!established) {
+          // A password reset ends every sign-in under way, this one included;
+          // the passkey itself still works on the next attempt.
+          await loginFailed('', 'credentials_changed', stored.userId);
+          return authError('passkey_verification_failed');
+        }
 
         const safeUser = sanitizeUser(user);
         // Post-commit: the counter is advanced and the session established.

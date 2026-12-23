@@ -74,13 +74,20 @@ export function createMockInvitation(overrides: Partial<Invitation> = {}): Invit
 /**
  * A fully-stubbed `UserRepository`. Every method is a `vi.fn()` so tests can
  * assert calls; pass `overrides` to wire up the specific reads a test drives.
+ *
+ * `findById` answers with the account `findByEmail` last found: handlers read
+ * the account again before they hand out a session or a mailed link, and a
+ * lookup by id that misses says the account was deleted in between.
  */
 export function createMockUserRepository<R extends string>(
   overrides: Partial<UserRepository<R>> = {}
 ): UserRepository<R> {
+  const findByEmail = overrides.findByEmail ?? vi.fn();
   return {
-    findById: vi.fn(),
-    findByEmail: vi.fn(),
+    findById: vi.fn(async () =>
+      vi.isMockFunction(findByEmail) ? findByEmail.mock.settledResults.at(-1)?.value : undefined
+    ),
+    findByEmail,
     create: vi.fn(),
     updatePassword: vi.fn(),
     setEmailVerified: vi.fn(),

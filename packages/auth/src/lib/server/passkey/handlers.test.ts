@@ -147,10 +147,16 @@ describe('ceremony cookie lifetime', () => {
 
 describe('passkey login of a TOTP-enrolled user', () => {
   // Nothing on this path reads `totpEnabled`: a passkey assertion establishes
-  // the session directly. That absence is what these two tests hold in place —
+  // the session directly. That absence is what the first two tests hold in place —
   // a gate inserted here, or a lost `establishSession`, is otherwise invisible.
-  async function login(user: ReturnType<typeof createMockUser>) {
+  async function login(
+    user: ReturnType<typeof createMockUser>,
+    /** The account by the time the session is issued. */
+    later = user
+  ) {
     const deps = makeDeps();
+    const onLoginFailed = vi.fn();
+    deps.config.hooks = { onLoginFailed };
     const jar = makeCookieJar();
     const handlers = passkeyHandlers(deps);
 
@@ -165,11 +171,11 @@ describe('passkey login of a TOTP-enrolled user', () => {
     vi.mocked(deps.repos.passkey.findByCredentialId).mockResolvedValue(
       mkPasskey({ userId: user.id, publicKey, counter: 0 })
     );
-    vi.mocked(deps.repos.user.findById).mockResolvedValue(user);
+    vi.mocked(deps.repos.user.findById).mockResolvedValue(later).mockResolvedValueOnce(user);
     vi.mocked(deps.repos.passkey.updateCounter).mockResolvedValue(true);
 
     const res = await handlers.authenticationVerify.POST(event({ credential }, { jar }));
-    return { res, jar, deps };
+    return { res, jar, onLoginFailed };
   }
 
   it('establishes the session directly, with no second factor demanded', async () => {
@@ -191,6 +197,16 @@ describe('passkey login of a TOTP-enrolled user', () => {
 
     expect(res.status).toBe(200);
     expect(jar.store.get('session')).toBeTruthy();
+  });
+
+  it('signs nobody in once a password reset has overtaken the ceremony', async () => {
+    const user = createMockUser({ id: 'user-1' });
+    const { res, jar, onLoginFailed } = await login(user, { ...user, tokenVersion: 1 });
+
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('passkey_verification_failed');
+    expect(jar.store.has('session')).toBe(false);
+    expect(onLoginFailed).toHaveBeenCalledWith('', 'credentials_changed');
   });
 });
 

@@ -268,12 +268,12 @@ describe('createTwoFactorHandlers — verify', () => {
   async function withPending<R extends string>(
     deps: AuthDeps<R>,
     body: unknown,
-    userId = 'user-1'
+    passwordStep = { id: 'user-1', tokenVersion: 0 }
   ) {
     const ev = mockPostEvent(body);
     setPending2faCookie(
       ev.cookies as unknown as Cookies,
-      await createPending2faToken(userId, deps.config),
+      await createPending2faToken(passwordStep, deps.config),
       deps.config
     );
     return ev;
