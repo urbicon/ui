@@ -50,8 +50,8 @@ export interface TimelineGroup {
 /**
  * The **inclusive** day range a span occupies: both `start` and `end` are days
  * the bar covers. A hotel stay converts by subtracting one day from check-out
- * (the last *night* is `checkOut − 1`); the same convention `CalendarEvent.end`
- * and `getEventDayInfo` use.
+ * (the last *night* is `checkOut − 1`); the same convention as the `end` of an
+ * all-day `CalendarEvent`.
  *
  * Strings are read as local calendar days, verbatim, through the same parser
  * `Planner.getDate` uses; `'2026-06-16'` is never UTC-parsed and so never

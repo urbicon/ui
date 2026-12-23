@@ -29,7 +29,8 @@ import type { ResourceTimelineSlots, ResourceTimelineVariants } from './resource
  *
  * - **`getRange` is inclusive.** `{ start, end }` are both days the bar covers.
  *   A booking stored as check-in → check-out converts by subtracting a day:
- *   the last *night* is `checkOut − 1`. Same convention as `CalendarEvent.end`.
+ *   the last *night* is `checkOut − 1`. Same convention as the `end` of an all-day
+ *   `CalendarEvent`; a timed one that ends at 00:00 passes the day before.
  * - **Local date strings are taken verbatim** — `'2026-06-16'` is never
  *   UTC-parsed, so a plain date never shifts a day west of Greenwich (the same
  *   parser `Planner.getDate` uses). Pass a `Date` when you need an instant

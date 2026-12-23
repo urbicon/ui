@@ -8,7 +8,7 @@
  * zone, so a result can depend neither on the window nor on the clocks.
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inTimeZone, ZONES } from '#lib/date/__fixtures__/time-zones.js';
 import { expandRecurrence } from './calendar.engine';
 import type { CalendarEvent, RecurrenceRule } from './calendar.types';
@@ -52,12 +52,14 @@ function names(rule: PlainRule, start: number, day: number): boolean {
     case 'daily':
       return (
         ((day - start) / DAY) % rule.interval === 0 &&
-        (!rule.byDay?.length || rule.byDay.includes(weekday(day)))
+        (!rule.byDay?.length || rule.byDay.some((named) => named % 7 === weekday(day)))
       );
     case 'weekly':
       return (
         ((mondayOf(day) - mondayOf(start)) / (7 * DAY)) % rule.interval === 0 &&
-        (rule.byDay?.length ? rule.byDay : [weekday(start)]).includes(weekday(day))
+        (rule.byDay?.length ? rule.byDay : [weekday(start)]).some(
+          (named) => named % 7 === weekday(day) // 7 is Sunday, as 0 is
+        )
       );
     case 'monthly':
       return (
@@ -164,8 +166,8 @@ function randomCase(seed: number): Case {
   const allDay = chance(0.4);
 
   const rule: PlainRule = { frequency, interval: int(1, 4), exceptions: [] };
-  if (frequency === 'daily' && chance(0.5)) rule.byDay = list(0, 6);
-  if (frequency === 'weekly' && chance(0.8)) rule.byDay = list(0, 6);
+  if (frequency === 'daily' && chance(0.5)) rule.byDay = list(0, 7);
+  if (frequency === 'weekly' && chance(0.8)) rule.byDay = list(0, 7);
   if (frequency === 'monthly' && chance(0.7)) rule.byMonthDay = list(1, 31);
   if (chance(0.3)) rule.until = isoOf(utc(start) + int(0, 700) * DAY);
   if (chance(0.4)) rule.count = int(1, 40);
@@ -201,6 +203,10 @@ const CASES = SEEDS.map((seed) => {
 });
 
 describe('expandRecurrence against a day-by-day enumeration', () => {
+  // The generated rules name Sunday as 0 and as 7, and 7 warns.
+  beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}));
+  afterEach(() => void vi.restoreAllMocks());
+
   it('the generated cases reach every branch (control)', () => {
     const count = (of: (c: Case) => unknown) => CASES.filter((c) => of(c.testCase)).length;
     expect(count((c) => c.rule.frequency === 'daily' && c.rule.byDay)).toBeGreaterThan(20);

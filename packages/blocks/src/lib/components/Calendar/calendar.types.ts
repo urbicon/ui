@@ -29,7 +29,8 @@ export interface CalendarEvent {
    *
    * A timed event with no `end`, or with one equal to `start`, is shown as a point
    * in time: the hour grid draws it one hour tall. An `end` before `start` is
-   * ignored and warns in DEV.
+   * ignored, for an all-day event too, and warns in DEV unless that all-day event
+   * ends on the day it starts.
    */
   end?: Date;
   /**
@@ -70,15 +71,17 @@ export interface RecurrenceRule {
   /**
    * Repeat every N periods, counted from the one `start` is in (e.g. 2 = every 2
    * weeks). A week here runs from Monday to Sunday (RFC 5545), whatever the
-   * calendar's `weekStartsOn` is, so `{ weekly, interval: 2, byDay: [6, 0] }` is
-   * every other weekend.
+   * calendar's `weekStartsOn` is. So `{ weekly, interval: 2, byDay: [6, 0] }` is
+   * every other weekend, and a `start` on a Sunday is in the week that ends that
+   * day: `byDay: [1]` with `interval: 2` then begins on the Monday 8 days later.
    * @default 1
    */
   interval?: number;
   /**
-   * Weekdays the rule applies to — 0=Sun, 1=Mon, ..., 6=Sat. Values outside
-   * that range match no day at all and warn in DEV. An empty array reads as
-   * "no restriction", not "exclude everything".
+   * Weekdays the rule applies to — 0=Sun, 1=Mon, ..., 6=Sat. `7` is read as
+   * Sunday and warns in DEV; any other value outside the range matches no day at
+   * all and warns too. An empty array reads as "no restriction", not "exclude
+   * everything".
    *
    * Its meaning depends on `frequency`, following RFC 5545:
    * - `weekly` — GENERATES one occurrence per listed day, in every interval-th

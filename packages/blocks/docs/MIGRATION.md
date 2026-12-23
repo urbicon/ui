@@ -17,22 +17,32 @@ and ships in the `@urbicon-ui/table` tarball.
 
 Which occurrences you saw used to depend on the view: a weekend series lost its Sunday in the week
 view, and a monthly event starting on the 31st moved to the 3rd and stayed there. Every occurrence
-is now computed from the start of the series. Three readings of a rule change with it, and nothing
-reports the first two:
+is now computed from the start of the series. Four readings of a rule change with it, and nothing
+reports the first three:
 
 - **Weeks run from Monday to Sunday** (the RFC 5545 default), whatever `weekStartsOn` is. This shows
-  in a `weekly` rule with an `interval` of 2 or more and a Sunday in `byDay`: every second week with
-  `byDay: [6, 0]` is now every other weekend, where the Sunday used to come six days before the
-  Saturday.
+  in a `weekly` rule with an `interval` of 2 or more, in two cases. With a Sunday in `byDay`, every
+  second week with `byDay: [6, 0]` is now every other weekend, where the Sunday used to come six days
+  before the Saturday. With a `start` on a Sunday, the whole series moves: `byDay: [1]` with
+  `interval: 2` from Sunday 1 March 2026 takes place on 9 and 23 March, and used to on 2, 16 and 30
+  March.
 - **A day that a month does not have is skipped.** A `monthly` event on the 31st takes place in seven
   months, a `yearly` one on 29 February in leap years. Both used to move to the start of the next
   month. For the last day of every month, list the dates as events of their own.
-- **`byDay: [7]` names no day** in a `weekly` rule either. It used to come out as the Sunday after.
-  Write `0` for Sunday. As before, a value outside 0 to 6 warns in development.
+- **No occurrence is earlier than `start`.** A `monthly` rule with `byMonthDay` used to show the days
+  of the first month that lie before `start` as well, and counted them. `byMonthDay: [1, 15]` with
+  `count: 4` from 20 January now runs from 1 February to 15 March, and used to run from 1 January to
+  15 February.
+- **`7` in `byDay` is Sunday** in a `daily` rule too, where it used to name no day. In a `weekly` rule
+  it already came out as the Sunday; one that starts on a Sunday now has that day as well. Write `0`:
+  `7` warns in development.
+
+Rules often live in a database or come from an API. Look there for the same four things.
 
 ```sh
-rg -nU "frequency: *['\"](weekly|monthly|yearly)" src
-rg -n 'byDay:.*\b7\b' src
+rg -nU "frequency[\"']?\s*:\s*[\"'](weekly|monthly|yearly)" .
+rg -nU "byMonthDay[\"']?\s*:\s*\[" .
+rg -nU "byDay[\"']?\s*:\s*\[[^\]]*\b7\b" .
 ```
 
 ### Calendar: a timed event that ends at 00:00 ends with the day before
@@ -43,8 +53,16 @@ An event with `allDay: false` from 20:00 to 00:00 used to appear on the next day
 00:00 of the day after. An all-day event still includes the day its `end` falls on.
 
 An `end` that is not after `start` now counts as no `end`. Such an event was missing from the hour
-grid, and from every view when the `end` was on an earlier day; it is now shown on its start day, and
-an `end` before `start` warns in development.
+grid, and from every view when the `end` was on an earlier day; it is now shown on its start day. An
+`end` before `start` warns in development; for an all-day event, only one on an earlier day does.
+
+The first pattern finds timed events, the second an `end` written out as midnight. Stored events need
+the same look.
+
+```sh
+rg -nU "allDay[\"']?\s*:\s*false" .
+rg -nU "\bend[\"']?\s*:\s*(new Date\(\s*)?([\"'][^\"']*T00:00|\d+,\s*\d+,\s*\d+\s*\))" .
+```
 
 ### Calendar: moving and resizing keep the clock
 
@@ -56,6 +74,10 @@ an `end` before `start` warns in development.
   `newEnd` no longer gives such an event a length.
 - `onEventResize` on the second day of an overnight event passes the time on that day. It used to
   shorten the event to 15 minutes on its first day.
+
+```sh
+rg -n "onEventMove|onEventResize" .
+```
 
 ### Calendar: `CalendarTimeEvent` needs `date`, `CalendarContext` has no `events`
 

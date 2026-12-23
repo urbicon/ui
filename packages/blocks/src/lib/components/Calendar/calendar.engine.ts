@@ -28,15 +28,13 @@ import type { CalendarEvent, PositionedEvent, RecurrenceRule, TimeSlot } from '.
 type EventTimes = Pick<CalendarEvent, 'start' | 'end' | 'allDay'>;
 
 /**
- * An event's `end` when it ends the event, `undefined` when it says nothing: not
- * set, at the very `start` of a timed event, before the `start`, or no valid date.
- * Every reader takes the end from here, so such an event looks the same in all of
- * them: like one without an `end`.
+ * An event's `end` when it lies after the `start`, `undefined` when it says
+ * nothing: not set, no later than the `start`, or no valid date. Every reader takes
+ * the end from here, so such an event looks the same in all of them: like one
+ * without an `end`.
  */
-export function getEventEnd({ start, end, allDay }: EventTimes): Date | undefined {
-  if (!end) return undefined;
-  const endsIt = allDay === false ? end > start : stripTime(end) >= stripTime(start);
-  return endsIt ? end : undefined;
+export function getEventEnd({ start, end }: EventTimes): Date | undefined {
+  return end && end > start ? end : undefined;
 }
 
 /**
@@ -445,8 +443,9 @@ export interface EventIndex {
  * days the active view does not cover. It also bounds an event that ends in the
  * year 9999 to the days somebody looks at.
  *
- * Everything reactive in `events` is read here and not while a month is filled in,
- * so the `$derived` this runs in depends on all of it, whoever asks first.
+ * What the index is made of is read here and not while a month is filled in: which
+ * days an event covers, its rule, and its clock times. The `$derived` this runs in
+ * depends on all of it, whoever asks first.
  */
 export function createEventIndex(events: readonly CalendarEvent[]): EventIndex {
   warnUnusableEnds(events);
@@ -487,19 +486,25 @@ function place(event: CalendarEvent): PlacedEvent {
 }
 
 function createSingle(event: CalendarEvent): EventSource {
+  // For a `SvelteDate`, the read that notices a new clock time: the days alone
+  // do not, and the order within a day depends on it.
+  event.start.getTime();
   const placed = [place(event)];
   return (from, to) => placed.filter(({ first, last }) => last >= from && first <= to);
 }
 
 /**
- * Warn about an `end` that {@link getEventEnd} ignores. An `end` equal to the
- * `start` is left out: that is how a point in time is commonly stored.
+ * Warn about an `end` that {@link getEventEnd} ignores. Two are fine as they are:
+ * one equal to `start`, which is how a point in time is commonly stored, and one on
+ * the day an all-day event starts, whose clock times mean nothing.
  */
 function warnUnusableEnds(events: readonly CalendarEvent[]): void {
   if (!import.meta.env?.DEV) return;
-  const unusable = events.filter(
-    (event) => event.end && !getEventEnd(event) && +event.end !== +event.start
-  );
+  const unusable = events.filter((event) => {
+    const { start, end, allDay } = event;
+    if (!end || getEventEnd(event)) return false;
+    return allDay === false ? +end !== +start : !isSameDay(end, start);
+  });
   if (unusable.length === 0) return;
   console.warn(
     `[Calendar] ${unusable.length} event(s) have an \`end\` before their \`start\`, or one that is ` +
@@ -555,6 +560,10 @@ function cadenceOf(rule: RecurrenceRule, start: Date): Cadence | undefined {
   const every = Math.trunc(rule.interval ?? 1);
   const interval = every >= 1 && every < Infinity ? every : 1;
   const startDay = dayNumber(start);
+  // An empty list is no restriction. One that names no weekday is: to nothing.
+  const weekdays = rule.byDay?.length
+    ? rule.byDay.map((day) => (day === 7 ? 0 : day)).filter(isWeekday)
+    : undefined;
 
   switch (rule.frequency) {
     case 'daily': {
@@ -563,12 +572,11 @@ function cadenceOf(rule: RecurrenceRule, start: Date): Cadence | undefined {
       // With `interval: 2`, `daily` means "every other day, but only on weekdays"
       // and `weekly` "the weekdays of every other week"; neither can express the
       // other.
-      const kept = rule.byDay?.length ? new Set(rule.byDay) : undefined;
       const startOf = (n: number) => startDay + n * interval;
       return {
         periodAt: (day) => Math.floor((day - startDay) / interval),
         startOf,
-        daysIn: (n) => (!kept || kept.has(weekdayOf(startOf(n))) ? [startOf(n)] : [])
+        daysIn: (n) => (!weekdays || weekdays.includes(weekdayOf(startOf(n))) ? [startOf(n)] : [])
       };
     }
 
@@ -578,8 +586,7 @@ function cadenceOf(rule: RecurrenceRule, start: Date): Cadence | undefined {
       // which weeks a series takes place in.
       const sinceMonday = (weekday: number) => (weekday + 6) % 7;
       const firstMonday = startDay - sinceMonday(start.getDay());
-      const weekdays = rule.byDay?.length ? rule.byDay.filter(isWeekday) : [start.getDay()];
-      const offsets = ascending(weekdays.map(sinceMonday));
+      const offsets = ascending((weekdays ?? [start.getDay()]).map(sinceMonday));
       const startOf = (n: number) => firstMonday + n * 7 * interval;
       return {
         periodAt: (day) => Math.floor((day - firstMonday) / (7 * interval)),
@@ -642,10 +649,19 @@ function createSeries(event: CalendarEvent): EventSource | undefined {
   if (!cadence) return undefined;
   warnUnusableByDay(rule, event.id);
 
-  // A copy, so that no range asked for later reads the consumer's object again.
-  const source = { ...event };
-  const startDay = dayNumber(event.start);
-  const end = getEventEnd(event);
+  // A copy, times included, so that no range asked for later reads the consumer's
+  // object again. The fields read by name are those the engine needs: a spread
+  // leaves out what a class instance keeps behind getters. `getTime()`, because
+  // `new Date(svelteDate)` takes the value without a tracked read.
+  const source: CalendarEvent = {
+    ...event,
+    id: event.id,
+    start: new Date(event.start.getTime()),
+    end: event.end && new Date(event.end.getTime()),
+    allDay: event.allDay
+  };
+  const startDay = dayNumber(source.start);
+  const end = getEventEnd(source);
   const spanDays = end ? dayNumber(end) - startDay : 0;
   const exceptions = new Set((rule.exceptions ?? []).map(dayNumber));
   const isOccurrence = (day: number) => day >= startDay && !exceptions.has(day);
@@ -703,12 +719,11 @@ function createSeries(event: CalendarEvent): EventSource | undefined {
 }
 
 /**
- * Warn about `byDay` entries no weekday can equal.
+ * Warn about `byDay` entries outside 0–6, the numbers `getDay()` uses.
  *
- * `getDay()` returns 0–6, so a `7` (a reader counting Monday-as-1 through
- * Sunday-as-7, which is how ISO-8601 and RFC 5545's `SU`/`MO` ordering read to
- * many) or a `-1` matches nothing. The occurrences it was meant to name are
- * missing, and nothing on screen says so.
+ * `7` is ISO 8601's Sunday and is read as that. Anything else, a `-1` say, names
+ * no day: the occurrences it was meant to name are missing, and nothing on screen
+ * says so.
  *
  * A warning rather than a rejection: reading tolerantly and reporting loudly is
  * the house rule, and a thrown error in a `$derived` would take the calendar
@@ -716,7 +731,14 @@ function createSeries(event: CalendarEvent): EventSource | undefined {
  */
 function warnUnusableByDay(rule: RecurrenceRule, eventId: string): void {
   if (!import.meta.env?.DEV || !rule.byDay?.length) return;
-  const unusable = rule.byDay.filter((day) => !isWeekday(day));
+  const outside = rule.byDay.filter((day) => !isWeekday(day));
+  const unusable = outside.filter((day) => day !== 7);
+  if (unusable.length < outside.length) {
+    console.warn(
+      `[Calendar] Event "${eventId}": recurrence.byDay contains 7, which is read as Sunday. ` +
+        `Write 0: byDay is 0=Sunday through 6=Saturday.`
+    );
+  }
   if (unusable.length === 0) return;
   console.warn(
     `[Calendar] Event "${eventId}": recurrence.byDay contains ${JSON.stringify(unusable)}, ` +

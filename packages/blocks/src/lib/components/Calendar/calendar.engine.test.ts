@@ -144,42 +144,54 @@ describe('expandRecurrence', () => {
         expect(results.map((r) => r.start.getDate())).toEqual([2, 9, 16, 23, 30]);
       });
 
-      it('warns in DEV about a byDay value no weekday can equal', () => {
-        // `[7]` is the Monday=1..Sunday=7 reading, and it matches nothing:
-        // on `daily` the series silently empties, which is harder to notice
-        // than the bug this filter fixed.
+      // `7` is how ISO 8601 numbers Sunday, and the one value outside 0–6 whose
+      // meaning is not in doubt.
+      it.each([
+        ['daily', [7], [8, 15]],
+        ['weekly', [7], [8, 15]],
+        ['weekly', [1, 7], [2, 8, 9, 15]],
+        ['weekly', [0, 7], [8, 15]] // the same day twice is one occurrence
+      ] as const)('reads 7 as Sunday, and says so in DEV: %s %j', (frequency, byDay, expected) => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         try {
           const event = makeEvent({
-            start: new Date(2026, 2, 1),
-            recurrence: { frequency: 'daily', byDay: [7] }
-          });
-          const results = expandRecurrence(event, new Date(2026, 2, 1), new Date(2026, 2, 31));
-
-          expect(results).toEqual([]);
-          expect(warn).toHaveBeenCalledTimes(1);
-          expect(warn.mock.calls[0][0]).toContain('[7]');
-        } finally {
-          warn.mockRestore();
-        }
-      });
-
-      it('reads the same value the same way on a weekly rule: it names no day', () => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        try {
-          const event = makeEvent({
-            start: new Date(2026, 2, 2),
-            recurrence: { frequency: 'weekly', byDay: [1, 7] }
+            start: new Date(2026, 2, 2), // Monday
+            recurrence: { frequency, byDay: [...byDay] }
           });
           const results = expandRecurrence(event, new Date(2026, 2, 1), new Date(2026, 2, 15));
 
-          expect(results.map((r) => r.start.getDate())).toEqual([2, 9]);
+          expect(results.map((r) => r.start.getDate())).toEqual(expected);
           expect(warn).toHaveBeenCalledTimes(1);
-          expect(warn.mock.calls[0][0]).toContain('[7]');
+          expect(warn.mock.calls[0][0]).toMatch(/7.*read as Sunday.*Write 0/);
         } finally {
           warn.mockRestore();
         }
       });
+
+      it.each([
+        ['daily', [9], []],
+        ['daily', [-1, 1], [2, 9]],
+        ['weekly', [1, 8], [2, 9]],
+        ['weekly', [1.5], []]
+      ] as const)(
+        'lets any other value name no day, and warns: %s %j',
+        (frequency, byDay, expected) => {
+          const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+          try {
+            const event = makeEvent({
+              start: new Date(2026, 2, 2),
+              recurrence: { frequency, byDay: [...byDay] }
+            });
+            const results = expandRecurrence(event, new Date(2026, 2, 1), new Date(2026, 2, 15));
+
+            expect(results.map((r) => r.start.getDate())).toEqual(expected);
+            expect(warn).toHaveBeenCalledTimes(1);
+            expect(warn.mock.calls[0][0]).toContain('no weekday can equal');
+          } finally {
+            warn.mockRestore();
+          }
+        }
+      );
 
       it('stays quiet for a byDay that is entirely in range', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

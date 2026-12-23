@@ -11,9 +11,11 @@
 
 import { fireEvent } from '@testing-library/dom';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
+import { SvelteDate } from 'svelte/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inTimeZone } from '#lib/date/__fixtures__/time-zones.js';
 import Calendar from './Calendar.svelte';
+import { expandRecurrence } from './calendar.engine';
 import type { CalendarEvent, CalendarViewMode } from './calendar.types';
 
 let dispose: (() => void) | undefined;
@@ -197,6 +199,15 @@ describe('an event whose end says nothing', () => {
     expect(warn.mock.calls[0][0]).toContain('2 event(s)');
     expect(warn.mock.calls[0][0]).toContain('"first"');
   });
+
+  it('warns about an all-day event only when its end is on an earlier day', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const allDay = (id: string, end: Date) => ({ id, title: id, start: at(10, 12), end });
+    show('month', at(10), [allDay('a', at(10)), allDay('b', at(10, 12)), allDay('c', at(11))]);
+    expect(warn).not.toHaveBeenCalled();
+    show('month', at(10), [allDay('a', at(9))]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('an event longer than the window on screen', () => {
@@ -283,6 +294,62 @@ describe('the index follows the events it was built from', () => {
     event.title = 'Review';
     flushSync();
     expect(inHourGrid('Review')).toEqual([0, 0, 1, 0, 0, 0, 0]);
+  });
+
+  it.each(['agenda', 'month'] as const)(
+    'when only the clock time of a `SvelteDate` changes: %s view',
+    (view) => {
+      const series = new SvelteDate(2026, 2, 10, 9);
+      const once = new SvelteDate(2026, 2, 10, 10);
+      show(
+        view,
+        at(10),
+        [
+          { ...timed(series), title: 'Series', recurrence: { frequency: 'monthly' } },
+          { ...timed(once), id: 'o', title: 'Once' },
+          { ...timed(at(10, 12)), id: 'n', title: 'Noon' }
+        ],
+        { value: at(10) }
+      );
+      const rows = () =>
+        view === 'agenda'
+          ? agendaDays()[0]
+          : text(document.querySelector('[role="group"][aria-live="polite"]'));
+      expect(rows()).toMatch(/9:00 AM ↻ Series.*10:00 AM Once.*12:00 PM Noon/);
+
+      series.setHours(14);
+      flushSync();
+      expect(rows()).toMatch(/10:00 AM Once.*12:00 PM Noon.*2:00 PM ↻ Series/);
+
+      once.setHours(13);
+      flushSync();
+      expect(rows()).toMatch(/12:00 PM Noon.*1:00 PM Once.*2:00 PM ↻ Series/);
+    }
+  );
+
+  it('when a recurring event is a class instance with reactive fields', () => {
+    class Shift implements CalendarEvent {
+      id = $state('s');
+      title = $state('Shift');
+      allDay = $state(false);
+      start = $state(at(2, 9));
+      recurrence = $state<CalendarEvent['recurrence']>({ frequency: 'weekly' });
+    }
+    const shift = new Shift();
+    show('week', at(11), [shift]);
+    const perColumn = () =>
+      [...document.querySelectorAll('[data-day-column]')].map(
+        (column) => column.querySelectorAll('button').length
+      );
+    expect(perColumn()).toEqual([1, 0, 0, 0, 0, 0, 0]);
+    expect(expandRecurrence(shift, at(1), at(10)).map((e) => e.id)).toEqual([
+      's-2026-03-02',
+      's-2026-03-09'
+    ]);
+
+    shift.start = at(4, 9);
+    flushSync();
+    expect(perColumn()).toEqual([0, 0, 1, 0, 0, 0, 0]);
   });
 
   it('when an event is added to the array', () => {

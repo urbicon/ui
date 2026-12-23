@@ -5,6 +5,8 @@
   // One array, two views. These are `CalendarEvent`s (the shape a Calendar
   // already holds), and the timeline reads them through its accessors instead of
   // a converted copy: `getResourceId` finds the lane, `getRange` the nights.
+  // These are all-day events, whose `end` is the last day. For a timed event that
+  // can end at 00:00, pass `new Date(+event.end - 1)`.
   const events: CalendarEvent[] = [
     {
       id: 'b1',
