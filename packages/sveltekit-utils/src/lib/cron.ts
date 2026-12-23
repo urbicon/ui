@@ -134,7 +134,9 @@ function timerDelay({ path, intervalSeconds: seconds }: CronJob): number {
   const remedy =
     seconds > MAX_INTERVAL_SECONDS
       ? 'For a longer interval, tick more often, hourly for example, and let the endpoint check what is due.'
-      : 'Check where the value comes from: `Number()` of an unset environment variable is NaN.';
+      : typeof seconds === 'string'
+        ? 'Environment variables are text: convert them with `Number()`.'
+        : 'Check where the value comes from: `Number()` of an unset environment variable is NaN.';
   throw new RangeError(
     `[createCronRunner] the job "${path}" has intervalSeconds ${received}. It must be a number above 0 and at most ${MAX_INTERVAL_SECONDS} (24.8 days), the longest a timer can wait. ${remedy}`
   );

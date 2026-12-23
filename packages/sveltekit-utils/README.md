@@ -252,7 +252,7 @@ The handler may be `async` — a webhook, a row in a table — and the runner aw
 
 **Intervals up to 24.8 days**
 
-`intervalSeconds` is a number above 0 and at most 2147483, the longest delay a JavaScript timer holds. `createCronRunner` throws a `RangeError` for anything else, naming the job and the value, so a mistake shows when the server starts and not on the first tick. That includes `NaN`, which is what `Number()` makes of an unset environment variable, and a string such as `'3600'`. One refused job refuses the runner: none of the others is scheduled either.
+`intervalSeconds` is a number above 0 and at most 2147483, the longest delay a JavaScript timer holds. `createCronRunner` throws a `RangeError` for anything else, naming the job and the value, so a mistake shows when the server starts and not on the first tick. That includes `NaN`, which is what `Number()` makes of an unset environment variable, and a string such as `'3600'`. One refused job refuses the runner: none of the others is scheduled either. If the interval comes from a variable that is only set at runtime and the app prerenders a page, `vite build` runs into the error as well: give the value a fallback, or set the variable for the build too.
 
 A monthly job does not need a longer timer. An interval starts over with every deploy, so one of 30 days might never end. Tick hourly and let the endpoint decide what is due, as in the daily job below.
 

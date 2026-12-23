@@ -367,7 +367,11 @@ describe('createCronRunner', () => {
       expect(unset).toContain('intervalSeconds NaN');
       expect(unset).toContain('environment variable');
       expect(unset).not.toContain('tick more often');
-      expect(messageFor('3600' as unknown as number)).toContain('intervalSeconds "3600"');
+
+      const text = messageFor('3600' as unknown as number);
+      expect(text).toContain('intervalSeconds "3600"');
+      expect(text).toContain('convert them with `Number()`');
+      expect(text).not.toContain('unset');
     });
 
     it('schedules none of the jobs when one of them is refused', async () => {
