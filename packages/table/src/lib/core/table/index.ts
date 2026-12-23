@@ -39,8 +39,10 @@ export interface TableContext {
    *
    * Fields are reactive to *replacement*, not to writes reaching inside them:
    * `state.items[0].name = 'x'` re-renders nothing — edit a row through
-   * {@link pushUpdate}, or assign a new array. For writes, prefer the action
-   * methods on this context.
+   * {@link pushUpdate}, or assign a new array. Rows you assign stay the rows
+   * they are in the table, also those without an `id`; a new one without an
+   * `id` gets an id no other row had. For writes, prefer the action methods on
+   * this context.
    */
   readonly state: TableState;
 
@@ -239,6 +241,7 @@ export interface TableContext {
   /**
    * Buffer a new row, or the new state of a row the table already holds: that
    * row is replaced where it stands. Counted under `inserts` either way.
+   * Applying it numbers the rows without an `id` by their position again.
    */
   pushInsert(item: TableItem): void;
   /**

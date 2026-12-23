@@ -234,36 +234,51 @@ export function resolveOwnRowId(item: TableItem | null | undefined): string | nu
  * `__index:` + position) where the `id` cannot serve — it identifies nothing
  * ({@link resolveOwnRowId}) or an earlier row has taken it. Rows the store holds
  * always went through here, which is what lets {@link resolveRowKey} promise a
- * unique answer.
+ * unique answer. A row that needs a stamp is a copy; the consumer's object stays
+ * as it was.
  *
- * A stamped row is a copy; the consumer's object stays as it was. A row that
- * brings a stamp along (it went out through a callback or an earlier write, and
- * came back) keeps it while it is free, so a row without an `id` stays the same
- * row when one before it is removed.
+ * The number is the position and nothing else. A row out of a callback or
+ * another table still carries a stamp, but that one says where the original
+ * stood: following it would hand the identity of the row that stands there now
+ * to another record.
+ *
+ * Rows the table already holds are the exception, and `write` says so: the count
+ * of writes into them. There a stamp is the row's own and outlives the rows
+ * around it, and a row without one gets `__index:<write>.<position>`, which no
+ * row of the table was called before.
  */
-export function normalizeItems<T extends TableItem>(items: readonly T[]): T[] {
+export function normalizeItems<T extends TableItem>(items: readonly T[], write?: number): T[] {
   // Each row is read once: `items` may be a `$state` proxy, where a read costs.
   const rows = Array.from(items);
+  const ids = rows.map(resolveOwnRowId);
   const stamps = rows.map(stampOf);
-  const carried = new Set(stamps);
+  const held = write !== undefined;
+  const prefix = held ? `${STAMP_PREFIX}${write}.` : STAMP_PREFIX;
+  // On a row without an `id` a held stamp is its identity; on a repeated `id` it
+  // is a mere key, and yields.
+  const reserved = new Set(held ? stamps.filter((_, i) => ids[i] === undefined) : []);
 
   // Compared as text: `1` and `'1'` are two ids, but one DOM id.
   const taken = new Set<string>();
   let spare = rows.length;
 
   return rows.map((item, i) => {
-    const id = resolveOwnRowId(item);
-    const key = stamps[i] ?? (id === undefined ? undefined : String(id));
-    if (key !== undefined && !taken.has(key)) {
-      taken.add(key);
-      return item;
+    const id = ids[i];
+    const own = id === undefined ? (held ? stamps[i] : undefined) : String(id);
+    let key = own;
+    if (key === undefined || taken.has(key)) {
+      key = (held && stamps[i]) || prefix + i;
+      while (taken.has(key) || reserved.has(key)) key = prefix + spare++;
     }
+    taken.add(key);
 
-    let next = STAMP_PREFIX + i;
-    while (taken.has(next) || carried.has(next)) next = STAMP_PREFIX + spare++;
-    taken.add(next);
-    // `id` by name: a spread leaves out one that is a getter on the row's class.
-    return { ...item, ...(id === undefined ? undefined : { id }), __index: next };
+    const stamp = id !== undefined && key === own ? undefined : key;
+    if (stamp === stamps[i]) return item;
+    const row: TableItem = { ...item, __index: stamp };
+    if (stamp === undefined) delete row.__index;
+    // By name: a spread leaves out an `id` that is a getter on the row's class.
+    if (id !== undefined) row.id = id;
+    return row as T;
   });
 }
 

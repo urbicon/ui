@@ -2,6 +2,7 @@
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InternalTableContext } from '../stores/TableStore.svelte';
+import { normalizeItems } from '../utils';
 import TableHarness from './__fixtures__/TableHarness.svelte';
 
 /**
@@ -376,19 +377,73 @@ describe('the fallback identity', () => {
     expect(namesWhere('[aria-selected="true"]')).toEqual(['b']);
   });
 
-  it('stays with its row when a live delete takes an earlier one, and an insert follows', () => {
-    mountTable({ items: rows('a', 'b', 'c'), selectionMode: 'multi', enableLiveUpdates: true });
+  it.each<[string, (list: AnyRow[], picked: AnyRow, foreign: AnyRow) => AnyRow[]]>([
+    ['a copy of it is appended', (list, picked) => [...list, { ...picked, name: 'copy' }]],
+    [
+      'two copies of it are appended',
+      (list, picked) => [...list, { ...picked, name: 'copy' }, { ...picked, name: 'copy' }]
+    ],
+    [
+      'a copy of it takes the place of an earlier row',
+      (list, picked) => [{ ...picked, name: 'copy' }, ...list.slice(1)]
+    ],
+    ['a row of another table is appended', (list, _, foreign) => [...list, foreign]],
+    [
+      'a row of another table takes the place of an earlier row',
+      (list, _, foreign) => [foreign, ...list.slice(1)]
+    ]
+  ])('stays with its row when %s', (_, change) => {
+    // What a table hands out carries the number its row had there.
+    const foreign = normalizeItems<AnyRow>(rows('x', 'y', 'foreign'))[2];
+    let picked: AnyRow = {};
+    let items = $state.raw<AnyRow[]>(rows('a', 'b', 'c'));
+    mountTable({
+      get items() {
+        return items;
+      },
+      selectionMode: 'multi',
+      onSelectionChange: (selected: AnyRow[]) => (picked = selected[0])
+    });
+    ctx.selectItem('__index:2');
+    flushSync();
+    expect([picked.__index, foreign.__index]).toEqual(['__index:2', '__index:2']);
+
+    items = change(items, picked, foreign);
+    flushSync();
+    expect(desktopRows()).toHaveLength(items.length);
+    expect(namesWhere('[aria-selected="true"]')).toEqual(['c']);
+    expect(ctx.selectedItems.map((item) => item.name)).toEqual(['c']);
+  });
+
+  it('is the position again once a live insert came in, as after the next fetch', () => {
+    let items = $state.raw<AnyRow[]>(rows('a', 'b', 'c'));
+    mountTable({
+      get items() {
+        return items;
+      },
+      selectionMode: 'multi',
+      enableLiveUpdates: true
+    });
     ctx.selectItem('__index:2');
     ctx.pushDelete('__index:0');
     ctx.applyAllUpdates();
     flushSync();
     expect(namesWhere('[aria-selected="true"]')).toEqual(['c']);
 
-    // The appended row sits at position 2, which "c" still answers to.
     ctx.pushInsert({ name: 'd', team: 'x' });
     ctx.applyAllUpdates();
     flushSync();
-    expect(names()).toEqual(['b', 'c', 'd']);
+    expect(ctx.state.items.map((item) => item.__index)).toEqual([
+      '__index:0',
+      '__index:1',
+      '__index:2'
+    ]);
+    ctx.setSelectedIds(['__index:1']);
+    flushSync();
+    expect(namesWhere('[aria-selected="true"]')).toEqual(['c']);
+
+    items = rows('b', 'c', 'd');
+    flushSync();
     expect(namesWhere('[aria-selected="true"]')).toEqual(['c']);
   });
 
@@ -416,12 +471,32 @@ describe('the fallback identity', () => {
 
   it('holds for rows a consumer writes through the context', () => {
     mountTable({ items: rows('a'), selectionMode: 'multi' });
-    ctx.state.items = rows('a', 'b', 'c');
+    ctx.selectItem('__index:0');
+    ctx.state.items = [...rows('b'), ...ctx.state.items, ...rows('c')];
     flushSync();
     expect(names()).toEqual(['a', 'b', 'c']);
-    ctx.selectItem('__index:1');
+    expect(namesWhere('[aria-selected="true"]')).toEqual(['a']);
+
+    ctx.setSelectedIds([ctx.state.items[2].__index as string]);
+    flushSync();
+    expect(namesWhere('[aria-selected="true"]')).toEqual(['c']);
+  });
+
+  it('gives way to an id the row is saved under', () => {
+    let items = $state.raw<AnyRow[]>(rows('a', 'b'));
+    mountTable({
+      get items() {
+        return items;
+      },
+      selectionMode: 'multi'
+    });
+    items = [items[0], { ...ctx.state.items[1], id: 42 }];
+    flushSync();
+    expect(rowNamed('b').id).toBe('42');
+    ctx.selectItem(42);
     flushSync();
     expect(namesWhere('[aria-selected="true"]')).toEqual(['b']);
+    expect(ctx.selectedItems).toEqual([{ id: 42, name: 'b', team: 'x' }]);
   });
 
   it('draws an empty row for an entry that is no object at all', () => {

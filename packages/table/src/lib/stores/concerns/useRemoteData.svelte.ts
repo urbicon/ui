@@ -11,14 +11,15 @@ import type { TableState } from './types';
  * query IS `view.snapshot()`. The setters here are where its results land.
  *
  * @param state - Shared table state (the setters write into it).
+ * @param receiveItems - Where the fetched rows go.
  */
-export function useRemoteData(state: TableState) {
+export function useRemoteData(state: TableState, receiveItems: (items: TableItem[]) => void) {
   /**
    * Apply server result to the table state.
    * Called by the managed fetch when `source.query` resolves.
    */
   function setServerResult(result: { items: TableItem[]; total: number }) {
-    state.items = result.items;
+    receiveItems(result.items);
     state.serverTotal = result.total;
     state.loading = false;
     state.error = null;

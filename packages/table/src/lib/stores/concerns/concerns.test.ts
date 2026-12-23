@@ -987,7 +987,9 @@ describe('useRemoteData', () => {
   it('contract: setServerResult updates items and totalItems', () => {
     const state = makeServerState();
     state.loading = true;
-    const remote = useRemoteData(state);
+    const remote = useRemoteData(state, (items) => {
+      state.items = items;
+    });
 
     remote.setServerResult({
       items: [
@@ -1006,7 +1008,9 @@ describe('useRemoteData', () => {
   it('contract: setServerError sets error and clears loading', () => {
     const state = makeServerState();
     state.loading = true;
-    const remote = useRemoteData(state);
+    const remote = useRemoteData(state, (items) => {
+      state.items = items;
+    });
 
     remote.setServerError('Network error');
 
@@ -1016,7 +1020,9 @@ describe('useRemoteData', () => {
 
   it('contract: setServerLoading sets loading state', () => {
     const state = makeServerState();
-    const remote = useRemoteData(state);
+    const remote = useRemoteData(state, (items) => {
+      state.items = items;
+    });
 
     remote.setServerLoading();
     expect(state.loading).toBe(true);
@@ -1186,7 +1192,12 @@ describe('server mode: concern passthrough', () => {
 describe('useLiveUpdates', () => {
   // Concern-level rigs wire a no-op prune; the real wiring (deselect through
   // the selection gate, persisted) is pinned at store level.
-  const noopLiveHooks = { pruneSelection: () => {} };
+  const liveHooks = (state: TableState) => ({
+    pruneSelection: () => {},
+    receiveItems: (items: TableItem[]) => {
+      state.items = items;
+    }
+  });
 
   function makeLiveState() {
     return fakeState({
@@ -1202,7 +1213,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: pushInsert adds item to pending', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushInsert({ id: 4, name: 'Diana' });
     expect(live.counts.inserts).toBe(1);
@@ -1211,7 +1222,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: pushInsert deduplicates by id', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushInsert({ id: 4, name: 'Diana' });
     live.pushInsert({ id: 4, name: 'Diana Updated' });
@@ -1221,7 +1232,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: pushUpdate adds to pending updates', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushUpdate(1, { name: 'Alice Updated' });
     expect(live.counts.updates).toBe(1);
@@ -1229,7 +1240,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: pushUpdate merges changes for same id', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushUpdate(1, { name: 'Alice v2' });
     live.pushUpdate(1, { age: 31 });
@@ -1239,7 +1250,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: pushUpdate for a pending insert folds into that insert', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushInsert({ id: 4, name: 'Diana', age: 28 });
     live.pushUpdate(4, { age: 29 });
@@ -1253,7 +1264,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: a folded update reaches state.items on apply', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushInsert({ id: 4, name: 'Diana', age: 28 });
     live.pushUpdate(4, { age: 29, name: 'Diana R.' });
@@ -1266,7 +1277,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: pushUpdate for an existing row still buffers separately', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushInsert({ id: 4, name: 'Diana' });
     live.pushUpdate(1, { name: 'Alice Updated' });
@@ -1278,7 +1289,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: pushDelete adds to pending deletes', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushDelete(2);
     expect(live.counts.deletes).toBe(1);
@@ -1287,7 +1298,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: pushDelete of pending insert removes from both', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushInsert({ id: 4, name: 'Diana' });
     expect(live.counts.inserts).toBe(1);
@@ -1300,7 +1311,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: applyInserts merges into state.items', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushInsert({ id: 4, name: 'Diana' });
     live.applyInserts();
@@ -1312,7 +1323,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: applyUpdates modifies existing items', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushUpdate(1, { name: 'Alice Updated', age: 31 });
     live.applyUpdates();
@@ -1324,7 +1335,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: applyDeletes removes items from state', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushDelete(2);
     live.applyDeletes();
@@ -1340,6 +1351,7 @@ describe('useLiveUpdates', () => {
     for (const id of [1, 2, 3]) state.selectedIds.add(id);
     const pruned: Array<string | number> = [];
     const live = useLiveUpdates(state, {
+      ...liveHooks(state),
       pruneSelection: (ids) => {
         for (const id of ids) {
           pruned.push(id);
@@ -1359,7 +1371,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: applyAll applies all pending changes', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushInsert({ id: 4, name: 'Diana' });
     live.pushUpdate(1, { name: 'Alice Updated' });
@@ -1376,7 +1388,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: dismissAll clears all pending without applying', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushInsert({ id: 4, name: 'Diana' });
     live.pushUpdate(1, { name: 'Updated' });
@@ -1391,7 +1403,7 @@ describe('useLiveUpdates', () => {
 
   it('contract: counts reflects all pending types', () => {
     const state = makeLiveState();
-    const live = useLiveUpdates(state, noopLiveHooks);
+    const live = useLiveUpdates(state, liveHooks(state));
 
     live.pushInsert({ id: 4, name: 'Diana' });
     live.pushInsert({ id: 5, name: 'Eve' });

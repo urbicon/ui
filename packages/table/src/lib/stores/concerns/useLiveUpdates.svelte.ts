@@ -29,9 +29,13 @@ export interface PendingUpdate {
  *
  * `early` holds changes that arrived for a row that is not there (yet): they
  * belong to the insert a feed may still deliver, and to nothing else.
+ *
+ * `afterDelete` marks an insert that a delete of the same id came before: the
+ * row is a new one then and goes to the end, where a plain insert replaces the
+ * row the table holds.
  */
 type Outcome =
-  | { kind: 'insert'; item: TableItem }
+  | { kind: 'insert'; item: TableItem; afterDelete: boolean }
   | { kind: 'update'; changes: Partial<TableItem> }
   | { kind: 'delete'; early?: Partial<TableItem> };
 
@@ -43,6 +47,8 @@ export interface LiveUpdateHooks {
    * `state.selectedIds` itself.
    */
   pruneSelection: (ids: Iterable<string | number>) => void;
+  /** Replaces the rows with a list that is numbered like one from the source. */
+  receiveItems: (items: TableItem[]) => void;
 }
 
 /**
@@ -84,10 +90,10 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
   // depend on the buffer it fills, and run again for every message it pushed.
 
   let idsOf: TableItem[] | undefined;
-  let loadedIds = new Set<string | number | undefined>();
+  let loadedIds = new Set<string | number | symbol | undefined>();
 
   /** Whether `items` holds the row. The set is built once per list, not per push. */
-  function isLoaded(id: string | number): boolean {
+  function isLoaded(id: string | number | symbol): boolean {
     if (idsOf !== state.items) {
       idsOf = state.items;
       loadedIds = new Set(idsOf.map(resolveRowId));
@@ -98,12 +104,7 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
   function insert(item: TableItem) {
     // The row's own id, not the stamp a row from a callback still carries: a
     // copy of a row without an id is a new row.
-    const id = resolveOwnRowId(item);
-    if (id === undefined) {
-      pending.set(Symbol(), { kind: 'insert', item });
-      return;
-    }
-
+    const id = resolveOwnRowId(item) ?? Symbol();
     const waiting = pending.get(id);
     // Changes that were waiting for this row go into it. On a loaded row they
     // are older than the row that now arrives whole, which replaces them.
@@ -114,21 +115,33 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
     // New rows land in the order they were inserted, so an entry that was
     // something else until now gives up its place in the map.
     if (waiting && waiting.kind !== 'insert') pending.delete(id);
-    pending.set(id, { kind: 'insert', item: early ? { ...item, ...early } : item });
+    pending.set(id, {
+      kind: 'insert',
+      item: early ? { ...item, ...early } : item,
+      afterDelete: waiting?.kind === 'delete' || (waiting?.kind === 'insert' && waiting.afterDelete)
+    });
   }
 
   function pushInsert(item: TableItem) {
     untrack(() => insert(item));
   }
 
-  function pushUpdate(id: string | number, changes: Partial<TableItem>) {
+  function pushUpdate(id: string | number, pushed: Partial<TableItem>) {
     untrack(() => {
+      // A row out of a callback may be pushed whole. Its stamp is no change: the
+      // list may have been numbered anew since.
+      const { __index: _, ...changes } = pushed ?? {};
       const waiting = pending.get(id);
       if (waiting?.kind === 'insert') {
         const item = { ...waiting.item, ...changes };
-        // The changes may bring the id the server gave the row.
-        if (item.id !== id) pending.delete(id);
-        insert(item);
+        // The changes may bring the id the server gave the row. A row the table
+        // holds is found by the old one until the insert has replaced it.
+        if (item.id === id || isLoaded(id)) {
+          pending.set(id, { ...waiting, item });
+        } else {
+          pending.delete(id);
+          insert(item);
+        }
       } else if (waiting?.kind === 'delete') {
         pending.set(id, { kind: 'delete', early: { ...waiting.early, ...changes } });
       } else {
@@ -158,6 +171,7 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
     const met = new Set<string | number | symbol>();
     const changed = new Set<string | number>();
     const rows: TableItem[] = [];
+    let came = false;
     let removed = 0;
     let added = 0;
 
@@ -167,6 +181,10 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
       const outcome = id === undefined ? undefined : due.get(id);
       if (id === undefined || outcome === undefined) {
         rows.push(row);
+        continue;
+      }
+      if (outcome.kind === 'insert' && outcome.afterDelete) {
+        removed++;
         continue;
       }
       met.add(id);
@@ -181,17 +199,23 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
     const deleted: Array<string | number> = [];
     const orphans = { update: [] as unknown[], delete: [] as unknown[] };
     for (const [id, outcome] of due) {
+      const gone = outcome.kind === 'delete' || (outcome.kind === 'insert' && outcome.afterDelete);
+      if (gone) deleted.push(id as string | number);
+
       if (outcome.kind === 'insert') {
+        came = true;
         if (met.has(id)) continue;
         rows.push(outcome.item);
         added++;
-        continue;
+      } else if (!met.has(id)) {
+        orphans[outcome.kind].push(id);
       }
-      if (outcome.kind === 'delete') deleted.push(id as string | number);
-      if (!met.has(id)) orphans[outcome.kind].push(id);
     }
 
-    state.items = rows;
+    // Rows that came in are numbered with the rest, by position: the same list
+    // out of the next fetch then answers to the same ids.
+    if (came) hooks.receiveItems(rows);
+    else state.items = rows;
     for (const id of due.keys()) pending.delete(id);
 
     if (state.mode !== 'client') {

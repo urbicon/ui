@@ -271,6 +271,14 @@ export function createTableState(
   // a tracked input changes, which then re-seeds.
   // See docs/SVELTE5-PATTERNS.md → "Prop-derived state".
   let items = $derived(normalizeItems(sourceItems));
+  let itemWrites = 0;
+  /**
+   * Takes a list the way the source hands one in: numbered from the start. The
+   * setter of `state.items` is for the rows the table already holds.
+   */
+  const receiveItems = (next: TableItem[]) => {
+    items = normalizeItems(next);
+  };
   // The server-writable slots: seeded from the source, overwritable by
   // `setServerResult`/`setServerError`/`setServerLoading` and live updates,
   // and re-seeded on a genuine arm change — the override lifetime rule lives
@@ -343,7 +351,7 @@ export function createTableState(
       return items;
     },
     set items(next: TableItem[]) {
-      items = normalizeItems(next);
+      items = normalizeItems(next, ++itemWrites);
     },
     get columns() {
       return columnsView?.() ?? props?.columns?.() ?? [];
@@ -640,12 +648,13 @@ export function createTableState(
   });
 
   const focus = useFocusManagement(state, () => navigableItems.length);
-  const remoteData = useRemoteData(state);
+  const remoteData = useRemoteData(state, receiveItems);
   // Delete pruning goes through the selection's commit gate as a user-origin
   // write, so it persists exactly like any other selection change — the pair
   // of repair wrappers that re-synced storage after the fact is gone.
   const liveUpdates = useLiveUpdates(state, {
-    pruneSelection: (ids) => selection.deselectMany(ids, 'user')
+    pruneSelection: (ids) => selection.deselectMany(ids, 'user'),
+    receiveItems
   });
 
   /**
@@ -734,10 +743,6 @@ export function createTableState(
   // view object, and whatever bindings the consumer attached observe it. The
   // prefs axes keep their explicit `sync*` calls — prefs storage is fed from
   // the table's own action wrappers, never from a value resolving.
-  function setItems(newItems: TableItem[]) {
-    state.items = newItems;
-  }
-
   function addSummaryConfig(config: SummaryConfig) {
     summary.addSummaryConfig(config);
     prefsStore.syncSummaryConfigs();
@@ -864,7 +869,7 @@ export function createTableState(
     },
 
     // Data management (internal wiring — consumers use the `source` union)
-    setItems,
+    setItems: receiveItems,
     setColumns: columnVisibility.setColumns,
 
     // Search

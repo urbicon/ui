@@ -11,7 +11,8 @@ import { createTableState } from './TableStore.svelte';
  * would have left, and no row is waiting for more than one thing.
  *
  * The order is where this breaks, so the first suite walks every order instead
- * of the ones somebody thought of.
+ * of the ones somebody thought of, over a list of unique ids and one that holds
+ * an id twice.
  */
 
 type Row = { id: number; v: number; w: number };
@@ -24,6 +25,7 @@ const LOADED: Row[] = [
   { id: 1, v: 0, w: 0 },
   { id: 2, v: 0, w: 0 }
 ];
+const LOADED_TWICE: Row[] = [...LOADED, { id: 1, v: 0, w: 0 }];
 const SERVER_TOTAL = 40;
 
 function makeStore(processing: 'client' | 'server' = 'client', items: TableItem[] = LOADED) {
@@ -47,39 +49,35 @@ function push(store: Store, message: Message) {
 }
 
 /**
- * The rows after applying each message on arrival. An update for a row that is
- * not there waits for the insert of that row — a feed may deliver the two in
- * either order — and is dropped if none comes.
+ * The rows after applying each message on arrival. Rows that share an id take a
+ * message together. An update for a row that is not there waits for the insert
+ * of that row — a feed may deliver the two in either order — and is dropped if
+ * none comes.
  */
-function applyOneByOne(messages: Message[]): Row[] {
-  const rows = new Map(LOADED.map((row) => [row.id, { ...row }]));
+function applyOneByOne(messages: Message[], loaded: Row[]): Row[] {
+  let rows = loaded;
   const early = new Map<number, Partial<Row>>();
   for (const message of messages) {
-    const row = rows.get(message.id);
+    const { id } = message;
+    const held = rows.some((row) => row.id === id);
     if (message.kind === 'delete') {
-      rows.delete(message.id);
-      early.delete(message.id);
+      rows = rows.filter((row) => row.id !== id);
+      early.delete(id);
     } else if (message.kind === 'update') {
-      if (row) row.v = message.at;
-      else early.set(message.id, { v: message.at });
+      if (held) rows = rows.map((row) => (row.id === id ? { ...row, v: message.at } : row));
+      else early.set(id, { v: message.at });
     } else {
-      rows.set(message.id, {
-        id: message.id,
-        v: message.at,
-        w: message.at,
-        ...(row ? undefined : early.get(message.id))
-      });
-      early.delete(message.id);
+      const whole = { id, v: message.at, w: message.at };
+      if (held) rows = rows.map((row) => (row.id === id ? whole : row));
+      else rows = [...rows, { ...whole, ...early.get(id) }];
+      early.delete(id);
     }
   }
-  return [...rows.values()];
+  return rows;
 }
 
 const spell = (rows: Iterable<TableItem>) =>
-  [...rows]
-    .map((row) => `${row.id}:${row.v}/${row.w}`)
-    .sort()
-    .join(' ');
+  [...rows].map((row) => `${row.id}:${row.v}/${row.w}`).join(' ');
 
 /** Every order of messages up to `length` over a loaded row (1) and a new one (3). */
 function* everyOrder(length: number, before: Message[] = []): Generator<Message[]> {
@@ -103,24 +101,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('every order of four messages over a loaded and a new row', () => {
+describe.each([
+  ['a loaded and a new row', LOADED],
+  ['a row that is loaded twice and a new one', LOADED_TWICE]
+])('every order of four messages over %s', (_, loaded) => {
   const orders = [...everyOrder(4)];
 
   it('covers what it claims to', () => {
     // 6 + 6² + 6³ + 6⁴ — an empty generator would leave every case below green.
     expect(orders).toHaveLength(1554);
-    expect(spell(applyOneByOne([]))).toBe(spell(LOADED));
+    expect(applyOneByOne([], loaded)).toEqual(loaded);
   });
 
   it('leaves the rows that applying one by one leaves', () => {
     const wrong: string[] = [];
     for (const messages of orders) {
-      const store = makeStore();
+      const store = makeStore('client', loaded);
       for (const message of messages) push(store, message);
       store.applyAllUpdates();
 
       const got = spell(store.state.items);
-      const want = spell(applyOneByOne(messages));
+      const want = spell(applyOneByOne(messages, loaded));
       if (got !== want) wrong.push(`${spellOut(messages)}: got ${got}, want ${want}`);
     }
     expect(wrong).toEqual([]);
@@ -129,7 +130,7 @@ describe('every order of four messages over a loaded and a new row', () => {
   it('never has more than one thing waiting per row, in the counters too', () => {
     const wrong: string[] = [];
     for (const messages of orders) {
-      const store = makeStore();
+      const store = makeStore('client', loaded);
       for (const message of messages) push(store, message);
 
       const { inserts, updates, deletes, total } = store.liveUpdateCounts;
@@ -144,11 +145,11 @@ describe('every order of four messages over a loaded and a new row', () => {
   it('moves the server total by the rows that came and went, and by nothing else', () => {
     const wrong: string[] = [];
     for (const messages of orders) {
-      const store = makeStore('server');
+      const store = makeStore('server', loaded);
       for (const message of messages) push(store, message);
       store.applyAllUpdates();
 
-      const want = SERVER_TOTAL + applyOneByOne(messages).length - LOADED.length;
+      const want = SERVER_TOTAL + applyOneByOne(messages, loaded).length - loaded.length;
       const got = store.pageInfo.totalItems;
       if (got !== want) wrong.push(`${spellOut(messages)}: got ${got}, want ${want}`);
     }
@@ -162,12 +163,12 @@ describe('every order of four messages over a loaded and a new row', () => {
         ['applyInserts', 'applyUpdates', 'applyDeletes'],
         ['applyUpdates', 'applyDeletes', 'applyInserts']
       ] as const) {
-        const store = makeStore();
+        const store = makeStore('client', loaded);
         for (const message of messages) push(store, message);
         for (const step of order) store[step]();
 
         const got = spell(store.state.items);
-        const want = spell(applyOneByOne(messages));
+        const want = spell(applyOneByOne(messages, loaded));
         if (got !== want) wrong.push(`${spellOut(messages)} via ${order.join()}: got ${got}`);
         if (store.hasPendingUpdates) wrong.push(`${spellOut(messages)}: left something waiting`);
       }
@@ -228,7 +229,7 @@ describe('an insert for a row the table holds', () => {
     expect(store.pageInfo.totalItems).toBe(3);
   });
 
-  it('keeps the row selected, also when a delete of it came first', () => {
+  it('keeps the row selected, unless a delete of it came first: that makes it a new row', () => {
     const store = makeStore();
     store.selectItem(1);
     store.pushInsert({ id: 1, v: 1, w: 1 });
@@ -237,9 +238,25 @@ describe('an insert for a row the table holds', () => {
 
     store.pushDelete(1);
     store.pushInsert({ id: 1, v: 2, w: 2 });
+    expect(store.liveUpdateCounts).toEqual({ inserts: 1, updates: 0, deletes: 0, total: 1 });
     store.applyAllUpdates();
-    expect(ids(store)).toEqual([1, 2]);
-    expect([...store.state.selectedIds]).toEqual([1]);
+    expect(ids(store)).toEqual([2, 1]);
+    expect([...store.state.selectedIds]).toEqual([]);
+  });
+
+  it('replaces it also when an update gives the insert another id first', () => {
+    const replaced = makeStore();
+    replaced.pushInsert({ id: 1, v: 1, w: 1 });
+    replaced.pushUpdate(1, { id: 7 });
+    replaced.applyAllUpdates();
+    expect(ids(replaced)).toEqual([7, 2]);
+
+    const returned = makeStore();
+    returned.pushDelete(1);
+    returned.pushInsert({ id: 1, v: 1, w: 1 });
+    returned.pushUpdate(1, { id: 7 });
+    returned.applyAllUpdates();
+    expect(ids(returned)).toEqual([2, 7]);
   });
 
   it('marks the replaced row as changed, like an update', () => {

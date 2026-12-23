@@ -31,14 +31,17 @@ For rows without one, the new form is what you receive and what you have to pass
 
 A selection stored under `prefs.persistSelection` holds the old numbers and selects nothing after
 the upgrade. TypeScript reports none of this, because an id may be either type. Giving the rows an
-`id` ends the dependence on the position, and this one keeps the old numbers working:
+`id` ends the dependence on the position, and this one keeps the old numbers working. Where the row
+type has no `id` at all, write `id: i`:
 
 ```ts
-const rows = data.map((row, i) => ({ id: i, ...row }));
+const rows = data.map((row, i) => ({ ...row, id: row.id ?? i }));
 ```
 
 ```sh
-rg -n '__index|initialSelectedIds|activeRowId|persistSelection|push(Update|Delete)\(' src
+rg -n '__index|[sS]electedIds|onSelectionChange|activeRowId|persistSelection|expandedItemId' src
+rg -n '(select|toggle)Item\(|is(Selected|RecentlyUpdated|PendingDelete)\(' src
+rg -n 'push(Update|Delete)\(|table-row-|getElementById' src
 ```
 
 ### Rows may share an `id`
@@ -56,8 +59,8 @@ The buffer now holds one thing per row, whatever the feed sends:
   only rows that are new.
 - `pushDelete()` drops an update that was waiting for the row, so `liveUpdateCounts` and the banner
   count one change where they counted two.
-- A delete followed by an insert of the same id is one insert. The row stays in its place and stays
-  selected; it used to move to the end and lose the selection.
+- A delete followed by an insert of the same id counts as one insert. The row goes to the end and is
+  not selected, as before.
 - A `pushUpdate()` followed by a `pushInsert()` of the same row leaves the inserted row as it came.
   The update is still merged in when the table does not hold the row yet.
 
@@ -80,7 +83,7 @@ If you want them ascending, sort by that column:
 ```
 
 ```sh
-rg -n 'groupBy|groupOrder' src
+rg -n '[gG]roupBy|groupOrder' src
 ```
 
 ### `LinkCell` links only to addresses that lead somewhere
@@ -92,7 +95,7 @@ included. For a download made in the browser, link to a `blob:` address from `UR
 or draw the cell yourself with a `cell` snippet.
 
 ```sh
-rg -n 'LinkCell|TableColumns\.link' src
+rg -n 'LinkCell|\.link\(' src
 ```
 
 ### `bindViewToStorage` works without storage

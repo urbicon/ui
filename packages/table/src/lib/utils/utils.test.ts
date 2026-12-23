@@ -237,26 +237,31 @@ describe('normalizeItems', () => {
     expect(normalizeItems(rows).map(resolveRowId)).toEqual([7, 7]);
   });
 
-  it('keeps a stamp a row brings along, and hands out no stamp twice', () => {
-    const [, b, c] = normalizeItems([{ name: 'a' }, { name: 'b' }, { name: 'c' }] as TableItem[]);
-    // "a" is gone, a new row sits where "c" used to, and "b" is in twice.
-    const result = normalizeItems([b, c, { name: 'd' }, b, { name: 'e' }]);
-    const keys = result.map(resolveRowKey);
-    expect(keys.slice(0, 2)).toEqual(['__index:1', '__index:2']);
-    expect(new Set(keys).size).toBe(5);
-    expect(result[0]).toBe(b);
-
-    // Running it again changes nothing, whichever rows were stamped before.
-    expect(normalizeItems(result)).toEqual(result);
-    expect(normalizeItems(result)[3]).toBe(result[3]);
+  it('numbers a list by position, whatever stamp its rows bring', () => {
+    const [a, b, c] = normalizeItems<TableItem>([{ name: 'a' }, { name: 'b' }, { name: 'c' }]);
+    for (const list of [
+      // Handed back in another order, short of one, with a copy behind, in the
+      // middle and in the place of another, and with a row of a longer table.
+      [c, a, b],
+      [b, c],
+      [a, b, c, { ...a }],
+      [{ name: 'a' }, { ...c }, { name: 'b' }, { name: 'c' }],
+      [{ ...c }, { name: 'b' }, { name: 'c' }],
+      [{ name: 'a' }, { name: 'x', __index: '__index:3' }, { name: 'c' }, { name: 'd' }]
+    ]) {
+      const result = normalizeItems<TableItem>(list);
+      expect(result.map(resolveRowId)).toEqual(list.map((_, i) => `__index:${i}`));
+      expect(result.map((row) => row.name)).toEqual(list.map((row) => row.name));
+    }
+    // A row whose stamp already says so is the same object.
+    expect(normalizeItems([a, b])[1]).toBe(b);
   });
 
-  it('leaves a brought stamp to its row when a row without one stands in front', () => {
-    const [a] = normalizeItems<TableItem>([{ name: 'a' }]);
-    expect(normalizeItems([{ name: 'new' }, a]).map(resolveRowKey)).toEqual([
-      '__index:2',
-      '__index:0'
-    ]);
+  it('knows a row by its own id, and drops the stamp it brings', () => {
+    const [saved, other] = normalizeItems<TableItem>([{ id: 42, __index: '__index:1' }, {}]);
+    expect(saved).toEqual({ id: 42 });
+    expect(saved).not.toHaveProperty('__index');
+    expect([saved, other].map(resolveRowKey)).toEqual(['42', '__index:1']);
   });
 
   it('takes an id that reads like a stamp for what it is, an id', () => {
@@ -266,33 +271,76 @@ describe('normalizeItems', () => {
     expect(result.map(resolveRowId)).toEqual(['__index:1', '__index:2']);
   });
 
-  it('never repeats a key, whatever ids and stamps come in', () => {
-    // A small alphabet, so that collisions are the rule: every list of four
-    // rows over ids and stamps that spell each other.
-    const parts: TableItem[] = [
-      { id: 0 },
-      { id: '0' },
-      { id: '__index:0' },
-      { id: '__index:3' },
-      {},
-      { __index: '__index:0' },
-      { __index: '__index:4' },
-      { id: 0, __index: '__index:1' },
-      { __index: 2 }
-    ];
-    let lists = 0;
-    const walk = (list: TableItem[]) => {
-      if (list.length === 4) {
-        lists++;
-        const keys = normalizeItems(list).map(resolveRowKey);
-        if (new Set(keys).size !== 4) throw new Error(`${JSON.stringify(list)} gave ${keys}`);
-        return;
-      }
-      for (const part of parts) walk([...list, part]);
-    };
-    walk([]);
-    expect(lists).toBe(9 ** 4);
+  it('leaves held rows their stamps, and gives a new one a number no row had', () => {
+    const [a, b, c] = normalizeItems<TableItem>([{ name: 'a' }, { name: 'b' }, { name: 'c' }]);
+
+    // "a" is gone, and a row without a stamp stands in front, one behind.
+    const second = normalizeItems([{ name: 'd' }, b, c, { name: 'e' }], 1);
+    expect(second.map(resolveRowId)).toEqual([
+      '__index:1.0',
+      '__index:1',
+      '__index:2',
+      '__index:1.3'
+    ]);
+    expect(second[1]).toBe(b);
+
+    // "d" is gone as well, and its number with it. The copy of "b" is a new row.
+    const third = normalizeItems([...second.slice(1), { name: 'f' }, { ...b }], 2);
+    expect(third.map(resolveRowId).slice(0, 4)).toEqual([
+      '__index:1',
+      '__index:2',
+      '__index:1.3',
+      '__index:2.3'
+    ]);
+    expect(new Set(third.map(resolveRowKey)).size).toBe(5);
+    expect(a.__index).toBe('__index:0');
   });
+
+  it('leaves a held row its stamp when a copy in front has a repeated id', () => {
+    const [saved, row] = normalizeItems<TableItem>([{ id: 1 }, { name: 'b' }]);
+    const result = normalizeItems([saved, { ...row, id: 1 }, row], 1);
+    expect(result[2]).toBe(row);
+    expect(result.map(resolveRowKey)).toEqual(['1', '__index:1.3', '__index:1']);
+  });
+
+  it('keeps every held row the same object, a repeated id included', () => {
+    const list = normalizeItems<TableItem>([{ id: 1 }, {}, { id: 1 }, { id: 2 }]);
+    normalizeItems(list, 1).forEach((row, i) => {
+      expect(row).toBe(list[i]);
+    });
+  });
+
+  it.each([undefined, 1])(
+    'never repeats a key, whatever ids and stamps come in (write %s)',
+    (write) => {
+      // A small alphabet, so that collisions are the rule: every list of four
+      // rows over ids and stamps that spell each other.
+      const parts: TableItem[] = [
+        { id: 0 },
+        { id: '0' },
+        { id: '__index:0' },
+        { id: '__index:1.3' },
+        {},
+        { __index: '__index:0' },
+        { __index: '__index:4' },
+        { __index: '__index:1.3' },
+        { id: 0, __index: '__index:1' },
+        { __index: 2 }
+      ];
+      let lists = 0;
+      const walk = (list: TableItem[]) => {
+        if (list.length === 4) {
+          lists++;
+          const keys = normalizeItems(list, write).map(resolveRowKey);
+          if (new Set(keys).size !== 4) throw new Error(`${JSON.stringify(list)} gave ${keys}`);
+          return;
+        }
+        for (const part of parts) walk([...list, part]);
+      };
+      walk([]);
+      expect(lists).toBe(10 ** 4);
+    }
+  );
 
   it('returns empty array for empty input', () => {
     expect(normalizeItems([])).toEqual([]);
