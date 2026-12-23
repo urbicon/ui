@@ -725,6 +725,32 @@ describe('Select (options sharing a value)', () => {
     expect(warn.mock.calls[1][0]).toContain('["de","fr"]');
   });
 
+  it('names values that JSON cannot write', () => {
+    const twice = (value: unknown) =>
+      ['One', 'Uno'].map((label) => ({ label, value: value as number }));
+    renderSelect({ options: [...twice(1n), ...twice(Number.NaN)] });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('["1","NaN"]');
+  });
+
+  it('keeps the row of an option when another group lists it too', () => {
+    const group = (label: string, options: typeof SHARED) => ({ label, options });
+    const [berlin, paris] = SHARED;
+    const props = $state<SelectProps<string | number | boolean>>({
+      groups: [group('Recent', [paris]), group('All', [berlin, paris])],
+      open: true
+    });
+    renderSelect(props);
+    const all = screen.getAllByRole('option').slice(1);
+
+    props.groups = [group('Recent', [berlin, paris]), group('All', [berlin, paris])];
+    flushSync();
+    const [, , ...now] = screen.getAllByRole('option');
+    expect(now).toHaveLength(2);
+    expect(now[0]).toBe(all[0]);
+    expect(now[1]).toBe(all[1]);
+  });
+
   it('does not warn about one option listed in two groups', () => {
     renderSelect({
       groups: [

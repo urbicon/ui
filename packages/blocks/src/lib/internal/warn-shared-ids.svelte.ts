@@ -11,8 +11,9 @@ export function repeatedIds(ids: readonly string[]): string[] {
  */
 export function warnSharedIds(shared: () => readonly unknown[], message: string): void {
   if (!import.meta.env?.DEV) return;
-  // As text, so that a new array with the same ids is no new answer.
-  const ids = $derived(JSON.stringify([...new Set(shared())]));
+  // As text, so that a new array with the same ids is no new answer. Each id too:
+  // JSON takes no `bigint`, and it writes `NaN` as `null`.
+  const ids = $derived(JSON.stringify([...new Set(shared())].map(String)));
   $effect(() => {
     if (ids !== '[]') console.warn(`${message}: ${ids}`);
   });

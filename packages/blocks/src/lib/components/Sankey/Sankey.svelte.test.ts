@@ -186,9 +186,14 @@ describe('Sankey (nodes sharing an id)', () => {
   it('highlights and describes the node the pointer or the focus is on', () => {
     renderSankey({ nodes: twins });
     const [gas, heating, biogas] = drawn();
+    const link = document.querySelector<SVGPathElement>('path[role="button"]');
+    const linkOpacity = () => Number(link?.style.getPropertyValue('stroke-opacity'));
 
+    // The link belongs to the first node, so it steps back with it.
+    const atRest = linkOpacity();
     fireEvent.mouseEnter(biogas);
     flushSync();
+    expect(linkOpacity()).toBeLessThan(atRest);
     expect(tooltip()).toContain('Biogas');
     expect(opacities([gas, heating, biogas])).toEqual(['0.375', '0.375', '1']);
     fireEvent.mouseLeave(biogas);
@@ -197,6 +202,7 @@ describe('Sankey (nodes sharing an id)', () => {
     flushSync();
     expect(tooltip()).toContain('Gas');
     expect(tooltip()).not.toContain('Biogas');
+    expect(linkOpacity()).toBeGreaterThan(atRest);
     expect(opacities([gas, heating, biogas])).toEqual(['1', '0.375', '0.375']);
   });
 

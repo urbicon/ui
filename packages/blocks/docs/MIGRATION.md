@@ -116,7 +116,9 @@ can also reach a list that rendered before: two groups offering one `value` unde
 `LineChart` threw the same error for values that differ only by rounding noise, such as `0.3` and
 `0.1 + 0.2`. It now draws them as a flat line.
 
-`Combobox` still needs a unique `value` per option, across all `groups` and in what `queryFn` returns.
+These still need unique ones: the `events` of `Calendar`, the `messages` of `ChatMessageList`, the
+`items` of `JourneyTimeline`, and the options of `Combobox`, across all `groups` and in what `queryFn`
+returns.
 
 Your code needs no change.
 

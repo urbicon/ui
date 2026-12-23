@@ -402,6 +402,11 @@ is not counted; beyond the limit the answer is `429 rate_limited`.
 `twoFactor.disablePassword`, "Current password" in the shipped bundles: if yours speaks of
 turning two-factor off, it now also stands in the setup step.
 
+**A notification the list already holds is updated where it stands.** `store.add(n)` used to put a
+second entry with the same `id` on top; now it replaces the first, and one that was read stays read.
+A list or a badge of your own that relied on the second entry needs a new `id` for what should count
+as new.
+
 ### Breaking in 8.48.0
 
 **Adding a passkey takes a confirmation.** `registration-options` returns creation options
