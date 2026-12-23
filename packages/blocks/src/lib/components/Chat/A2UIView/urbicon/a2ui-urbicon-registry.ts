@@ -865,7 +865,12 @@ export const URBICON_A2UI_REGISTRY: Readonly<Record<string, UrbiconComponentSpec
  * ATX heading. Conservative (a stray `*` won't trip it) so the MARKDOWN_IN_TEXT
  * warning stays a helpful nudge toward RichText, not noise.
  */
-const MARKDOWN_HINT_RE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|^#{1,6}\s)/m;
+function looksLikeMarkdown(text: string): boolean {
+  if (/\*\*[^*]+\*\*|`[^`]+`|^#{1,6}\s/m.test(text)) return true;
+  // A link needs a `)` behind its target. Cutting at the last one answers that
+  // for every `](` at once, where a pattern would search to the end for each.
+  return /\[[^[\]]+\]\([^)]/.test(text.slice(0, text.lastIndexOf(')')));
+}
 
 /**
  * The Urbicon catalog, spec half (Svelte-free — a server building the prompt can
@@ -883,7 +888,7 @@ export const urbiconA2uiCatalogSpec: A2uiCatalogSpec = {
   componentChecks: lookupTable<A2uiComponentCheck>({
     Text: ({ id, props, surfaceId, base }) => {
       const value = props.get('text');
-      if (typeof value === 'string' && MARKDOWN_HINT_RE.test(value)) {
+      if (typeof value === 'string' && looksLikeMarkdown(value)) {
         return [
           {
             severity: 'warning',

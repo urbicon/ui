@@ -27,7 +27,7 @@
 
     <CodeExample
       title="Untrusted input stays inert"
-      description="The renderer never emits an HTML string, so untrusted model output cannot inject markup. With the default URL policy, scheme-smuggled links become inert text, external images become an alt-text chip, and raw HTML stays literal text."
+      description="The renderer never emits an HTML string, so untrusted model output cannot inject markup. With the default URL policy, scheme-smuggled links become inert text, external images become an alt-text chip, and raw HTML stays literal text. So does markup nested deeper than 32 levels."
       code={urlPolicyCode}
     >
       <UrlPolicy />

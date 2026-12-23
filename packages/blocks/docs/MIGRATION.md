@@ -96,6 +96,24 @@ the columns of `ResourceTimeline`.
 `formatTimeRange(start, end)` now prints an `end` at the midnight that closes the day of `start`
 ("8:00 PM – 12:00 AM"). It used to leave it out, like any other `end` on another day.
 
+### StreamingMarkdown: markup nests up to 32 levels
+
+Lists, quotes, links and emphasis now nest up to 32 levels, counted together. Whatever nests deeper
+is shown as its source text with its markers, so nothing is left out. A Markdown message renders
+whatever its depth, on the server too, and the time one parse takes grows linearly with its length.
+`parseMarkdown` and `createIncrementalParser` stop at the same level; their node kinds are the ones
+you know. The limit is fixed.
+
+Your code needs no change, and there is nothing to grep for: only the text of messages reads
+differently. Three more readings change with it:
+
+- A heading may contain U+2028 or U+2029. Such a line used to be a paragraph with its `#` in it.
+- A link target in angle brackets ends at a second `<`, as CommonMark has it: `[a](</b<c>)` is text.
+  Parentheses in a target nest up to 32 deep.
+- `A2uiStreamSplitter` recognises a code fence by the same rules as StreamingMarkdown, so whatever
+  renders as a code block stays text for the splitter too. That now includes a fence whose opening
+  line holds U+2028, U+2029 or a lone carriage return.
+
 ## 8.48.0
 
 ### DatePicker and DateRangePicker: text that is no date no longer submits the old one

@@ -1,9 +1,10 @@
 import { closesFence, openFence } from './fence';
-import { type InlineContext, parseInlines } from './inline';
+import { type InlineContext, MAX_DEPTH, parseInlines } from './inline';
 import { repairMarkdownTail } from './repair';
 import type {
   BlockNode,
   IncrementalMarkdownParser,
+  InlineNode,
   ListItem,
   MarkdownBlock,
   MarkdownDocument,
@@ -25,6 +26,8 @@ import type {
  * - `repairMarkdownTail` runs on the *last block only*. Repairing earlier
  *   text could close markers that the one-shot parse would render literally,
  *   which would break `stream(chunks) === parse(fullText)`.
+ * - Whether a container still nests is decided from its raw lines and its depth
+ *   alone, so both parsers stop at the same level ({@link MAX_DEPTH}).
  * - Late link-reference definitions (`[ref]: url` streaming in after use —
  *   the Astryx lesson): settled blocks record the labels they failed to
  *   resolve; when a matching definition arrives, the parser re-parses from
@@ -59,6 +62,7 @@ type RawBlock =
   | { type: 'heading'; start: number; level: 1 | 2 | 3 | 4 | 5 | 6; text: string }
   | { type: 'fence'; start: number; lang?: string; meta?: string; code: string[]; open: boolean }
   | { type: 'list'; start: number; ordered: boolean; startNumber?: number; lines: string[] }
+  /** `lines` keep their `>`: below {@link MAX_DEPTH} they are shown as they stand. */
   | { type: 'quote'; start: number; lines: string[] }
   | { type: 'table'; start: number; header: string; delimiter: string; rows: string[] }
   | { type: 'hr'; start: number };
@@ -75,15 +79,34 @@ interface ScanResult {
   unstableRefLabel?: string;
 }
 
-const HEADING = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+\s*)?$/;
+const HEADING = /^ {0,3}(#{1,6})\s+/;
 const HR = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const QUOTE = /^ {0,3}>\s?/;
 const LIST_MARKER = /^(\s*)([-*+]|\d{1,9}[.)])(\s+|$)/;
-const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const REF_DEF = /^ {0,3}\[([^\]]+)\]:\s*(\S+)(?:\s+["'(](.*)["')])?\s*$/;
 
 function isBlank(line: string): boolean {
   return line.trim().length === 0;
+}
+
+/**
+ * The text of a heading, `rest` being the line behind the opening `#`s and their
+ * whitespace: a closing run of `#` is dropped, but only behind whitespace.
+ *
+ * A loop, because in a pattern the text, the whitespace and the closing run
+ * would compete for the same characters.
+ */
+function headingText(rest: string): string {
+  const line = rest.trimEnd();
+  let closing = line.length;
+  while (line[closing - 1] === '#') closing -= 1;
+  const text = line.slice(0, closing).trimEnd();
+  return closing < line.length && text.length < closing ? text : rest;
+}
+
+function isTableDelimiter(line: string): boolean {
+  const cells = splitTableRow(line);
+  return cells.length > 0 && cells.every((cell) => /^:?-+:?$/.test(cell));
 }
 
 export function scanBlocks(text: string): ScanResult {
@@ -125,7 +148,7 @@ export function scanBlocks(text: string): ScanResult {
         type: 'heading',
         start: line.start,
         level: heading[1].length as 1 | 2 | 3 | 4 | 5 | 6,
-        text: heading[2]
+        text: headingText(line.text.slice(heading[0].length))
       });
       i += 1;
       continue;
@@ -141,7 +164,7 @@ export function scanBlocks(text: string): ScanResult {
       const quoteLines: string[] = [];
       let j = i;
       while (j < lines.length && QUOTE.test(lines[j].text)) {
-        quoteLines.push(lines[j].text.replace(QUOTE, ''));
+        quoteLines.push(lines[j].text);
         j += 1;
       }
       blocks.push({ type: 'quote', start: line.start, lines: quoteLines });
@@ -197,11 +220,7 @@ export function scanBlocks(text: string): ScanResult {
       continue;
     }
 
-    if (
-      line.text.includes('|') &&
-      i + 1 < lines.length &&
-      TABLE_DELIMITER.test(lines[i + 1].text)
-    ) {
+    if (line.text.includes('|') && i + 1 < lines.length && isTableDelimiter(lines[i + 1].text)) {
       const rows: string[] = [];
       let j = i + 2;
       while (j < lines.length && !isBlank(lines[j].text) && lines[j].text.includes('|')) {
@@ -231,7 +250,7 @@ export function scanBlocks(text: string): ScanResult {
         HR.test(current) ||
         QUOTE.test(current) ||
         LIST_MARKER.exec(current) ||
-        (current.includes('|') && j + 1 < lines.length && TABLE_DELIMITER.test(lines[j + 1].text))
+        (current.includes('|') && j + 1 < lines.length && isTableDelimiter(lines[j + 1].text))
       ) {
         break;
       }
@@ -251,12 +270,25 @@ interface MaterializeContext extends InlineContext {
   onUnresolvedRef?: (label: string) => void;
 }
 
-function materialize(raw: RawBlock, ctx: MaterializeContext): BlockNode {
+function parseContext(
+  linkRefs: MaterializeContext['linkRefs'],
+  options: MarkdownParseOptions,
+  onUnresolvedRef?: (label: string) => void
+): MaterializeContext {
+  let longestCitationId = 0;
+  for (const id of options.citationIds ?? []) {
+    longestCitationId = Math.max(longestCitationId, id.length);
+  }
+  return { linkRefs, options, longestCitationId, onUnresolvedRef };
+}
+
+/** `depth` is the number of containers around the block. */
+function materialize(raw: RawBlock, ctx: MaterializeContext, depth: number): BlockNode {
   switch (raw.type) {
     case 'paragraph':
-      return { kind: 'paragraph', children: parseInlines(raw.lines.join('\n'), ctx) };
+      return { kind: 'paragraph', children: parseInlines(raw.lines.join('\n'), ctx, depth) };
     case 'heading':
-      return { kind: 'heading', level: raw.level, children: parseInlines(raw.text, ctx) };
+      return { kind: 'heading', level: raw.level, children: parseInlines(raw.text, ctx, depth) };
     case 'fence':
       return {
         kind: 'code-block',
@@ -268,14 +300,28 @@ function materialize(raw: RawBlock, ctx: MaterializeContext): BlockNode {
     case 'hr':
       return { kind: 'hr' };
     case 'quote': {
-      const inner = scanBlocks(raw.lines.join('\n'));
-      return { kind: 'blockquote', children: inner.blocks.map((b) => materialize(b, ctx)) };
+      if (depth >= MAX_DEPTH) return sourceText(raw.lines);
+      const inner = scanBlocks(raw.lines.map((line) => line.replace(QUOTE, '')).join('\n'));
+      return {
+        kind: 'blockquote',
+        children: inner.blocks.map((b) => materialize(b, ctx, depth + 1))
+      };
     }
     case 'table':
-      return materializeTable(raw, ctx);
+      return materializeTable(raw, ctx, depth);
     case 'list':
-      return materializeList(raw, ctx);
+      if (depth >= MAX_DEPTH) return sourceText(raw.lines);
+      return materializeList(raw, ctx, depth);
   }
+}
+
+/** A block shown as written, line by line. */
+function sourceText(lines: string[]): BlockNode {
+  const children = lines.flatMap((text, index): InlineNode[] => [
+    ...(index > 0 ? [{ kind: 'break' } as const] : []),
+    ...(text ? [{ kind: 'text', text } as const] : [])
+  ]);
+  return { kind: 'paragraph', children };
 }
 
 // GFM: a marker is a task only when text follows it on the same line; `\s+`
@@ -284,7 +330,8 @@ const TASK_MARKER = /^\[([ xX])\][ \t]+(?=\S)/;
 
 function materializeList(
   raw: Extract<RawBlock, { type: 'list' }>,
-  ctx: MaterializeContext
+  ctx: MaterializeContext,
+  depth: number
 ): BlockNode {
   const items: ListItem[] = [];
   let currentContent: string[] | null = null;
@@ -295,7 +342,7 @@ function materializeList(
     if (currentContent === null) return;
     const inner = scanBlocks(currentContent.join('\n'));
     items.push({
-      children: inner.blocks.map((b) => materialize(b, ctx)),
+      children: inner.blocks.map((b) => materialize(b, ctx, depth + 1)),
       ...(currentChecked !== undefined ? { checked: currentChecked } : {})
     });
   };
@@ -357,7 +404,8 @@ function splitTableRow(row: string): string[] {
 
 function materializeTable(
   raw: Extract<RawBlock, { type: 'table' }>,
-  ctx: MaterializeContext
+  ctx: MaterializeContext,
+  depth: number
 ): BlockNode {
   const align = splitTableRow(raw.delimiter).map((cell) => {
     const left = cell.startsWith(':');
@@ -367,8 +415,9 @@ function materializeTable(
     if (left) return 'left' as const;
     return null;
   });
-  const header = splitTableRow(raw.header).map((cell) => parseInlines(cell, ctx));
-  const rows = raw.rows.map((row) => splitTableRow(row).map((cell) => parseInlines(cell, ctx)));
+  const cells = (row: string) => splitTableRow(row).map((cell) => parseInlines(cell, ctx, depth));
+  const header = cells(raw.header);
+  const rows = raw.rows.map(cells);
   return { kind: 'table', align, header, rows };
 }
 
@@ -390,9 +439,9 @@ function normalizeChunk(
 export function parseMarkdown(text: string, options: MarkdownParseOptions = {}): MarkdownDocument {
   const normalized = normalizeChunk(text, false).text;
   const { blocks: rawBlocks, refs } = scanBlocks(normalized);
-  const ctx: MaterializeContext = { linkRefs: refs, options };
+  const ctx = parseContext(refs, options);
   const blocks: MarkdownBlock[] = rawBlocks.map(
-    (raw, index) => Object.assign(materialize(raw, ctx), { key: index }) as MarkdownBlock
+    (raw, index) => Object.assign(materialize(raw, ctx, 0), { key: index }) as MarkdownBlock
   );
   return { blocks, linkRefs: refs };
 }
@@ -488,11 +537,7 @@ export function createIncrementalParser(
       if (scan.unstableRefLabel !== undefined && !settledRefs.has(scan.unstableRefLabel)) {
         stableRefs.delete(scan.unstableRefLabel);
       }
-      const settleCtx: MaterializeContext = {
-        linkRefs: stableRefs,
-        options,
-        onUnresolvedRef: (label) => unresolvedLabels.add(label)
-      };
+      const settleCtx = parseContext(stableRefs, options, (label) => unresolvedLabels.add(label));
       for (let k = 0; k < settleCount; k += 1) {
         // A settling block must keep the key it was *displayed* under, or the
         // keyed {#each} remounts it. In the steady state nextKey coincides
@@ -500,7 +545,7 @@ export function createIncrementalParser(
         // reconciliation the shown keys lag behind nextKey — so always prefer
         // the previous document's key at this position (same kind).
         const prevShown = doc.blocks[settled.length + k];
-        const block = materialize(rawBlocks[k], settleCtx) as MarkdownBlock;
+        const block = materialize(rawBlocks[k], settleCtx, 0) as MarkdownBlock;
         block.key = prevShown && prevShown.kind === block.kind ? prevShown.key : nextKey;
         nextKey = Math.max(nextKey, block.key + 1);
         settled.push(block);
@@ -523,7 +568,7 @@ export function createIncrementalParser(
     }
     const displayScan = scanBlocks(displayText);
     const displayRefs = mergeRefs(displayScan.refs);
-    const ctx: MaterializeContext = { linkRefs: displayRefs, options };
+    const ctx = parseContext(displayRefs, options);
     // Tail keys mirror the settle path: reuse the key each position was last
     // displayed under (kept stable across computeFresh reconciliation); fresh
     // positions draw collision-free keys above nextKey without persisting the
@@ -537,7 +582,7 @@ export function createIncrementalParser(
       return key;
     };
     const tailBlocks = displayScan.blocks.map((rawBlock, index) => {
-      const block = materialize(rawBlock, ctx) as MarkdownBlock;
+      const block = materialize(rawBlock, ctx, 0) as MarkdownBlock;
       const prevShown = doc.blocks[settled.length + index];
       block.key =
         prevShown && prevShown.kind === block.kind && !usedKeys.has(prevShown.key)

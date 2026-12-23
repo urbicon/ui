@@ -1,3 +1,4 @@
+import { type EmphasisMarker, OpenerStack } from './openers';
 import type { InlineNode, MarkdownParseOptions } from './types';
 import { checkImageUrl, checkLinkUrl } from './url-policy';
 
@@ -11,11 +12,24 @@ import { checkImageUrl, checkLinkUrl } from './url-policy';
  * and emphasis delimiter runs), then match delimiter runs into a tree. The
  * delimiter rules are CommonMark-lite: `*` needs non-space on the inner side,
  * `_` additionally must not sit inside a word, `~~` only pairs as a double.
+ *
+ * Both passes take time linear in the input. Whatever searches ahead either
+ * consumes what it searched or reads the answer from an index built once.
  */
+
+/**
+ * How many containers — lists, quotes, links, emphasis, counted together — may
+ * enclose a node. A list, quote, link or emphasis below that is shown as its
+ * source text. The renderer recurses once per level, so this is what keeps a
+ * message inside the call stack.
+ */
+export const MAX_DEPTH = 32;
 
 export interface InlineContext {
   linkRefs: ReadonlyMap<string, { href: string; title?: string }>;
   options: MarkdownParseOptions;
+  /** Length of the longest id in `options.citationIds`; no longer label is looked up. */
+  longestCitationId: number;
   /**
    * Fired for `[label][ref]` / `[label]` candidates whose definition is not
    * (yet) known. The incremental parser uses this to know which settled
@@ -28,13 +42,23 @@ export interface InlineContext {
 
 type DelimToken = {
   t: 'delim';
-  marker: '*' | '_' | '~';
+  marker: EmphasisMarker;
   length: number;
   canOpen: boolean;
   canClose: boolean;
 };
 
-type Token = { t: 'text'; text: string } | { t: 'node'; node: InlineNode } | DelimToken;
+/** A link stays tokens and source until the tree walk knows whether its depth allows one. */
+type LinkToken = { t: 'link'; href: string; title?: string; label: Token[]; source: string };
+
+type ImageToken = { t: 'image'; src: string; title?: string; alt: string };
+
+type Token =
+  | { t: 'text'; text: string }
+  | { t: 'node'; node: InlineNode }
+  | LinkToken
+  | ImageToken
+  | DelimToken;
 
 const PUNCT_BANG = '!';
 
@@ -47,8 +71,15 @@ function isSpaceLike(ch: string | undefined): boolean {
   return ch === undefined || /\s/.test(ch);
 }
 
-export function parseInlines(input: string, ctx: InlineContext): InlineNode[] {
-  return matchDelimiters(tokenize(input, ctx, false));
+/** Read `pattern`, which is sticky, at exactly `at`. */
+function matchAt(pattern: RegExp, input: string, at: number): RegExpExecArray | null {
+  pattern.lastIndex = at;
+  return pattern.exec(input);
+}
+
+/** `depth` is the number of containers around `input`. */
+export function parseInlines(input: string, ctx: InlineContext, depth: number): InlineNode[] {
+  return buildTree(tokenize(input, ctx, false), ctx, depth);
 }
 
 function tokenize(input: string, ctx: InlineContext, insideLink: boolean): Token[] {
@@ -60,6 +91,8 @@ function tokenize(input: string, ctx: InlineContext, insideLink: boolean): Token
       text = '';
     }
   };
+  let brackets: Map<number, Bracket> | undefined;
+  let lastBackticks: Map<number, number> | undefined;
 
   let i = 0;
   while (i < input.length) {
@@ -80,8 +113,10 @@ function tokenize(input: string, ctx: InlineContext, insideLink: boolean): Token
 
     // Hard break: two+ spaces before newline. Soft break renders as a space.
     if (ch === '\n') {
-      const hard = /[ ]{2,}$/.test(text);
-      text = text.replace(/[ \t]+$/, '');
+      const hard = text.endsWith('  ');
+      let end = text.length;
+      while (text[end - 1] === ' ' || text[end - 1] === '\t') end -= 1;
+      text = text.slice(0, end);
       flush();
       if (hard) tokens.push({ t: 'node', node: { kind: 'break' } });
       else text += ' ';
@@ -93,7 +128,10 @@ function tokenize(input: string, ctx: InlineContext, insideLink: boolean): Token
     if (ch === '`') {
       let runLen = 1;
       while (input[i + runLen] === '`') runLen += 1;
-      const close = findCodeSpanClose(input, i + runLen, runLen);
+      const from = i + runLen;
+      const mayClose = !lastBackticks || (lastBackticks.get(runLen) ?? -1) >= from;
+      const close = mayClose ? findCodeSpanClose(input, from, runLen) : -1;
+      if (close === -1) lastBackticks ??= lastBacktickRuns(input);
       if (close !== -1) {
         flush();
         let code = input.slice(i + runLen, close).replace(/\n/g, ' ');
@@ -112,10 +150,11 @@ function tokenize(input: string, ctx: InlineContext, insideLink: boolean): Token
     // Images / links / citations / reference links.
     const isImage = ch === PUNCT_BANG && input[i + 1] === '[';
     if ((ch === '[' && !insideLink) || isImage) {
-      const parsed = parseBracketConstruct(input, i, isImage, ctx);
+      brackets ??= matchBrackets(input);
+      const parsed = parseBracketConstruct(input, i, isImage, brackets, ctx);
       if (parsed) {
         flush();
-        tokens.push({ t: 'node', node: parsed.node });
+        tokens.push(parsed.token);
         i = parsed.end;
         continue;
       }
@@ -164,17 +203,15 @@ function tokenize(input: string, ctx: InlineContext, insideLink: boolean): Token
     }
 
     // GFM-style autolinks (opt-in).
-    if (ctx.options.autolink && (ch === 'h' || ch === 'H')) {
-      const rest = input.slice(i);
-      const match = /^https?:\/\/[^\s<>]+/i.exec(rest);
-      if (match && !isWordChar(input[i - 1])) {
-        const url = match[0].replace(/[.,;:!?)\]]+$/, '');
+    if (ctx.options.autolink && (ch === 'h' || ch === 'H') && !isWordChar(input[i - 1])) {
+      const match = matchAt(AUTOLINK, input, i);
+      if (match) {
+        let end = i + match[0].length;
+        while ('.,;:!?)]'.includes(input[end - 1])) end -= 1;
+        const url = input.slice(i, end);
         flush();
-        tokens.push({
-          t: 'node',
-          node: makeLink(url, undefined, [{ kind: 'text', text: url }], ctx)
-        });
-        i += url.length;
+        tokens.push({ t: 'link', href: url, label: [{ t: 'text', text: url }], source: url });
+        i = end;
         continue;
       }
     }
@@ -184,6 +221,17 @@ function tokenize(input: string, ctx: InlineContext, insideLink: boolean): Token
   }
   flush();
   return tokens;
+}
+
+/**
+ * Where the last backtick run of each length starts, built once a run has found
+ * no partner. The next one without a partner is then known without a search: a
+ * text can hold runs of many lengths, and each would search to the end.
+ */
+function lastBacktickRuns(input: string): Map<number, number> {
+  const last = new Map<number, number>();
+  for (const run of input.matchAll(/`+/g)) last.set(run[0].length, run.index);
+  return last;
 }
 
 function findCodeSpanClose(input: string, from: number, runLen: number): number {
@@ -203,44 +251,78 @@ function findCodeSpanClose(input: string, from: number, runLen: number): number 
 
 // ── Bracket constructs: links, images, references, citations ────────────────
 
-const CITATION_FULLWIDTH = /^【([^】\n]{1,64})】/;
+const AUTOLINK = /https?:\/\/[^\s<>]+/iy;
+const CITATION_FULLWIDTH = /【([^】\n]{1,64})】/y;
+/** `<…>` around a link destination; an inner `<` ends it (CommonMark § 6.3). */
+const ANGLE_DESTINATION = /<([^<>]*)>/y;
+
+interface Bracket {
+  close: number;
+  /** Whether another `]` stands inside, escaped or not. */
+  holdsClose: boolean;
+}
+
+/** The `]` that closes each `[`, by the position of the `[`. */
+function matchBrackets(input: string): Map<number, Bracket> {
+  const pairs = new Map<number, Bracket>();
+  const open: number[] = [];
+  let lastClose = -1;
+  for (const { 0: found, index } of input.matchAll(/\\[\s\S]|[[\]]/g)) {
+    if (found === '[') {
+      open.push(index);
+    } else if (found === ']') {
+      const start = open.pop();
+      if (start !== undefined) pairs.set(start, { close: index, holdsClose: lastClose > start });
+      lastClose = index;
+    } else if (found === '\\]') {
+      lastClose = index;
+    }
+  }
+  return pairs;
+}
 
 function parseBracketConstruct(
   input: string,
   start: number,
   isImage: boolean,
+  brackets: ReadonlyMap<number, Bracket>,
   ctx: InlineContext
-): { node: InlineNode; end: number } | null {
+): { token: Token; end: number } | null {
   const openBracket = isImage ? start + 1 : start;
-  const closeBracket = findBracketClose(input, openBracket);
-  if (closeBracket === -1) return null;
-  const label = input.slice(openBracket + 1, closeBracket);
-  const afterLabel = closeBracket + 1;
+  const bracket = brackets.get(openBracket);
+  if (!bracket) return null;
+  const label = input.slice(openBracket + 1, bracket.close);
+  const afterLabel = bracket.close + 1;
+
+  const target = (href: string, title: string | undefined, end: number) => ({
+    token: isImage
+      ? ({ t: 'image', src: href, title, alt: label } as const)
+      : ({
+          t: 'link',
+          href,
+          title,
+          // Link text is parsed without nested links (CommonMark rule).
+          label: tokenize(label, ctx, true),
+          source: input.slice(start, end)
+        } as const),
+    end
+  });
 
   // Inline destination: [label](dest "title")
   if (input[afterLabel] === '(') {
     const dest = parseDestination(input, afterLabel + 1);
-    if (dest) {
-      const node = isImage
-        ? makeImage(dest.href, label, dest.title, ctx)
-        : makeLink(dest.href, dest.title, parseLinkText(label, ctx), ctx);
-      return { node, end: dest.end };
-    }
-    return null;
+    return dest && target(dest.href, dest.title, dest.end);
   }
 
   // Reference: [label][ref] — empty ref falls back to the label.
   if (input[afterLabel] === '[') {
     const refClose = input.indexOf(']', afterLabel + 1);
     if (refClose !== -1) {
-      const refLabel = (input.slice(afterLabel + 1, refClose) || label).trim().toLowerCase();
+      const ref = input.slice(afterLabel + 1, refClose);
+      if (!ref && bracket.holdsClose) return null;
+      const refLabel = (ref || label).trim().toLowerCase();
       const def = ctx.linkRefs.get(refLabel);
-      if (def) {
-        const node = isImage
-          ? makeImage(def.href, label, def.title, ctx)
-          : makeLink(def.href, def.title, parseLinkText(label, ctx), ctx);
-        return { node, end: refClose + 1 };
-      }
+      if (def) return target(def.href, def.title, refClose + 1);
       ctx.onUnresolvedRef?.(refLabel);
       return null;
     }
@@ -248,18 +330,14 @@ function parseBracketConstruct(
 
   if (!isImage) {
     // Citation marker [id] — only for known ids, so prose like [1] survives.
-    if (ctx.options.citationIds?.has(label)) {
-      return { node: { kind: 'citation', id: label }, end: afterLabel };
+    if (label.length <= ctx.longestCitationId && ctx.options.citationIds?.has(label)) {
+      return { token: { t: 'node', node: { kind: 'citation', id: label } }, end: afterLabel };
     }
-    // Shortcut reference [label].
+    // Shortcut reference [label]. No definition has a `]` in its label.
+    if (bracket.holdsClose) return null;
     const shortcutLabel = label.trim().toLowerCase();
     const def = ctx.linkRefs.get(shortcutLabel);
-    if (def) {
-      return {
-        node: makeLink(def.href, def.title, parseLinkText(label, ctx), ctx),
-        end: afterLabel
-      };
-    }
+    if (def) return target(def.href, def.title, afterLabel);
     if (shortcutLabel.length > 0) ctx.onUnresolvedRef?.(shortcutLabel);
   }
   return null;
@@ -271,29 +349,11 @@ export function tryFullwidthCitation(
   at: number,
   ctx: InlineContext
 ): { node: InlineNode; end: number } | null {
-  const match = CITATION_FULLWIDTH.exec(input.slice(at));
+  const match = matchAt(CITATION_FULLWIDTH, input, at);
   if (match && ctx.options.citationIds?.has(match[1])) {
     return { node: { kind: 'citation', id: match[1] }, end: at + match[0].length };
   }
   return null;
-}
-
-function findBracketClose(input: string, open: number): number {
-  let depth = 0;
-  for (let i = open; i < input.length; i += 1) {
-    const ch = input[i];
-    if (ch === '\\') {
-      i += 1;
-    } else if (ch === '[') {
-      depth += 1;
-    } else if (ch === ']') {
-      depth -= 1;
-      if (depth === 0) return i;
-    } else if (ch === '\n' && input[i + 1] === '\n') {
-      return -1;
-    }
-  }
-  return -1;
 }
 
 function parseDestination(
@@ -305,10 +365,10 @@ function parseDestination(
   let href = '';
   let depth = 0;
   if (input[i] === '<') {
-    const close = input.indexOf('>', i + 1);
-    if (close === -1) return null;
-    href = input.slice(i + 1, close);
-    i = close + 1;
+    const angle = matchAt(ANGLE_DESTINATION, input, i);
+    if (!angle) return null;
+    href = angle[1];
+    i += angle[0].length;
   } else {
     while (i < input.length) {
       const ch = input[i];
@@ -318,7 +378,12 @@ function parseDestination(
         continue;
       }
       if (/[\s]/.test(ch)) break;
-      if (ch === '(') depth += 1;
+      if (ch === '(') {
+        depth += 1;
+        // CommonMark § 6.3 allows a limit. Without one, every `](` in a row of
+        // them reads to the end of the text.
+        if (depth > MAX_DEPTH) return null;
+      }
       if (ch === ')') {
         if (depth === 0) break;
         depth -= 1;
@@ -339,11 +404,6 @@ function parseDestination(
   }
   if (input[i] !== ')') return null;
   return { href, title, end: i + 1 };
-}
-
-/** Link text is parsed without nested links (CommonMark rule). */
-function parseLinkText(label: string, ctx: InlineContext): InlineNode[] {
-  return matchDelimiters(tokenize(label, ctx, true));
 }
 
 function makeLink(
@@ -372,126 +432,111 @@ function makeImage(
 
 interface OpenDelim {
   tokenIndex: number;
-  marker: '*' | '_' | '~';
+  marker: EmphasisMarker;
   remaining: number;
 }
 
-function matchDelimiters(tokens: Token[]): InlineNode[] {
-  // Resolve delimiter pairs into explicit open/close instructions, innermost
-  // first, then build the tree in a single walk.
-  const opens: OpenDelim[] = [];
-  type Span = {
-    openToken: number;
-    closeToken: number;
-    openLen: number;
-    kind: 'em' | 'strong' | 'strike';
-  };
-  const spans: Span[] = [];
-  const consumedOpen = new Map<number, number>();
-  const consumedClose = new Map<number, number>();
+interface Span {
+  openToken: number;
+  closeToken: number;
+  /** Marker characters it takes from the run at either end. */
+  length: number;
+  kind: 'em' | 'strong' | 'strike';
+}
 
+/** Resolve delimiter runs into pairs, innermost first. The pairs nest strictly. */
+function pairDelimiters(tokens: Token[]): Span[] {
+  const opens = new OpenerStack<OpenDelim>();
+  const spans: Span[] = [];
   tokens.forEach((token, index) => {
     if (token.t !== 'delim') return;
     let remainingClose = token.length;
     if (token.canClose) {
       while (remainingClose > 0) {
-        const openerIdx = findOpener(opens, token.marker);
+        const openerIdx = opens.find(token.marker);
         if (openerIdx === -1) break;
-        const opener = opens[openerIdx];
+        const opener = opens.items[openerIdx];
         const isStrike = token.marker === '~';
         const take = isStrike ? 2 : Math.min(2, opener.remaining, remainingClose);
         if (isStrike && (opener.remaining < 2 || remainingClose < 2)) break;
         spans.push({
           openToken: opener.tokenIndex,
           closeToken: index,
-          openLen: take,
+          length: take,
           kind: isStrike ? 'strike' : take === 2 ? 'strong' : 'em'
         });
         opener.remaining -= take;
         remainingClose -= take;
-        consumedOpen.set(opener.tokenIndex, (consumedOpen.get(opener.tokenIndex) ?? 0) + take);
-        consumedClose.set(index, (consumedClose.get(index) ?? 0) + take);
         // Discard younger openers of other markers (CommonMark rule) — this
         // keeps resolved spans strictly nested, which the tree walk relies on.
-        opens.splice(openerIdx + 1);
-        if (opener.remaining === 0) opens.splice(openerIdx, 1);
+        opens.cut(opener.remaining === 0 ? openerIdx : openerIdx + 1);
       }
     }
+    // What is left of a closer that cannot open renders literally in the walk.
     if (token.canOpen && remainingClose > 0) {
       opens.push({ tokenIndex: index, marker: token.marker, remaining: remainingClose });
-    } else if (remainingClose > 0) {
-      // Unmatched closer with no opening ability → renders literally later.
     }
   });
+  return spans;
+}
 
-  // Build tree: walk tokens, entering/leaving spans at their token indices.
-  // Spans are properly nested by construction (stack discipline above).
+/** Build the tree in one walk over the tokens, entering and leaving spans on the way. */
+function buildTree(tokens: Token[], ctx: InlineContext, depth: number): InlineNode[] {
   const byOpen = new Map<number, Span[]>();
+  for (const span of pairDelimiters(tokens)) push(byOpen, span.openToken, span);
+  // Filled as spans open, so every open span has its closer ahead, and one that
+  // finds no room leaves its markers in the text at both ends.
   const byClose = new Map<number, Span[]>();
-  for (const span of spans) {
-    push(byOpen, span.openToken, span);
-    push(byClose, span.closeToken, span);
-  }
 
   const root: InlineNode[] = [];
   const stack: { span: Span; children: InlineNode[] }[] = [];
   const sink = () => (stack.length > 0 ? stack[stack.length - 1].children : root);
+  const room = () => MAX_DEPTH - depth - stack.length;
 
   tokens.forEach((token, index) => {
-    if (token.t === 'delim') {
-      const closing = (byClose.get(index) ?? []).sort((a, b) => b.openToken - a.openToken);
-      for (const span of closing) {
-        while (stack.length > 0) {
-          const top = stack.pop();
-          if (!top) break;
-          const node: InlineNode =
-            top.span.kind === 'strong'
-              ? { kind: 'strong', children: top.children }
-              : top.span.kind === 'em'
-                ? { kind: 'em', children: top.children }
-                : { kind: 'strike', children: top.children };
-          sink().push(node);
-          if (top.span === span) break;
+    switch (token.t) {
+      case 'text':
+        appendText(sink(), token.text);
+        return;
+      case 'node':
+        sink().push(token.node);
+        return;
+      case 'image':
+        sink().push(makeImage(token.src, token.alt, token.title, ctx));
+        return;
+      case 'link': {
+        if (room() <= 0) {
+          appendText(sink(), token.source);
+          return;
         }
+        const children = buildTree(token.label, ctx, depth + stack.length + 1);
+        sink().push(makeLink(token.href, token.title, children, ctx));
+        return;
       }
-      const literalLen =
-        token.length - (consumedOpen.get(index) ?? 0) - (consumedClose.get(index) ?? 0);
-      if (literalLen > 0) {
-        appendText(sink(), token.marker.repeat(literalLen));
-      }
-      const opening = (byOpen.get(index) ?? []).sort((a, b) => b.closeToken - a.closeToken);
-      for (const span of opening) {
-        stack.push({ span, children: [] });
-      }
-      return;
     }
-    if (token.t === 'text') {
-      appendText(sink(), token.text);
-      return;
+
+    let literal = token.length;
+    const closing = (byClose.get(index) ?? []).sort((a, b) => b.openToken - a.openToken);
+    for (const span of closing) {
+      literal -= span.length;
+      while (stack.length > 0) {
+        const top = stack.pop();
+        if (!top) break;
+        sink().push({ kind: top.span.kind, children: top.children });
+        if (top.span === span) break;
+      }
     }
-    sink().push(token.node);
+    const opening = (byOpen.get(index) ?? [])
+      .sort((a, b) => b.closeToken - a.closeToken)
+      .slice(0, room());
+    for (const span of opening) literal -= span.length;
+    if (literal > 0) appendText(sink(), token.marker.repeat(literal));
+    for (const span of opening) {
+      stack.push({ span, children: [] });
+      push(byClose, span.closeToken, span);
+    }
   });
-
-  // Unclosed spans render literally: unwind, re-inserting the literal marker.
-  while (stack.length > 0) {
-    const top = stack.pop();
-    if (!top) break;
-    const marker = top.span.kind === 'strike' ? '~~' : top.span.kind === 'strong' ? '**' : '*';
-    const target = sink();
-    appendText(target, marker);
-    for (const child of top.children) {
-      if (child.kind === 'text') appendText(target, child.text);
-      else target.push(child);
-    }
-  }
-  return mergeText(root);
-}
-
-function findOpener(opens: OpenDelim[], marker: '*' | '_' | '~'): number {
-  for (let i = opens.length - 1; i >= 0; i -= 1) {
-    if (opens[i].marker === marker) return i;
-  }
-  return -1;
+  return root;
 }
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
@@ -505,8 +550,4 @@ function appendText(target: InlineNode[], text: string): void {
   const last = target[target.length - 1];
   if (last && last.kind === 'text') last.text += text;
   else target.push({ kind: 'text', text });
-}
-
-function mergeText(nodes: InlineNode[]): InlineNode[] {
-  return nodes;
 }

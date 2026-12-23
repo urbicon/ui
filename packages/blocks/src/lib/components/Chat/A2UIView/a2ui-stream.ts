@@ -39,6 +39,7 @@
 // chunks — fence markers may straddle chunk boundaries, text may sit before /
 // between / after fences, and the last line may be incomplete.
 
+import { closesFence, type Fence, openFence } from '../markdown/fence';
 import type { A2uiActionEvent, A2uiValidationIssue } from './a2ui.types';
 import { A2UI_PROTOCOL_VERSION } from './a2ui-registry';
 
@@ -64,30 +65,6 @@ export interface A2uiStreamIssue {
   line?: string;
 }
 
-interface FenceMarker {
-  char: '`' | '~';
-  /** Number of fence characters (≥3). */
-  len: number;
-  /** Info string (language), trimmed; `''` for a bare closing fence. */
-  info: string;
-  /** Leading-space count (0–3; ≥4 is an indented code block, not a fence). */
-  indent: number;
-}
-
-/**
- * Parse a line as a CommonMark code-fence marker, or `null` if it is not one.
- * A fence is ` ``` `+ or `~~~`+ with 0–3 leading spaces (≥4 = indented code); a
- * backtick fence's info string may not contain a backtick.
- */
-function parseFence(line: string): FenceMarker | null {
-  const m = /^( {0,3})(`{3,}|~{3,})[ \t]*(.*?)[ \t]*$/.exec(line);
-  if (!m) return null;
-  const char = m[2][0] as '`' | '~';
-  const info = m[3];
-  if (char === '`' && info.includes('`')) return null;
-  return { char, len: m[2].length, info, indent: m[1].length };
-}
-
 /**
  * The info string that marks a fence as A2UI. Shared by the parser and by
  * `a2uiFencedTransportSection()` so the prompt can never name a different tag
@@ -97,12 +74,8 @@ export const A2UI_FENCE_TAG = 'a2ui';
 const FENCE = '```';
 
 /** Our special opener: a column-0 backtick fence whose info string is exactly `a2ui`. */
-function isA2uiOpen(f: FenceMarker | null): boolean {
-  return f !== null && f.char === '`' && f.indent === 0 && f.info === A2UI_FENCE_TAG;
-}
-/** A bare closing fence that terminates a fence opened with `open`. */
-function isCloseOf(f: FenceMarker | null, open: { char: '`' | '~'; len: number }): boolean {
-  return f !== null && f.char === open.char && f.len >= open.len && f.info === '';
+function isA2uiOpen(line: string, fence: Fence): boolean {
+  return line.startsWith(FENCE) && fence.lang === A2UI_FENCE_TAG && fence.meta === undefined;
 }
 
 /** Could this partial (newline-free) line still grow into our ` ```a2ui ` fence marker? */
@@ -151,7 +124,7 @@ export class A2uiStreamSplitter {
    * marker that opened it. A `` ```a2ui `` line inside such a block is literal
    * code, NOT a surface — this is what stops a quoted example from executing.
    */
-  private codeFence: { char: '`' | '~'; len: number } | null = null;
+  private codeFence: Fence | null = null;
   /** Buffered trailing line that has not yet seen its newline. */
   private pending = '';
   private rawText = '';
@@ -258,7 +231,7 @@ export class A2uiStreamSplitter {
     });
     this.committed = withoutEmptyTrailingA2ui(this.committed);
     this.mode = 'text';
-    this.codeFence = { char: '`', len: 3 };
+    this.codeFence = { marker: FENCE };
     this.asText('```', true);
     const lines = badLine === undefined ? this.objLines : [...this.objLines, badLine];
     for (let i = 0; i < lines.length; i++) {
@@ -268,16 +241,14 @@ export class A2uiStreamSplitter {
   }
 
   private processLine(rawLine: string, terminated: boolean): void {
-    // Normalize CRLF: a trailing \r would otherwise defeat fence detection
-    // (the marker regex ends at whitespace, not \r) and leak into JSONL lines.
+    // Normalize CRLF: a trailing \r would otherwise leak into the text parts.
     const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
-    const fence = parseFence(line);
 
     if (this.mode === 'fence') {
       // Inside OUR a2ui block (opened by ```a2ui). Only a bare ``` closes it;
       // every other line feeds the JSONL parser (with a multi-line object
       // buffer for pretty-printed envelopes).
-      if (isCloseOf(fence, { char: '`', len: 3 })) {
+      if (closesFence(line, { marker: FENCE })) {
         if (this.objLines.length > 0) {
           // The fence closed on a still-open envelope — fall it back to text,
           // then re-process this ``` so it closes the synthetic code block.
@@ -356,21 +327,21 @@ export class A2uiStreamSplitter {
     // text — a ```a2ui here is quoted code, never a surface — until the matching
     // closing fence, which is itself emitted as text.
     if (this.codeFence) {
-      if (isCloseOf(fence, this.codeFence)) this.codeFence = null;
+      if (closesFence(line, this.codeFence)) this.codeFence = null;
       this.asText(line, terminated);
       return;
     }
 
     // plain text mode.
-    if (isA2uiOpen(fence)) {
+    const fence = openFence(line);
+    if (fence && isA2uiOpen(line, fence)) {
       this.mode = 'fence';
       this.committed = withStartedA2ui(this.committed);
       return;
     }
-    if (fence) {
-      // A regular code fence opens: track it so a nested ```a2ui stays literal.
-      this.codeFence = { char: fence.char, len: fence.len };
-    }
+    // A regular code fence that opens here is tracked, so a nested ```a2ui
+    // stays literal.
+    this.codeFence = fence;
     this.asText(line, terminated);
   }
 

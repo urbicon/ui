@@ -3,8 +3,52 @@ import { corpus } from './__fixtures__/corpus';
 // The parser is implemented in parallel; these imports resolve once blocks.ts
 // lands. Until then the suite fails to resolve `./blocks`, which is expected.
 import { createIncrementalParser, parseMarkdown } from './blocks';
+import { MAX_DEPTH } from './inline';
 import { chunkings } from './streaming-harness';
 import type { InlineNode, MarkdownBlock, MarkdownDocument } from './types';
+
+// ── Documents at the nesting limit ───────────────────────────────────────────
+
+/**
+ * A list nested `levels` deep that holds one of everything at its last level,
+ * between blocks that let it settle and a definition that arrives late.
+ */
+function nested(levels: number): string {
+  const pad = '  '.repeat(levels);
+  return [
+    ...Array.from({ length: levels }, (_, i) => `${'  '.repeat(i)}- level ${i + 1}`),
+    `${pad}- [x] **task** with [a link][r]`,
+    `${pad}  1. first`,
+    '',
+    `${pad}  \`\`\`ts`,
+    `${pad}  const a = 1;`,
+    '',
+    `${pad}  - no item`,
+    `${pad}  \`\`\``,
+    `${pad}  > | a | b |`,
+    `${pad}  > |---|---|`,
+    `${pad}  > | *1* | [2](/x) |`,
+    '',
+    `${'> '.repeat(levels)}quote with [a link][r]`,
+    '',
+    `${'*a '.repeat(levels)}x${' b*'.repeat(levels)}`,
+    '',
+    'Paragraph.',
+    '',
+    '[r]: https://example.com/',
+    '',
+    'End.',
+    ''
+  ].join('\n');
+}
+
+const documents = [
+  ...corpus,
+  ...[-2, -1, 0, 1, 8].map((beyond) => ({
+    name: `nested to the limit ${beyond < 0 ? beyond : `+${beyond}`}`,
+    text: nested(MAX_DEPTH + beyond)
+  }))
+];
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -63,7 +107,7 @@ function collectByKind<K extends InlineNode['kind']>(
 // ── Suite 1: streaming equals one-shot, for every chunking ───────────────────
 
 describe('streaming invariant: incremental parse === one-shot parse', () => {
-  for (const fixture of corpus) {
+  for (const fixture of documents) {
     const expected = () => stripKeys(parseMarkdown(fixture.text));
     for (const strategy of chunkings(fixture.text)) {
       it(`${fixture.name} · ${strategy.name}`, () => {
@@ -94,7 +138,7 @@ function hasLateRefDefinition(text: string): boolean {
 }
 
 describe('referential stability across appends (per-line)', () => {
-  for (const fixture of corpus) {
+  for (const fixture of documents) {
     it(fixture.name, () => {
       const keysOnly = hasLateRefDefinition(fixture.text);
       const perLine = chunkings(fixture.text).find((c) => c.name === 'per-line');

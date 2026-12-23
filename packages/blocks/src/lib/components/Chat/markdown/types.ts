@@ -3,7 +3,7 @@
  *
  * The engine is a zero-dependency CommonMark/GFM *subset* parser that renders
  * to a component tree, never to an HTML string. Raw HTML in the source is
- * treated as plain text.
+ * treated as plain text, and so is markup nested deeper than 32 levels.
  *
  * Streaming model: `createIncrementalParser()` accepts append-only chunks.
  * Settled blocks keep object identity across appends (Svelte's keyed `{#each}`
