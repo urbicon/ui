@@ -1,6 +1,7 @@
 import type { NotificationRecord } from '../../server/adapters/types.js';
 import { type CsrfClientOptions, csrfFetch } from '../csrf.js';
 import { getJson, parseJsonBody, postJson, wireError } from '../utils/http.js';
+import { uniqueById } from '../utils/unique-by-id.js';
 
 export interface NotificationStoreConfig {
   apiPath?: string;
@@ -67,7 +68,7 @@ export function createNotificationStore(config?: NotificationStoreConfig) {
         lastError = wireError(data);
         return false;
       }
-      notifications = (data.notifications as NotificationRecord[] | undefined) ?? [];
+      notifications = uniqueById((data.notifications as NotificationRecord[] | undefined) ?? []);
       return true;
     } catch {
       lastError = { code: 'network_error' };
@@ -121,8 +122,19 @@ export function createNotificationStore(config?: NotificationStoreConfig) {
     }
   }
 
+  /**
+   * Puts a notification that just arrived at the top of the list. One the list
+   * already holds, by `id`, is updated where it stands and stays read: `load()`
+   * and `<NotificationListener>` can both deliver the same one.
+   */
   function add(notification: NotificationRecord): void {
-    notifications = [notification, ...notifications];
+    notifications = notifications.some((n) => n.id === notification.id)
+      ? notifications.map((n) =>
+          n.id === notification.id
+            ? { ...notification, readAt: n.readAt ?? notification.readAt }
+            : n
+        )
+      : [notification, ...notifications];
   }
 
   async function deleteNotification(id: string): Promise<boolean> {

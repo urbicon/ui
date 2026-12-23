@@ -117,17 +117,20 @@ export function layoutTimeline<T>(options: TimelineLayoutOptions<T>): TimelineLa
   const { resources, groups, items = [], getResourceId, getRange, window: win, maxRows } = options;
 
   const dayCount = daysBetween(win.start, win.end) + 1;
-  const groupById = new Map((groups ?? []).map((g) => [g.id, g]));
+  // The first group with an id is the group: listing it twice must not list its
+  // lanes twice.
+  const groupById = new Map<string, TimelineGroup>();
+  for (const group of groups ?? []) if (!groupById.has(group.id)) groupById.set(group.id, group);
   const categoryById = new Map((options.categories ?? []).map((c) => [c.id, c]));
-  const resourceById = new Map(resources.map((r) => [r.id, r]));
+  const resourceIds = new Set(resources.map((r) => r.id));
 
   // Lane order: the declared group order first, each group's lanes in resource
   // order, then every lane without a (known) group — appended rather than
   // dropped, so a typo in `groupId` costs a heading, not a room.
   const ordered: TimelineResource[] = [];
   if (groupById.size > 0) {
-    for (const group of groups ?? []) {
-      for (const resource of resources) if (resource.groupId === group.id) ordered.push(resource);
+    for (const groupId of groupById.keys()) {
+      for (const resource of resources) if (resource.groupId === groupId) ordered.push(resource);
     }
     for (const resource of resources) {
       if (!resource.groupId || !groupById.has(resource.groupId)) ordered.push(resource);
@@ -136,8 +139,12 @@ export function layoutTimeline<T>(options: TimelineLayoutOptions<T>): TimelineLa
     ordered.push(...resources);
   }
 
-  // Bucket the items onto their lanes, parsing and clipping as we go.
-  type Clipped = Omit<TimelineSpanContext<T>, 'row'> & { endCol: number };
+  // Bucket the items by resource id, parsing and clipping as we go. What depends
+  // on the lane is added per lane below: resources can share an id.
+  type Clipped = Omit<TimelineSpanContext<T>, 'row' | 'resource' | 'category'> & {
+    endCol: number;
+    categoryId: string | undefined;
+  };
   const byResource = new Map<string, Clipped[]>();
   let unknownResource = 0;
   let unparsable = 0;
@@ -149,8 +156,7 @@ export function layoutTimeline<T>(options: TimelineLayoutOptions<T>): TimelineLa
 
   items.forEach((item, index) => {
     const resourceId = getResourceId(item);
-    const resource = resourceById.get(resourceId);
-    if (!resource) {
+    if (!resourceIds.has(resourceId)) {
       unknownResource++;
       if (!firstUnknownId) firstUnknownId = resourceId;
       return;
@@ -178,13 +184,10 @@ export function layoutTimeline<T>(options: TimelineLayoutOptions<T>): TimelineLa
     const startCol = Math.max(0, daysBetween(win.start, start));
     const endCol = Math.min(dayCount - 1, daysBetween(win.start, end));
 
-    const categoryId = options.getCategoryId?.(item) ?? resource.categoryId;
-
     const clipped: Clipped = {
       item,
       id: options.getId?.(item) ?? `${resourceId}@${toDateKey(start)}#${index}`,
-      resource,
-      category: categoryId ? categoryById.get(categoryId) : undefined,
+      categoryId: options.getCategoryId?.(item),
       start,
       end,
       startCol,
@@ -238,20 +241,23 @@ export function layoutTimeline<T>(options: TimelineLayoutOptions<T>): TimelineLa
       maxRows
     );
 
-    const laid: TimelineSpanContext<T>[] = packed.map(({ span, row }) => ({
-      item: span.item,
-      id: span.id,
-      resource: span.resource,
-      category: span.category,
-      start: span.start,
-      end: span.end,
-      startCol: span.startCol,
-      spanCols: span.spanCols,
-      isStart: span.isStart,
-      isEnd: span.isEnd,
-      row,
-      totalDays: span.totalDays
-    }));
+    const laid: TimelineSpanContext<T>[] = packed.map(({ span, row }) => {
+      const categoryId = span.categoryId ?? resource.categoryId;
+      return {
+        item: span.item,
+        id: span.id,
+        resource,
+        category: categoryId ? categoryById.get(categoryId) : undefined,
+        start: span.start,
+        end: span.end,
+        startCol: span.startCol,
+        spanCols: span.spanCols,
+        isStart: span.isStart,
+        isEnd: span.isEnd,
+        row,
+        totalDays: span.totalDays
+      };
+    });
 
     return {
       resource,

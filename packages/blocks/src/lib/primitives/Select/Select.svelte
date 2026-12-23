@@ -5,6 +5,8 @@
   import CloseIconDefault from '#lib/icons/CloseIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
+  import { eachKeys } from '#lib/internal/each-keys.js';
+  import { warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { consumeWrapperCascade } from '#lib/provider/wrapper-cascade.js';
   import {
@@ -217,6 +219,27 @@
       return slice;
     });
   });
+
+  // The `{#each}` key of every row, per group; a flat list is one group. Counted
+  // within the group, so that also listing an option under "Recent" leaves its
+  // row under "All" alone.
+  const rowKeys = $derived(
+    (groups ? groupRows : [rows]).map((list) =>
+      eachKeys(list, ({ option }) => `${typeof option.value}:${option.value}`)
+    )
+  );
+
+  // Options with one value are one choice, and the trigger names the first. That
+  // is harmless where they also share the label, as in "Recent" and "All".
+  warnSharedIds(() => {
+    const labels = new Map<T, string>();
+    return allOptions
+      .filter(({ value: v, label: text }) => {
+        if (!labels.has(v)) labels.set(v, text);
+        return labels.get(v) !== text;
+      })
+      .map((option) => option.value);
+  }, '[Select] options with different labels share a value. They are one choice, shown under the label of the first; give each option a value of its own');
 
   /**
    * Currently selected option(s), normalized to an array regardless of mode.
@@ -727,7 +750,7 @@
               >
                 {group.label}
               </div>
-              {#each groupRows[i] as { option, position, cursor } (option.value)}
+              {#each groupRows[i] as { option, position, cursor }, r (rowKeys[i][r])}
                 {const isActive = $derived(cursor >= 0 && cursor === activeIndex)}
                 {const isSel = $derived(isOptionSelected(option))}
                 <!--
@@ -770,7 +793,7 @@
             </div>
           {/each}
         {:else}
-          {#each rows as { option, position, cursor } (option.value)}
+          {#each rows as { option, position, cursor }, r (rowKeys[0][r])}
             {const isActive = $derived(cursor >= 0 && cursor === activeIndex)}
             {const isSel = $derived(isOptionSelected(option))}
             <!-- Options stay out of the tab order — see ARIA Listbox note above. -->

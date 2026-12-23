@@ -326,3 +326,44 @@ describe('layoutTimeline — lanes, groups and categories', () => {
     expect(lanes[0].spans[0].id).toBe('r1@2026-06-16#0');
   });
 });
+
+describe('layoutTimeline with ids that repeat', () => {
+  const stay: Booking = { id: 'b1', room: 'r1', from: '2026-06-16', to: '2026-06-17' };
+
+  it('shows an item on every lane with its resource id, as an item of that lane', () => {
+    const twins: TimelineResource[] = [
+      { id: 'r1', label: 'North wing', categoryId: 'standard' },
+      { id: 'r2', label: 'Room 2' },
+      { id: 'r1', label: 'South wing', categoryId: 'suite' }
+    ];
+    const lanes = layout([stay], {
+      resources: twins,
+      categories: [
+        { id: 'standard', label: 'Standard', color: '#123456' },
+        { id: 'suite', label: 'Suite', color: '#654321' }
+      ]
+    });
+    expect(lanes.map((l) => l.spans.map((s) => [s.resource.label, s.category?.id]))).toEqual([
+      [['North wing', 'standard']],
+      [],
+      [['South wing', 'suite']]
+    ]);
+  });
+
+  it('lists the lanes of a group once when the group is listed twice', () => {
+    const lanes = layout([stay], {
+      resources: [
+        { id: 'r1', label: 'Room 1', groupId: 'g' },
+        { id: 'r2', label: 'Room 2' }
+      ],
+      groups: [
+        { id: 'g', label: 'House' },
+        { id: 'g', label: 'House again' }
+      ]
+    });
+    expect(lanes.map((l) => [l.resource.label, l.group?.label])).toEqual([
+      ['Room 1', 'House'],
+      ['Room 2', undefined]
+    ]);
+  });
+});

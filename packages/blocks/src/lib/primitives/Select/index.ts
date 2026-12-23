@@ -15,6 +15,12 @@ export type SelectValue = string | number | boolean;
 /** A single select option. */
 export interface SelectOption<T extends SelectValue = string> {
   label: string;
+  /**
+   * What the Select reports and binds. Options with the same value are one
+   * choice: they are selected together, and the trigger shows the label of the
+   * first. That fits an option listed under both "Recent" and "All"; two
+   * different labels on one value are a mistake in the data (DEV warns).
+   */
   value: T;
   disabled?: boolean;
   /**

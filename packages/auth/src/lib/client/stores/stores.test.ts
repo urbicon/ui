@@ -311,6 +311,54 @@ describe('createNotificationStore', () => {
     expect(store.notifications).toHaveLength(0);
   });
 
+  it('add puts a new notification first', async () => {
+    const store = createNotificationStore({
+      fetcher: fetcherReturning(jsonResponse(200, { notifications: [record('a')] }))
+    });
+    await store.load();
+    store.add(record('b'));
+    expect(store.notifications.map((n) => n.id)).toEqual(['b', 'a']);
+    expect(store.unreadCount).toBe(2);
+  });
+
+  it('add updates a notification the list already holds, where it stands', async () => {
+    const readAt = new Date('2026-07-02T00:00:00Z');
+    const store = createNotificationStore({
+      fetcher: fetcherReturning(
+        jsonResponse(200, { notifications: [record('a'), record('b'), record('c', readAt)] })
+      )
+    });
+    await store.load();
+
+    store.add({ ...record('b'), title: 'edited' });
+    expect(store.notifications.map((n) => [n.id, n.title])).toEqual([
+      ['a', 'n-a'],
+      ['b', 'edited'],
+      ['c', 'n-c']
+    ]);
+    expect(store.unreadCount).toBe(2);
+
+    // Read stays read: the copy that arrives was sent before the user read it.
+    store.add(record('c'));
+    expect(store.notifications[2].readAt).toEqual(readAt.toISOString());
+    expect(store.unreadCount).toBe(2);
+
+    // And a copy that is already read marks the one in the list.
+    store.add(record('a', readAt));
+    expect(store.unreadCount).toBe(1);
+  });
+
+  it('load keeps one record per id', async () => {
+    const store = createNotificationStore({
+      fetcher: fetcherReturning(
+        jsonResponse(200, { notifications: [record('a'), record('b'), record('a')] })
+      )
+    });
+    await store.load();
+    expect(store.notifications.map((n) => n.id)).toEqual(['a', 'b']);
+    expect(store.unreadCount).toBe(2);
+  });
+
   it('encodes the notification id into the route', async () => {
     const fetcher = fetcherReturning(jsonResponse(200, {}));
     const store = createNotificationStore({ fetcher });

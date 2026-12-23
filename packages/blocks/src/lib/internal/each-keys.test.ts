@@ -18,6 +18,11 @@ describe('eachKeys', () => {
     expect(after).toEqual([before[2], before[0], before[1]]);
   });
 
+  it('tells apart a number and a string that read alike', () => {
+    const ids = [1, '1'] as string[];
+    expect(new Set(byText(ids)).size).toBe(2);
+  });
+
   it('hands the identity function the position', () => {
     expect(eachKeys(['x', 'x'], (_, index) => `index:${index}`)).toEqual([
       '0:index:0',

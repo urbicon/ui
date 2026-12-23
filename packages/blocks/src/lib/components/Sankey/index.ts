@@ -7,7 +7,11 @@ export type SankeyIntent = 'primary' | 'secondary' | 'success' | 'warning' | 'da
 
 /** Input node of the Sankey component. */
 export interface SankeyNode {
-  /** Unique ID — referenced by `links.source`/`links.target`. */
+  /**
+   * Unique ID — referenced by `links.source`/`links.target`. Where two nodes
+   * share one, links attach to the first and the other renders without any
+   * (DEV warns).
+   */
   id: string;
   /** Display label rendered at the node. */
   label: string;

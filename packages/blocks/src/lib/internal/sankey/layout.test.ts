@@ -311,6 +311,23 @@ describe('computeSankeyLayout', () => {
   });
 });
 
+describe('computeSankeyLayout with nodes sharing an id', () => {
+  it('attaches links to the first of them and leaves the other without a flow', () => {
+    const { nodes, links } = computeSankeyLayout(
+      [{ id: 'gas' }, { id: 'heat' }, { id: 'gas' }, { id: 'heat' }],
+      [{ source: 'gas', target: 'heat', value: 10 }],
+      { width: 400, height: 200 }
+    );
+    expect(nodes.map((n) => n.id)).toEqual(['gas', 'heat', 'gas', 'heat']);
+    expect(nodes.map((n) => n.value)).toEqual([10, 10, 0, 0]);
+    expect(links[0].source).toBe(nodes[0]);
+    expect(links[0].target).toBe(nodes[1]);
+    for (const n of nodes) {
+      for (const at of [n.x0, n.x1, n.y0, n.y1]) expect(Number.isFinite(at)).toBe(true);
+    }
+  });
+});
+
 describe('sankeyLinkPath', () => {
   it('produces a valid SVG cubic-bezier path', () => {
     const result = computeSankeyLayout(

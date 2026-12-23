@@ -137,7 +137,7 @@ export interface ResourceTimelineProps<T = unknown>
    * @summary The days the bar covers, both ends inclusive.
    */
   getRange: (item: T) => TimelineRange;
-  /** Stable key for an item, used as the `{#each}` key. Defaults to resource id + start day + index. */
+  /** Stable key for an item: its bar keeps its element while the key stays. Defaults to resource id + start day + index. */
   getId?: (item: T) => string;
   /** The bar's text and accessible name. Without it a bar renders as a plain occupancy block. */
   getLabel?: (item: T) => string;

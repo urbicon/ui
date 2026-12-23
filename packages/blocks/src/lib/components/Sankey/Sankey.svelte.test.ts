@@ -2,7 +2,7 @@
 import { fireEvent } from '@testing-library/dom';
 import type { Locale } from '@urbicon-ui/i18n';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ChartLocaleHost from '#lib/internal/charts/__fixtures__/ChartLocaleHost.svelte';
 import Sankey from './Sankey.svelte';
 
@@ -142,6 +142,100 @@ describe('Sankey (link identity)', () => {
     const paths = document.querySelectorAll('path[role="button"]');
     expect(paths).toHaveLength(1);
     expect(paths[0].classList.contains('stroke-danger')).toBe(true);
+  });
+});
+
+describe('Sankey (nodes sharing an id)', () => {
+  const twins = [
+    { id: 'gas', label: 'Gas', intent: 'warning' as const },
+    { id: 'heat', label: 'Heating' },
+    { id: 'gas', label: 'Biogas', intent: 'success' as const }
+  ];
+  /** Mounts on the props object itself, so that writing to it updates the chart. */
+  const mountSankey = (props: ComponentProps<typeof Sankey>) => {
+    const instance = mount(Sankey, { target: document.body, props });
+    dispose = () => unmount(instance);
+    flushSync();
+  };
+  const drawn = () => [...document.querySelectorAll<SVGGElement>('g[role="button"]')];
+  const names = () => drawn().map((g) => g.getAttribute('aria-label'));
+  const opacities = (elements: SVGElement[]) => elements.map((e) => e.style.opacity);
+  const tooltip = () =>
+    document.querySelector<HTMLElement>('[data-visible="true"]')?.textContent ?? '';
+
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('draws each under its own label and colour, and gives the link to the first', () => {
+    renderSankey({ nodes: twins });
+    expect(names()).toEqual(['Gas: 100', 'Heating: 100', 'Biogas: 0']);
+    const fills = drawn().map((g) => g.querySelector('rect')?.getAttribute('class') ?? '');
+    expect(fills[0]).toContain('fill-warning');
+    expect(fills[2]).toContain('fill-success');
+
+    const link = document.querySelector('path[role="button"]');
+    expect(link?.getAttribute('aria-label')).toBe('Gas → Heating: 100');
+    expect(link?.getAttribute('class')).toContain('stroke-warning');
+    expect(document.querySelector('svg')?.getAttribute('aria-label')).toContain(
+      'Gas → Heating: 100'
+    );
+  });
+
+  it('highlights and describes the node the pointer or the focus is on', () => {
+    renderSankey({ nodes: twins });
+    const [gas, heating, biogas] = drawn();
+    const link = document.querySelector<SVGPathElement>('path[role="button"]');
+    const linkOpacity = () => Number(link?.style.getPropertyValue('stroke-opacity'));
+
+    // The link belongs to the first node, so it steps back with it.
+    const atRest = linkOpacity();
+    fireEvent.mouseEnter(biogas);
+    flushSync();
+    expect(linkOpacity()).toBeLessThan(atRest);
+    expect(tooltip()).toContain('Biogas');
+    expect(opacities([gas, heating, biogas])).toEqual(['0.375', '0.375', '1']);
+    fireEvent.mouseLeave(biogas);
+
+    fireEvent.focus(gas);
+    flushSync();
+    expect(tooltip()).toContain('Gas');
+    expect(tooltip()).not.toContain('Biogas');
+    expect(linkOpacity()).toBeGreaterThan(atRest);
+    expect(opacities([gas, heating, biogas])).toEqual(['1', '0.375', '0.375']);
+  });
+
+  it('moves the nodes with the list, and the highlight with its node', () => {
+    const props = $state({ nodes: twins, links });
+    mountSankey(props);
+    const [gas, heating, biogas] = drawn();
+    fireEvent.mouseEnter(heating);
+    flushSync();
+
+    props.nodes = [twins[1], twins[0], twins[2]];
+    flushSync();
+    const now = drawn();
+    expect(now).toHaveLength(3);
+    expect(now[0]).toBe(heating);
+    expect(now[1]).toBe(gas);
+    expect(now[2]).toBe(biogas);
+    expect(tooltip()).toContain('Heating');
+    expect(heating.style.opacity).toBe('1');
+  });
+
+  it('names the shared ids once, not once per render', () => {
+    const props = $state({ nodes: twins, links });
+    mountSankey(props);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('["gas"]');
+    props.nodes = twins.map((n) => ({ ...n }));
+    flushSync();
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    dispose?.();
+    renderSankey();
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });
 

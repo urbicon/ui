@@ -88,6 +88,24 @@ describe('niceScale', () => {
     expect(max).toBeGreaterThan(min);
   });
 
+  it.each([
+    ['rounding noise', 0.3, 0.1 + 0.2],
+    ['rounding noise below zero', -20.100000000000005, -20.1],
+    ['neighbouring whole numbers beyond 2 ** 50', 1.7e15, 1.7e15 + 1],
+    ['a flat series beyond 2 ** 53', 1e17, 1e17]
+  ])('gives every tick a value of its own: %s', (_name, lo, hi) => {
+    const { min, max, ticks } = niceScale(lo, hi, 5, false);
+    expect(new Set(ticks).size).toBe(ticks.length);
+    expect(ticks.length).toBeGreaterThan(2);
+    expect(min).toBeLessThanOrEqual(lo);
+    expect(max).toBeGreaterThanOrEqual(hi);
+  });
+
+  it('keeps a small but real spread apart from rounding noise', () => {
+    const { min, max } = niceScale(1000, 1000.000001, 5, false);
+    expect(max - min).toBeLessThan(0.00001);
+  });
+
   it('handles negative ranges spanning zero', () => {
     const { min, max } = niceScale(-30, 30);
     expect(min).toBeLessThanOrEqual(-30);

@@ -113,8 +113,9 @@ export function computeSankeyLayout(
     sourceLinks: [],
     targetLinks: []
   }));
+  // A link means the first node with the id; a later one stays without links.
   const nodeById = new Map<string, SankeyLaidOutNode>();
-  for (const n of nodes) nodeById.set(n.id, n);
+  for (const n of nodes) if (!nodeById.has(n.id)) nodeById.set(n.id, n);
 
   const links: SankeyLaidOutLink[] = [];
   inputLinks.forEach((l, i) => {
@@ -158,23 +159,23 @@ export function computeSankeyLayout(
   // depth+1 — no re-recursion needed. For a longer path
   // (depth > node.layer) the layer depth is updated AND propagated further
   // into the children.
-  const recursion = new Set<string>();
+  const recursion = new Set<SankeyLaidOutNode>();
   let cycleDetected = false;
-  const reached = new Set<string>();
+  const reached = new Set<SankeyLaidOutNode>();
 
   function assignLayerDFS(node: SankeyLaidOutNode, depth: number) {
-    if (recursion.has(node.id)) {
+    if (recursion.has(node)) {
       cycleDetected = true;
       return;
     }
-    if (reached.has(node.id) && node.layer >= depth) return;
+    if (reached.has(node) && node.layer >= depth) return;
     node.layer = Math.max(node.layer, depth);
-    reached.add(node.id);
-    recursion.add(node.id);
+    reached.add(node);
+    recursion.add(node);
     for (const link of node.sourceLinks) {
       assignLayerDFS(link.target, depth + 1);
     }
-    recursion.delete(node.id);
+    recursion.delete(node);
   }
 
   // First from actual sources
@@ -184,7 +185,7 @@ export function computeSankeyLayout(
   // Then any remaining nodes (e.g. nodes inside cycles that have no
   // pure source predecessor)
   for (const n of nodes) {
-    if (!reached.has(n.id)) assignLayerDFS(n, 0);
+    if (!reached.has(n)) assignLayerDFS(n, 0);
   }
   if (cycleDetected) {
     console.warn(

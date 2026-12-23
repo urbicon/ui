@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib';
+  import { eachKeys } from '#lib/internal/each-keys.js';
   import { percentFormatter } from '#lib/internal/percent.js';
   import {
     computeSankeyLayout,
@@ -8,6 +9,7 @@
     type SankeyLaidOutNode,
     sankeyLinkPath
   } from '#lib/internal/sankey/layout.js';
+  import { repeatedIds, warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type {
@@ -74,7 +76,7 @@
   let wrapperRef = $state<HTMLDivElement>();
   let measuredWidth = $state(600);
   // Hover state: can be a node or a link
-  type HoveredId = { kind: 'node'; id: string } | { kind: 'link'; index: number } | null;
+  type HoveredId = { kind: 'node'; key: string } | { kind: 'link'; index: number } | null;
   let hovered = $state.raw<HoveredId>(null);
   let tooltipPos = $state.raw<{ x: number; y: number; visible: boolean }>({
     x: 0,
@@ -113,12 +115,22 @@
     })
   );
 
-  // Resolve the default intent per node/path
-  // Map over input nodes — avoids O(n²) `nodes.find()` in render loops
-  const inputNodeById = $derived(new Map(nodes.map((n) => [n.id, n])));
+  // A node is told apart by its key or by its laid-out object, never by its `id`:
+  // two nodes can share one. The layout keeps the order of `nodes`.
+  const nodeKeys = $derived(eachKeys(nodes, (node) => node.id));
+  const inputByNode = $derived(new Map(layout.nodes.map((node, i) => [node, nodes[i]])));
 
-  function getNodeIntent(n: SankeyLaidOutNode): SankeyIntent {
-    return inputNodeById.get(n.id)?.intent ?? intent;
+  warnSharedIds(
+    () => repeatedIds(nodes.map((node) => node.id)),
+    '[Sankey] nodes share an id. Links attach to the first of them and the others stand alone; ' +
+      'give each node an id of its own'
+  );
+
+  function getNodeIntent(node: SankeyLaidOutNode): SankeyIntent {
+    return inputByNode.get(node)?.intent ?? intent;
+  }
+  function getNodeLabel(node: SankeyLaidOutNode): string {
+    return inputByNode.get(node)?.label ?? node.id;
   }
 
   // The `{#each}` key of an input link, in the paths and in the screen-reader
@@ -131,26 +143,26 @@
   // Link intent: explicit > source-node intent > component default
   function getLinkIntent(
     orig: { intent?: SankeyIntent } | undefined,
-    sourceId: string
+    source: SankeyLaidOutNode
   ): SankeyIntent {
-    return orig?.intent ?? inputNodeById.get(sourceId)?.intent ?? intent;
+    return orig?.intent ?? getNodeIntent(source);
   }
+
+  const hoveredNode = $derived(
+    hovered?.kind === 'node' ? layout.nodes[nodeKeys.indexOf(hovered.key)] : undefined
+  );
 
   // Highlight logic: is this node/link currently focused or connected?
   function isLinkHighlighted(link: SankeyLaidOutLink, linkIdx: number): boolean {
     if (!hovered) return false;
     if (hovered.kind === 'link') return hovered.index === linkIdx;
-    return link.source.id === hovered.id || link.target.id === hovered.id;
+    return link.source === hoveredNode || link.target === hoveredNode;
   }
   function isNodeHighlighted(node: SankeyLaidOutNode): boolean {
     if (!hovered) return false;
-    if (hovered.kind === 'node') return node.id === hovered.id;
-    if (hovered.kind === 'link') {
-      const link = layout.links[hovered.index];
-      if (!link) return false;
-      return link.source.id === node.id || link.target.id === node.id;
-    }
-    return false;
+    if (hovered.kind === 'node') return node === hoveredNode;
+    const link = layout.links[hovered.index];
+    return link !== undefined && (link.source === node || link.target === node);
   }
 
   const defaultPercentFmt = $derived(
@@ -208,30 +220,32 @@
     const h = hovered;
     if (!h) return null;
     if (h.kind === 'node') {
-      const nodeId = h.id;
-      const node = layout.nodes.find((n) => n.id === nodeId);
-      if (!node) return null;
-      const input = inputNodeById.get(nodeId);
+      if (!hoveredNode) return null;
       return {
         kind: 'node',
-        node: node as SankeyLaidOutNodeWithMeta,
-        inputLabel: input?.label ?? nodeId
+        node: hoveredNode as SankeyLaidOutNodeWithMeta,
+        inputLabel: getNodeLabel(hoveredNode)
       };
     }
     const link = layout.links[h.index];
     if (!link) return null;
-    const sourceInput = inputNodeById.get(link.source.id);
-    const targetInput = inputNodeById.get(link.target.id);
     return {
       kind: 'link',
       link: link as SankeyLaidOutLinkWithMeta,
-      sourceLabel: sourceInput?.label ?? link.source.id,
-      targetLabel: targetInput?.label ?? link.target.id
+      sourceLabel: getNodeLabel(link.source),
+      targetLabel: getNodeLabel(link.target)
     };
   });
 
+  // For the summary and the table, which list `links` as they came in: an id in
+  // there can name no node at all. The first node with an id, as in the layout.
+  const labelById = $derived.by(() => {
+    const labels = new Map<string, string>();
+    for (const { id, label } of nodes) if (!labels.has(id)) labels.set(id, label);
+    return labels;
+  });
   function nodeLabelById(id: string) {
-    return inputNodeById.get(id)?.label ?? id;
+    return labelById.get(id) ?? id;
   }
 
   // Keyboard navigation between focusable elements (rects + paths)
@@ -299,11 +313,11 @@
           <path
             tabindex="0"
             role="button"
-            aria-label={`${nodeLabelById(link.source.id)} → ${nodeLabelById(link.target.id)}: ${fmtValue(link.value)}`}
+            aria-label={`${getNodeLabel(link.source)} → ${getNodeLabel(link.target)}: ${fmtValue(link.value)}`}
             class={unstyled
               ? (slotClasses?.link ?? '')
               : styles.link({
-                  intent: getLinkIntent(orig, link.source.id),
+                  intent: getLinkIntent(orig, link.source),
                   class: slotClasses?.link
                 })}
             d={sankeyLinkPath(link)}
@@ -326,19 +340,20 @@
 
     <!-- Nodes -->
     <g class="sankey-nodes">
-      {#each layout.nodes as node (node.id)}
+      {#each layout.nodes as node, i (nodeKeys[i])}
         {const highlighted = $derived(isNodeHighlighted(node))}
         {const dimmed = $derived(hovered !== null && !highlighted)}
         <!-- biome-ignore lint/a11y/useSemanticElements: an SVG shape; an HTML button cannot live inside an svg -->
         <g
           tabindex="0"
           role="button"
-          aria-label={`${nodeLabelById(node.id)}: ${fmtValue(node.value)}`}
+          aria-label={`${getNodeLabel(node)}: ${fmtValue(node.value)}`}
           class={unstyled ? (slotClasses?.node ?? '') : styles.node({ class: slotClasses?.node })}
           style:opacity={dimmed ? dimmedOpacity * 1.5 : 1}
-          onmouseenter={(e) => highlightOnHover && showTooltip(e, { kind: 'node', id: node.id })}
+          onmouseenter={(e) =>
+            highlightOnHover && showTooltip(e, { kind: 'node', key: nodeKeys[i] })}
           onmouseleave={hideTooltip}
-          onfocus={(e) => showTooltip(e, { kind: 'node', id: node.id })}
+          onfocus={(e) => showTooltip(e, { kind: 'node', key: nodeKeys[i] })}
           onblur={hideTooltip}
           onclick={() => onNodeClick?.(node as SankeyLaidOutNodeWithMeta)}
           onkeydown={(e) => handleNodeKeydown(e, node)}
@@ -366,7 +381,7 @@
               dy={showValues ? '-0.05em' : '0.32em'}
               text-anchor={labelOnRight ? 'start' : 'end'}
             >
-              {nodeLabelById(node.id)}
+              {getNodeLabel(node)}
             </text>
             {#if showValues}
               <text

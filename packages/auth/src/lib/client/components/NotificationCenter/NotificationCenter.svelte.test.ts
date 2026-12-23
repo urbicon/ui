@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, flushSync } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type { NotificationRecord } from '../../../server/adapters/types.js';
+import { createNotificationStore } from '../../stores/notifications.svelte.js';
 import { mounter } from '../__fixtures__/fetcher.js';
 import type { NotificationCenterProps } from './index.js';
 import NotificationCenter from './NotificationCenter.svelte';
@@ -100,6 +101,59 @@ describe('NotificationCenter', () => {
 
     expect(screen.getByText('custom:Deploy finished')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
+  });
+});
+
+describe('NotificationCenter — a notification that arrives twice', () => {
+  const titles = () =>
+    screen.getAllByRole('listitem').map((row) => row.querySelector('span')?.textContent?.trim());
+
+  it('shows one row per id, the first record', () => {
+    render({
+      notifications: [
+        record({ id: 'a', title: 'Newest', readAt: new Date() }),
+        record({ id: 'b', title: 'Other', readAt: new Date() }),
+        record({ id: 'a', title: 'Repeat' })
+      ]
+    });
+    expect(titles()).toEqual(['Newest', 'Other']);
+    // The repeat is no unread notification either.
+    expect(screen.queryByRole('button', { name: 'Mark all as read' })).toBeNull();
+  });
+
+  it('keeps the rows, and the focus in one, while the store takes a repeat', async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json({
+        notifications: [record({ id: 'a', title: 'A' }), record({ id: 'b', title: 'B' })]
+      })
+    ) as unknown as typeof globalThis.fetch;
+    const store = createNotificationStore({ fetcher });
+    await store.load();
+    // Straight to the mount: `render` copies its props and would read the getter once.
+    mountInBody(NotificationCenter, {
+      get notifications() {
+        return store.notifications;
+      }
+    });
+    const rows = screen.getAllByRole('listitem');
+    const button = within(rows[1]).getByRole('button', { name: /^Unread B/ });
+    button.focus();
+
+    store.add(record({ id: 'b', title: 'B' }));
+    flushSync();
+    let now = screen.getAllByRole('listitem');
+    expect(now).toHaveLength(2);
+    expect(now[1]).toBe(rows[1]);
+    expect(document.activeElement).toBe(button);
+
+    store.add(record({ id: 'c', title: 'C' }));
+    flushSync();
+    now = screen.getAllByRole('listitem');
+    expect(now).toHaveLength(3);
+    expect(now[0].textContent).toContain('C');
+    expect(now[1]).toBe(rows[0]);
+    expect(now[2]).toBe(rows[1]);
+    expect(document.activeElement).toBe(button);
   });
 });
 

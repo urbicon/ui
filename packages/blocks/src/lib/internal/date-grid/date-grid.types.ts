@@ -53,7 +53,10 @@ export interface DateRange {
  * component's `slotClasses`.
  */
 export interface DateCategory {
-  /** Stable id — what an item's category accessor returns. */
+  /**
+   * Stable id — what an item's category accessor returns. Where two categories
+   * share one, the legend shows both and an item takes the later one.
+   */
   id: string;
   /** Display label, shown in the legend. */
   label: string;

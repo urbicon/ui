@@ -26,7 +26,7 @@ export interface NotificationCenterProps {
    * from a single string to a whole tree.
    */
   t?: PartialAuthLocale;
-  /** Notification records to display. */
+  /** Notification records to display, one row per `id`: of two records sharing one, the first. */
   notifications: import('../../../server/adapters/types.js').NotificationRecord[];
   /** Called when a single notification is marked as read. */
   onMarkAsRead?: (id: string) => void;

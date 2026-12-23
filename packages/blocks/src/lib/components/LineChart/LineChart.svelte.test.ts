@@ -107,6 +107,22 @@ describe('LineChart — value axis', () => {
   });
 });
 
+describe('LineChart — values that differ only by rounding noise', () => {
+  it('draws the flat line they are, on an axis with ticks of their own', () => {
+    const target = render({
+      data: [
+        { label: 'Mon', values: [0.3] },
+        { label: 'Tue', values: [0.1 + 0.2] }
+      ]
+    });
+
+    const labels = tickLabels(target);
+    expect(new Set(labels).size).toBe(labels.length);
+    const [[mon, tue]] = lines(target);
+    expect(tue[1]).toBe(mon[1]);
+  });
+});
+
 describe('LineChart — series geometry', () => {
   it('spreads the points across the full plot width, first on the left edge and last on the right', () => {
     const target = render({ data: WEEK });

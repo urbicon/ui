@@ -9,6 +9,8 @@
     type DateGridView,
     type DateRange
   } from '#lib/internal/date-grid/index.js';
+  import { eachKeys } from '#lib/internal/each-keys.js';
+  import { repeatedIds, warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { ResourceTimelineProps } from './index';
@@ -215,6 +217,14 @@
       maxRows: maxRowsPerLane
     })
   );
+  const laneKeys = $derived(eachKeys(lanes, (lane) => lane.resource.id));
+  const categoryKeys = $derived(eachKeys(categories, (category) => category.id));
+
+  warnSharedIds(
+    () => repeatedIds(resources.map((resource) => resource.id)),
+    '[ResourceTimeline] resources share an id. Each of their lanes shows every item of that id; ' +
+      'give each resource an id of its own'
+  );
 
   function bucket(
     map: Map<number, TimelineSpanContext<T>[]>,
@@ -242,7 +252,11 @@
         bucket(byStart, s.startCol, s);
         for (let c = s.startCol; c < s.startCol + s.spanCols; c++) bucket(coverage, c, s);
       }
-      return { byStart, coverage };
+      // Per cell, because each cell is a list of its own.
+      const startKeys = new Map(
+        Array.from(byStart, ([day, spans]) => [day, eachKeys(spans, (s) => s.id)] as const)
+      );
+      return { byStart, startKeys, coverage };
     })
   );
 
@@ -546,7 +560,7 @@
       </div>
 
       <div role="rowgroup" class={slot('body')}>
-        {#each lanes as lane, laneIndex (lane.resource.id)}
+        {#each lanes as lane, laneIndex (laneKeys[laneIndex])}
           {#if lane.group && lane.group.id !== lanes[laneIndex - 1]?.group?.id}
             <div role="row" class={slot('groupRow')}>
               <span
@@ -605,7 +619,7 @@
                   {@render cell(c)}
                 {/if}
 
-                {#each laneSpans[laneIndex]?.byStart.get(dayIndex) ?? [] as s (s.id)}
+                {#each laneSpans[laneIndex]?.byStart.get(dayIndex) ?? [] as s, i (laneSpans[laneIndex]?.startKeys.get(dayIndex)?.[i])}
                   <button
                     type="button"
                     data-rt-span=""
@@ -657,7 +671,7 @@
       {@render legend({ categories })}
     {:else}
       <div class={slot('legend')}>
-        {#each categories as category (category.id)}
+        {#each categories as category, i (categoryKeys[i])}
           <span class={slot('legendItem')}>
             <span class={slot('legendDot')} style="background-color:{category.color}"></span>
             <span class={slot('legendLabel')}>{category.label}</span>
