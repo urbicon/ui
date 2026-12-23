@@ -124,6 +124,7 @@ describe('parseDateInput — locale-aware', () => {
     ['de-DE', undefined, '28.02.202'],
     ['de-DE', undefined, '28.02.026'],
     ['de-DE', undefined, '28.02.0202'],
+    ['de-DE', undefined, '28.02.0026'],
     ['de-DE', undefined, '0202-02-28'],
     ['de-DE', undefined, '202-02-28'],
     ['de-DE', undefined, '28.02.6'],

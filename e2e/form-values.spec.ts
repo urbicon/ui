@@ -119,6 +119,43 @@ test.describe('Form values', () => {
     await expect(until).not.toHaveAttribute('aria-invalid');
   });
 
+  // A click on a reset button runs microtasks between the listeners of the reset,
+  // so what they change is rendered before the pickers have discarded their text.
+  test('a reset that also lifts the limit discards the refused dates', async ({ page }) => {
+    await setupPage(page);
+    const day = page.getByRole('textbox', { name: 'Day' });
+    const trip = page.getByRole('textbox', { name: 'Trip' });
+    await page.getByRole('checkbox', { name: 'Weekdays only' }).check();
+    await day.fill('10.01.2026');
+    await trip.fill('10.01.2026 – 12.01.2026');
+    await page.getByRole('checkbox', { name: 'Weekdays only' }).focus();
+    await expect(day).toHaveAttribute('aria-invalid', 'true');
+    await expect(trip).toHaveAttribute('aria-invalid', 'true');
+
+    await press(page, 'Reset plan');
+    await expect(page.getByRole('checkbox', { name: 'Weekdays only' })).not.toBeChecked();
+    await expect(day).toHaveValue('07.01.2026');
+    await expect(trip).toHaveValue('07.01.2026 – 08.01.2026');
+    expect(await submit(page, 'Plan')).toEqual({
+      day: '2026-01-07',
+      trip_start: '2026-01-07',
+      trip_end: '2026-01-08'
+    });
+    await expect(page.getByTestId('fv-changes')).toHaveText('0');
+  });
+
+  test("the values a form's onreset sets win over a refused date", async ({ page }) => {
+    await setupPage(page);
+    const until = page.getByRole('textbox', { name: 'Until' });
+    await until.fill('10.01.2026');
+    await until.blur();
+    await expect(until).toHaveAttribute('aria-invalid', 'true');
+
+    await press(page, 'Reset booking');
+    await expect(until).toHaveValue('20.01.2026');
+    expect(await submit(page, 'Book')).toEqual({ from: '2026-01-05', until: '2026-01-20' });
+  });
+
   test('text typed before hydration gives way to a value set later', async ({ page }) => {
     let release = () => {};
     const held = new Promise<void>((resolve) => {

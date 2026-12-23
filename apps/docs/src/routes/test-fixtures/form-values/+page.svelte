@@ -19,13 +19,20 @@
   });
   let choice = $state<string | null>(page.url.searchParams.has('empty') ? null : 'apple');
   let from = $state<Date | undefined>(new Date(2026, 0, 15));
-  let until = $state<Date | undefined>();
+  let until = $state<Date | undefined>(new Date(2026, 0, 20));
+  let weekdaysOnly = $state(false);
+  let day = $state<Date | undefined>(new Date(2026, 0, 7));
+  let trip = $state<DateRange | undefined>({
+    start: new Date(2026, 0, 7),
+    end: new Date(2026, 0, 8)
+  });
 
   let hydrated = $state(false);
   let changes = $state(0);
   let submitted = $state('');
 
   const count = () => (changes += 1);
+  const isClosed = (d: Date) => weekdaysOnly && (d.getDay() === 0 || d.getDay() === 6);
 
   onMount(() => {
     hydrated = true;
@@ -102,12 +109,44 @@
     <button type="reset">Reset</button>
   </form>
 
-  <form class="mt-6 flex items-start gap-8" {onsubmit}>
+  <form
+    class="mt-6 flex items-start gap-8"
+    {onsubmit}
+    onreset={() => {
+      from = new Date(2026, 0, 5);
+      until = new Date(2026, 0, 20);
+    }}
+  >
     <div class="w-xs space-y-6">
       <DatePicker label="From" name="from" locale="de-DE" bind:value={from} />
       <DatePicker label="Until" name="until" locale="de-DE" bind:value={until} minDate={from} />
     </div>
     <button type="submit">Book</button>
+    <button type="reset">Reset booking</button>
+  </form>
+
+  <form class="mt-6 flex items-start gap-8" {onsubmit}>
+    <div class="w-xs space-y-6">
+      <label><input type="checkbox" bind:checked={weekdaysOnly} /> Weekdays only</label>
+      <DatePicker
+        label="Day"
+        name="day"
+        locale="de-DE"
+        bind:value={day}
+        isDateDisabled={isClosed}
+        onValueChange={count}
+      />
+      <DateRangePicker
+        label="Trip"
+        name="trip"
+        locale="de-DE"
+        bind:value={trip}
+        isDateDisabled={isClosed}
+        onValueChange={count}
+      />
+    </div>
+    <button type="submit">Plan</button>
+    <button type="reset">Reset plan</button>
   </form>
 
   <output data-testid="fv-changes">{changes}</output>

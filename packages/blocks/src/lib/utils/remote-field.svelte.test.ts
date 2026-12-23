@@ -674,11 +674,12 @@ function mountPicker(
     value: c.mounted,
     locale: 'en-US',
     maxDate: undefined as Date | undefined,
+    disabled: false,
     ...fieldProps
   });
   beforeMount?.(form, props);
   mountIn(c.component, props);
-  return { kit, form, props, text: textInput(form) };
+  return { kit, form, props, fieldProps, text: textInput(form) };
 }
 
 // Focus seeds the draft, input updates it, focusout to nowhere commits it.
@@ -690,20 +691,53 @@ function typeAndLeave(text: HTMLInputElement, typed: string) {
   flushSync();
 }
 
+/** Typed text refused for a `maxDate` that a test can lift. */
+function mountRefused(c: PickerCase) {
+  const picker = mountPicker(c);
+  const { props, text, fieldProps } = picker;
+  const mountedText = text.value;
+  props.maxDate = new Date(2026, 3, 1);
+  typeAndLeave(text, c.typed);
+  expect(alertText()).toBe('Date is outside the allowed range');
+  return {
+    ...picker,
+    mountedText,
+    /** What each field's `set()` received, by path. */
+    sets: () =>
+      Object.entries(c.fields).map(([prop, path]): [string, unknown[]] => [
+        path,
+        fieldProps[prop].sets
+      ])
+  };
+}
+
 describe('a refused date', () => {
   it.each(PICKERS)('reaches the fields of $title once, when the limits come to allow it', (c) => {
-    const { props, text } = mountPicker(c);
-    props.maxDate = new Date(2026, 3, 1);
-    typeAndLeave(text, c.typed);
+    const { props, sets } = mountRefused(c);
     props.maxDate = undefined;
     flushSync();
 
     expect(props.value).toEqual(c.picked);
-    for (const [prop, path] of Object.entries(c.fields)) {
-      const field = (props as Record<string, unknown>)[prop] as ReturnType<typeof fakeRemoteField>;
-      expect(field.sets).toEqual(['', c.posted[path]]);
+    for (const [path, seen] of sets()) {
+      expect(seen).toEqual(['', c.posted[path]]);
       expect(posted(`${path}/f1`)).toEqual([c.posted[path]]);
     }
+  });
+
+  it.each(PICKERS)('waits for $title to be enabled again', (c) => {
+    const { props, text, sets } = mountRefused(c);
+    props.disabled = true;
+    flushSync();
+    props.maxDate = undefined;
+    flushSync();
+    expect(props.value).toEqual(c.mounted);
+    expect(text.value).toBe(c.typed);
+    for (const [, seen] of sets()) expect(seen).toEqual(['']);
+
+    props.disabled = false;
+    flushSync();
+    expect(props.value).toEqual(c.picked);
+    for (const [path, seen] of sets()) expect(seen).toEqual(['', c.posted[path]]);
   });
 });
 
@@ -919,6 +953,63 @@ const resets = [
   { dispatch: 'form.reset()', reset: (form: HTMLFormElement) => form.reset() },
   { dispatch: 'a reset button', reset: resetAsByButton }
 ];
+
+describe('a form reset that lifts the limit a date was refused for', () => {
+  const lifts: {
+    by: string;
+    lift: (form: HTMLFormElement, props: { maxDate: Date | undefined }) => void;
+  }[] = [
+    {
+      by: "the form's onreset, on a reset button",
+      lift(form, props) {
+        form.addEventListener('reset', () => {
+          props.maxDate = undefined;
+          flushSync();
+        });
+        resetAsByButton(form);
+      }
+    },
+    {
+      by: 'code, ahead of form.reset()',
+      lift(form, props) {
+        props.maxDate = undefined;
+        form.reset();
+      }
+    }
+  ];
+  it.each(PICKERS.flatMap((c) => lifts.map((l) => ({ ...c, ...l }))))(
+    'discards the text of $title, lifted by $by',
+    async (c) => {
+      const { form, props, text, mountedText } = mountRefused(c);
+      c.lift(form, props);
+      await settle();
+
+      expect(props.value).toEqual(c.mounted);
+      expect(text.value).toBe(mountedText);
+      expect(alertText()).toBeUndefined();
+      expect(form.checkValidity()).toBe(true);
+    }
+  );
+
+  it.each(PICKERS.flatMap((c) => resets.map((r) => ({ ...c, ...r }))))(
+    'is none when a listener cancels it: $title takes the date, $dispatch',
+    async (c) => {
+      const { form, props, text, sets } = mountRefused(c);
+      form.addEventListener('reset', (event) => {
+        event.preventDefault();
+        props.maxDate = undefined;
+        flushSync();
+      });
+      c.reset(form);
+      await settle();
+
+      expect(props.value).toEqual(c.picked);
+      expect(text.value).toBe(c.typed);
+      expect(alertText()).toBeUndefined();
+      for (const [path, seen] of sets()) expect(seen).toEqual(['', c.posted[path]]);
+    }
+  );
+});
 
 describe('a FileUpload reset', () => {
   it.each(resets)(

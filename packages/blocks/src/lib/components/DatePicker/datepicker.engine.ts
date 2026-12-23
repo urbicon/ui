@@ -238,8 +238,10 @@ function parseLocaleDate(
     : parseUnicodeDigits(typed('month')) - 1;
   if (month === undefined) return null;
   const year = parseUnicodeDigits(typed('year'));
+  // By the digits typed, not by the number: `0026` is the year 26.
+  const twoDigits = [...typed('year')].length === 2;
   return existingDay(
-    year < 100 ? expandYear(year, held) : year,
+    twoDigits ? expandYear(year, held) : year,
     month,
     parseUnicodeDigits(typed('day'))
   );

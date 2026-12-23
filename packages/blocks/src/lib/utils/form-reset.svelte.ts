@@ -3,6 +3,8 @@ export interface FormReset {
    * Whether a reset of the form is in flight: from the capture listener until
    * the work `onReset` returned has run (or would have, had the reset not been
    * cancelled), or until the first `input` or `change` event on `element()`.
+   * Reactive, so an effect that stands back while it holds runs again after a
+   * cancelled reset.
    */
   resetting(): boolean;
 }
@@ -39,7 +41,7 @@ export function useFormReset(
   element: () => Element | undefined,
   onReset?: () => () => void
 ): FormReset {
-  let resetting = false;
+  let resetting = $state(false);
   const settle = () => {
     resetting = false;
   };

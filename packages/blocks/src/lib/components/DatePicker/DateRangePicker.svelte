@@ -278,7 +278,10 @@
   // taking it writes the consumer's `value` and calls `onValueChange`; it cannot
   // repeat, since what is taken is no longer refused.
   $effect(() => {
-    if (refused?.reason !== 'outOfRange' || !isAllowed(refused.parsed)) return;
+    if (refused?.reason !== 'outOfRange' || disabled || !isAllowed(refused.parsed)) return;
+    // A reset can lift the limit itself (a native checkbox behind it, the form's
+    // `onreset`) before it discards the text.
+    if (formReset.resetting()) return;
     const { parsed } = refused;
     untrack(() => {
       discardDraft();
@@ -318,7 +321,7 @@
   // attribute, which a reset leaves alone, so the hidden inputs keep posting
   // it. The typed draft and its parse error go, as a native input's typed text
   // does, and the text shows the range again.
-  useFormReset(
+  const formReset = useFormReset(
     () => triggerEl,
     () => discardDraft
   );

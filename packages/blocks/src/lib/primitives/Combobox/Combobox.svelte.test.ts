@@ -1894,6 +1894,24 @@ describe('Combobox (a value that comes back without its option)', () => {
   });
 });
 
+describe('Combobox (a pick whose option leaves the list at once)', () => {
+  it('keeps its label', () => {
+    const host = renderBound({
+      options: OPTIONS,
+      onValueChange: () => {
+        host.passed.options = [];
+      }
+    });
+    host.input.focus();
+    flushSync();
+    option('Banana').click();
+    flushSync();
+
+    expect(host.input.value).toBe('Banana');
+    expect(host.posted()).toBe('banana');
+  });
+});
+
 describe('Combobox (what queryFn is asked for)', () => {
   const stock = { value: 'apple', label: 'Apple' };
 
@@ -1943,6 +1961,32 @@ describe('Combobox (what queryFn is asked for)', () => {
 
     expect(host.input.value).toBe('Banana');
     expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['']);
+  });
+
+  // Without a label the field shows `query`, so that is what it searches for.
+  it('is asked for a query the parent writes beside a value without a label', async () => {
+    const queryFn = vi.fn(async (q: string) => (q === 'ban' ? OPTIONS : []));
+    const host = renderBound({ queryFn, debounceMs: 1, value: 'banana' });
+    host.input.focus();
+    await rounds();
+    host.set({ query: 'ban' });
+    expect(host.input.value).toBe('ban');
+    await rounds();
+
+    expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['', 'ban']);
+    expect(host.input.value).toBe('Banana');
+  });
+
+  it('is not asked for a query that the label covers', async () => {
+    const queryFn = vi.fn(async (_q: string) => OPTIONS);
+    const host = renderBound({ queryFn, debounceMs: 1, value: 'apple', seedOptions: [stock] });
+    host.input.focus();
+    await rounds();
+    host.set({ query: 'ban' });
+    await rounds();
+
+    expect(host.input.value).toBe('Apple');
+    expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['Apple']);
   });
 
   // The controls: each of these is another search.

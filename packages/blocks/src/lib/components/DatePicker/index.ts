@@ -164,6 +164,8 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    * Compare calendar days, not `Date` objects (`list.includes(d)` matches nothing): keep a
    * list as a `Set` of `toIso` keys from `@urbicon-ui/blocks/date` and pass
    * `(d) => blocked.has(toIso(d))`. It must not throw; the calendar does not catch it.
+   * While the list is loading, disable every day rather than none: a typed date that was
+   * refused is taken as soon as it is allowed, and stays when it is disabled again.
    */
   isDateDisabled?: (date: Date) => boolean;
 
@@ -179,7 +181,10 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
   /**
    * Fires when the selected date changes. A typed date refused as outside the
    * allowed ones is taken, and reported here, once `minDate`, `maxDate` or
-   * `isDateDisabled` changes to allow it.
+   * `isDateDisabled` changes to allow it, or once the picker is enabled again.
+   * To discard it from your code, reset the form or remount the picker: writing
+   * the `value` it already has changes nothing. Change limits in the form's
+   * `onreset`, not in a reset button's `onclick`, which runs before the reset.
    */
   onValueChange?: (value: Date | undefined) => void;
   /** Fires when the popover opens or closes. */
@@ -381,7 +386,9 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    * day. It runs again when `$state` it reads changes. Compare calendar days, not `Date`
    * objects (`list.includes(d)` matches nothing): keep a list as a `Set` of `toIso` keys
    * from `@urbicon-ui/blocks/date` and pass `(d) => blocked.has(toIso(d))`. It must not
-   * throw; the calendar does not catch it.
+   * throw; the calendar does not catch it. While the list is loading, disable every day
+   * rather than none: a typed range that was refused is taken as soon as it is allowed,
+   * and stays when a day of it is disabled again.
    */
   isDateDisabled?: (date: Date) => boolean;
 
@@ -401,7 +408,10 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    * `{ start: d, end: d }` state after the first click is not reported; use
    * `bind:value` if you need it. A typed range refused as outside the allowed
    * dates is taken, and reported here, once `minDate`, `maxDate` or
-   * `isDateDisabled` changes to allow it.
+   * `isDateDisabled` changes to allow it, or once the picker is enabled again.
+   * To discard it from your code, reset the form or remount the picker: writing
+   * the `value` it already has changes nothing. Change limits in the form's
+   * `onreset`, not in a reset button's `onclick`, which runs before the reset.
    */
   onValueChange?: (value: DateRange | undefined) => void;
   /** Fires when the popover opens or closes. */

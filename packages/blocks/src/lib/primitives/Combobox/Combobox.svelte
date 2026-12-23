@@ -214,9 +214,9 @@
   let ownQuery = $state<string>();
 
   const showsQuery = $derived(multiple || typing === heldSince || typing === 'now');
-  const text = $derived(
-    showsQuery ? query : (selectedOption?.label ?? (query === ownQuery ? '' : query))
-  );
+  // What the field shows where no label covers it.
+  const queryText = $derived(showsQuery || query !== ownQuery ? query : '');
+  const text = $derived(showsQuery ? query : (selectedOption?.label ?? queryText));
 
   function writeQuery(next: string) {
     query = next;
@@ -434,10 +434,13 @@
       loading = false;
       return;
     }
-    // A selected value's label is searched for as it reads now, untracked: an
-    // answer can rename the option (a stock count in its label), and searching
-    // for the new name would bring the next answer, without end.
-    const q = showsQuery || heldValue == null ? text : untrack(() => text);
+    // The search is for `text`, but a selected value's label is read untracked:
+    // an answer can rename the option (a stock count in its label), and searching
+    // for the new name would bring the next answer, without end. Another value is
+    // another search.
+    void heldValue;
+    const valueLabel = showsQuery ? undefined : untrack(() => selectedOption?.label);
+    const q = valueLabel ?? queryText;
     // Mark loading *synchronously*: a search is pending the moment the query
     // changes, not only once the debounced fetch starts. Otherwise the empty
     // `asyncOptions` would render the "no results" row for the whole debounce
