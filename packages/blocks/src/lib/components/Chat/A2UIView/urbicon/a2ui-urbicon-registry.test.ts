@@ -152,6 +152,7 @@ describe('urbiconA2uiCatalogSpec', () => {
     ['[a]()', false],
     ['[](b)', false],
     ['[a](b', false],
+    ['see [a](https://b', false],
     [') [a](b', false],
     ['a * b ** c # d', false],
     // Linear in the length: these would run into the test timeout otherwise.

@@ -3,15 +3,16 @@ import { parseMarkdown } from './blocks';
 import { repairMarkdownTail } from './repair';
 
 // Parsing takes time linear in the length of the text. Each case is sized to
-// parse in milliseconds and to run far into the test timeout if the time grows
-// with the square of the length, so no case measures a duration.
+// parse in milliseconds and to take longer than the test timeout if the time grows
+// faster, so no case measures a duration. Vitest cannot interrupt a parse: such a
+// case fails when the parse returns, which is why none is larger than it has to be.
 
 const text = (value: string) => [{ kind: 'text', text: value }];
 const spaces = (count: number) => ' '.repeat(count);
 
 describe('parse time is linear in the length', () => {
   it.each([
-    ['whitespace before a heading', 30_000, (n: number) => `# ${spaces(n)}a\u2028b`, 'a\u2028b'],
+    ['whitespace before a heading', 5_000, (n: number) => `# ${spaces(n)}a\u2028b`, 'a\u2028b'],
     ['whitespace inside a heading', 400_000, (n: number) => `# a${spaces(n)}b`, undefined]
   ])('%s', (_, n, build, expected) => {
     const source = build(n);

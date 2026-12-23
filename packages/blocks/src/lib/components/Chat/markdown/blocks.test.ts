@@ -41,12 +41,30 @@ describe('the line under a table header', () => {
   });
 });
 
-describe('link targets', () => {
-  const inline = (text: string) => {
-    const [block] = blocks(text);
-    return block.kind === 'paragraph' ? block.children : [];
-  };
+const inline = (text: string) => {
+  const [block] = blocks(text);
+  return block.kind === 'paragraph' ? block.children : [];
+};
 
+describe('emphasis', () => {
+  const text = (value: string) => ({ kind: 'text', text: value });
+
+  it('goes on behind two spans that close at once', () => {
+    expect(inline('**a ***b*** c** d')).toEqual([
+      {
+        kind: 'strong',
+        children: [
+          text('a '),
+          { kind: 'strong', children: [{ kind: 'em', children: [text('b')] }] },
+          text(' c')
+        ]
+      },
+      text(' d')
+    ]);
+  });
+});
+
+describe('link targets', () => {
   it('read parentheses nested up to 32 deep', () => {
     const target = (levels: number) => `/${'('.repeat(levels)}${')'.repeat(levels)}`;
     expect(inline(`[a](${target(32)})`)).toMatchObject([{ kind: 'link', href: target(32) }]);

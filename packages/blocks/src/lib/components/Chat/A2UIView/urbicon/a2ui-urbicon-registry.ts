@@ -869,7 +869,8 @@ function looksLikeMarkdown(text: string): boolean {
   if (/\*\*[^*]+\*\*|`[^`]+`|^#{1,6}\s/m.test(text)) return true;
   // A link needs a `)` behind its target. Cutting at the last one answers that
   // for every `](` at once, where a pattern would search to the end for each.
-  return /\[[^[\]]+\]\([^)]/.test(text.slice(0, text.lastIndexOf(')')));
+  const end = text.lastIndexOf(')');
+  return end > 0 && /\[[^[\]]+\]\([^)]/.test(text.slice(0, end));
 }
 
 /**

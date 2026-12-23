@@ -253,7 +253,7 @@ function findCodeSpanClose(input: string, from: number, runLen: number): number 
 
 const AUTOLINK = /https?:\/\/[^\s<>]+/iy;
 const CITATION_FULLWIDTH = /【([^】\n]{1,64})】/y;
-/** `<…>` around a link destination; an inner `<` ends it (CommonMark § 6.3). */
+/** `<…>` around a link destination; an inner `<`, escaped or not, makes it text. */
 const ANGLE_DESTINATION = /<([^<>]*)>/y;
 
 interface Bracket {
@@ -484,9 +484,10 @@ function pairDelimiters(tokens: Token[]): Span[] {
 function buildTree(tokens: Token[], ctx: InlineContext, depth: number): InlineNode[] {
   const byOpen = new Map<number, Span[]>();
   for (const span of pairDelimiters(tokens)) push(byOpen, span.openToken, span);
-  // Filled as spans open, so every open span has its closer ahead, and one that
-  // finds no room leaves its markers in the text at both ends.
-  const byClose = new Map<number, Span[]>();
+  // How many open spans close at a token. Counted as they open, so every open span
+  // has its closer ahead, and one that finds no room leaves its markers in the text
+  // at both ends.
+  const byClose = new Map<number, number>();
 
   const root: InlineNode[] = [];
   const stack: { span: Span; children: InlineNode[] }[] = [];
@@ -516,15 +517,12 @@ function buildTree(tokens: Token[], ctx: InlineContext, depth: number): InlineNo
     }
 
     let literal = token.length;
-    const closing = (byClose.get(index) ?? []).sort((a, b) => b.openToken - a.openToken);
-    for (const span of closing) {
-      literal -= span.length;
-      while (stack.length > 0) {
-        const top = stack.pop();
-        if (!top) break;
-        sink().push({ kind: top.span.kind, children: top.children });
-        if (top.span === span) break;
-      }
+    // Spans nest, so the ones that close here are the innermost ones.
+    for (let left = byClose.get(index) ?? 0; left > 0; left -= 1) {
+      const top = stack.pop();
+      if (!top) break;
+      literal -= top.span.length;
+      sink().push({ kind: top.span.kind, children: top.children });
     }
     const opening = (byOpen.get(index) ?? [])
       .sort((a, b) => b.closeToken - a.closeToken)
@@ -533,7 +531,7 @@ function buildTree(tokens: Token[], ctx: InlineContext, depth: number): InlineNo
     if (literal > 0) appendText(sink(), token.marker.repeat(literal));
     for (const span of opening) {
       stack.push({ span, children: [] });
-      push(byClose, span.closeToken, span);
+      byClose.set(span.closeToken, (byClose.get(span.closeToken) ?? 0) + 1);
     }
   });
   return root;
