@@ -1,4 +1,5 @@
 import '../server-only.js';
+import type { Locale } from '@urbicon-ui/i18n';
 import type { AuthLocale } from '../../i18n/keys.js';
 
 /**
@@ -28,7 +29,7 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/** Substitute `{name}` / `{appName}` / `{email}` placeholders in a locale string. */
+/** Substitute `{placeholder}` tokens in a locale string, each value inserted verbatim. */
 function interpolate(template: string, vars: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (match, key) => vars[key] ?? match);
 }
@@ -163,6 +164,34 @@ export function buildChangeEmailNotice(
 ): BuiltEmail {
   const c = t.auth.emails.changeEmailNotice;
   const vars = { name: ctx.name, appName: ctx.appName, email: ctx.newEmail };
+  const { html, text } = render({
+    heading: interpolate(c.heading, vars),
+    body: [interpolate(c.body, vars)],
+    ignore: c.ignore
+  });
+  return { subject: interpolate(c.subject, vars), html, text };
+}
+
+/**
+ * The date is formatted in the mail's own locale and in UTC, which it names.
+ * Whitespace in the label collapses to single spaces, so a label with line
+ * breaks cannot write paragraphs of its own into the text part.
+ */
+export function buildPasskeyAddedNotice(
+  ctx: { name: string; appName: string; passkeyName: string; addedAt: Date; locale: Locale },
+  t: AuthLocale
+): BuiltEmail {
+  const c = t.auth.emails.passkeyAdded;
+  const vars = {
+    name: ctx.name,
+    appName: ctx.appName,
+    passkeyName: ctx.passkeyName.replace(/\s+/g, ' ').trim(),
+    date: ctx.addedAt.toLocaleString(ctx.locale, {
+      dateStyle: 'long',
+      timeStyle: 'long',
+      timeZone: 'UTC'
+    })
+  };
   const { html, text } = render({
     heading: interpolate(c.heading, vars),
     body: [interpolate(c.body, vars)],

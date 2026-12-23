@@ -71,6 +71,7 @@ const HOOK_CLASS = {
   onEmailChangeRequested: 'catch',
   onEmailChangeFailed: 'catch',
   onEmailChanged: 'catch',
+  onPasskeyAdded: 'catch',
   onBeforeAccountDelete: 'abort',
   transformUser: 'abort'
 } satisfies Record<HookName, 'abort' | 'catch'>;
@@ -332,21 +333,21 @@ export async function requireSessionUser<R extends string>(
 
 /**
  * Re-authenticate a known user by their current password — the gate for
- * security-critical actions (change-email, delete-account, 2FA-disable). It
- * reuses the same `verifyPasswordWithMigration` path as login, so a legacy
- * bcrypt hash still verifies, but unlike login it performs **no** side effects:
- * it neither transparently rehashes nor records a failed attempt. Keeping it a
- * pure check means a caller that is about to delete the account — or set a
- * brand-new hash anyway — doesn't trigger a pointless write.
+ * security-critical actions (change-email, delete-account, 2FA-disable, adding
+ * a passkey). It reuses the same `verifyPasswordWithMigration` path as login, so
+ * a legacy bcrypt hash still verifies, but unlike login it performs **no** side
+ * effects: it neither transparently rehashes nor records a failed attempt.
+ * Keeping it a pure check means a caller that is about to delete the account —
+ * or set a brand-new hash anyway — doesn't trigger a pointless write.
  *
  * Returns `true` iff `password` matches `user.passwordHash` and the account is
  * still in the generation `user` was read in. The hash alone would answer for
  * the past: verifying takes tens of milliseconds, and a password reset can
  * complete meanwhile.
  *
- * Passkey-only accounts are out of scope for now: every user created through
- * this package has a password set at registration, so a password re-auth always
- * applies. Passkey-based re-auth is noted as a later iteration in the roadmap.
+ * Every user created through this package has a password set at registration, so
+ * a password re-auth always applies. Adding a passkey is the one action that also
+ * accepts an existing passkey instead (`passkey/handlers.ts`).
  */
 export async function verifyCurrentPassword<R extends string>(
   user: FullAuthUser<R>,
@@ -377,7 +378,9 @@ export async function verifyCurrentPassword<R extends string>(
  *
  * `createInvitationHandlers` deliberately does not call it: its mail hangs on a
  * per-request flag and the copy-link flow needs no transport at all, so there
- * the refusal belongs in the request, not at the mount.
+ * the refusal belongs in the request, not at the mount. Nor does
+ * `createPasskeyHandlers`, whose mail is a notice beside the action: without a
+ * transport it logs, and `onPasskeyAdded` tells the app.
  *
  * `factory` is the exported factory's name, so the message points at the call
  * site rather than at this file.

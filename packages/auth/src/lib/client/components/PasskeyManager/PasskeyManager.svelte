@@ -12,9 +12,9 @@
   import { MAX_DISPLAY_NAME_LENGTH } from '../../../display-name.js';
   import { mergeAuthLocale, useAuthLocale } from '../../../i18n/index.js';
   import { csrfFetch } from '../../csrf.js';
-  import { errorTextFromBody, getJson, parseJsonBody } from '../../utils/http.js';
+  import { errorTextFromBody, getJson, parseJsonBody, postJson } from '../../utils/http.js';
   import { resolveAuthSlotClasses, slotClass } from '../../utils/slot-class.js';
-  import { base64UrlToBuffer, bufferToBase64Url } from '../../utils/webauthn.js';
+  import { createCredential, getAssertion } from '../../utils/webauthn.js';
   import FormErrorAlert from '../_shared/FormErrorAlert.svelte';
   import type { PasskeyManagerProps } from './index.js';
 
@@ -70,12 +70,30 @@
   let renameDraft = $state('');
   let renameBusy = $state(false);
 
+  // Adding a passkey starts with a form: the server issues creation options only
+  // against the current password or an existing passkey.
+  let confirming = $state(false);
+  let password = $state('');
+  /**
+   * Creation options a confirmation was answered with, and until when the server
+   * accepts them. A cancelled browser prompt does not spend them, so they are
+   * kept to open it again without a second confirmation.
+   */
+  let issued = $state.raw<{
+    options: PublicKeyCredentialCreationOptionsJSON;
+    until: number;
+  } | null>(null);
+
   const propsId = $props.id();
   // The rename trigger is unmounted while its row is in edit mode, so a stored
   // element reference would be stale by the time focus goes back to it. The id
   // survives the swap; `credentialId` is base64url, whose alphabet is valid in
   // one.
   const renameTriggerId = (credentialId: string) => `pk-rename-${propsId}-${credentialId}`;
+  const addId = `pk-add-${propsId}`;
+  const confirmTitleId = `pk-confirm-title-${propsId}`;
+  const confirmFieldId = `pk-confirm-field-${propsId}`;
+  const confirmSubmitId = `pk-confirm-submit-${propsId}`;
 
   /**
    * Put the caret in the freshly-opened field with the current name selected,
@@ -98,17 +116,18 @@
   }
 
   /**
-   * Focus the row's rename button — where focus was before the form opened.
+   * Focus a control that the state change just made renders: the trigger a
+   * closing form gives back, or what a step of the confirmation continues with.
    *
    * Only when focus is still inside the panel or nowhere: a user who clicked
    * into something else while the write ran did not ask to come back, and a
    * settled request is not a reason to move them.
    */
-  async function focusRenameTrigger(credentialId: string) {
+  async function focusAfterSwap(id: string) {
     const held = document.activeElement;
     const ours = held === null || held === document.body || panel?.contains(held) === true;
     await tick();
-    if (ours) document.getElementById(renameTriggerId(credentialId))?.focus();
+    if (ours) document.getElementById(id)?.focus();
   }
 
   /** The panel root, read to tell focus inside it from focus a user moved away. */
@@ -133,7 +152,7 @@
     const credentialId = renamingId;
     renamingId = null;
     renameDraft = '';
-    if (credentialId) await focusRenameTrigger(credentialId);
+    if (credentialId) await focusAfterSwap(renameTriggerId(credentialId));
   }
 
   async function saveRename(e: SubmitEvent) {
@@ -185,7 +204,7 @@
       renamingId = null;
       renameDraft = '';
       actionSuccess = t.passkeys.renamed;
-      await focusRenameTrigger(credentialId);
+      await focusAfterSwap(renameTriggerId(credentialId));
     } catch {
       actionError = t.auth.errors.networkError;
     } finally {
@@ -213,92 +232,132 @@
     }
   }
 
-  async function registerPasskey() {
+  function startAdd() {
+    actionError = '';
+    actionSuccess = '';
+    // Asking for a password that no passkey can follow would be asking in vain.
+    if (!navigator.credentials) {
+      actionError = t.passkeys.addFailed;
+      return;
+    }
+    confirming = true;
+    void focusAfterSwap(confirmFieldId);
+  }
+
+  function closeConfirm() {
+    confirming = false;
+    password = '';
+    issued = null;
+    void focusAfterSwap(addId);
+  }
+
+  function cancelAdd() {
+    // Inert while a request or the browser's prompt is open, like cancelRename.
+    if (registering) return;
+    actionError = '';
+    closeConfirm();
+  }
+
+  function onConfirmKeydown(e: KeyboardEvent) {
+    if (e.key !== 'Escape') return;
+    // Kept from a surrounding Dialog, as in onRenameKeydown.
+    e.preventDefault();
+    e.stopPropagation();
+    cancelAdd();
+  }
+
+  /** POST a step of the ceremony; a refusal is reported and answers `null`. */
+  async function step(path: string, body: unknown) {
+    const { ok, data } = await postJson(`${apiPath}/${path}`, body, { csrf, fetcher });
+    if (ok) return data;
+    actionError = errorTextFromBody(data, t);
+    return null;
+  }
+
+  /** Trade a confirmation for creation options. */
+  async function redeem(body: { currentPassword: string } | { credential: unknown }) {
+    const data = await step('registration-options', body);
+    if (!data) return;
+    const options = data.options as PublicKeyCredentialCreationOptionsJSON;
+    issued = { options, until: Date.now() + (options.timeout ?? Number.POSITIVE_INFINITY) };
+    password = '';
+    await focusAfterSwap(confirmSubmitId);
+  }
+
+  /** Back to the password field: what was issued is spent or has run out. */
+  function requireConfirmation() {
+    issued = null;
+    void focusAfterSwap(confirmFieldId);
+  }
+
+  async function createPasskey() {
+    if (!issued) return;
+    const timeout = issued.until - Date.now();
+    if (timeout <= 0) {
+      actionError = t.auth.errors.passkeyConfirmationRequired;
+      requireConfirmation();
+      return;
+    }
+    const credential = await createCredential({
+      ...issued.options,
+      ...(Number.isFinite(timeout) ? { timeout } : {})
+    });
+    if (!credential) {
+      actionError = t.passkeys.cancelled;
+      return;
+    }
+    let stored: Record<string, unknown> | null = null;
+    try {
+      stored = await step('registration-verify', { credential });
+    } finally {
+      // The server spends the challenge on the first answer to it, right or wrong.
+      if (!stored) requireConfirmation();
+    }
+    if (!stored) return;
+    closeConfirm();
+    actionSuccess = t.passkeys.added;
+    await loadPasskeys();
+  }
+
+  /**
+   * Run one way through the ceremony. The guard is here and not on the controls:
+   * they stay focusable meanwhile, for the reason given in saveRename.
+   */
+  async function register(confirmation: () => Promise<void>) {
+    if (registering) return;
     actionError = '';
     actionSuccess = '';
     registering = true;
-
     try {
-      // 1. Get registration options from server
-      const optRes = await csrfFetch(
-        `${apiPath}/registration-options`,
-        { method: 'POST' },
-        csrf,
-        fetcher
-      );
-      if (!optRes.ok) {
-        actionError = errorTextFromBody(await parseJsonBody(optRes), t);
-        return;
-      }
-      const { options } = await optRes.json();
-
-      // 2. Decode challenge and user.id for browser API
-      const publicKeyOptions: PublicKeyCredentialCreationOptions = {
-        ...options,
-        challenge: base64UrlToBuffer(options.challenge),
-        user: {
-          ...options.user,
-          id: base64UrlToBuffer(options.user.id)
-        },
-        excludeCredentials: (options.excludeCredentials ?? []).map(
-          (c: { id: string; type?: string; transports?: string[] }) => ({
-            ...c,
-            id: base64UrlToBuffer(c.id)
-          })
-        )
-      };
-
-      // 3. Call browser WebAuthn API
-      const credential = (await navigator.credentials.create({
-        publicKey: publicKeyOptions
-      })) as PublicKeyCredential;
-
-      if (!credential) {
-        actionError = t.passkeys.cancelled;
-        return;
-      }
-
-      const attestationResponse = credential.response as AuthenticatorAttestationResponse;
-
-      // 4. Send to server for verification
-      const verifyRes = await csrfFetch(
-        `${apiPath}/registration-verify`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            credential: {
-              id: credential.id,
-              rawId: bufferToBase64Url(credential.rawId),
-              type: credential.type,
-              response: {
-                clientDataJSON: bufferToBase64Url(attestationResponse.clientDataJSON),
-                attestationObject: bufferToBase64Url(attestationResponse.attestationObject),
-                transports: attestationResponse.getTransports?.() ?? []
-              }
-            }
-          })
-        },
-        csrf,
-        fetcher
-      );
-
-      if (!verifyRes.ok) {
-        actionError = errorTextFromBody(await parseJsonBody(verifyRes), t);
-        return;
-      }
-
-      await loadPasskeys();
+      if (!issued) await confirmation();
+      await createPasskey();
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'NotAllowedError') {
-        actionError = t.passkeys.cancelled;
-      } else {
-        actionError = t.passkeys.addFailed;
-      }
+      actionError =
+        err instanceof DOMException && err.name === 'NotAllowedError'
+          ? t.passkeys.cancelled
+          : t.passkeys.addFailed;
     } finally {
       registering = false;
     }
   }
+
+  function submitConfirm(e: SubmitEvent) {
+    // Kept from a form around the panel, as in saveRename.
+    e.preventDefault();
+    e.stopPropagation();
+    void register(() => redeem({ currentPassword: password }));
+  }
+
+  const confirmWithPasskey = () =>
+    register(async () => {
+      const data = await step('registration-options', { confirmWith: 'passkey' });
+      if (!data) return;
+      const credential = await getAssertion(
+        data.confirmOptions as PublicKeyCredentialRequestOptionsJSON
+      );
+      if (credential) await redeem({ credential });
+      else actionError = t.passkeys.cancelled;
+    });
 
   async function deletePasskey(credentialId: string) {
     actionError = '';
@@ -344,18 +403,19 @@
     >
       {t.passkeys.title}
     </svelte:element>
-    <Button
-      variant="filled"
-      intent="primary"
-      size="sm"
-      loading={registering}
-      disabled={registering}
-      onclick={registerPasskey}
-      {unstyled}
-      class={cls('shrink-0')}
-    >
-      {t.passkeys.add}
-    </Button>
+    {#if !confirming}
+      <Button
+        id={addId}
+        variant="filled"
+        intent="primary"
+        size="sm"
+        onclick={startAdd}
+        {unstyled}
+        class={cls('shrink-0')}
+      >
+        {t.passkeys.add}
+      </Button>
+    {/if}
   </div>
 
   <FormErrorAlert
@@ -365,6 +425,76 @@
     class={slotClasses.error}
     successClass={slotClasses.success}
   />
+
+  {#if confirming}
+    <!-- The key listener sits on the form for the reason given at the rename form. -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <form
+      class={cls('flex flex-col gap-3', slotClasses.confirmForm)}
+      aria-labelledby={confirmTitleId}
+      onsubmit={submitConfirm}
+      onkeydown={onConfirmKeydown}
+    >
+      <svelte:element
+        this={headingTag(headingLevel, { offset: 1 })}
+        id={confirmTitleId}
+        class={cls('text-text-primary text-sm font-semibold')}
+      >
+        {t.passkeys.confirmTitle}
+      </svelte:element>
+      {#if !issued}
+        <Input
+          id={confirmFieldId}
+          label={t.passkeys.confirmPassword}
+          type="password"
+          autoComplete="current-password"
+          bind:value={password}
+          readonly={registering}
+          aria-busy={registering}
+          {unstyled}
+          class={slotClasses.confirmField}
+        />
+      {/if}
+      <div class={cls('flex flex-wrap gap-2')}>
+        <Button
+          id={confirmSubmitId}
+          type="submit"
+          variant="filled"
+          intent="primary"
+          size="sm"
+          loading={registering}
+          disabled={!issued && !registering && password === ''}
+          {unstyled}
+        >
+          {issued && !registering ? t.passkeys.addRetry : t.passkeys.confirmSubmit}
+        </Button>
+        {#if !issued && passkeys.length > 0}
+          <Button
+            type="button"
+            variant="outlined"
+            intent="neutral"
+            size="sm"
+            aria-disabled={registering}
+            onclick={confirmWithPasskey}
+            {unstyled}
+          >
+            {t.passkeys.confirmWithPasskey}
+          </Button>
+        {/if}
+        <Button
+          type="button"
+          variant="ghost"
+          intent="neutral"
+          size="sm"
+          aria-disabled={registering}
+          onclick={cancelAdd}
+          {unstyled}
+        >
+          {t.passkeys.confirmCancel}
+        </Button>
+      </div>
+    </form>
+  {/if}
 
   <Separator {unstyled} />
 

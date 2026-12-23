@@ -456,6 +456,7 @@ describe('rate-limit defaults cover every declared key', () => {
         'forgotPassword',
         'login',
         'passkeyAuth',
+        'passkeyConfirm',
         'passkeyRegister',
         'refresh',
         'register',

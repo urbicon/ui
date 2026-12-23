@@ -38,6 +38,10 @@ export const de = {
         'Dein Passkey konnte nicht geprüft werden. Bitte versuche es erneut.',
       passkeyRegistrationVerificationFailed:
         'Dieser Passkey konnte nicht registriert werden. Bitte versuche es erneut.',
+      passkeyConfirmationRequired:
+        'Bestätige mit deinem aktuellen Passwort oder einem vorhandenen Passkey.',
+      passkeyConfirmationFailed:
+        'Dieser Passkey hat die Anfrage nicht bestätigt. Versuche es erneut oder nutze dein aktuelles Passwort.',
       passkeyCredentialDeleted:
         'Dieser Passkey ist nicht mehr registriert. Melde dich auf einem anderen Weg an und richte ihn danach neu ein.',
       passkeyNotFound:
@@ -145,6 +149,13 @@ export const de = {
         body: 'Es wurde angefordert, die E-Mail-Adresse deines Kontos zu {email} zu ändern. Sie wird erst wirksam, wenn sie über die neue Adresse bestätigt wird.',
         ignore:
           'Falls du das nicht warst, sichere bitte dein Konto — deine E-Mail-Adresse wurde noch nicht geändert.'
+      },
+      passkeyAdded: {
+        subject: 'Passkey hinzugefügt — {appName}',
+        heading: 'Zu deinem Konto wurde ein Passkey hinzugefügt',
+        body: 'Der Passkey „{passkeyName}“ wurde am {date} zu deinem {appName}-Konto hinzugefügt. Damit ist eine Anmeldung ohne Passwort möglich.',
+        ignore:
+          'Falls du das nicht warst, setze ein neues Passwort und entferne den Passkey in deinen Kontoeinstellungen. Ein neues Passwort allein entfernt ihn nicht.'
       }
     }
   },
@@ -197,6 +208,13 @@ export const de = {
     loginFailed: 'Passkey-Anmeldung fehlgeschlagen. Bitte versuche es erneut.',
     cancelled: 'Der Passkey-Vorgang wurde abgebrochen.',
     addFailed: 'Passkey konnte nicht hinzugefügt werden. Bitte versuche es erneut.',
+    confirmTitle: 'Zum Hinzufügen bestätigen',
+    confirmPassword: 'Aktuelles Passwort',
+    confirmSubmit: 'Weiter',
+    confirmWithPasskey: 'Vorhandenen Passkey verwenden',
+    confirmCancel: 'Abbrechen',
+    addRetry: 'Erneut versuchen',
+    added: 'Passkey hinzugefügt.',
     rename: 'Umbenennen',
     renameLabel: 'Name des Passkeys',
     renameSave: 'Speichern',

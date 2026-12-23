@@ -14,6 +14,8 @@ import { createRefreshHandler } from './handlers/refresh.js';
 import { createResetPasswordHandler } from './handlers/reset-password.js';
 import { createTwoFactorHandlers } from './handlers/two-factor.js';
 import { createVerifyEmailChangeHandler } from './handlers/verify-email-change.js';
+import { createPasskeyHandlers } from './passkey/handlers.js';
+import { createSoftwarePasskey } from './passkey/webauthn-test-utils.js';
 import { hashPassword } from './password.js';
 import { createMockCookies } from './test-utils.js';
 import { base32Decode, totp } from './totp.js';
@@ -32,6 +34,7 @@ const OLD = 'The-old-password-1';
 const NEW = 'The-new-password-2';
 /** Cheap work factor: these tests order requests, they do not time them. */
 const FAST = { pbkdf2Iterations: 1000 };
+const SITE = { rpId: 'app.test', origin: 'https://app.test' };
 
 function setup(config: Partial<AuthConfig<Role>> = {}, repos = createInMemoryRepos<Role>()) {
   const mails: { to: string; text: string }[] = [];
@@ -56,9 +59,18 @@ function setup(config: Partial<AuthConfig<Role>> = {}, repos = createInMemoryRep
     repos,
     email: { send: async (mail) => void mails.push({ to: mail.to, text: mail.text ?? '' }) }
   });
-  const { refreshToken } = repos;
-  if (!refreshToken) throw new Error('these flows need the refresh-token repository');
-  return { deps, repos: { ...repos, refreshToken }, mails, failures, backupCodes: [] as string[] };
+  const { refreshToken, passkey } = repos;
+  if (!refreshToken || !passkey) {
+    throw new Error('these flows need the refresh-token and passkey repositories');
+  }
+  return {
+    deps,
+    repos: { ...repos, refreshToken, passkey },
+    passkeys: createPasskeyHandlers(deps, { ...SITE, rpName: 'App' }),
+    mails,
+    failures,
+    backupCodes: [] as string[]
+  };
 }
 type Setup = ReturnType<typeof setup>;
 
@@ -116,6 +128,20 @@ async function signIn(s: Setup, d: Device, password = OLD, email = EMAIL) {
   if (first.json.twoFactorRequired !== true) return first;
   return d.post(createTwoFactorHandlers(s.deps).verify, { code: s.backupCodes.pop() });
 }
+
+/** Confirm with the password and answer the creation options, up to the request that stores. */
+async function confirmedPasskey(s: Setup, d: Device, id = 'laptop') {
+  const { status, json } = await d.post(s.passkeys.registrationOptions, { currentPassword: OLD });
+  expect(status).toBe(200);
+  const passkey = await createSoftwarePasskey(SITE, id);
+  return passkey.create(json.options as { challenge: string });
+}
+
+const storePasskey = (s: Setup, d: Device, credential: unknown) =>
+  d.post(s.passkeys.registrationVerify, { credential });
+
+const storedPasskeys = async (s: Setup) =>
+  (await s.repos.passkey.findByUserId((await account(s)).id)).length;
 
 /** The detached mail work of `forgot-password` and `change-email` runs off the request. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -257,6 +283,21 @@ describe.each([
     expect(waiting.jar.size).toBe(0);
   });
 
+  it('ends a passkey registration that was confirmed before it', async () => {
+    const s = setup();
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+    const credential = await confirmedPasskey(s, d);
+
+    await setNewPassword(s);
+
+    // Signed in again, so the session is not what refuses it.
+    expect((await signIn(s, d, NEW)).status).toBe(200);
+    expect((await storePasskey(s, d, credential)).status).toBe(400);
+    expect(await storedPasskeys(s)).toBe(0);
+  });
+
   it('ends every other session', async () => {
     const s = setup();
     await seed(s);
@@ -333,6 +374,21 @@ describe('what stays usable', () => {
     const d = device();
     expect((await signIn(s, d)).status).toBe(200);
     expect(await d.signedInAs(s)).toBe(EMAIL);
+  });
+
+  it.each([
+    { event: 'a password reset', setNewPassword: resetPassword },
+    { event: 'a password change', setNewPassword: changePassword }
+  ])('a passkey added before $event', async ({ setNewPassword }) => {
+    const s = setup();
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+    expect((await storePasskey(s, d, await confirmedPasskey(s, d))).status).toBe(201);
+
+    await setNewPassword(s);
+
+    expect(await storedPasskeys(s)).toBe(1);
   });
 
   it('every flow of an app without refresh tokens', async () => {
@@ -548,6 +604,69 @@ describe('a request a password reset overtakes', () => {
       json: { code: 'current_password_incorrect' }
     });
     expect((await signIn(s, device(), NEW)).status).toBe(200);
+  });
+
+  it.each([
+    { when: 'before it is stored', repo: 'user', method: 'findById' },
+    { when: 'right after', repo: 'passkey', method: 'create' }
+  ] as const)('adding a passkey, $when: it does not stay', async ({ repo, method }) => {
+    const s = setup();
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+    const credential = await confirmedPasskey(s, d);
+    const token = await requestReset(s);
+    s.mails.length = 0;
+
+    const res = await overtaken(
+      s.repos[repo],
+      method,
+      () => storePasskey(s, d, credential),
+      async () => expect((await redeemReset(s, token)).status).toBe(200)
+    );
+
+    expect(res).toMatchObject({ status: 401, json: { code: 'not_authenticated' } });
+    expect(await storedPasskeys(s)).toBe(0);
+    expect(s.mails).toEqual([]);
+  });
+
+  it('confirming a passkey registration with the password: no creation options', async () => {
+    const s = setup();
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+
+    const res = await acrossReset(s, 'findById', () =>
+      d.post(s.passkeys.registrationOptions, { currentPassword: OLD })
+    );
+
+    expect(res.json.code).toBe('current_password_incorrect');
+  });
+
+  it('confirming one with a passkey: the creation options register nothing', async () => {
+    const s = setup();
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+    const laptop = await createSoftwarePasskey(SITE, 'laptop');
+    const first = await d.post(s.passkeys.registrationOptions, { currentPassword: OLD });
+    await storePasskey(s, d, await laptop.create(first.json.options as { challenge: string }));
+    const { json } = await d.post(s.passkeys.registrationOptions, { confirmWith: 'passkey' });
+    const assertion = await laptop.get(json.confirmOptions as { challenge: string });
+    const token = await requestReset(s);
+
+    const res = await overtaken(
+      s.repos.passkey,
+      'updateCounter',
+      () => d.post(s.passkeys.registrationOptions, { credential: assertion }),
+      () => redeemReset(s, token)
+    );
+
+    const phone = await createSoftwarePasskey(SITE, 'phone');
+    const credential = await phone.create(res.json.options as { challenge: string });
+    expect((await signIn(s, d, NEW)).status).toBe(200);
+    expect((await storePasskey(s, d, credential)).status).toBe(400);
+    expect(await storedPasskeys(s)).toBe(1);
   });
 
   it('2fa/disable: the second factor stays', async () => {
@@ -805,6 +924,37 @@ describe('a store failure while a new password ends the old generation', () => {
       expect(await elsewhere.signedInAs(s)).toBeNull();
     }
   );
+
+  it('a passkey whose account cannot be read again is not kept', async () => {
+    const { s } = await withForeignHolds();
+    const d = device();
+    await signIn(s, d);
+    const credential = await confirmedPasskey(s, d);
+    failOnce(s.repos.user, 'findById', 1);
+
+    await expect(storePasskey(s, d, credential)).rejects.toThrow('db down');
+
+    expect(await storedPasskeys(s)).toBe(0);
+  });
+
+  it('a refused passkey that cannot be removed is named in the log', async () => {
+    const { s, errors } = await withForeignHolds();
+    const d = device();
+    await signIn(s, d);
+    const credential = await confirmedPasskey(s, d);
+    const token = await requestReset(s);
+    failOnce(s.repos.passkey, 'delete');
+
+    const res = await overtaken(
+      s.repos.passkey,
+      'create',
+      () => storePasskey(s, d, credential),
+      () => redeemReset(s, token)
+    );
+
+    expect(res.status).toBe(401);
+    expect(errors).toEqual([[expect.stringContaining(credential.id), new Error('db down')]]);
+  });
 
   it('a password change answers 200 when only its own new session cannot be stored', async () => {
     const { s, errors, elsewhere } = await withForeignHolds();

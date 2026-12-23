@@ -93,6 +93,11 @@ export const AUTH_ERROR_CODES = {
   // rejects a ceremony that authenticates nobody — the 400/401 rule on
   // AUTH_ERROR_STATUS, the same cut as the two 2FA codes above.
   passkey_registration_verification_failed: 'passkey_registration_verification_failed',
+  // Adding a passkey takes the current password or an existing passkey. The
+  // first answers a request that brought neither, the second a passkey that did
+  // not confirm; a wrong password is `current_password_incorrect`.
+  passkey_confirmation_required: 'passkey_confirmation_required',
+  passkey_confirmation_failed: 'passkey_confirmation_failed',
   // The passkey the browser offered is not stored on the server (deleted from
   // another device; the browser keeps offering it). A retry presents the same
   // passkey to the same server, so the uniform "try again" would loop the
@@ -201,6 +206,10 @@ export const AUTH_ERROR_STATUS: Record<AuthErrorCode, number> = {
   // Passkeys
   passkey_verification_failed: 401,
   passkey_registration_verification_failed: 400,
+  // 403 like `current_password_incorrect`: the session is valid and the action
+  // is refused. A 401 would tell a client to sign its user out.
+  passkey_confirmation_required: 403,
+  passkey_confirmation_failed: 403,
   passkey_credential_deleted: 401,
   // 404 and not 403: an authenticated caller naming a passkey that is not
   // theirs must not learn that it exists. Not 401 — the request authenticated

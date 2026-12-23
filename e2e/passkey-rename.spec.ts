@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * The one `<PasskeyManager>` rename assertion jsdom cannot make.
+ * The `<PasskeyManager>` assertions jsdom cannot make: focus while a request is
+ * in flight, on the rename form and on the form that confirms adding a passkey.
  *
  * A focused element that is given the `disabled` attribute loses focus to
  * `<body>` — a real behaviour of every engine, and one jsdom does not
@@ -68,5 +69,44 @@ test.describe('PasskeyManager — renaming keeps the keyboard', () => {
     // And it comes back to the control the user left.
     await expect(page.locator(`#${triggerId}`)).toBeFocused();
     await expect(page.getByText('MacBook Touch ID 2')).toBeVisible();
+  });
+});
+
+test.describe('PasskeyManager — confirming keeps the keyboard', () => {
+  test('focus stays in the password field while the password is checked', async ({ page }) => {
+    await page.goto('/auth/components/passkey-manager');
+
+    const add = page.getByRole('button', { name: 'Add passkey' }).first();
+    await page
+      .getByRole('button', { name: /^Rename — MacBook Touch ID/ })
+      .first()
+      .waitFor({ state: 'visible' });
+    await add.click();
+    const field = page.getByLabel('Current password').first();
+    await expect(field).toBeFocused();
+
+    // Sampled until the demo backend has answered. It refuses every
+    // confirmation, so the form stays and the alert marks the end.
+    await field.fill('any password');
+    const trail = page.evaluate(async () => {
+      const seen = new Set<string>();
+      const deadline = Date.now() + 5000;
+      while (
+        Date.now() < deadline &&
+        !document.querySelector('[role="alert"]')?.textContent?.trim()
+      ) {
+        const active = document.activeElement;
+        seen.add(!active || active === document.body ? 'BODY' : active.tagName);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      return [...seen];
+    });
+    await page.keyboard.press('Enter');
+    expect(await trail).toEqual(['INPUT']);
+    await expect(field).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(field).toHaveCount(0);
+    await expect(add).toBeFocused();
   });
 });

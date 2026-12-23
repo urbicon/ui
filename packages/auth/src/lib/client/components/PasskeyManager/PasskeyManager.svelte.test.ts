@@ -13,10 +13,9 @@ import PasskeyManager from './PasskeyManager.svelte';
 // Mounts the real component and drives it through its injected `fetcher`; see
 // the sibling InvitationManager suite for why this needs both jsdom knobs.
 //
-// The WebAuthn call itself is out of reach here — jsdom ships no
-// `navigator.credentials` and no authenticator — so the register path is
-// covered where it is decidable: the cancel branch, which is the one the user
-// reaches by pressing Escape on the platform prompt.
+// jsdom ships no `navigator.credentials`, so the register path runs against a
+// stub of it: what the panel asks the browser and the server, and what it does
+// with the answers. The cryptography is the server suites' subject.
 
 const passkey = (over: Record<string, unknown> = {}) => ({
   credentialId: 'c1',
@@ -67,6 +66,7 @@ describe('PasskeyManager (component)', () => {
     expect(screen.queryByText('No passkeys registered.')).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Add passkey' }));
+    await userEvent.type(screen.getByLabelText('Current password'), 'secret{Enter}');
     await tick();
 
     // The window this covers is the long one: the platform prompt can stand open
@@ -132,35 +132,6 @@ describe('PasskeyManager (component)', () => {
     }
   );
 
-  it('reports a cancelled platform prompt and re-enables the add button', async () => {
-    Object.defineProperty(navigator, 'credentials', {
-      configurable: true,
-      value: {
-        create: vi.fn(async () => {
-          throw new DOMException('cancelled', 'NotAllowedError');
-        })
-      }
-    });
-
-    render({
-      fetcher: fetcherReturning(
-        jsonResponse(200, { passkeys: [] }),
-        jsonResponse(200, { options: { challenge: 'AA', user: { id: 'AA' } } })
-      )
-    });
-    await settle();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add passkey' }));
-    await settle();
-
-    expect(errorRegion().textContent).toContain('The passkey prompt was cancelled.');
-    // `registering` must be cleared on the failure path too — a stuck busy flag
-    // would leave the only way to add a passkey permanently disabled.
-    expect(screen.getByRole('button', { name: 'Add passkey' }).hasAttribute('disabled')).toBe(
-      false
-    );
-  });
-
   it('resolves provider defaults, then the preset, then the instance slotClasses', async () => {
     mountInBody(ProviderHarness, {
       component: PasskeyManager,
@@ -196,6 +167,369 @@ describe('PasskeyManager (component)', () => {
     // `getBlocksConfig()` is optional context: without a provider the cascade
     // must degrade to the instance classes rather than throw.
     expect(screen.getByText('No passkeys registered.').className).toContain('instance-empty');
+  });
+});
+
+describe('PasskeyManager — confirming before a passkey is added', () => {
+  const buffer = (text: string) => new TextEncoder().encode(text).buffer;
+  const cancelled = () => {
+    throw new DOMException('cancelled', 'NotAllowedError');
+  };
+
+  /** The browser's side: both prompts answered, unless a test says otherwise. */
+  function browser(over: { create?: () => unknown; get?: () => unknown } = {}) {
+    const credentials = {
+      create: vi.fn<(options: { publicKey: PublicKeyCredentialCreationOptions }) => unknown>(
+        async () =>
+          over.create?.() ?? {
+            id: 'new',
+            rawId: buffer('new'),
+            type: 'public-key',
+            response: { clientDataJSON: buffer('{}'), attestationObject: buffer('attestation') }
+          }
+      ),
+      get: vi.fn<(options: { publicKey: PublicKeyCredentialRequestOptions }) => unknown>(
+        async () =>
+          over.get?.() ?? {
+            id: 'c1',
+            rawId: buffer('c1'),
+            type: 'public-key',
+            response: {
+              clientDataJSON: buffer('{}'),
+              authenticatorData: buffer('data'),
+              signature: buffer('signature'),
+              userHandle: null
+            }
+          }
+      )
+    };
+    Object.defineProperty(navigator, 'credentials', { configurable: true, value: credentials });
+    return credentials;
+  }
+
+  const OPTIONS = { challenge: 'Y3JlYXRl', user: { id: 'dXNlcg' }, timeout: 300_000 };
+
+  /** The server's side. `sent` holds the ceremony requests, in order. */
+  function server({
+    list = [passkey()],
+    options = () => jsonResponse(200, { options: OPTIONS }),
+    verify = () => jsonResponse(201, { passkey: passkey({ credentialId: 'new' }) })
+  }: {
+    list?: unknown[];
+    options?: () => Response | Promise<Response>;
+    verify?: () => Response | Promise<Response>;
+  } = {}) {
+    const sent: { step: string; body: Record<string, unknown> }[] = [];
+    const lists = vi.fn();
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const step = String(input).split('/').pop() ?? '';
+      if (step === 'list') {
+        lists();
+        return jsonResponse(200, { passkeys: list });
+      }
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      sent.push({ step, body });
+      if (step === 'registration-verify') return verify();
+      if (body.confirmWith === 'passkey') {
+        return jsonResponse(200, {
+          confirmOptions: { challenge: 'c2lnbg', allowCredentials: [{ id: 'YzE' }] }
+        });
+      }
+      return options();
+    }) as typeof globalThis.fetch;
+    return { fetcher, sent, lists };
+  }
+
+  const button = (name: string) => screen.queryByRole('button', { name });
+  const passwordField = () => screen.queryByLabelText<HTMLInputElement>('Current password');
+
+  async function openForm(props: Partial<PasskeyManagerProps>) {
+    render(props);
+    await settle();
+    await userEvent.click(screen.getByRole('button', { name: 'Add passkey' }));
+    await settle();
+  }
+  async function submitPassword(password = 'secret') {
+    await userEvent.type(screen.getByLabelText('Current password'), `${password}{Enter}`);
+    await settle();
+  }
+
+  it('asks for the current password, then adds the passkey and says so', async () => {
+    const { create } = browser();
+    const { fetcher, sent, lists } = server();
+    await openForm({ fetcher });
+
+    expect(sent).toEqual([]);
+    expect(screen.getByRole('form', { name: 'Confirm to add a passkey' })).toBeTruthy();
+    expect(document.activeElement).toBe(passwordField());
+    expect(passwordField()?.type).toBe('password');
+    expect(passwordField()?.autocomplete).toBe('current-password');
+    expect(button('Add passkey')).toBeNull();
+
+    await submitPassword();
+
+    expect(sent).toEqual([
+      { step: 'registration-options', body: { currentPassword: 'secret' } },
+      {
+        step: 'registration-verify',
+        body: {
+          credential: {
+            id: 'new',
+            rawId: 'bmV3',
+            type: 'public-key',
+            response: {
+              clientDataJSON: 'e30',
+              attestationObject: 'YXR0ZXN0YXRpb24',
+              transports: []
+            }
+          }
+        }
+      }
+    ]);
+    expect(create.mock.calls[0]?.[0].publicKey.challenge).toEqual(buffer('create'));
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(statusRegion().textContent).toContain('Passkey added.');
+    expect(document.activeElement).toBe(button('Add passkey'));
+    expect(lists, 'the list is read again').toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the form and the password when the server refuses the password', async () => {
+    const { create } = browser();
+    const { fetcher } = server({
+      options: () => jsonResponse(403, { code: 'current_password_incorrect' })
+    });
+    await openForm({ fetcher });
+    await submitPassword();
+
+    expect(errorRegion().textContent?.trim()).not.toBe('');
+    expect(passwordField()?.value).toBe('secret');
+    expect(document.activeElement).toBe(passwordField());
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('opens a cancelled prompt again without a second confirmation', async () => {
+    const answers = [cancelled, () => undefined];
+    const { create } = browser({ create: () => answers.shift()?.() });
+    const { fetcher, sent } = server();
+    await openForm({ fetcher });
+    await submitPassword();
+
+    expect(errorRegion().textContent).toContain('The passkey prompt was cancelled.');
+    expect(passwordField()).toBeNull();
+    expect(document.activeElement).toBe(button('Try again'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await settle();
+
+    expect(sent.map(({ step }) => step)).toEqual(['registration-options', 'registration-verify']);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(errorRegion().textContent?.trim()).toBe('');
+    expect(statusRegion().textContent).toContain('Passkey added.');
+  });
+
+  it('asks for a confirmation again once the options have run out', async () => {
+    const { create } = browser({ create: cancelled });
+    const { fetcher, sent } = server();
+    const now = vi.spyOn(Date, 'now');
+    try {
+      await openForm({ fetcher });
+      now.mockReturnValue(1_000_000);
+      await submitPassword();
+
+      now.mockReturnValue(1_000_000 + OPTIONS.timeout - 1);
+      await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await settle();
+      expect(create).toHaveBeenCalledTimes(2);
+      expect(create.mock.calls[1]?.[0].publicKey.timeout, 'what is left of it').toBe(1);
+
+      now.mockReturnValue(1_000_000 + OPTIONS.timeout);
+      await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await settle();
+    } finally {
+      now.mockRestore();
+    }
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(sent).toHaveLength(1);
+    expect(errorRegion().textContent).toContain('Confirm with your current password');
+    expect(document.activeElement).toBe(passwordField());
+    expect(passwordField()?.value).toBe('');
+  });
+
+  it.each([
+    ['refuses it', () => jsonResponse(400, { code: 'passkey_registration_verification_failed' })],
+    ['cannot be reached', () => Promise.reject(new TypeError('network'))]
+  ])('asks for a confirmation again when the server %s', async (_label, verify) => {
+    browser();
+    const { fetcher } = server({ verify });
+    await openForm({ fetcher });
+    await submitPassword();
+
+    expect(errorRegion().textContent?.trim()).not.toBe('');
+    expect(document.activeElement).toBe(passwordField());
+    expect(passwordField()?.value).toBe('');
+    expect(button('Continue')?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('confirms with an existing passkey instead', async () => {
+    const { get, create } = browser();
+    const { fetcher, sent } = server();
+    await openForm({ fetcher });
+    await userEvent.click(screen.getByRole('button', { name: 'Use an existing passkey' }));
+    await settle();
+
+    expect(get.mock.calls[0]?.[0].publicKey).toMatchObject({
+      challenge: buffer('sign'),
+      allowCredentials: [{ id: buffer('c1') }]
+    });
+    expect(sent.map(({ step }) => step)).toEqual([
+      'registration-options',
+      'registration-options',
+      'registration-verify'
+    ]);
+    expect(sent[1]?.body).toEqual({
+      credential: {
+        id: 'c1',
+        rawId: 'YzE',
+        type: 'public-key',
+        response: { clientDataJSON: 'e30', authenticatorData: 'ZGF0YQ', signature: 'c2lnbmF0dXJl' }
+      }
+    });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(statusRegion().textContent).toContain('Passkey added.');
+  });
+
+  it('offers no passkey confirmation while the account has none', async () => {
+    browser();
+    await openForm({ fetcher: server({ list: [] }).fetcher });
+    expect(button('Use an existing passkey')).toBeNull();
+    expect(passwordField()).toBeTruthy();
+  });
+
+  it('keeps both ways open when the prompt for the existing passkey is cancelled', async () => {
+    const { create } = browser({ get: cancelled });
+    await openForm({ fetcher: server().fetcher });
+    await userEvent.click(screen.getByRole('button', { name: 'Use an existing passkey' }));
+    await settle();
+
+    expect(errorRegion().textContent).toContain('The passkey prompt was cancelled.');
+    expect(passwordField()).toBeTruthy();
+    expect(button('Use an existing passkey')).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Cancel', () => userEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+    ['Escape', () => userEvent.keyboard('{Escape}')]
+  ])('%s closes the form, forgets the password and returns focus', async (_label, leave) => {
+    browser();
+    const { fetcher, sent } = server();
+    await openForm({ fetcher });
+    await userEvent.type(screen.getByLabelText('Current password'), 'secret');
+    await leave();
+    await settle();
+
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(document.activeElement).toBe(button('Add passkey'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add passkey' }));
+    await settle();
+    expect(passwordField()?.value).toBe('');
+    expect(sent).toEqual([]);
+  });
+
+  it('forgets what was issued when the form is closed', async () => {
+    browser({ create: cancelled });
+    const { fetcher } = server();
+    await openForm({ fetcher });
+    await submitPassword();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await settle();
+    await userEvent.click(screen.getByRole('button', { name: 'Add passkey' }));
+    await settle();
+    expect(passwordField()).toBeTruthy();
+  });
+
+  it('keeps Escape and its submit from its surroundings', async () => {
+    const leaked = vi.fn();
+    document.addEventListener('keydown', leaked);
+    document.addEventListener('submit', leaked);
+    try {
+      browser({ create: cancelled });
+      await openForm({ fetcher: server().fetcher });
+      await userEvent.click(passwordField() as HTMLElement);
+      await userEvent.paste('secret');
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      await settle();
+      screen.getByRole('button', { name: 'Cancel' }).focus();
+      await userEvent.keyboard('{Escape}');
+      await settle();
+      expect(screen.queryByRole('form')).toBeNull();
+      expect(leaked).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', leaked);
+      document.removeEventListener('submit', leaked);
+    }
+  });
+
+  it('takes one attempt at a time, and no leaving in the middle of it', async () => {
+    browser();
+    let answer!: (res: Response) => void;
+    const { fetcher, sent } = server({
+      options: () => new Promise<Response>((resolve) => (answer = resolve))
+    });
+    await openForm({ fetcher });
+    await submitPassword();
+    // The field stays focusable while the request runs; disabling it would drop focus.
+    expect(document.activeElement).toBe(passwordField());
+    expect(passwordField()?.readOnly).toBe(true);
+
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(screen.getByRole('button', { name: 'Use an existing passkey' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.keyboard('{Escape}');
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(screen.queryByRole('form')).toBeTruthy();
+
+    answer(jsonResponse(500, {}));
+    await settle();
+    expect(passwordField()?.readOnly).toBe(false);
+  });
+
+  it('leaves focus where a user moved it meanwhile', async () => {
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    browser({
+      create: () => {
+        outside.focus();
+        return undefined;
+      }
+    });
+    await openForm({ fetcher: server().fetcher });
+    await submitPassword();
+    expect(statusRegion().textContent).toContain('Passkey added.');
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it('asks for no password where the browser has no WebAuthn', async () => {
+    Object.defineProperty(navigator, 'credentials', { configurable: true, value: undefined });
+    await openForm({ fetcher: server().fetcher });
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(errorRegion().textContent).toContain('Adding the passkey failed.');
+  });
+
+  it('puts the heading one rank below the title, and the slot classes on form and field', async () => {
+    browser();
+    await openForm({
+      fetcher: server().fetcher,
+      headingLevel: 3,
+      slotClasses: { confirmForm: 'qa-form', confirmField: 'qa-field' }
+    });
+    expect(screen.getByRole('heading', { level: 4 }).textContent?.trim()).toBe(
+      'Confirm to add a passkey'
+    );
+    expect(screen.getByRole('form').className).toContain('qa-form');
+    expect(document.querySelector('.qa-field')?.contains(passwordField())).toBe(true);
   });
 });
 

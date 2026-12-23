@@ -11,10 +11,10 @@ import type { FailedLoginLock } from './adapters/types.js';
  */
 export type RateLimitKey = keyof NonNullable<AuthConfig['rateLimit']>;
 
-// Re-auth endpoints (change-password/-email, delete-account, 2FA-disable) all
-// accept the account password, so they get login-strength protection: a
-// hijacked session must not get a better brute-force budget than the login
-// form — especially not at 2FA-disable, where success removes the second
+// Re-auth endpoints (change-password/-email, delete-account, 2FA-disable,
+// adding a passkey) all accept the account password, so they get login-strength
+// protection: a hijacked session must not get a better brute-force budget than
+// the login form — especially not at 2FA-disable, where success removes the second
 // factor. Failed re-auths do not feed the lockout (verifyCurrentPassword is
 // side-effect-free by design), making this limiter the only brake.
 const REAUTH: RateLimitConfig = { windowMs: 15 * 60_000, max: 5 };
@@ -92,25 +92,33 @@ export const RATE_LIMIT_DEFAULTS: Record<RateLimitKey, RateLimitConfig> = {
   // so its refund gives back no live entry).
   passkeyAuth: { windowMs: 15 * 60_000, max: 30 },
 
-  // The authenticated half of the same feature, and therefore the one key in
-  // this table whose identifier is a user id rather than an address: enrolment
-  // sits behind a session, so a per-user key cannot be dodged by rotating
-  // addresses, and an address key would brake a whole office enrolling from one
-  // NAT address for an action each of them performs a handful of times.
+  // The authenticated half of the same feature, and with `passkeyConfirm` the
+  // only key in this table whose identifier is a user id rather than an address:
+  // enrolment sits behind a session, so a per-user key cannot be dodged by
+  // rotating addresses, and an address key would brake a whole office enrolling
+  // from one NAT address for an action each of them performs a handful of times.
   //
   // What the number bounds — the canonical statement; `types.ts`,
   // `passkey/handlers.ts` and AUTH.md point here rather than restating it. It
   // caps the rate at which one account can add credential rows, and with them
   // the `excludeCredentials` / `allowCredentials` payloads later ceremonies
-  // carry, since every stored credential appears in those lists. There is no
-  // per-user credential cap beside it — unlike push subscriptions, which have
-  // `maxSubscriptionsPerUser` — so this rate is the only bound on either, and
-  // ten a minute is 600 rows an hour for an account that keeps at it. A brake,
-  // not a ceiling: a deployment that wants a ceiling enforces one in its own
-  // adapter. The counter counts every verify, failed ceremonies included —
-  // unlike `passkeyAuth` there is no refund — and the refusal lands after the
-  // browser ceremony has run, so a tightened limit refuses attempts, not rows.
+  // carry, since every stored credential appears in those lists. Each row also
+  // takes a confirmed challenge, so `passkeyConfirm` is the tighter bound at the
+  // defaults: five in fifteen minutes are 20 rows an hour. This one holds where
+  // that one does not — with `passkeyConfirm: null`, and on a `ChallengeStore`
+  // without `take`, where simultaneous verifies can spend one challenge more
+  // than once. There is no per-user credential cap beside the two, unlike push
+  // subscriptions, which have `maxSubscriptionsPerUser`: a deployment that wants
+  // a ceiling enforces one in its own adapter. The counter counts every verify,
+  // failed ceremonies included — unlike `passkeyAuth` there is no refund — and
+  // the refusal lands after the browser ceremony has run, so a tightened limit
+  // refuses attempts, not rows.
   passkeyRegister: { windowMs: 60_000, max: 10 },
+
+  // The confirmation in front of that enrolment. It checks the account password,
+  // so it is as strict as the re-auth keys below, but counts per user id for the
+  // reasons given at `passkeyRegister`.
+  passkeyConfirm: REAUTH,
 
   changePassword: REAUTH,
   changeEmail: REAUTH,

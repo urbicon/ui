@@ -34,6 +34,10 @@ export const en = {
       passkeyVerificationFailed: 'Your passkey could not be verified. Please try again.',
       passkeyRegistrationVerificationFailed:
         'This passkey could not be registered. Please try again.',
+      passkeyConfirmationRequired:
+        'Confirm with your current password or a passkey you already have.',
+      passkeyConfirmationFailed:
+        'That passkey did not confirm the request. Try again or use your current password.',
       passkeyCredentialDeleted:
         'This passkey is no longer registered. Sign in another way, then set it up again.',
       passkeyNotFound: 'This passkey is no longer on your account. Reload the list and try again.',
@@ -139,6 +143,13 @@ export const en = {
         body: 'A change of your account email to {email} was requested. It only takes effect once confirmed from the new address.',
         ignore:
           "If this wasn't you, please secure your account — your email has not been changed yet."
+      },
+      passkeyAdded: {
+        subject: 'Passkey added — {appName}',
+        heading: 'A passkey was added to your account',
+        body: 'The passkey "{passkeyName}" was added to your {appName} account on {date}. It can be used to sign in without your password.',
+        ignore:
+          "If this wasn't you, set a new password and remove the passkey in your account settings. A new password alone does not remove it."
       }
     }
   },
@@ -191,6 +202,13 @@ export const en = {
     loginFailed: 'Passkey sign-in failed. Please try again.',
     cancelled: 'The passkey prompt was cancelled.',
     addFailed: 'Adding the passkey failed. Please try again.',
+    confirmTitle: 'Confirm to add a passkey',
+    confirmPassword: 'Current password',
+    confirmSubmit: 'Continue',
+    confirmWithPasskey: 'Use an existing passkey',
+    confirmCancel: 'Cancel',
+    addRetry: 'Try again',
+    added: 'Passkey added.',
     rename: 'Rename',
     renameLabel: 'Passkey name',
     renameSave: 'Save',

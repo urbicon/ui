@@ -13,6 +13,8 @@ import { applyFromName } from './templates.js';
 export interface ResolvedEmailSettings {
   /** Localized bundle for the configured `email.locale` (English fallback). */
   t: AuthLocale;
+  /** The locale {@link t} belongs to: `email.locale`, or `en` where that has no bundle. */
+  locale: Locale;
   /** App name for the `{appName}` placeholder — `email.appName` or the `appUrl` host. */
   appName: string;
   /** `From` with any `fromName` folded in — pass straight to `email.send({ from })`. */
@@ -41,7 +43,8 @@ export function resolveEmailSettings<R extends string>(
 ): ResolvedEmailSettings {
   const email = config.email;
   const locale = email?.locale;
-  if (locale && !hasAuthLocale(locale) && !reportedUnregisteredLocales.has(locale)) {
+  const registered = locale !== undefined && hasAuthLocale(locale);
+  if (locale && !registered && !reportedUnregisteredLocales.has(locale)) {
     reportedUnregisteredLocales.add(locale);
     // A wiring slip must not block a password-reset mail, so this warns and
     // sends English rather than throwing.
@@ -52,6 +55,7 @@ export function resolveEmailSettings<R extends string>(
   }
   return {
     t: resolveAuthLocale(locale),
+    locale: registered ? locale : 'en',
     appName: email?.appName ?? hostOf(config.appUrl),
     from: applyFromName(email?.from, email?.fromName)
   };

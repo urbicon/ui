@@ -52,8 +52,10 @@ export interface AuthDeps<R extends string = string> {
    * `createInvitationHandlers` mounts without one — its mail hangs on the
    * per-request `sendEmail` flag, and the copy-link flow (`inviteUrl` in the
    * `201`) needs no transport — and declines to mail only the invites that ask
-   * for one, saying so in the log. An app that mounts none of the four
-   * needs no transport at all. Pass `createConsoleEmailTransport()`
+   * for one, saying so in the log. `createPasskeyHandlers` mounts without one
+   * too: adding a passkey then logs that its owner got no notice, and
+   * `hooks.onPasskeyAdded` is the place to send another. Pass
+   * `createConsoleEmailTransport()`
    * (`@urbicon-ui/auth/server/email/console`) in dev or
    * `createLettermintTransport` (or your own `EmailTransport`) in production.
    *

@@ -38,7 +38,7 @@
   <Section marker id="usage" title="Usage" intent="primary">
     <CodeExample
       title="Basic"
-      description="The live preview runs against a mocked demo API (injected via the fetcher prop): renaming and deleting passkeys work, and registering explains that it needs a real backend. The snippet shows the production setup."
+      description="The live preview runs against a mocked demo API (injected via the fetcher prop): renaming and deleting passkeys work, and adding one opens the confirmation, takes any password and then explains that it needs a real backend. The snippet shows the production setup."
       code={basicCode}
       language="svelte"
     >
@@ -73,24 +73,35 @@
           focused, with the draft intact.
         </p>
       </Note>
+      <Note title="Adding a passkey starts with a labelled form">
+        <p>
+          "Add passkey" opens a form named by its own heading and moves focus into the password
+          field, which carries <code class="text-text-primary">autocomplete="current-password"</code
+          >
+          for password managers. An account that already has a passkey can use it instead of the password.
+          <kbd class="text-text-primary">Escape</kbd> or "Cancel" closes the form and returns focus to
+          "Add passkey"; like the rename form it keeps the key from a surrounding dialog, and its field
+          stays focusable while a request runs. A refused password leaves the field as it was. After a
+          cancelled browser prompt focus sits on "Try again", which opens the prompt once more without
+          another confirmation, until the server's options run out.
+        </p>
+      </Note>
       <Note title="Errors announce in place">
         <p>
           WebAuthn failures (a cancelled prompt, an unsupported authenticator, a rejected
           registration) land in the always-mounted
           <code class="text-text-primary">role="alert"</code> region above the list, so the outcome
           of a flow that ran inside the browser's own credential UI is announced back on the page. A
-          completed rename reports through the polite
-          <code class="text-text-primary">role="status"</code> region beside it — the row's own text changes
-          without a word otherwise, and a finished rename is not worth interrupting for.
+          completed rename and an added passkey report through the polite
+          <code class="text-text-primary">role="status"</code> region beside it — the list changes without
+          a word otherwise, and neither is worth interrupting for.
         </p>
       </Note>
       <Note title="The list is a list">
         <p>
           Registered passkeys render as <code class="text-text-primary">&lt;ul&gt;</code> /
-          <code class="text-text-primary">&lt;li&gt;</code> with the name and the creation/last-used
-          dates as text. The "Add passkey" button is <code class="text-text-primary">disabled</code>
-          with
-          <code class="text-text-primary">aria-busy</code> while registration runs.
+          <code class="text-text-primary">&lt;li&gt;</code> with the name and the creation/last-used dates
+          as text.
         </p>
       </Note>
       <Note title="The credential prompt is the browser’s">

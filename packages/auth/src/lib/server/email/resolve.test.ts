@@ -42,7 +42,7 @@ describe('resolveEmailSettings — locale', () => {
     const logger = spyLogger();
     const config = configWith('de');
 
-    expect(resolveEmailSettings(config, logger).t).toBe(en);
+    expect(resolveEmailSettings(config, logger)).toMatchObject({ t: en, locale: 'en' });
     expect(resolveEmailSettings(config, logger).t).toBe(en);
 
     expect(logger.warn).toHaveBeenCalledTimes(1);
@@ -58,7 +58,7 @@ describe('resolveEmailSettings — locale', () => {
 
     registerAuthLocale('de', de);
 
-    expect(resolveEmailSettings(configWith('de'), logger).t).toBe(de);
+    expect(resolveEmailSettings(configWith('de'), logger)).toMatchObject({ t: de, locale: 'de' });
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
@@ -76,7 +76,10 @@ describe('resolveEmailSettings — locale', () => {
     const { resolveEmailSettings, en } = await freshResolve();
     const logger = spyLogger();
 
-    expect(resolveEmailSettings(configWith(undefined), logger).t).toBe(en);
+    expect(resolveEmailSettings(configWith(undefined), logger)).toMatchObject({
+      t: en,
+      locale: 'en'
+    });
     expect(logger.warn).not.toHaveBeenCalled();
   });
 

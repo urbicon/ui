@@ -1,13 +1,17 @@
 // WebAuthn ceremony fixtures: a real, signed ES256 assertion built the way a
 // FIDO2 authenticator emits one (COSE EC2 key, DER signature, authData flag
-// byte). Shared by the unit tests of `verifyAssertion` and by the handler tests
-// that drive a complete options→verify login, so both sides mint their
-// credentials from one implementation.
+// byte), and a software authenticator that also registers. Shared by the unit
+// tests of `verifyAssertion` and by the handler tests that drive complete
+// ceremonies, so both sides mint their credentials from one implementation.
 //
 // Test-only — never imported by published entry points.
 
 import { base64UrlDecode, base64UrlEncode } from '../encoding.js';
-import type { AuthenticationCredentialJSON, WebAuthnConfig } from './webauthn.js';
+import type {
+  AuthenticationCredentialJSON,
+  RegistrationCredentialJSON,
+  WebAuthnConfig
+} from './webauthn.js';
 
 /** base64url-encode a string (no padding) — clientDataJSON travels this way. */
 export const b64url = (s: string) =>
@@ -67,6 +71,18 @@ export function concatBytes(...arrs: Uint8Array[]): Uint8Array {
   return out;
 }
 
+async function generateEs256Key() {
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    'sign',
+    'verify'
+  ]);
+  const jwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
+  return {
+    privateKey: kp.privateKey,
+    publicKey: coseEc2Key(base64UrlDecode(jwk.x ?? ''), base64UrlDecode(jwk.y ?? ''))
+  };
+}
+
 export interface Es256AssertionOptions {
   challenge: string;
   signCount?: number;
@@ -87,13 +103,15 @@ export async function buildEs256Assertion(
   config: Pick<WebAuthnConfig, 'rpId' | 'origin'>,
   opts: Es256AssertionOptions
 ): Promise<{ credential: AuthenticationCredentialJSON; publicKey: Uint8Array }> {
-  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
-    'sign',
-    'verify'
-  ]);
-  const jwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
-  const publicKey = coseEc2Key(base64UrlDecode(jwk.x ?? ''), base64UrlDecode(jwk.y ?? ''));
+  const { privateKey, publicKey } = await generateEs256Key();
+  return { credential: await signEs256Assertion(config, privateKey, opts), publicKey };
+}
 
+async function signEs256Assertion(
+  config: Pick<WebAuthnConfig, 'rpId' | 'origin'>,
+  privateKey: CryptoKey,
+  opts: Es256AssertionOptions
+): Promise<AuthenticationCredentialJSON> {
   const clientDataBytes = new TextEncoder().encode(
     JSON.stringify({ type: 'webauthn.get', challenge: opts.challenge, origin: config.origin })
   );
@@ -112,23 +130,88 @@ export async function buildEs256Assertion(
   const toSign = signedData.slice();
   if (opts.tamper) toSign[0] ^= 0xff; // verifier reconstructs the untampered data
   const rawSig = new Uint8Array(
-    await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey, toSign)
+    await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, toSign)
   );
   let der = rawToDer(rawSig);
   if (opts.breakDer) der = der.subarray(0, 4); // truncated → unparseable
 
   const credentialId = opts.credentialId ?? 'test-cred-id';
   return {
-    credential: {
-      id: credentialId,
-      rawId: b64url(credentialId),
-      type: 'public-key',
-      response: {
-        clientDataJSON: base64UrlEncode(clientDataBytes),
-        authenticatorData: base64UrlEncode(authData),
-        signature: base64UrlEncode(der)
-      }
+    id: credentialId,
+    rawId: b64url(credentialId),
+    type: 'public-key',
+    response: {
+      clientDataJSON: base64UrlEncode(clientDataBytes),
+      authenticatorData: base64UrlEncode(authData),
+      signature: base64UrlEncode(der)
+    }
+  };
+}
+
+const cborText = (s: string): number[] => {
+  const bytes = new TextEncoder().encode(s);
+  return [0x60 | bytes.length, ...bytes];
+};
+
+/**
+ * A passkey that registers and signs, as one device holds it: `create` answers
+ * creation options with an attestation (format `none`, UP|UV|AT), `get` answers
+ * request options with an assertion whose sign counter goes up each time.
+ */
+export async function createSoftwarePasskey(
+  config: Pick<WebAuthnConfig, 'rpId' | 'origin'>,
+  name: string
+) {
+  const { privateKey, publicKey } = await generateEs256Key();
+  const rawId = new TextEncoder().encode(name);
+  const id = base64UrlEncode(rawId);
+  let signCount = 0;
+
+  return {
+    id,
+    async create({ challenge }: { challenge: string }): Promise<RegistrationCredentialJSON> {
+      const rpIdHash = new Uint8Array(
+        await crypto.subtle.digest('SHA-256', new TextEncoder().encode(config.rpId))
+      );
+      // authenticatorData: rpIdHash(32) ‖ flags(1) ‖ signCount(4) ‖ aaguid(16) ‖ idLength(2) ‖ id ‖ key
+      const authData = concatBytes(
+        rpIdHash,
+        new Uint8Array([0x45, 0, 0, 0, 0]),
+        new Uint8Array(16),
+        new Uint8Array([rawId.length >> 8, rawId.length & 0xff]),
+        rawId,
+        publicKey
+      );
+      const attestation = new Uint8Array([
+        0xa3,
+        ...cborText('fmt'),
+        ...cborText('none'),
+        ...cborText('attStmt'),
+        0xa0,
+        ...cborText('authData'),
+        ...cborBytes(authData)
+      ]);
+      return {
+        id,
+        rawId: id,
+        type: 'public-key',
+        response: {
+          clientDataJSON: base64UrlEncode(
+            new TextEncoder().encode(
+              JSON.stringify({ type: 'webauthn.create', challenge, origin: config.origin })
+            )
+          ),
+          attestationObject: base64UrlEncode(attestation),
+          transports: ['internal']
+        }
+      };
     },
-    publicKey
+    get: ({ challenge }: { challenge: string }, opts: Partial<Es256AssertionOptions> = {}) =>
+      signEs256Assertion(config, privateKey, {
+        challenge,
+        credentialId: id,
+        signCount: ++signCount,
+        ...opts
+      })
   };
 }

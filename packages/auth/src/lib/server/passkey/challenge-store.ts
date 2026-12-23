@@ -117,9 +117,9 @@ export function resolveChallengeTimeoutSeconds(config: { challengeTimeout?: numb
   return Math.ceil(resolveChallengeTimeoutMs(config) / 1000);
 }
 
-// `key` is the challenge-store key — a user id for registration, a per-ceremony
-// handle for discoverable authentication (see `generateAuthenticationOptions`).
-// Kept generic because both callers route through here.
+// `key` is the challenge-store key: a per-ceremony handle for discoverable
+// authentication (see `generateAuthenticationOptions`), a key naming the account
+// for the ceremonies of a signed-in user (`accountChallengeKey` in handlers.ts).
 export async function storeChallenge(
   store: ChallengeStore,
   key: string,

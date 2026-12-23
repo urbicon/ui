@@ -93,7 +93,8 @@ export { parseDurationSeconds } from './duration.js';
 export type {
   ChangeEmailNoticeContext,
   MailBuilder,
-  MailBuilderContext
+  MailBuilderContext,
+  PasskeyAddedNoticeContext
 } from './email/builders.js';
 export type { BuiltEmail } from './email/templates.js';
 // Email transport types
@@ -207,6 +208,7 @@ export { createInMemoryChallengeStore } from './passkey/challenge-store.js';
 export { WebAuthnError } from './passkey/errors.js';
 // Passkey / WebAuthn route group (requires repos.passkey; the WebAuthn
 // ceremony config rides as the factory's second argument)
+export type { PasskeyHandlerOptions } from './passkey/handlers.js';
 export { createPasskeyHandlers } from './passkey/handlers.js';
 export type {
   VerifiedAssertion,

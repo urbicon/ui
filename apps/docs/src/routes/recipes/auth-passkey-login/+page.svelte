@@ -13,9 +13,10 @@ import { createPrismaRepos } from '@urbicon-ui/auth/server/adapters/prisma';
 import { APP_URL, JWT_SECRET } from '$app/env/private';
 import { prisma } from './prisma';
 
-// No email transport: nothing mounted here sends mail. Add one when you also
-// mount register / forgot-password / change-email — those three throw at wiring
-// time without it.
+// No email transport: signing in sends no mail. Add one when you also mount
+// register / forgot-password / change-email — those three throw at wiring time
+// without it — or the registration ceremony, which mails the owner a notice
+// about every added passkey and only logs a warning when it cannot.
 export const authDeps = createAuthDeps({
   config: { jwt: { secret: JWT_SECRET }, appUrl: APP_URL },
   repos: createPrismaRepos(prisma)
@@ -107,14 +108,16 @@ export const POST = passkey.authenticationVerify.POST;
         <p>
           <code class="text-text-primary">LoginPage</code> runs only the authentication ceremony, so
           it signs in with credentials that already exist. The first one is created by the
-          registration ceremony, which requires a session: mount
+          registration ceremony, which requires a session and, on top, the current password or a
+          passkey the account already has: mount
           <code class="text-text-primary">passkey.registrationOptions</code> /
           <code class="text-text-primary">passkey.registrationVerify</code> on sibling routes and
           give account settings a
           <a href={resolve('/auth/components/passkey-manager')}>PasskeyManager</a>, whose list and
           delete run over
           <code class="text-text-primary">passkey.list</code> /
-          <code class="text-text-primary">passkey.item</code>.
+          <code class="text-text-primary">passkey.item</code>. The panel asks for that confirmation
+          itself.
         </p>
       </Note>
     </NoteList>

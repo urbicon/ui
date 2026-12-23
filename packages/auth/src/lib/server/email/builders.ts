@@ -1,4 +1,5 @@
 import '../server-only.js';
+import type { Locale } from '@urbicon-ui/i18n';
 import type { AuthLocale } from '../../i18n/keys.js';
 import type { BuiltEmail } from './templates.js';
 
@@ -33,4 +34,17 @@ export type MailBuilder<Ctx = MailBuilderContext> = (ctx: Ctx) => BuiltEmail & {
 export interface ChangeEmailNoticeContext extends Omit<MailBuilderContext, 'url'> {
   /** The pending new address the change was requested for. */
   newEmail: string;
+}
+
+/** Context for the notice that a passkey was added (sent to the account's address). */
+export interface PasskeyAddedNoticeContext extends Omit<MailBuilderContext, 'url'> {
+  /**
+   * The passkey's label as stored. Whoever added the passkey chose it, so
+   * escape it in HTML like any other input.
+   */
+  passkeyName: string;
+  /** When it was stored. The default mail states it in UTC, because the server does not know the owner's time zone. */
+  addedAt: Date;
+  /** The locale `t` belongs to, for formatting the date. */
+  locale: Locale;
 }

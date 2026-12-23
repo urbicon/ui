@@ -369,9 +369,10 @@ export interface TwoFactorConfig {
 
 /**
  * Outbound-email settings shared by every transactional mail the package sends
- * (verification, password-reset, email-change, invitation). Currently just the
- * default sender; grouped as an object so future mail-wide options (reply-to,
- * a sender display-name override) land here without widening `AuthConfig`.
+ * (verification, password-reset, email-change, invitation, passkey notice).
+ * Currently just the default sender; grouped as an object so future mail-wide
+ * options (reply-to, a sender display-name override) land here without widening
+ * `AuthConfig`.
  */
 export interface EmailConfig {
   /**
@@ -398,10 +399,10 @@ export interface EmailConfig {
   appName?: string;
   /**
    * Locale for the **default** transactional mails (verification, password-reset,
-   * email-change, invitation). The handlers resolve the matching `AuthLocale`
-   * bundle server-side (SSR-safe) and pass it to the default builders, so the
-   * mails localize out of the box. A per-mail builder hook overrides this
-   * entirely.
+   * email-change, invitation, passkey notice). The handlers resolve the matching
+   * `AuthLocale` bundle server-side (SSR-safe) and pass it to the default
+   * builders, so the mails localize out of the box. A per-mail builder hook
+   * overrides this entirely.
    *
    * Only `en` is built in. Every other locale needs its bundle registered at
    * server start — `registerAuthLocale('de', de)` from `@urbicon-ui/auth` plus
@@ -505,11 +506,20 @@ export interface AuthConfig<R extends string = string> {
     /**
      * Limit for passkey **registration**, keyed by the authenticated user id
      * rather than the client address. Enforced on `registrationVerify` — the
-     * call that creates the credential row — and not on the options half.
-     * What the rate bounds, and why no per-user cap stands beside it:
+     * call that creates the credential row. The options half has its own,
+     * `passkeyConfirm`. What the rate bounds beside that one:
      * `RATE_LIMIT_DEFAULTS.passkeyRegister` in `server/security-defaults.ts`.
      */
     passkeyRegister?: RateLimitConfig | null;
+    /**
+     * Limit for the confirmation that precedes a passkey registration (the
+     * current password, or an existing passkey), enforced on
+     * `registrationOptions`. It is as strict as the other limits on the current
+     * password, but keyed by the authenticated **user id**: changing addresses
+     * buys no further guesses, and colleagues behind one address do not spend
+     * each other's budget. Counts every confirmation, successful ones included.
+     */
+    passkeyConfirm?: RateLimitConfig | null;
     /**
      * Limit for the authenticated change-password handler. It is re-auth gated,
      * but still credential-accepting, so limiting it stops a hijacked session
@@ -681,6 +691,20 @@ export interface AuthConfig<R extends string = string> {
      * A throw is caught and logged so it can't roll back a committed change.
      */
     onEmailChanged?: (userId: string, newEmail: string) => Promise<void>;
+    /**
+     * Fires after a passkey was stored (`createPasskeyHandlers` →
+     * `registrationVerify`) and the notice to the account's address was
+     * attempted. `emailSent` is `false` when it did not go out, because no
+     * `deps.email` is configured or because sending failed (logged either way):
+     * tell the owner another way there. A passkey signs in without the
+     * password, so they should hear about one they did not add.
+     *
+     * A throw is caught and logged; the passkey is already stored.
+     */
+    onPasskeyAdded?: (
+      userId: string,
+      passkey: { credentialId: string; name: string; createdAt: Date; emailSent: boolean }
+    ) => Promise<void>;
     /**
      * Fires immediately **before** a self-service account deletion
      * (`createDeleteAccountHandler`) removes the row — the name says so, unlike

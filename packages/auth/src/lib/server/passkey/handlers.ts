@@ -1,20 +1,30 @@
 import type { Cookies, RequestHandler } from '@sveltejs/kit';
-import type { Passkey, PasskeyRepository } from '../adapters/types.js';
+import type { AuthLogger } from '../../types.js';
+import type { FullAuthUser, Passkey, PasskeyRepository } from '../adapters/types.js';
 import { sanitizeUser } from '../auth.js';
 import { isSecureDeployment } from '../cookie-policy.js';
+import { readIfSameGeneration } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
+import type { MailBuilder, PasskeyAddedNoticeContext } from '../email/builders.js';
+import { resolveEmailSettings } from '../email/resolve.js';
+import { buildPasskeyAddedNotice } from '../email/templates.js';
 import { base64UrlDecode } from '../encoding.js';
 import {
   notifyHook,
   parseBody,
   privateEndpoints,
   requireSessionUser,
-  validationRefusal
+  validationRefusal,
+  verifyCurrentPassword
 } from '../handlers/_shared.js';
 import { authError } from '../handlers/errors.js';
 import { enforceRateLimit, sharedLimiter } from '../rate-limit.js';
 import { establishSession, resolveSessionMeta } from '../session.js';
-import { readJsonBody, validatePasskeyNameInput } from '../validation.js';
+import {
+  readJsonBody,
+  validatePasskeyNameInput,
+  validatePasskeyPasswordInput
+} from '../validation.js';
 import { generateChallenge, resolveChallengeTimeoutSeconds } from './challenge-store.js';
 import { WebAuthnError } from './errors.js';
 import {
@@ -22,10 +32,22 @@ import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
   type RegistrationCredentialJSON,
+  type VerifiedAssertion,
   verifyAssertion,
   verifyRegistration,
   type WebAuthnConfig
 } from './webauthn.js';
+
+export interface PasskeyHandlerOptions {
+  /**
+   * Build the notice sent to the account's address once a passkey was added.
+   * Receives the resolved context (`name`, `passkeyName`, `addedAt`, `locale`,
+   * `appName`, `from`, `t`) and returns `{ subject, html, text }`. Defaults to a
+   * localized template. Sent through `deps.email`; without a transport,
+   * `hooks.onPasskeyAdded` is the place to tell the owner.
+   */
+  passkeyAddedEmail?: MailBuilder<PasskeyAddedNoticeContext>;
+}
 
 // One warning per `WebAuthnConfig`: it describes the config, not the call. A
 // consumer who calls this factory from several route modules with one shared
@@ -75,6 +97,13 @@ function webauthnAuthCookieName(secure: boolean): string {
  * route, so all six share the base path.) Requires `deps.repos.passkey` —
  * throws at wiring time when it is missing (fail-loud, not a latent 500).
  *
+ * **Adding a passkey takes a confirmation**, because a passkey signs in without
+ * the password and outlives a new one. `registrationOptions` returns creation
+ * options against `{ currentPassword }`, or against `{ credential }`: an
+ * assertion by a passkey of the same account, over the request options that
+ * `{ confirmWith: 'passkey' }` returns as `confirmOptions`. Once the passkey is
+ * stored, the account's address gets a notice and `hooks.onPasskeyAdded` fires.
+ *
  * Every ceremony failure answers with the bare `passkey_verification_failed`
  * code and no `message` override, so the browser gets one localized sentence
  * (`auth.errors.passkeyVerificationFailed`) whatever went wrong: none of the
@@ -86,7 +115,8 @@ function webauthnAuthCookieName(secure: boolean): string {
  */
 export function createPasskeyHandlers<R extends string>(
   deps: AuthDeps<R>,
-  webauthn: WebAuthnConfig
+  webauthn: WebAuthnConfig,
+  options: PasskeyHandlerOptions = {}
 ): {
   registrationOptions: { POST: RequestHandler };
   registrationVerify: { POST: RequestHandler };
@@ -135,7 +165,13 @@ export function createPasskeyHandlers<R extends string>(
 
   return privateEndpoints({
     registrationOptions: registrationOptionsHandler(deps, ceremony, passkeyRepo, sessionUser),
-    registrationVerify: registrationVerifyHandler(deps, ceremony, passkeyRepo, sessionUser),
+    registrationVerify: registrationVerifyHandler(
+      deps,
+      ceremony,
+      passkeyRepo,
+      sessionUser,
+      options.passkeyAddedEmail
+    ),
     authenticationOptions: authenticationOptionsHandler(deps, ceremony, passkeyRepo),
     authenticationVerify: authenticationVerifyHandler(deps, ceremony, passkeyRepo),
     list: listHandler(passkeyRepo, sessionUser),
@@ -147,32 +183,101 @@ type SessionUserResolver<R extends string> = (
   cookies: Cookies
 ) => ReturnType<typeof requireSessionUser<R>>;
 
+/**
+ * The store key of a signed-in user's challenge.
+ *
+ * A registration challenge is the proof that its request was confirmed, so
+ * nothing else may leave one where `registrationVerify` looks. The purpose keeps
+ * the challenge an unconfirmed request gets for its assertion apart from it. The
+ * credential generation keeps a confirmation from outliving the password it was
+ * given under: after a new one, the old challenge is under a key nobody reads.
+ */
+function accountChallengeKey(
+  purpose: 'confirm' | 'register',
+  user: Pick<FullAuthUser, 'id' | 'tokenVersion'>
+): string {
+  return `passkey-${purpose}:${user.id}:${user.tokenVersion}`;
+}
+
 // ---- Registration Options ----
 
-// No limiter: a repeat call overwrites the caller's own challenge entry, which
-// `storeChallenge` keys by user id, so the store holds one entry per user
-// however often this is called. The credential row is created by the verify
-// half, and that is where `rateLimit.passkeyRegister` is enforced.
+// The confirmation is checked here and not again in `registrationVerify`: the
+// challenge exists only in the answer to a confirmed request, and without it
+// nothing verifies (`accountChallengeKey`).
+//
+// `rateLimit.passkeyConfirm` counts the requests that carry a confirmation,
+// before it is checked. The one that asks for `confirmOptions` checks no secret
+// and overwrites the caller's own challenge entry, so it is not counted.
 function registrationOptionsHandler<R extends string>(
-  _deps: AuthDeps<R>,
+  deps: AuthDeps<R>,
   webauthn: WebAuthnConfig,
   passkeyRepo: PasskeyRepository,
   sessionUser: SessionUserResolver<R>
 ): { POST: RequestHandler } {
+  const rateLimiter = sharedLimiter(deps.config, 'passkeyConfirm');
+  // User verification whatever the config says: without it an existing passkey
+  // proves possession of a device, and whoever sits at an unlocked one has that.
+  const confirming: WebAuthnConfig = { ...webauthn, requireUserVerification: true };
+
   return {
-    POST: async ({ cookies }) => {
+    POST: async ({ request, cookies }) => {
       const user = await sessionUser(cookies);
       if (!user) {
         return authError('not_authenticated');
       }
 
+      const body = (await readJsonBody(request)) as {
+        currentPassword?: unknown;
+        credential?: unknown;
+        confirmWith?: unknown;
+      } | null;
+
       const existing = await passkeyRepo.findByUserId(user.id);
       const existingIds = existing.map((p) => p.credentialId);
+
+      // Only with a passkey to confirm with: an empty `allowCredentials` would
+      // have the browser offer whatever it holds for this site, other accounts
+      // included.
+      if (body?.confirmWith === 'passkey' && existingIds.length > 0) {
+        const confirmOptions = await generateAuthenticationOptions(
+          confirming,
+          accountChallengeKey('confirm', user),
+          existingIds
+        );
+        return Response.json({ confirmOptions });
+      }
+
+      const byPassword = body?.currentPassword != null;
+      if (!byPassword && body?.credential == null) {
+        return authError('passkey_confirmation_required');
+      }
+
+      const limited = await enforceRateLimit(rateLimiter, user.id);
+      if (limited) return limited;
+
+      if (byPassword) {
+        const input = validatePasskeyPasswordInput(body);
+        if (!input.success) return validationRefusal(input.errors);
+        if (!(await verifyCurrentPassword(user, input.data.currentPassword, deps))) {
+          return authError('current_password_incorrect');
+        }
+      } else {
+        const redeemed = await redeemAssertion({
+          logger: deps.logger,
+          webauthn: confirming,
+          passkeyRepo,
+          challengeKey: accountChallengeKey('confirm', user),
+          credential: body?.credential as AuthenticationCredentialJSON,
+          ownerId: user.id
+        });
+        if (!redeemed.ok) return authError('passkey_confirmation_failed');
+      }
 
       const options = await generateRegistrationOptions(
         webauthn,
         { id: user.id, name: user.email, displayName: user.name },
-        existingIds
+        existingIds,
+        accountChallengeKey('register', user)
       );
 
       return Response.json({ options });
@@ -197,7 +302,8 @@ function registrationVerifyHandler<R extends string>(
   deps: AuthDeps<R>,
   webauthn: WebAuthnConfig,
   passkeyRepo: PasskeyRepository,
-  sessionUser: SessionUserResolver<R>
+  sessionUser: SessionUserResolver<R>,
+  addedEmail: PasskeyHandlerOptions['passkeyAddedEmail']
 ): { POST: RequestHandler } {
   const rateLimiter = sharedLimiter(deps.config, 'passkeyRegister');
 
@@ -235,7 +341,11 @@ function registrationVerifyHandler<R extends string>(
           label = checked.data.name;
         }
 
-        const verified = await verifyRegistration(webauthn, user.id, credential);
+        const verified = await verifyRegistration(
+          webauthn,
+          accountChallengeKey('register', user),
+          credential
+        );
 
         const passkey = await passkeyRepo.create(user.id, {
           credentialId: verified.credentialId,
@@ -246,6 +356,20 @@ function registrationVerifyHandler<R extends string>(
           aaguid: verified.aaguid,
           name: label
         });
+
+        // Stored first, checked second (credential-generation.ts): a new
+        // password that landed since the session was read ended this session,
+        // and a passkey would outlive it. `finally`, so a failed read does not
+        // leave behind a passkey nobody was told about.
+        let owner: FullAuthUser<R> | null = null;
+        try {
+          owner = await readIfSameGeneration(deps.repos.user, user);
+        } finally {
+          if (!owner) await withdrawPasskey(deps.logger, passkeyRepo, passkey);
+        }
+        if (!owner) return authError('not_authenticated');
+
+        await announcePasskey(deps, owner, passkey, addedEmail);
 
         return Response.json(
           {
@@ -270,6 +394,177 @@ function registrationVerifyHandler<R extends string>(
       }
     }
   };
+}
+
+/** Remove a passkey that must not stand. Never throws: the answer is a refusal either way. */
+async function withdrawPasskey(
+  logger: AuthLogger,
+  passkeyRepo: PasskeyRepository,
+  { userId, credentialId }: Passkey
+): Promise<void> {
+  try {
+    await passkeyRepo.delete(userId, credentialId);
+  } catch (err) {
+    logger.error(
+      `[auth] a passkey registration of user ${userId} was refused after the passkey had been stored, and removing it failed. Delete credential ${credentialId} by hand; until then it signs in.`,
+      err
+    );
+  }
+}
+
+/**
+ * Tell the account's owner that a passkey was added. The passkey is stored by
+ * now, so nothing in here may fail the request. The mail is awaited all the
+ * same: on a runtime that freezes the worker after the response, detached work
+ * can be lost, and this is the message that reveals an addition the owner did
+ * not make.
+ */
+async function announcePasskey<R extends string>(
+  deps: AuthDeps<R>,
+  owner: FullAuthUser<R>,
+  { credentialId, name, createdAt }: Passkey,
+  addedEmail: PasskeyHandlerOptions['passkeyAddedEmail']
+): Promise<void> {
+  let emailSent = false;
+  if (!deps.email) {
+    deps.logger.warn(
+      `[auth] a passkey was added to user ${owner.id}, and no notice was mailed: deps.email is not configured. Wire an EmailTransport, or tell the owner from hooks.onPasskeyAdded.`
+    );
+  } else {
+    try {
+      const { t, locale, appName, from } = resolveEmailSettings(deps.config, deps.logger);
+      const ctx = {
+        name: owner.name,
+        passkeyName: name,
+        addedAt: createdAt,
+        locale,
+        appName,
+        from,
+        t
+      };
+      const built = addedEmail?.(ctx) ?? buildPasskeyAddedNotice(ctx, t);
+      await deps.email.send({ from, ...built, to: owner.email });
+      emailSent = true;
+    } catch (err) {
+      deps.logger.error(
+        `[auth] a passkey was added to user ${owner.id}, but the notice could not be mailed:`,
+        err
+      );
+    }
+  }
+  await notifyHook(deps, { site: 'passkey', subject: owner.id }, 'onPasskeyAdded', owner.id, {
+    credentialId,
+    name,
+    createdAt,
+    emailSent
+  });
+}
+
+// ---- Assertions ----
+
+type RedeemedAssertion =
+  | { ok: true; stored: Passkey }
+  | {
+      ok: false;
+      /** Names the outcome for the audit hook; which of them a browser learns is the caller's. */
+      reason:
+        | 'unknown_credential'
+        | 'invalid_assertion'
+        | 'user_handle_mismatch'
+        | 'credential_deleted'
+        | 'counter_regression';
+      stored: Passkey | null;
+    };
+
+/**
+ * Check an assertion against the stored credential it names, consuming the
+ * challenge under `challengeKey` and advancing the sign counter. It says whose
+ * passkey signed and nothing else: signing in and confirming a registration
+ * both start here.
+ *
+ * With `ownerId`, a credential of another account counts as unknown.
+ */
+async function redeemAssertion({
+  logger,
+  webauthn,
+  passkeyRepo,
+  challengeKey,
+  credential,
+  ownerId
+}: {
+  logger: AuthLogger;
+  webauthn: WebAuthnConfig;
+  passkeyRepo: PasskeyRepository;
+  challengeKey: string;
+  credential: AuthenticationCredentialJSON;
+  ownerId?: string;
+}): Promise<RedeemedAssertion> {
+  const stored =
+    typeof credential.id === 'string' ? await passkeyRepo.findByCredentialId(credential.id) : null;
+  if (!stored || (ownerId !== undefined && stored.userId !== ownerId)) {
+    return { ok: false, reason: 'unknown_credential', stored: null };
+  }
+
+  let verified: VerifiedAssertion;
+  try {
+    verified = await verifyAssertion(
+      webauthn,
+      challengeKey,
+      credential,
+      stored.publicKey,
+      stored.publicKeyAlg,
+      stored.counter
+    );
+  } catch (err) {
+    if (!(err instanceof WebAuthnError)) throw err;
+    // `invalid_assertion` collapses every WebAuthn cause into one reason; the
+    // specific one is only in the error, so it goes to the log.
+    logger.warn('[auth] passkey assertion rejected:', err.message);
+    return { ok: false, reason: 'invalid_assertion', stored };
+  }
+
+  // Defense-in-depth (WebAuthn L2 §7.2 step 6): when the authenticator returns a
+  // user handle, it must identify the same user the stored credential belongs
+  // to. We already trust `stored.userId` (our DB), so a mismatch can't escalate
+  // by itself — but rejecting it keeps the assertion spec-compliant and guards
+  // against a future caller that trusts the returned handle. The handle is
+  // base64url(utf8(userId)).
+  if (verified.userHandle) {
+    let handleUserId: string | null = null;
+    try {
+      handleUserId = new TextDecoder().decode(base64UrlDecode(verified.userHandle));
+    } catch {
+      handleUserId = null;
+    }
+    if (handleUserId !== stored.userId) {
+      return { ok: false, reason: 'user_handle_mismatch', stored };
+    }
+  }
+
+  // Update counter (compare-and-set). A false result after a passed assertion
+  // means a concurrent request already advanced the counter — i.e. a replay
+  // slipped through the read→verify gap. Reject it; this closes the
+  // cloned-authenticator window the bare update left open.
+  if (!(await passkeyRepo.updateCounter(stored.credentialId, verified.newCounter))) {
+    // A false compare-and-set has two causes: a concurrent request already
+    // advanced the counter — a replay through the read→verify gap, the genuine
+    // cloned-authenticator signal — OR the credential was deleted mid-ceremony (a
+    // benign delete-race). Re-query to tell them apart so a SOC doesn't alarm on
+    // a routine deletion as a clone attack. One extra read on this rare
+    // fail-closed path; the assertion is refused either way.
+    if (!(await passkeyRepo.findByCredentialId(stored.credentialId))) {
+      return { ok: false, reason: 'credential_deleted', stored };
+    }
+    // Logged as well as returned: this is the one outcome an operator must see
+    // even without an `onLoginFailed` hook wired, and the words "possible cloned
+    // authenticator" belong nowhere near an end user.
+    logger.warn(
+      `[auth] passkey counter did not increase for credential ${stored.credentialId} (user ${stored.userId}) — possible cloned authenticator`
+    );
+    return { ok: false, reason: 'counter_regression', stored };
+  }
+
+  return { ok: true, stored };
 }
 
 // ---- Authentication Options ----
@@ -363,8 +658,6 @@ function authenticationVerifyHandler<R extends string>(
       const { request, cookies, getClientAddress } = event;
       const limited = await enforceRateLimit(rateLimiter, getClientAddress());
       if (limited) return limited;
-      // Hoisted out of the `try` so the WebAuthnError catch can name the owner.
-      let stored: Passkey | null = null;
 
       // Gate on the ceremony handle first — it's the cheapest check and the
       // flow's precondition. No cookie → the options step never ran for this
@@ -382,138 +675,79 @@ function authenticationVerifyHandler<R extends string>(
       // replay) downstream can reuse it.
       cookies.delete(cookieName, { path: '/' });
 
-      try {
-        const { credential } = (await readJsonBody(request)) as {
-          credential: AuthenticationCredentialJSON;
-        };
+      const { credential } = (await readJsonBody(request)) as {
+        credential: AuthenticationCredentialJSON;
+      };
 
-        if (!credential) {
-          return authError('validation_error', { message: 'Credential is required' });
-        }
-
-        // Look up the stored credential
-        stored = await passkeyRepo.findByCredentialId(credential.id);
-        if (!stored) {
-          await loginFailed('', 'unknown_credential', null);
-          // The browser offered a passkey this server does not hold — the
-          // steady state after a deletion from another device, and what every
-          // retry after `credential_deleted` below lands on. A distinct code so
-          // the page can say "sign in another way" instead of "try again".
-          // Not an oracle worth hiding: in the email flow the options response
-          // already lists the account's credential IDs, and in the discoverable
-          // flow the ID is authenticator-minted (≥ 16 random bytes) — a probe
-          // with a made-up ID learns that a random value is unregistered, which
-          // the lookup's timing told it before this line ran.
-          return authError('passkey_credential_deleted');
-        }
-
-        // Verify the assertion. The challenge is consumed under the ceremony
-        // handle (not stored.userId) — that is what makes discoverable login
-        // work; the user is identified by `stored` below.
-        const verified = await verifyAssertion(
-          webauthn,
-          ceremonyId,
-          credential,
-          stored.publicKey,
-          stored.publicKeyAlg,
-          stored.counter
-        );
-
-        // Defense-in-depth (WebAuthn L2 §7.2 step 6): when the authenticator
-        // returns a user handle, it must identify the same user the stored
-        // credential belongs to. We already trust `stored.userId` (our DB), so
-        // a mismatch can't escalate by itself — but rejecting it keeps the
-        // assertion spec-compliant and guards against a future caller that
-        // trusts the returned handle. The handle is base64url(utf8(userId)).
-        if (verified.userHandle) {
-          let handleUserId: string | null = null;
-          try {
-            handleUserId = new TextDecoder().decode(base64UrlDecode(verified.userHandle));
-          } catch {
-            handleUserId = null;
-          }
-          if (handleUserId !== stored.userId) {
-            await loginFailed('', 'user_handle_mismatch', stored.userId);
-            return authError('passkey_verification_failed');
-          }
-        }
-
-        // Update counter (compare-and-set). A false result after a passed
-        // assertion means a concurrent request already advanced the counter —
-        // i.e. a replay slipped through the read→verify gap. Reject it; this
-        // closes the cloned-authenticator window the bare update left open.
-        const advanced = await passkeyRepo.updateCounter(credential.id, verified.newCounter);
-        if (!advanced) {
-          // A false compare-and-set has two causes: a concurrent request already
-          // advanced the counter — a replay through the read→verify gap, the
-          // genuine cloned-authenticator signal — OR the credential was deleted
-          // mid-login (a benign delete-race). Re-query to tell them apart so a SOC
-          // doesn't alarm on a routine deletion as a clone attack. One extra read
-          // on this rare fail-closed path; the rejection is identical either way.
-          const stillStored = await passkeyRepo.findByCredentialId(stored.credentialId);
-          if (!stillStored) {
-            await loginFailed('', 'credential_deleted', stored.userId);
-            return authError('passkey_credential_deleted');
-          }
-          await loginFailed('', 'counter_regression', stored.userId);
-          // Logged as well as hooked: this is the one outcome an operator must
-          // see even without an `onLoginFailed` hook wired, and the words
-          // "possible cloned authenticator" belong nowhere near an end user.
-          deps.logger.warn(
-            `[auth] passkey counter did not increase for credential ${stored.credentialId} (user ${stored.userId}) — possible cloned authenticator`
-          );
-          return authError('passkey_verification_failed');
-        }
-
-        // Load user and create session
-        const user = await deps.repos.user.findById(stored.userId);
-        if (!user) {
-          await loginFailed('', 'user_not_found', stored.userId);
-          return authError('passkey_verification_failed');
-        }
-
-        // A completed ceremony hands back the two calls it cost (options +
-        // verify share this bucket), so only abandoned or failed ceremonies
-        // spend a shared address's budget. Two and not a reset, for the same
-        // reason as the password login: a success may only return what it took.
-        await rateLimiter?.refund(getClientAddress(), 2);
-
-        // No TOTP 2FA gate here, by design: a user-verified passkey is already
-        // a strong, phishing-resistant factor, so a successful assertion
-        // establishes the session directly even when `user.totpEnabled` is set.
-        // The 2FA gate applies only to the password login path (see login.ts).
-        const established = await establishSession(
-          cookies,
-          user,
-          deps.config,
-          deps.repos,
-          resolveSessionMeta(event, deps.config)
-        );
-        if (!established) {
-          // A password reset ends every sign-in under way, this one included;
-          // the passkey itself still works on the next attempt.
-          await loginFailed('', 'credentials_changed', stored.userId);
-          return authError('passkey_verification_failed');
-        }
-
-        const safeUser = sanitizeUser(user);
-        // Post-commit: the counter is advanced and the session established.
-        // The wrapper also keeps a hook that throws a WebAuthnError out of the
-        // catch below, which would file a completed login as a failed assertion.
-        await notifyHook(deps, { site: 'passkey', subject: user.id }, 'onLoginSuccess', safeUser);
-        return Response.json({ user: safeUser });
-      } catch (err) {
-        if (err instanceof WebAuthnError) {
-          // The assertion itself was rejected (bad signature, challenge
-          // mismatch, origin, …) — the audit-relevant failure class.
-          await loginFailed('', 'invalid_assertion', stored?.userId ?? null);
-          // `invalid_assertion` collapses every WebAuthn cause into one reason;
-          // the specific one is only in the error, so it goes to the log.
-          deps.logger.warn('[auth] passkey assertion rejected:', err.message);
-          return authError('passkey_verification_failed');
-        }
-        throw err;
+      if (!credential) {
+        return authError('validation_error', { message: 'Credential is required' });
       }
+
+      // The challenge is consumed under the ceremony handle (not the owner's
+      // id) — that is what makes discoverable login work; the user is identified
+      // by the credential that signed.
+      const redeemed = await redeemAssertion({
+        logger: deps.logger,
+        webauthn,
+        passkeyRepo,
+        challengeKey: ceremonyId,
+        credential
+      });
+      if (!redeemed.ok) {
+        const { reason } = redeemed;
+        await loginFailed('', reason, redeemed.stored?.userId ?? null);
+        // The browser offered a passkey this server does not hold — the steady
+        // state after a deletion from another device, and what every retry after
+        // `credential_deleted` lands on. A distinct code so the page can say
+        // "sign in another way" instead of "try again". Not an oracle worth
+        // hiding: in the email flow the options response already lists the
+        // account's credential IDs, and in the discoverable flow the ID is
+        // authenticator-minted (≥ 16 random bytes) — a probe with a made-up ID
+        // learns that a random value is unregistered, which the lookup's timing
+        // tells it anyway.
+        return authError(
+          reason === 'unknown_credential' || reason === 'credential_deleted'
+            ? 'passkey_credential_deleted'
+            : 'passkey_verification_failed'
+        );
+      }
+      const { stored } = redeemed;
+
+      // Load user and create session
+      const user = await deps.repos.user.findById(stored.userId);
+      if (!user) {
+        await loginFailed('', 'user_not_found', stored.userId);
+        return authError('passkey_verification_failed');
+      }
+
+      // A completed ceremony hands back the two calls it cost (options +
+      // verify share this bucket), so only abandoned or failed ceremonies
+      // spend a shared address's budget. Two and not a reset, for the same
+      // reason as the password login: a success may only return what it took.
+      await rateLimiter?.refund(getClientAddress(), 2);
+
+      // No TOTP 2FA gate here, by design: a user-verified passkey is already
+      // a strong, phishing-resistant factor, so a successful assertion
+      // establishes the session directly even when `user.totpEnabled` is set.
+      // The 2FA gate applies only to the password login path (see login.ts).
+      const established = await establishSession(
+        cookies,
+        user,
+        deps.config,
+        deps.repos,
+        resolveSessionMeta(event, deps.config)
+      );
+      if (!established) {
+        // A password reset ends every sign-in under way, this one included;
+        // the passkey itself still works on the next attempt.
+        await loginFailed('', 'credentials_changed', stored.userId);
+        return authError('passkey_verification_failed');
+      }
+
+      const safeUser = sanitizeUser(user);
+      // Post-commit: the counter is advanced and the session established.
+      await notifyHook(deps, { site: 'passkey', subject: user.id }, 'onLoginSuccess', safeUser);
+      return Response.json({ user: safeUser });
     }
   };
 }

@@ -48,6 +48,8 @@ export const AUTH_ERROR_MESSAGE_KEYS = {
   csrf_failed: 'csrfFailed',
   passkey_verification_failed: 'passkeyVerificationFailed',
   passkey_registration_verification_failed: 'passkeyRegistrationVerificationFailed',
+  passkey_confirmation_required: 'passkeyConfirmationRequired',
+  passkey_confirmation_failed: 'passkeyConfirmationFailed',
   passkey_credential_deleted: 'passkeyCredentialDeleted',
   passkey_not_found: 'passkeyNotFound',
   // The two push codes are the only `null`s: `<PushPermissionPrompt>` renders
