@@ -129,7 +129,7 @@ describe('mobile cards share the row decisions', () => {
     });
     // A loop-local key resolved both first rows to the same identity before —
     // the shared rule keys them by the list-wide __index.
-    expect(el.querySelectorAll('[data-testid="mobile-card-0"]').length).toBe(1);
-    expect(el.querySelector('[data-testid="mobile-card-1"]')).toBeTruthy();
+    expect(el.querySelectorAll('[data-testid="mobile-card-__index:0"]').length).toBe(1);
+    expect(el.querySelector('[data-testid="mobile-card-__index:1"]')).toBeTruthy();
   });
 });

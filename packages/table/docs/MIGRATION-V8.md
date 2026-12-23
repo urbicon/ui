@@ -12,7 +12,8 @@ Nothing about columns, cells, selection, virtualization, styling or snippets cha
 
 8.1.0 tightened four things 8.0 shipped with, 8.7.0 deleted two CSS files that never did anything,
 8.35.0 stopped parsing consumer strings in `CustomCell` and `EmptyState` as HTML, and 8.46.0
-stopped re-rendering in-place edits of the view's filters and sort.
+stopped re-rendering in-place edits of the view's filters and sort. What broke from 8.49.0 on is in
+[`MIGRATION.md`](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION.md).
 All the 8.1.0 API changes are quick, and TypeScript names every call site that has to move. In
 plain JavaScript there is no compiler to do that, so the two changes that alter a _shape_ —
 the dropped array arm and the required `processing` — throw on the first render with a

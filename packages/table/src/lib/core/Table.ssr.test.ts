@@ -56,6 +56,20 @@ describe('Table — server render', () => {
     expect(body).toContain('Nothing here');
   });
 
+  it('gives every row the DOM id the client will ask for, whatever its `id` is', () => {
+    const items = [
+      { name: 'no id' },
+      { id: 0, name: 'the position of the first, as an id' },
+      { id: 7, name: 'taken by the next' },
+      { id: 7, name: 'takes it' },
+      { id: '7', name: 'spells it' },
+      { id: null, name: 'null' }
+    ];
+    const ids = [...bodyOf({ items }).matchAll(/<tr\b[^>]*?\sid="([^"]*)"/g)].map((m) => m[1]);
+
+    expect(ids).toEqual(['__index:0', '0', '7', '__index:3', '__index:4', '__index:5']);
+  });
+
   it('honours viewDefaults.pageSize on the server, so page one is not the whole set', () => {
     // Positive control (red seen): `resolveViewProp` dropping its
     // `viewDefaults` argument → 3 tests red (this one, the mounted twin in

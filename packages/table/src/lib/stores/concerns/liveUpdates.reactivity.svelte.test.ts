@@ -25,7 +25,13 @@ import { useLiveUpdates } from './useLiveUpdates.svelte.js';
 
 // Concern-level rigs wire a no-op prune; the real wiring (deselect through
 // the selection gate, persisted) is pinned at store level.
-const noopLiveHooks = { pruneSelection: () => {} };
+const makeLive = (state = makeLiveState()) =>
+  useLiveUpdates(state, {
+    pruneSelection: () => {},
+    receiveItems: (items) => {
+      state.items = items;
+    }
+  });
 
 function makeLiveState() {
   return {
@@ -42,7 +48,7 @@ function makeLiveState() {
 describe('useLiveUpdates reactivity', () => {
   it('a delete-only push updates hasPending and counts immediately', () => {
     const cleanup = $effect.root(() => {
-      const live = useLiveUpdates(makeLiveState(), noopLiveHooks);
+      const live = makeLive();
 
       let pending = false;
       let deletes = -1;
@@ -68,7 +74,7 @@ describe('useLiveUpdates reactivity', () => {
 
   it('isPendingDelete and dismissAll are observable for delete-only buffers', () => {
     const cleanup = $effect.root(() => {
-      const live = useLiveUpdates(makeLiveState(), noopLiveHooks);
+      const live = makeLive();
 
       let rowPendingDelete = false;
       let pending = false;
@@ -93,7 +99,7 @@ describe('useLiveUpdates reactivity', () => {
   it('applyDeletes clears the pending buffer observably', () => {
     const cleanup = $effect.root(() => {
       const state = makeLiveState();
-      const live = useLiveUpdates(state, noopLiveHooks);
+      const live = makeLive(state);
 
       let pending = false;
       $effect(() => {
@@ -122,7 +128,7 @@ describe('useLiveUpdates reactivity', () => {
 
     it('applyUpdates marks rows as recently updated and clears after timeout', () => {
       const cleanup = $effect.root(() => {
-        const live = useLiveUpdates(makeLiveState(), noopLiveHooks);
+        const live = makeLive();
 
         let highlighted = false;
         $effect(() => {
@@ -146,7 +152,7 @@ describe('useLiveUpdates reactivity', () => {
 
     it('a second apply within the window extends the highlight set', () => {
       const cleanup = $effect.root(() => {
-        const live = useLiveUpdates(makeLiveState(), noopLiveHooks);
+        const live = makeLive();
 
         let first = false;
         let second = false;
@@ -178,7 +184,7 @@ describe('useLiveUpdates reactivity', () => {
 
   it('a second update for the same row reaches a reader of the pending buffer', () => {
     const cleanup = $effect.root(() => {
-      const live = useLiveUpdates(makeLiveState(), noopLiveHooks);
+      const live = makeLive();
 
       let changes: unknown;
       $effect(() => {
@@ -200,7 +206,7 @@ describe('useLiveUpdates reactivity', () => {
   it('a push alone never mutates items — apply is deferred', () => {
     const cleanup = $effect.root(() => {
       const state = makeLiveState();
-      const live = useLiveUpdates(state, noopLiveHooks);
+      const live = makeLive(state);
 
       live.pushInsert({ id: 4, name: 'Diana' });
       live.pushUpdate(1, { name: 'Alice Updated' });

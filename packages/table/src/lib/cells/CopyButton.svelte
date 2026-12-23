@@ -9,7 +9,7 @@
   const CheckCircleIcon = resolveIcon('checkCircle', CheckCircleIconDefault);
   const CopyIcon = resolveIcon('copy', CopyIconDefault);
 
-  import { getNestedValue } from '#lib/utils/index.js';
+  import { getNestedValue, toText } from '#lib/utils/index.js';
   import { type CopyButtonVariantProps, copyButtonVariants } from '#lib/variants/index.js';
   import { useTableI18n } from '../i18n';
 
@@ -39,7 +39,7 @@
   let failed = $state(false);
 
   // Reactive value extraction
-  const value = $derived(getNestedValue(item, String(valueKey)) || '');
+  const value = $derived(toText(getNestedValue(item, String(valueKey)) || ''));
 
   // Tailwind-Variants styling
   const styles = $derived(copyButtonVariants({ size, responsive }));
@@ -47,7 +47,7 @@
   async function copyToClipboard(event: MouseEvent) {
     event.stopPropagation();
     try {
-      await navigator.clipboard.writeText(String(value));
+      await navigator.clipboard.writeText(value);
       copied = true;
       failed = false;
       setTimeout(() => (copied = false), 2000);

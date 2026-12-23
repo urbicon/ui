@@ -8,8 +8,8 @@ import TableHarness from './__fixtures__/TableHarness.svelte';
  * Row identity in grouped tables, for items without an `id` (#231).
  *
  * `GroupedRow` used to resolve an id-less row's identity as the group-local
- * loop index, while `TableRow` resolves `item.id ?? item.__index` (list-wide,
- * stamped by `normalizeItems`). Under that rule the first id-less row of
+ * loop index, while `TableRow` resolves the `id` or the list-wide stamp of
+ * `normalizeItems`. Under that rule the first id-less row of
  * every group shared the identity `0`: selecting one selected them all,
  * expanding one expanded them all. Both renderers now share
  * `resolveRowItemId`; these assertions pin the grouped half.
@@ -57,8 +57,8 @@ describe('grouped rows without an id (#231)', () => {
 
     // Before the fix both data rows resolved to `0` and rendered the same
     // test id — a duplicate node here is the collision itself.
-    expect(el.querySelectorAll('[data-testid="grouped-item-0"]').length).toBe(1);
-    expect(el.querySelector('[data-testid="grouped-item-1"]')).toBeTruthy();
+    expect(el.querySelectorAll('[data-testid="grouped-item-__index:0"]').length).toBe(1);
+    expect(el.querySelector('[data-testid="grouped-item-__index:1"]')).toBeTruthy();
   });
 
   it('selecting the first row of group A leaves group B unselected', () => {
@@ -79,7 +79,7 @@ describe('grouped rows without an id (#231)', () => {
     const detail = createRawSnippet(() => ({ render: () => '<div>detail</div>' }));
     const el = mountGrouped({ expandable: true, expandedRowContent: detail });
 
-    el.querySelector<HTMLButtonElement>('[data-testid="expand-button-0"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="expand-button-__index:0"]')?.click();
     flushSync();
 
     expect(el.querySelectorAll('[data-testid^="expanded-row-"]').length).toBe(1);
@@ -107,9 +107,8 @@ describe('grouped rows without an id (#231)', () => {
   });
 
   it('id-less rows from a managed server source render grouped without a crash', async () => {
-    // `setServerResult` is the one items write path that bypassed
-    // `normalizeItems` — id-less remote rows arrived unstamped, so a grouped
-    // server-managed table threw on the duplicate `-1` key.
+    // A fetched page reaches the store through `setServerResult`, not through
+    // the `items` prop, and its rows need an identity just the same.
     const el = mountGrouped({
       items: undefined,
       source: {
@@ -130,7 +129,7 @@ describe('grouped rows without an id (#231)', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     flushSync();
 
-    expect(el.querySelectorAll('[data-testid="grouped-item-0"]').length).toBe(1);
-    expect(el.querySelector('[data-testid="grouped-item-1"]')).toBeTruthy();
+    expect(el.querySelectorAll('[data-testid="grouped-item-__index:0"]').length).toBe(1);
+    expect(el.querySelector('[data-testid="grouped-item-__index:1"]')).toBeTruthy();
   });
 });

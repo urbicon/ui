@@ -7,7 +7,7 @@
 
   import type { Snippet } from 'svelte';
   import type { Column, TableItem } from '#lib/types/tableTypes.js';
-  import { resolveRowItemId } from '#lib/utils/index.js';
+  import { resolveRowItemId, resolveRowKey } from '#lib/utils/index.js';
   import { type GroupHeaderVariantProps, groupHeaderVariants } from '#lib/variants/index.js';
   import { groupCountText } from './group-count';
   import { isFromNestedControl } from './row-interaction';
@@ -170,7 +170,7 @@
      component used to carry a full inline copy of that markup, and the copy
      had drifted in eight measured places — see Table.groupedrow.merge tests. -->
 {#if isExpanded}
-  {#each items as item, index (resolveRowItemId(item))}
+  {#each items as item, index (resolveRowKey(item))}
     <TableRow
       {item}
       {expandable}

@@ -1,5 +1,4 @@
 import type { TableItem } from '#lib/types/tableTypes.js';
-import { normalizeItems } from '#lib/utils/index.js';
 import type { TableState } from './types';
 
 /**
@@ -12,18 +11,15 @@ import type { TableState } from './types';
  * query IS `view.snapshot()`. The setters here are where its results land.
  *
  * @param state - Shared table state (the setters write into it).
+ * @param receiveItems - Where the fetched rows go.
  */
-export function useRemoteData(state: TableState) {
+export function useRemoteData(state: TableState, receiveItems: (items: TableItem[]) => void) {
   /**
    * Apply server result to the table state.
    * Called by the managed fetch when `source.query` resolves.
    */
   function setServerResult(result: { items: TableItem[]; total: number }) {
-    // Every other items write path stamps `__index` (TableStore's derived
-    // normalization, useLiveUpdates). Skipping it here left id-less remote
-    // rows without an identity: they collapsed onto one selection/expand
-    // slot, and grouped rendering threw on the duplicate key.
-    state.items = normalizeItems(result.items);
+    receiveItems(result.items);
     state.serverTotal = result.total;
     state.loading = false;
     state.error = null;

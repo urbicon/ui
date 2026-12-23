@@ -12,7 +12,7 @@
   const TrashIcon = resolveIcon('trash', TrashIconDefault);
   const EyeIcon = resolveIcon('eye', EyeIconDefault);
 
-  import { getNestedValue } from '#lib/utils/index.js';
+  import { getNestedValue, toText } from '#lib/utils/index.js';
   import { type ActionCellVariantProps, actionCellVariants } from '#lib/variants/index.js';
   import { useTableI18n } from '../i18n';
 
@@ -125,7 +125,7 @@
     };
   }
 
-  const id = $derived(String(getNestedValue(item, String(idProperty)) ?? ''));
+  const id = $derived(toText(getNestedValue(item, String(idProperty)) ?? ''));
 
   const computedTestId = $derived(() => {
     if (testId) return testId;

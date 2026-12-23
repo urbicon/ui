@@ -246,7 +246,7 @@ describe('#253 — a hidden column keeps its tool value on screen', () => {
 
     // And the engine still buckets by the real accessor rather than dropping
     // every row into 'Unassigned'.
-    expect(Object.keys(ctx().grouped)).toEqual(['Berlin', 'Vienna']);
+    expect([...ctx().grouped.keys()]).toEqual(['Berlin', 'Vienna']);
   });
 
   it('positive control: a visible column is listed once, with no fallback row beside it', () => {

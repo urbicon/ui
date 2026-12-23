@@ -39,8 +39,10 @@ export interface TableContext {
    *
    * Fields are reactive to *replacement*, not to writes reaching inside them:
    * `state.items[0].name = 'x'` re-renders nothing — edit a row through
-   * {@link pushUpdate}, or assign a new array. For writes, prefer the action
-   * methods on this context.
+   * {@link pushUpdate}, or assign a new array. Rows you assign stay the rows
+   * they are in the table, also those without an `id`; a new one without an
+   * `id` gets an id no other row had. For writes, prefer the action methods on
+   * this context.
    */
   readonly state: TableState;
 
@@ -155,8 +157,9 @@ export interface TableContext {
   setGroupBy(key: string | null): void;
 
   // ── Selection ──
-  // Rows are keyed by `item.id`, with the row index as fallback. All
-  // selection mutations sync to `prefs.persistSelection` storage when enabled.
+  // Rows are keyed by `item.id`; a row without one is `'__index:<position>'`
+  // (see `TableProps.items`). All selection mutations sync to
+  // `prefs.persistSelection` storage when enabled.
 
   /** The currently selected rows, resolved from `state.selectedIds`. */
   readonly selectedItems: TableItem[];
@@ -227,17 +230,29 @@ export interface TableContext {
   // ── Live updates ──
   // The push family is the feed side (call from your WebSocket/SSE handler);
   // pushes buffer instead of applying, and the apply/dismiss family is the
-  // user's decision. See `enableLiveUpdates`.
+  // user's decision. The buffer holds one pending change per row at most: what
+  // applying the messages one after another would come to. See
+  // `enableLiveUpdates`.
 
   /** Pending buffer counts (`inserts`/`updates`/`deletes`/`total`), reactive. */
   readonly liveUpdateCounts: LiveUpdateCounts;
   /** Whether anything is buffered — drives the `LiveUpdateBanner`. */
   readonly hasPendingUpdates: boolean;
-  /** Buffer a new row. */
+  /**
+   * Buffer a new row, or the new state of a row the table already holds: that
+   * row is replaced where it stands. Counted under `inserts` either way.
+   * Applying it numbers the rows without an `id` by their position again.
+   */
   pushInsert(item: TableItem): void;
-  /** Buffer a partial change to the row with `id`. */
+  /**
+   * Buffer a partial change to the row with `id`. For a row the table does not
+   * hold yet, the change waits and goes into the row's insert. A change of the
+   * `id` itself takes effect at once on a row still waiting to be inserted, and
+   * with the apply on a row the table holds: until then, name that one by the
+   * old `id`.
+   */
   pushUpdate(id: string | number, changes: Partial<TableItem>): void;
-  /** Buffer a row removal. */
+  /** Buffer a row removal. Drops an insert or update still waiting for the row. */
   pushDelete(id: string | number): void;
   /** Apply the whole buffer (deletes prune the selection too). */
   applyAllUpdates(): void;
@@ -336,8 +351,13 @@ export interface TableProps<T = TableItem> {
    * have to say. Reach for {@link source} once loading, error or a server
    * total come into it.
    *
-   * Items with an `id` property get better key stability for animations.
-   * If no `id` is present, the array index is used as fallback key.
+   * Give every row an `id` of its own, a string or a number: it is what the row
+   * is selected, expanded, marked active and live-updated by. A row without one
+   * goes by its position in this list, as `'__index:0'`, `'__index:1'` and so
+   * on — in the ids callbacks hand you as in the ones you pass — and those ids
+   * mean other rows once one before them is added, removed or moved. Rows that
+   * share an `id` all render, and are selected, expanded and live-updated
+   * together; DEV warns and names the ids.
    * @default []
    */
   items?: T[];
@@ -1033,8 +1053,8 @@ export interface TableProps<T = TableItem> {
    *
    * The matching row gets `aria-current="true"` and a `data-active` attribute
    * (a hook for consumer CSS, e.g. emphasising a cell in that row), plus a
-   * quiet ground of its own. Ids are matched against `item.id`, with the row
-   * index as the same fallback the rest of the table uses. Pair it with
+   * quiet ground of its own. Ids are matched against `item.id`; a row without
+   * one is `'__index:<position>'`, see {@link items}. Pair it with
    * {@link onRowClick} — this prop only reflects state, it never sets it.
    *
    * @default null
@@ -1051,8 +1071,8 @@ export interface TableProps<T = TableItem> {
    * when the controlled `selectedIds` prop is set — controlled always wins.
    * A selection restored via `prefs.persistSelection` takes
    * precedence. Later changes to this prop are ignored; users can still
-   * change or clear the selection. Rows are keyed by `item.id` (row-index
-   * fallback). Precedence when combined with
+   * change or clear the selection. Rows are keyed by `item.id`; a row without
+   * one is `'__index:<position>'`, see {@link items}. Precedence when combined with
    * `prefs.persistSelection` goes by *presence*, not emptiness:
    * once storage holds a selection for this table — including the empty one
    * written when the user deselected everything — it wins and the seed no

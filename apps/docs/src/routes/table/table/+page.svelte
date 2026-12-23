@@ -24,7 +24,7 @@
     joinedAt: string;
   };
 
-  // Rows are keyed by \`id\` when they have one, by array index otherwise.
+  // Give every row an \`id\` of its own: it is what a row is selected by.
   const items: Employee[] = [
     {
       id: 1, name: 'Emma Wilson', role: 'Staff Engineer',

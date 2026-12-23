@@ -1,12 +1,8 @@
+import { untrack } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { TableItem } from '#lib/types/tableTypes.js';
-import { normalizeItems } from '#lib/utils/index.js';
+import { resolveOwnRowId, resolveRowId } from '#lib/utils/index.js';
 import type { TableState } from './types';
-
-function pickRowId(item: TableItem): string | number | undefined {
-  const id = item.id ?? item.__index;
-  return typeof id === 'string' || typeof id === 'number' ? id : undefined;
-}
 
 /**
  * Summary of pending live changes.
@@ -26,6 +22,27 @@ export interface PendingUpdate {
   changes: Partial<TableItem>;
 }
 
+/**
+ * What waits for one row. A row has one outcome or none — that the buffer is a
+ * map from id to outcome is what keeps a delete and an update of the same row
+ * from both waiting, and the counters from counting it twice.
+ *
+ * `early` holds changes that arrived for a row that is not there (yet): they
+ * belong to the insert a feed may still deliver, and to nothing else.
+ *
+ * `afterDelete` marks an insert that a delete of the same id came before: the
+ * row is a new one then and goes to the end, where a plain insert replaces the
+ * row the table holds.
+ *
+ * `arrival` counts the inserts: new rows land in that order. The map's own order
+ * would not do, because a row that gets another id moves to its end.
+ */
+type Insert = { kind: 'insert'; item: TableItem; arrival: number; afterDelete: boolean };
+type Outcome =
+  | Insert
+  | { kind: 'update'; changes: Partial<TableItem> }
+  | { kind: 'delete'; early?: Partial<TableItem> };
+
 export interface LiveUpdateHooks {
   /**
    * Remove the given ids from the selection. Wired by the store to the
@@ -34,6 +51,8 @@ export interface LiveUpdateHooks {
    * `state.selectedIds` itself.
    */
   pruneSelection: (ids: Iterable<string | number>) => void;
+  /** Replaces the rows with a list that is numbered like one from the source. */
+  receiveItems: (items: TableItem[]) => void;
 }
 
 /**
@@ -54,174 +73,187 @@ export interface LiveUpdateHooks {
  * @param hooks - Cross-concern wiring (see {@link LiveUpdateHooks}).
  */
 export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
-  let inserts = $state.raw<TableItem[]>([]);
-  let updates = $state.raw<PendingUpdate[]>([]);
-  // Mutated in place — a plain `let` holding a SvelteSet is NOT reactive when the
-  // instance is swapped (the reassignment isn't a signal write), so `counts` /
-  // `hasPending` would go stale on delete-only pushes.
-  const deletes = new SvelteSet<string | number>();
+  // By row id; an insert without one waits under a symbol of its own.
+  const pending = new SvelteMap<string | number | symbol, Outcome>();
 
   /** IDs of rows that were recently updated (for visual highlight). Auto-cleared after timeout. */
   const recentlyUpdatedIds = new SvelteSet<string | number>();
   let highlightTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const counts = $derived<LiveUpdateCounts>({
-    inserts: inserts.length,
-    updates: updates.length,
-    deletes: deletes.size,
-    total: inserts.length + updates.length + deletes.size
+  const counts = $derived.by((): LiveUpdateCounts => {
+    const result = { inserts: 0, updates: 0, deletes: 0, total: pending.size };
+    for (const { kind } of pending.values()) result[`${kind}s`]++;
+    return result;
   });
 
-  const hasPending = $derived(counts.total > 0);
+  const hasPending = $derived(pending.size > 0);
 
   // ── Push methods (called by the developer from WebSocket/SSE/Polling) ──
+  //
+  // Untracked: a push is a command. An `$effect` that calls one would otherwise
+  // depend on the buffer it fills, and run again for every message it pushed.
 
-  function pushInsert(item: TableItem) {
-    // Deduplicate: if an item with the same ID is already pending, replace it
-    const id = pickRowId(item);
-    let merged = item;
-    if (id !== undefined) {
-      inserts = inserts.filter((i) => pickRowId(i) !== id);
-      // Mirror of the pushUpdate case below: an out-of-order feed can deliver
-      // the update before the insert. Fold that pending update in and drop it
-      // from the buffer, or applyUpdates (which runs first) would discard it as
-      // orphaned and applyInserts would then add the un-updated row.
-      const pendingUpdateIdx = updates.findIndex((u) => u.id === id);
-      if (pendingUpdateIdx >= 0) {
-        merged = { ...item, ...updates[pendingUpdateIdx].changes };
-        updates = updates.filter((_, idx) => idx !== pendingUpdateIdx);
-      }
+  let idsOf: TableItem[] | undefined;
+  let loadedIds = new Set<string | number | symbol | undefined>();
+
+  /** Whether `items` holds the row. The set is built once per list, not per push. */
+  function isLoaded(id: string | number | symbol): boolean {
+    if (idsOf !== state.items) {
+      idsOf = state.items;
+      loadedIds = new Set(idsOf.map(resolveRowId));
     }
-    inserts = [...inserts, merged];
+    return loadedIds.has(id);
   }
 
-  function pushUpdate(id: string | number, changes: Partial<TableItem>) {
-    // An update for a row that is still a pending *insert* belongs into that
-    // insert. applyUpdates runs before applyInserts (deletes → updates →
-    // inserts), so a separate pending update would be applied against items
-    // that do not contain the row yet: it would be dropped as orphaned (DEV
-    // warns) and the change lost. Merging keeps the last-writer-wins semantics
-    // of the update buffer.
-    const pendingInsertIdx = inserts.findIndex((i) => pickRowId(i) === id);
-    if (pendingInsertIdx >= 0) {
-      inserts = inserts.map((item, idx) =>
-        idx === pendingInsertIdx ? { ...item, ...changes } : item
-      );
-      return;
-    }
+  let arrivals = 0;
 
-    // Merge with existing pending update for the same ID
-    const existing = updates.findIndex((u) => u.id === id);
-    if (existing >= 0) {
-      updates = updates.with(existing, {
-        id,
-        changes: { ...updates[existing].changes, ...changes }
-      });
-    } else {
-      updates = [...updates, { id, changes }];
-    }
+  function insert(item: TableItem, arrival = ++arrivals) {
+    // The row's own id, not the stamp a row from a callback still carries: a
+    // copy of a row without an id is a new row.
+    const id = resolveOwnRowId(item) ?? Symbol();
+    const waiting = pending.get(id);
+    // Changes that were waiting for this row go into it. On a loaded row they
+    // are older than the row that now arrives whole, which replaces them.
+    let early: Partial<TableItem> | undefined;
+    if (waiting?.kind === 'delete') early = waiting.early;
+    else if (waiting?.kind === 'update' && !isLoaded(id)) early = waiting.changes;
+
+    pending.set(id, {
+      kind: 'insert',
+      item: early ? { ...item, ...early } : item,
+      arrival: waiting?.kind === 'insert' ? waiting.arrival : arrival,
+      afterDelete: waiting?.kind === 'delete' || (waiting?.kind === 'insert' && waiting.afterDelete)
+    });
+  }
+
+  function pushInsert(item: TableItem) {
+    untrack(() => insert(item));
+  }
+
+  function pushUpdate(id: string | number, pushed: Partial<TableItem>) {
+    untrack(() => {
+      // A row out of a callback may be pushed whole. Its stamp is no change: the
+      // list may have been numbered anew since.
+      const { __index: _, ...changes } = pushed ?? {};
+      const waiting = pending.get(id);
+      if (waiting?.kind === 'insert') {
+        const item = { ...waiting.item, ...changes };
+        // The changes may bring the id the server gave the row. A row the table
+        // holds is found by the old one until the insert has replaced it.
+        if (item.id === id || isLoaded(id)) {
+          pending.set(id, { ...waiting, item });
+        } else {
+          pending.delete(id);
+          insert(item, waiting.arrival);
+        }
+      } else if (waiting?.kind === 'delete') {
+        pending.set(id, { kind: 'delete', early: { ...waiting.early, ...changes } });
+      } else {
+        pending.set(id, { kind: 'update', changes: { ...waiting?.changes, ...changes } });
+      }
+    });
   }
 
   function pushDelete(id: string | number) {
-    // If the item was pending insert, remove it from inserts instead —
-    // it was never in items, so there is nothing to delete.
-    const pendingInsertIdx = inserts.findIndex((i) => pickRowId(i) === id);
-    if (pendingInsertIdx >= 0) {
-      inserts = inserts.filter((_, idx) => idx !== pendingInsertIdx);
-      return;
-    }
-    deletes.add(id);
+    untrack(() => {
+      // A row that only the buffer knows is gone once the buffer forgets it.
+      if (pending.get(id)?.kind === 'insert' && !isLoaded(id)) pending.delete(id);
+      else pending.set(id, { kind: 'delete' });
+    });
   }
 
   // ── Apply methods (merge pending changes into state.items) ──
 
-  function applyAll() {
-    applyDeletes();
-    applyUpdates();
-    applyInserts();
-  }
+  /**
+   * Merges the outcomes of the given kinds in one pass over the rows. Every row
+   * has one outcome at most, so the kinds do not depend on each other's order.
+   */
+  function apply(...kinds: Array<Outcome['kind']>) {
+    const due = new Map([...pending].filter(([, outcome]) => kinds.includes(outcome.kind)));
+    if (due.size === 0) return;
 
-  function applyInserts() {
-    if (inserts.length === 0) return;
-    const appliedCount = inserts.length;
-    state.items = normalizeItems([...state.items, ...inserts]);
-    inserts = [];
+    const met = new Set<string | number | symbol>();
+    const changed = new Set<string | number>();
+    const rows: TableItem[] = [];
+    const added: Insert[] = [];
+    let came = false;
+    let removed = 0;
+
+    // Rows that share an id share its outcome.
+    for (const row of state.items) {
+      const id = resolveRowId(row);
+      const outcome = id === undefined ? undefined : due.get(id);
+      if (id === undefined || outcome === undefined) {
+        rows.push(row);
+        continue;
+      }
+      if (outcome.kind === 'insert' && outcome.afterDelete) {
+        removed++;
+        continue;
+      }
+      met.add(id);
+      if (outcome.kind === 'delete') {
+        removed++;
+        continue;
+      }
+      changed.add(id);
+      rows.push(outcome.kind === 'insert' ? outcome.item : { ...row, ...outcome.changes });
+    }
+
+    const deleted: Array<string | number> = [];
+    const orphans = { update: [] as unknown[], delete: [] as unknown[] };
+    for (const [id, outcome] of due) {
+      const gone = outcome.kind === 'delete' || (outcome.kind === 'insert' && outcome.afterDelete);
+      if (gone) deleted.push(id as string | number);
+
+      if (outcome.kind === 'insert') {
+        came = true;
+        if (!met.has(id)) added.push(outcome);
+      } else if (!met.has(id)) {
+        orphans[outcome.kind].push(id);
+      }
+    }
+
+    added.sort((a, b) => a.arrival - b.arrival);
+    for (const { item } of added) rows.push(item);
+
+    // Rows that came in are numbered with the rest, by position: the same list
+    // out of the next fetch then answers to the same ids.
+    if (came) hooks.receiveItems(rows);
+    else state.items = rows;
+    for (const id of due.keys()) pending.delete(id);
+
     if (state.mode !== 'client') {
       // Optimistic: the rows are visible now, so the total moves with them.
       // The footer's range text stays approximate until the next fetch —
       // rangeEnd is computed from page × size against this total, not from
       // the loaded rows — which trades a small imprecision for ending the
-      // measured contradiction (23 rows rendered against "of 400").
-      state.serverTotal += appliedCount;
-    }
-  }
-
-  function applyUpdates() {
-    if (updates.length === 0) return;
-
-    const updateMap = new SvelteMap(updates.map((u) => [u.id, u.changes]));
-    const updatedIds = new SvelteSet(updateMap.keys());
-
-    state.items = state.items.map((item) => {
-      const id = pickRowId(item);
-      if (id !== undefined && updateMap.has(id)) {
-        updatedIds.delete(id);
-        return { ...item, ...updateMap.get(id) };
-      }
-      return item;
-    });
-
-    if (import.meta.env?.DEV && updatedIds.size > 0) {
-      console.warn(`[Table] Live update: ${updatedIds.size} orphaned ID(s) not found in items:`, [
-        ...updatedIds
-      ]);
+      // measured contradiction (23 rows rendered against "of 400"). Never
+      // below zero, in case the client's copy of the total was stale-low.
+      state.serverTotal = Math.max(0, state.serverTotal - removed) + added.length;
     }
 
-    // Mark as recently updated for visual highlight
-    startHighlight(updateMap.keys());
-    updates = [];
-  }
-
-  function applyDeletes() {
-    if (deletes.size === 0) return;
-    const requested = deletes.size;
-    const deletedIds = new SvelteSet(deletes);
-    state.items = state.items.filter((item) => {
-      const id = pickRowId(item);
-      if (id !== undefined && deletedIds.has(id)) {
-        deletedIds.delete(id);
-        return false;
-      }
-      return true;
-    });
-    // What remains in deletedIds are orphans — requested deletes that matched
-    // no loaded row. They were discarded (DEV warns below), so they must not
-    // move the total either.
-    const removedCount = requested - deletedIds.size;
-
-    if (import.meta.env?.DEV && deletedIds.size > 0) {
-      console.warn(`[Table] Live delete: ${deletedIds.size} orphaned ID(s) not found in items:`, [
-        ...deletedIds
-      ]);
-    }
-
-    if (state.mode !== 'client' && removedCount > 0) {
-      // Optimistic mirror of applyInserts; never below zero, in case the
-      // client's copy of the total was already stale-low.
-      state.serverTotal = Math.max(0, state.serverTotal - removedCount);
-    }
+    if (changed.size > 0) startHighlight(changed);
 
     // Deleted rows leave the selection through the selection gate, not by
     // instance swap — the swap detached every derived tracking the old set.
-    hooks.pruneSelection(deletes);
+    if (deleted.length > 0) hooks.pruneSelection(deleted);
 
-    deletes.clear();
+    if (import.meta.env?.DEV) {
+      for (const [kind, ids] of Object.entries(orphans)) {
+        if (ids.length === 0) continue;
+        console.warn(`[Table] Live ${kind}: ${ids.length} orphaned ID(s) not found in items:`, ids);
+      }
+    }
   }
 
+  const applyAll = () => apply('delete', 'update', 'insert');
+  const applyInserts = () => apply('insert');
+  const applyUpdates = () => apply('update');
+  const applyDeletes = () => apply('delete');
+
   function dismissAll() {
-    inserts = [];
-    updates = [];
-    deletes.clear();
+    pending.clear();
   }
 
   // ── Highlight management ──
@@ -244,7 +276,7 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
 
   /** Check if an item is pending deletion (for strikethrough/fade indicator). */
   function isPendingDelete(id: string | number): boolean {
-    return deletes.has(id);
+    return pending.get(id)?.kind === 'delete';
   }
 
   return {
@@ -254,14 +286,13 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
     get hasPending() {
       return hasPending;
     },
-    get pendingInserts() {
-      return inserts;
+    get pendingInserts(): TableItem[] {
+      return [...pending.values()].flatMap((o) => (o.kind === 'insert' ? [o.item] : []));
     },
-    get pendingUpdates() {
-      return updates;
-    },
-    get pendingDeletes() {
-      return deletes;
+    get pendingUpdates(): PendingUpdate[] {
+      return [...pending].flatMap(([id, o]) =>
+        o.kind === 'update' ? [{ id: id as string | number, changes: o.changes }] : []
+      );
     },
     pushInsert,
     pushUpdate,

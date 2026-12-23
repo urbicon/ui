@@ -34,7 +34,7 @@ What it means for anyone on 8.x:
 
 - **`^8.x` is not a promise.** Pin with `~` (or exactly) and treat every minor as a deliberate
   upgrade: read `CHANGELOG.md` → **Breaking Changes** and the `MIGRATION.md` shipped inside the
-  package (`node_modules/@urbicon-ui/blocks/docs/MIGRATION.md`, `…/table/docs/MIGRATION-V8.md`).
+  package (`node_modules/@urbicon-ui/blocks/docs/MIGRATION.md`, `…/table/docs/MIGRATION.md`).
 - **`MIGRATION.md` groups entries by the release that shipped the change** (`## 8.14.0`), never by
   a future major.
 - **Every breaking commit carries `!` in its subject.** The subject is the signal a `git log`

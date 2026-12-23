@@ -34,6 +34,7 @@
   },
   "files": [
     "LICENSE",
+    "docs/MIGRATION.md",
     "docs/MIGRATION-V8.md",
     "docs/STICKY-PINNING.md",
     "dist",

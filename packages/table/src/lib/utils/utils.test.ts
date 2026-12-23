@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SummaryConfig } from '#lib/stores/TableStore.svelte.js';
-import type { Column } from '#lib/types/tableTypes.js';
+import type { Column, TableItem } from '#lib/types/tableTypes.js';
 import {
   dropInvalidSummaryConfigs,
   findColumnById,
@@ -10,6 +10,8 @@ import {
   normalizeItems,
   normalizeSummaryConfigs,
   resolveColumnLabel,
+  resolveRowId,
+  resolveRowKey,
   splitSearchSegments
 } from './index';
 import { isSummaryType, SUMMARY_TYPES } from './summary-types';
@@ -164,6 +166,17 @@ describe('formatCellValue', () => {
   });
 });
 
+describe('a value that `String` cannot convert', () => {
+  it.each([
+    ['whose toString is a field', { toString: 'n/a' }],
+    ['without a prototype', Object.assign(Object.create(null), { x: 1 })]
+  ])('an object %s prints like any other object', (_, value) => {
+    expect(() => String(value)).toThrow(TypeError);
+    const column: Column = { accessor: 'name', title: 'Name' };
+    expect(formatCellValue({ name: value }, column, 'en')).toBe('[object Object]');
+  });
+});
+
 describe('normalizeItems', () => {
   it('preserves items that already have an id', () => {
     const items = [
@@ -176,36 +189,158 @@ describe('normalizeItems', () => {
     expect(result[0]).not.toHaveProperty('__index');
   });
 
-  it('stamps __index for id: null — an unusable id must not slip through', () => {
-    // `id: null` is type-legal (TableItem is Record<string, unknown>) and used
-    // to pass the old `id !== undefined` guard unstamped, so every such row
-    // resolved to `-1`: one shared identity, and a duplicate `{#each}` key.
+  const stampsOf = (items: object[]) => items.map((item) => (item as { __index?: string }).__index);
+
+  it.each([
+    ['missing', undefined],
+    ['null', null],
+    ['NaN', Number.NaN],
+    ['an object', {}],
+    ['a boolean', true],
+    ['a bigint', 1n]
+  ])('stamps the position on a row whose id is %s', (_, id) => {
     const items = [
-      { id: null, name: 'Alice' },
-      { id: null, name: 'Bob' }
+      { id, name: 'Alice' },
+      { id, name: 'Bob' }
     ];
     const result = normalizeItems(items);
-    expect((result[0] as unknown as { __index: number }).__index).toBe(0);
-    expect((result[1] as unknown as { __index: number }).__index).toBe(1);
-  });
-
-  it('adds __index to items without id', () => {
-    const items = [{ name: 'Alice' }, { name: 'Bob' }];
-    const result = normalizeItems(items);
-    expect((result[0] as unknown as { __index: number }).__index).toBe(0);
-    expect((result[1] as unknown as { __index: number }).__index).toBe(1);
+    expect(stampsOf(result)).toEqual(['__index:0', '__index:1']);
+    expect(result.map(resolveRowId)).toEqual(['__index:0', '__index:1']);
     expect(result[0].name).toBe('Alice');
+    expect(stampsOf(items)).toEqual([undefined, undefined]);
   });
 
   it('handles mixed items (some with id, some without)', () => {
     const items = [{ id: 'a', name: 'Alice' }, { name: 'Bob' }, { id: 42, name: 'Charlie' }];
     const result = normalizeItems(items);
     expect(result[0]).toBe(items[0]);
-    expect(result[0]).not.toHaveProperty('__index');
-    expect((result[1] as unknown as { __index: number }).__index).toBe(1);
     expect(result[2]).toBe(items[2]);
-    expect(result[2]).not.toHaveProperty('__index');
+    expect(stampsOf(result)).toEqual([undefined, '__index:1', undefined]);
   });
+
+  it('gives a repeated id a key of its own and leaves its identity alone', () => {
+    const items = [{ id: 1 }, { id: 1 }, { id: '1' }, { id: 1 }];
+    const result = normalizeItems(items);
+    expect(result[0]).toBe(items[0]);
+    expect(result.map(resolveRowId)).toEqual([1, 1, '1', 1]);
+    expect(result.map(resolveRowKey)).toEqual(['1', '__index:1', '__index:2', '__index:3']);
+  });
+
+  it('keeps the id of a repeated row whose class defines it as a getter', () => {
+    class Person {
+      name = 'x';
+      get id() {
+        return 7;
+      }
+    }
+    const rows = [new Person(), new Person()] as unknown as TableItem[];
+    expect(normalizeItems(rows).map(resolveRowId)).toEqual([7, 7]);
+  });
+
+  it('numbers a list by position, whatever stamp its rows bring', () => {
+    const [a, b, c] = normalizeItems<TableItem>([{ name: 'a' }, { name: 'b' }, { name: 'c' }]);
+    for (const list of [
+      // Handed back in another order, short of one, with a copy behind, in the
+      // middle and in the place of another, and with a row of a longer table.
+      [c, a, b],
+      [b, c],
+      [a, b, c, { ...a }],
+      [{ name: 'a' }, { ...c }, { name: 'b' }, { name: 'c' }],
+      [{ ...c }, { name: 'b' }, { name: 'c' }],
+      [{ name: 'a' }, { name: 'x', __index: '__index:3' }, { name: 'c' }, { name: 'd' }]
+    ]) {
+      const result = normalizeItems<TableItem>(list);
+      expect(result.map(resolveRowId)).toEqual(list.map((_, i) => `__index:${i}`));
+      expect(result.map((row) => row.name)).toEqual(list.map((row) => row.name));
+    }
+    // A row whose stamp already says so is the same object.
+    expect(normalizeItems([a, b])[1]).toBe(b);
+  });
+
+  it('knows a row by its own id, and drops the stamp it brings', () => {
+    const [saved, other] = normalizeItems<TableItem>([{ id: 42, __index: '__index:1' }, {}]);
+    expect(saved).toEqual({ id: 42 });
+    expect(saved).not.toHaveProperty('__index');
+    expect([saved, other].map(resolveRowKey)).toEqual(['42', '__index:1']);
+  });
+
+  it('takes an id that reads like a stamp for what it is, an id', () => {
+    const items: TableItem[] = [{ id: '__index:1' }, { name: 'no id' }];
+    const result = normalizeItems(items);
+    expect(result[0]).toBe(items[0]);
+    expect(result.map(resolveRowId)).toEqual(['__index:1', '__index:2']);
+  });
+
+  it('leaves held rows their stamps, and gives a new one a number no row had', () => {
+    const [a, b, c] = normalizeItems<TableItem>([{ name: 'a' }, { name: 'b' }, { name: 'c' }]);
+
+    // "a" is gone, and a row without a stamp stands in front, one behind.
+    const second = normalizeItems([{ name: 'd' }, b, c, { name: 'e' }], 1);
+    expect(second.map(resolveRowId)).toEqual([
+      '__index:1.0',
+      '__index:1',
+      '__index:2',
+      '__index:1.3'
+    ]);
+    expect(second[1]).toBe(b);
+
+    // "d" is gone as well, and its number with it. The copy of "b" is a new row.
+    const third = normalizeItems([...second.slice(1), { name: 'f' }, { ...b }], 2);
+    expect(third.map(resolveRowId).slice(0, 4)).toEqual([
+      '__index:1',
+      '__index:2',
+      '__index:1.3',
+      '__index:2.3'
+    ]);
+    expect(new Set(third.map(resolveRowKey)).size).toBe(5);
+    expect(a.__index).toBe('__index:0');
+  });
+
+  it('leaves a held row its stamp when a copy in front has a repeated id', () => {
+    const [saved, row] = normalizeItems<TableItem>([{ id: 1 }, { name: 'b' }]);
+    const result = normalizeItems([saved, { ...row, id: 1 }, row], 1);
+    expect(result[2]).toBe(row);
+    expect(result.map(resolveRowKey)).toEqual(['1', '__index:1.3', '__index:1']);
+  });
+
+  it('keeps every held row the same object, a repeated id included', () => {
+    const list = normalizeItems<TableItem>([{ id: 1 }, {}, { id: 1 }, { id: 2 }]);
+    normalizeItems(list, 1).forEach((row, i) => {
+      expect(row).toBe(list[i]);
+    });
+  });
+
+  it.each([undefined, 1])(
+    'never repeats a key, whatever ids and stamps come in (write %s)',
+    (write) => {
+      // A small alphabet, so that collisions are the rule: every list of four
+      // rows over ids and stamps that spell each other.
+      const parts: TableItem[] = [
+        { id: 0 },
+        { id: '0' },
+        { id: '__index:0' },
+        { id: '__index:1.3' },
+        {},
+        { __index: '__index:0' },
+        { __index: '__index:4' },
+        { __index: '__index:1.3' },
+        { id: 0, __index: '__index:1' },
+        { __index: 2 }
+      ];
+      let lists = 0;
+      const walk = (list: TableItem[]) => {
+        if (list.length === 4) {
+          lists++;
+          const keys = normalizeItems(list, write).map(resolveRowKey);
+          if (new Set(keys).size !== 4) throw new Error(`${JSON.stringify(list)} gave ${keys}`);
+          return;
+        }
+        for (const part of parts) walk([...list, part]);
+      };
+      walk([]);
+      expect(lists).toBe(10 ** 4);
+    }
+  );
 
   it('returns empty array for empty input', () => {
     expect(normalizeItems([])).toEqual([]);

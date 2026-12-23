@@ -12,7 +12,7 @@
   import { useTableI18n } from '#lib/i18n/index.js';
   import { getInternalTableContext } from '#lib/stores/TableStore.svelte.js';
   import type { Column, TableItem } from '#lib/types/tableTypes.js';
-  import { resolveColumnId, resolveRowItemId } from '#lib/utils/index.js';
+  import { resolveColumnId, resolveRowItemId, resolveRowKey } from '#lib/utils/index.js';
   import { tableRowVariants } from '#lib/variants/index.js';
   import { isFromNestedControl, resolveRowClickActions } from './row-interaction';
   import { structuralColumns } from './structural-columns';
@@ -137,7 +137,7 @@
      themselves from their content instead (measured on a four-column body:
      61/101/84/33 where the tracks called for equal quarters). -->
 <tr
-  id={String(itemId)}
+  id={resolveRowKey(item)}
   onclick={handleRowClick}
   class={resolveSlotClass(
     rowStyles.row,

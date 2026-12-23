@@ -82,10 +82,12 @@ ${scriptClose}
     </p>
 
     <p class="text-text-secondary mb-6 text-sm">
-      The selection is a set of ids, keyed by <code class="text-text-primary">item.id</code>, or by
-      the row's position in the <code class="text-text-primary">items</code> array you passed when a
-      row has none. Sorting, paging and filtering change what is on screen, not the set: a selected
-      row that moves to another page stays selected.
+      The selection is a set of ids, keyed by <code class="text-text-primary">item.id</code>. A row
+      without one goes by its position in the <code class="text-text-primary">items</code> array you
+      passed, as <code class="text-text-primary">'__index:0'</code>,
+      <code class="text-text-primary">'__index:1'</code> and so on. Rows that share an id are
+      selected together. Sorting, paging and filtering change what is on screen, not the set: a
+      selected row that moves to another page stays selected.
       <code class="text-text-primary">onSelectionChange</code> reports each change, with the selected
       rows and their ids; paging or sorting is not a change and does not fire it.
     </p>
