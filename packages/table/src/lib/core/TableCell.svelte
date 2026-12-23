@@ -4,7 +4,13 @@
   import { getCellLocale, getTableContext } from '#lib/stores/TableStore.svelte.js';
   import type { Column, TableItem } from '#lib/types/tableTypes.js';
   import { customCellVariants } from '#lib/variants/index.js';
-  import { formatCellValue, resolveColumnId, resolveColumnValue } from '../utils';
+  import {
+    formatCellValue,
+    resolveColumnId,
+    resolveColumnValue,
+    resolveRowItemId,
+    toText
+  } from '../utils';
 
   const { view: tableView } = getTableContext();
 
@@ -52,7 +58,7 @@
   }
 
   const value = $derived(resolveColumnValue(column, item));
-  const titleText = $derived(value === undefined || value === null ? undefined : String(value));
+  const titleText = $derived(value === undefined || value === null ? undefined : toText(value));
   const columnId = $derived(resolveColumnId(column));
 
   const defaultCellStyles = $derived(
@@ -63,7 +69,7 @@
     })
   );
 
-  const itemId = $derived(item.id ?? item.__index);
+  const itemId = $derived(resolveRowItemId(item));
 </script>
 
 <td

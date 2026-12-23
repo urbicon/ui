@@ -4,7 +4,7 @@
   import { useTableI18n } from '#lib/i18n/index.js';
   import { getInternalTableContext } from '#lib/stores/TableStore.svelte.js';
   import type { Column, TableItem } from '#lib/types/tableTypes.js';
-  import { resolveColumnLabelById, resolveRowItemId } from '#lib/utils/index.js';
+  import { resolveColumnLabelById, resolveRowKey } from '#lib/utils/index.js';
   import { mobileListVariants } from '#lib/variants/index.js';
   import { groupCountText } from './group-count';
   import MobileCard from './MobileCard.svelte';
@@ -146,7 +146,7 @@
       {noDataText}
     </div>
   {:else if tableState.effectiveGroupBy}
-    {#each Object.entries(grouped) as [groupName, groupItems] (groupName)}
+    {#each grouped as [groupName, groupItems] (groupName)}
       <div class={listStyles.group()}>
         <svelte:element this={headingTag(headingLevel)} class={listStyles.groupHeader()}>
           <span class={listStyles.groupTitle()}>{groupName}</span>
@@ -156,7 +156,7 @@
         </svelte:element>
         <!-- Same identity rule as every renderer — a loop-local key collided
              across groups for id-less rows (see GroupedRow). -->
-        {#each groupItems as item (resolveRowItemId(item))}
+        {#each groupItems as item (resolveRowKey(item))}
           <MobileCard
             {item}
             {expandable}
@@ -180,7 +180,7 @@
       </div>
     {/each}
   {:else}
-    {#each paginatedItems as item (resolveRowItemId(item))}
+    {#each paginatedItems as item (resolveRowKey(item))}
       <MobileCard
         {item}
         {expandable}

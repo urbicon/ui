@@ -87,8 +87,8 @@ export interface TablePrefsConfig {
    * unlike every axis above (a restored selection surprises more often than
    * it helps). No effect when `selectedIds` is controlled: the prop is the
    * source of truth, so a controlled value is never written to storage.
-   * Rows are keyed by `item.id`; without a stable `id` the selection falls
-   * back to the row's position index, which restores onto *different* rows
+   * Rows are keyed by `item.id`; without one the selection goes by the row's
+   * position (`'__index:<position>'`), which restores onto *different* rows
    * after a reorder — enable this only for data with stable ids.
    */
   persistSelection?: boolean;
@@ -125,7 +125,7 @@ export interface TablePropSources {
 /** Construction-time seeds that are neither view nor preference state. */
 export interface TableSeedState {
   /**
-   * Initial selected row ids (keyed by `item.id`, row-index fallback),
+   * Initial selected row ids (keyed by `item.id`, else `'__index:<position>'`),
    * applied once at construction — during SSR too, so the seed is in the
    * server HTML. `TableProvider` feeds it from the controlled `selectedIds`
    * prop when that is present, from `initialSelectedIds` otherwise. For the
@@ -343,7 +343,7 @@ export function createTableState(
       return items;
     },
     set items(next: TableItem[]) {
-      items = next;
+      items = normalizeItems(next);
     },
     get columns() {
       return columnsView?.() ?? props?.columns?.() ?? [];
@@ -567,7 +567,8 @@ export function createTableState(
   const summary = useSummary(
     state,
     () => sorting.sortedItems,
-    () => grouping.grouped
+    // The totals are looked up by name, never listed, so an object will do.
+    () => Object.fromEntries(grouping.grouped)
   );
   // Bind the in-force summary view now that the concern exists — same contract
   // as the column view above: before this line `state.effectiveSummaryConfigs`
@@ -630,7 +631,7 @@ export function createTableState(
    */
   const navigableItems = $derived.by((): TableItem[] => {
     if (state.effectiveGroupBy) {
-      return Object.entries(grouping.grouped)
+      return [...grouping.grouped]
         .filter(([groupName]) => !state.collapsedGroups.has(groupName))
         .flatMap(([, groupItems]) => groupItems);
     }
@@ -734,7 +735,7 @@ export function createTableState(
   // prefs axes keep their explicit `sync*` calls — prefs storage is fed from
   // the table's own action wrappers, never from a value resolving.
   function setItems(newItems: TableItem[]) {
-    state.items = normalizeItems(newItems);
+    state.items = newItems;
   }
 
   function addSummaryConfig(config: SummaryConfig) {

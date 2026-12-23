@@ -930,7 +930,8 @@ narrowed only the body, so every proportional column drifted against its header.
 
 Scroll models (page-relative sticky pinning vs. contained scroll):
 [STICKY-PINNING.md](STICKY-PINNING.md). Upgrading from v7:
-[MIGRATION-V8.md](MIGRATION-V8.md).
+[MIGRATION-V8.md](MIGRATION-V8.md); breaking changes since:
+[MIGRATION-TABLE.md](MIGRATION-TABLE.md).
 
 ### `auth`
 

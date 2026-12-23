@@ -13,7 +13,7 @@
   import { useTableI18n } from '#lib';
   import { getTableContext } from '#lib/stores/TableStore.svelte.js';
   import type { FilterOperator } from '#lib/types/tableTypes.js';
-  import { findColumnById, resolveValueById } from '#lib/utils/index.js';
+  import { findColumnById, resolveValueById, toText } from '#lib/utils/index.js';
   import { filterPanelVariants } from '#lib/variants/index.js';
   import ToolEmptyNote from './ToolEmptyNote.svelte';
   import { buildFilterEntries, toolColumnScope, toolEmptyKey } from './tool-columns';
@@ -189,7 +189,7 @@
       // empty and silently drop the affordance from its fallback section.
       const value = resolveValueById(tableState.allColumns, item, columnKey);
       if (value !== undefined && value !== null && value !== '') {
-        values.add(String(value));
+        values.add(toText(value));
       }
     }
     return Array.from(values).sort();

@@ -352,7 +352,7 @@ describe('derived ops use the accessor (function or string)', () => {
     });
 
     const grouping = useGrouping(state, fakeView({ groupBy: 'userName' }), () => items);
-    expect(Object.keys(grouping.grouped).sort()).toEqual(['Alice', 'Bob', 'Charlie']);
+    expect([...grouping.grouped.keys()].sort()).toEqual(['Alice', 'Bob', 'Charlie']);
   });
 
   it('synthetic-only sort id leaves order untouched (no scrambling)', () => {

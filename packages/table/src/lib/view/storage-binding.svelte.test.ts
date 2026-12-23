@@ -2,7 +2,12 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Filter } from '#lib/types/tableTypes.js';
-import { createMemoryStorage } from '../../../../../scripts/vitest-storage';
+import {
+  createMemoryStorage,
+  installMemoryStorage,
+  installStorage,
+  restoreStorage
+} from '../../../../../scripts/vitest-storage';
 import { bindViewToStorage, STORAGE_DEFAULT_AXES } from './storage-binding.svelte';
 import { createTableView, type TableView, VIEW_AXES } from './view.svelte';
 
@@ -723,5 +728,103 @@ describe('destroy teardown (M4)', () => {
     vi.advanceTimersByTime(1000);
 
     expect(storage.length).toBe(0);
+  });
+});
+
+describe('without a `storage` option', () => {
+  afterEach(() => restoreStorage());
+
+  /** A page visit: bind, let the hydration effect run, edit, wait, leave. */
+  function visit(edit?: (view: TableView) => void) {
+    let seen = '';
+    const leave = $effect.root(() => {
+      const view = createTableView();
+      const handle = bindViewToStorage(view, { key: 'bind' });
+      flushSync();
+      seen = view.search;
+      if (edit) {
+        edit(view);
+        flushSync();
+        vi.advanceTimersByTime(500);
+        expect(view.search).not.toBe(seen);
+        handle.flush();
+        handle.clear();
+      }
+    });
+    leave();
+    return seen;
+  }
+
+  it('uses the browser’s localStorage, under the key it always had', () => {
+    storage = installMemoryStorage();
+    seedStorage({ search: 'stored', foreign: 1 });
+
+    const stop = $effect.root(() => {
+      const view = createTableView();
+      const handle = bindViewToStorage(view, { key: 'bind' });
+      flushSync();
+      expect(view.search).toBe('stored');
+
+      view.search = 'typed';
+      flushSync();
+      expect(storedView()).toEqual({ search: 'stored', foreign: 1 });
+      vi.advanceTimersByTime(500);
+      expect(storedView()).toEqual({ search: 'typed', foreign: 1 });
+
+      // Another tab writes between two edits: its axis is kept, and what this
+      // tab read earlier does not come back.
+      seedStorage({ search: 'typed', pageSize: 50 });
+      view.sort = { column: 'name', direction: 'asc' };
+      flushSync();
+      vi.advanceTimersByTime(500);
+      expect(storedView()).toEqual({
+        search: 'typed',
+        pageSize: 50,
+        sort: { column: 'name', direction: 'asc' }
+      });
+
+      handle.clear();
+      expect(storage.getItem(KEY)).toBeNull();
+      vi.advanceTimersByTime(5000);
+      expect(storage.getItem(KEY)).toBeNull();
+    });
+    stop();
+    vi.advanceTimersByTime(5000);
+    expect(storage.length).toBe(0);
+  });
+
+  it('drops an edit younger than the debounce on unmount, like an injected storage', () => {
+    storage = installMemoryStorage();
+    const stop = $effect.root(() => {
+      const view = createTableView();
+      bindViewToStorage(view, { key: 'bind' });
+      flushSync();
+      view.search = 'late';
+      flushSync();
+      vi.advanceTimersByTime(499);
+    });
+    stop();
+    vi.advanceTimersByTime(5000);
+    expect(storage.length).toBe(0);
+  });
+
+  const refuse = () => {
+    throw new DOMException('The operation is insecure.', 'SecurityError');
+  };
+  it.each<[string, PropertyDescriptor]>([
+    ['throws on access', { get: refuse }],
+    ['is null', { value: null }],
+    ['is missing', { value: undefined }],
+    ['has no methods', { value: {} }],
+    [
+      'throws on every call',
+      { value: { getItem: refuse, setItem: refuse, removeItem: refuse, key: refuse, length: 0 } }
+    ]
+  ])('a localStorage that %s leaves a view that works and is not persisted', (_, descriptor) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    installStorage(descriptor);
+    expect(visit((view) => (view.search = 'typed'))).toBe('');
+    expect(visit()).toBe('');
+    vi.restoreAllMocks();
   });
 });

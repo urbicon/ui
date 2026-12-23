@@ -1,10 +1,6 @@
 import type { TableItem } from '#lib/types/tableTypes.js';
+import { resolveRowId } from '#lib/utils/index.js';
 import type { TableState } from './types';
-
-function resolveRowId(item: TableItem): string | number | undefined {
-  const id = item.id ?? item.__index;
-  return typeof id === 'string' || typeof id === 'number' ? id : undefined;
-}
 
 /**
  * The provenance of a selection write. `user` is the reader acting on the

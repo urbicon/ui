@@ -2,7 +2,7 @@
   import type { BadgeProps } from '@urbicon-ui/blocks';
   import { Badge } from '@urbicon-ui/blocks';
   import { useTableI18n } from '#lib/i18n/index.js';
-  import { getNestedValue } from '#lib/utils/index.js';
+  import { getNestedValue, toText } from '#lib/utils/index.js';
   import { type CustomCellVariantProps, customCellVariants } from '#lib/variants/index.js';
 
   const tt = useTableI18n();
@@ -57,7 +57,7 @@
   }: StatusBadgeProps<Item> = $props();
 
   const mergedStatusMap = $derived({ ...defaultStatusMap, ...statusMap });
-  const statusValue = $derived(String(getNestedValue(item, String(statusKey))) || 'default');
+  const statusValue = $derived(toText(getNestedValue(item, String(statusKey))) || 'default');
   const fallbackConfig: StatusConfig = $derived({
     ...staticFallbackConfig,
     text: tt('status.unknown')

@@ -1,8 +1,9 @@
 <script lang="ts" generics="Item">
   import { ExternalLinkIcon as ExternalLinkIconDefault, resolveIcon } from '@urbicon-ui/blocks';
-  import { getNestedValue } from '#lib/utils/index.js';
+  import { getNestedValue, toText } from '#lib/utils/index.js';
   import { type LinkCellVariantProps, linkCellVariants } from '#lib/variants/index.js';
   import { useTableI18n } from '../i18n';
+  import { isLinkAddress } from './link-address';
 
   const tt = useTableI18n();
 
@@ -10,7 +11,13 @@
 
   export type LinkCellProps<Item> = {
     item: Item;
+    /**
+     * The address, or a function that reads it off the row. An address that
+     * carries what it opens (`javascript:`, `vbscript:`, `data:`) is drawn as an
+     * invalid link, whichever of the two props it comes from.
+     */
     href?: string | ((item: Item) => string);
+    /** The row's field that holds the address, when there is no `href`. */
     urlKey?: keyof Item;
     text?: string | ((item: Item) => string);
     textKey?: keyof Item;
@@ -50,23 +57,19 @@
 
   // Extract URL from item or prop
   const extractUrl = (row: Item): string | null => {
-    if (typeof href === 'function') {
-      return href(row);
-    }
-    if (typeof href === 'string') {
-      return href;
-    }
-    if (urlKey) {
-      const value = getNestedValue(row, String(urlKey));
-      return typeof value === 'string' ? value : null;
-    }
-    return null;
+    let value: unknown = null;
+    if (typeof href === 'function') value = href(row);
+    else if (typeof href === 'string') value = href;
+    else if (urlKey) value = getNestedValue(row, String(urlKey));
+    return typeof value === 'string' ? value : null;
   };
 
   // Extract display text from item or prop
   const extractText = (row: Item): string => {
     if (typeof text === 'function') {
-      return text(row);
+      // A row without a label reads like one whose `textKey` is empty.
+      const label: unknown = text(row);
+      if (label !== null && label !== undefined) return toText(label);
     }
     if (typeof text === 'string') {
       return text;
@@ -79,6 +82,8 @@
     // Fallback to URL if no text specified
     const url = extractUrl(row);
     if (url) {
+      // An address that is no link is shown as it stands in the row.
+      if (!isLinkAddress(url)) return url;
       try {
         const urlObj = new URL(url);
         return urlObj.hostname + urlObj.pathname;
@@ -97,7 +102,7 @@
   // Determine if link is valid
   const isValidLink = $derived(() => {
     const url = computedHref();
-    return url && url.trim().length > 0;
+    return url !== null && url.trim().length > 0 && isLinkAddress(url);
   });
 
   // Determine if link should open externally

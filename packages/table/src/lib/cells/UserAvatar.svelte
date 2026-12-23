@@ -1,7 +1,7 @@
 <script lang="ts" generics="Item">
   // Use our own Avatar component instead of Flowbite
   import { Avatar } from '@urbicon-ui/blocks';
-  import { getNestedValue } from '#lib/utils/index.js';
+  import { getNestedValue, toText } from '#lib/utils/index.js';
   import { type UserCellVariantProps, userCellVariants } from '#lib/variants/index.js';
   import SearchHighlight from '../features/SearchHighlight.svelte';
 
@@ -34,7 +34,7 @@
   // Performance-optimized values via $derived
   const textAt = (key: PropertyKey) => {
     const value = getNestedValue(item, String(key));
-    return value != null ? String(value) : '';
+    return value != null ? toText(value) : '';
   };
   const name = $derived.by(() => textAt(nameKey));
   const email = $derived.by(() => textAt(emailKey));

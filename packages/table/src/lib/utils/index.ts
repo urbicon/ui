@@ -187,34 +187,120 @@ export function formatCellValue<T extends TableItem>(
     return value.toLocaleDateString(locale);
   }
 
-  return String(value);
+  return toText(value);
 }
 
 /**
- * Normalizes items for table consumption. Items without a usable `id` — any
- * value that is not a string or number, `null` included — get an `__index`
- * assigned as stable fallback key. The guard must match what
- * {@link resolveRowItemId} accepts, or an unusable `id` slips through
- * unstamped and every such row resolves to the same `-1` — a duplicate
- * `{#each}` key, which throws.
+ * `String(value)` for a value out of the data. `String` throws on an object
+ * without a prototype and on one whose `toString` is a field, and both can
+ * arrive as plain JSON; a throw while rendering takes the whole table down.
  */
-export function normalizeItems<T extends TableItem>(items: T[]): T[] {
-  return items.map((item, i) =>
-    typeof item.id === 'string' || typeof item.id === 'number'
-      ? item
-      : ({ ...item, __index: i } as T)
-  );
+export function toText(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
 }
 
 /**
- * Resolves the identity a row is keyed, selected, expanded and activated by:
- * `id` when the item carries one, else the list-wide `__index` stamped by
- * {@link normalizeItems}. `-1` only for items that never passed normalization
- * — every store-owned list does.
+ * What a stamp starts with. A string, so that no numeric `id` of a neighbouring
+ * row can equal it, whatever the position is.
  */
+const STAMP_PREFIX = '__index:';
+
+const isStamp = (value: unknown): value is string =>
+  typeof value === 'string' && value.startsWith(STAMP_PREFIX);
+
+/**
+ * The stamp a row carries. Asked as an own property: reading a missing one off
+ * a `$state` row makes Svelte's proxy create a signal for it, and a list of
+ * 100,000 rows pays for each.
+ */
+const stampOf = (item: TableItem): string | undefined =>
+  Object.hasOwn(Object(item), '__index') && isStamp(item.__index) ? item.__index : undefined;
+
+/**
+ * The `id` a row brings, where it can identify one: a string, or a number that
+ * equals itself (`NaN` does not, and Svelte refuses it as a key).
+ */
+export function resolveOwnRowId(item: TableItem | null | undefined): string | number | undefined {
+  const id = item?.id;
+  return typeof id === 'string' || (typeof id === 'number' && !Number.isNaN(id)) ? id : undefined;
+}
+
+/**
+ * Gives every row of a list a key of its own: its `id`, or a stamp (`__index`,
+ * `__index:` + position) where the `id` cannot serve — it identifies nothing
+ * ({@link resolveOwnRowId}) or an earlier row has taken it. Rows the store holds
+ * always went through here, which is what lets {@link resolveRowKey} promise a
+ * unique answer.
+ *
+ * A stamped row is a copy; the consumer's object stays as it was. A row that
+ * brings a stamp along (it went out through a callback or an earlier write, and
+ * came back) keeps it while it is free, so a row without an `id` stays the same
+ * row when one before it is removed.
+ */
+export function normalizeItems<T extends TableItem>(items: readonly T[]): T[] {
+  // Each row is read once: `items` may be a `$state` proxy, where a read costs.
+  const rows = Array.from(items);
+  const stamps = rows.map(stampOf);
+  const carried = new Set(stamps);
+
+  // Compared as text: `1` and `'1'` are two ids, but one DOM id.
+  const taken = new Set<string>();
+  let spare = rows.length;
+
+  return rows.map((item, i) => {
+    const id = resolveOwnRowId(item);
+    const key = stamps[i] ?? (id === undefined ? undefined : String(id));
+    if (key !== undefined && !taken.has(key)) {
+      taken.add(key);
+      return item;
+    }
+
+    let next = STAMP_PREFIX + i;
+    while (taken.has(next) || carried.has(next)) next = STAMP_PREFIX + spare++;
+    taken.add(next);
+    // `id` by name: a spread leaves out one that is a getter on the row's class.
+    return { ...item, ...(id === undefined ? undefined : { id }), __index: next };
+  });
+}
+
+/**
+ * The identity a row is selected, expanded, activated and live-updated by: its
+ * `id`, else the stamp from {@link normalizeItems}. Rows that share an `id`
+ * share the answer — for a unique one ask {@link resolveRowKey}. `undefined`
+ * only for a row that has neither, which no row in the store is.
+ */
+export function resolveRowId(item: TableItem): string | number | undefined {
+  return resolveOwnRowId(item) ?? stampOf(item);
+}
+
+/** {@link resolveRowId} for a renderer that may be handed a row the store never saw. */
 export function resolveRowItemId(item: TableItem): string | number {
-  const candidate = item.id ?? item.__index;
-  return typeof candidate === 'string' || typeof candidate === 'number' ? candidate : -1;
+  return resolveRowId(item) ?? -1;
+}
+
+/**
+ * The row's key in a list and its DOM id. Unique among the rows of one table,
+ * also where an `id` is not.
+ */
+export function resolveRowKey(item: TableItem): string {
+  return stampOf(item) ?? String(resolveRowItemId(item));
+}
+
+/** The ids that more than one row carries, in the order they repeat. */
+export function findSharedIds(items: readonly TableItem[]): Array<string | number> {
+  const seen = new Set<string | number>();
+  const shared = new Set<string | number>();
+  for (const item of items) {
+    const id = resolveRowId(item);
+    if (id === undefined) continue;
+    if (seen.has(id)) shared.add(id);
+    else seen.add(id);
+  }
+  return [...shared];
 }
 
 /**

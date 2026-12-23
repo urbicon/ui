@@ -207,9 +207,9 @@ describe('view defaults: groupBy', () => {
     ts.setItems(items);
 
     expect(ts.state.effectiveGroupBy).toBe('department');
-    expect(Object.keys(ts.grouped).sort()).toEqual(['Design', 'Engineering']);
-    expect(ts.grouped.Engineering.map((i) => i.id)).toEqual([1, 3]);
-    expect(ts.grouped.Design.map((i) => i.id)).toEqual([2]);
+    expect([...ts.grouped.keys()].sort()).toEqual(['Design', 'Engineering']);
+    expect(ts.grouped.get('Engineering')?.map((i) => i.id)).toEqual([1, 3]);
+    expect(ts.grouped.get('Design')?.map((i) => i.id)).toEqual([2]);
   });
 
   it('records the declared key for the grouping menu, for good', () => {
@@ -243,7 +243,7 @@ describe('view defaults: groupBy', () => {
     const empty = seeded({ groupBy: '' });
     empty.setColumns(columns);
     empty.setItems(items);
-    expect(empty.grouped).toHaveProperty('ungrouped');
+    expect([...empty.grouped.keys()]).toEqual(['ungrouped']);
     expect(empty.state.declaredGroupByKey).toBeNull();
   });
 });

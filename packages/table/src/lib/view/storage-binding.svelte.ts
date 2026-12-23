@@ -11,6 +11,7 @@
  * storage (once, after hydration) → runtime (URL navigations apply; storage
  * never applies again, only writes).
  */
+import { createPersistentState } from '@urbicon-ui/blocks';
 import { untrack } from 'svelte';
 import type { Filter } from '#lib/types/tableTypes.js';
 import type { TableView, TableViewSnapshot, ViewAxis, ViewSort } from './view.svelte';
@@ -46,7 +47,11 @@ export interface StorageBindingOptions {
   key: string;
   /** Axes to persist. @default STORAGE_DEFAULT_AXES (all but `page`) */
   axes?: readonly ViewAxis[];
-  /** Storage to use. @default window.localStorage */
+  /**
+   * Storage to use. Without it the browser's `localStorage`, and where the
+   * browser refuses that one, nothing is persisted and the view works on.
+   * @default window.localStorage
+   */
   storage?: Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>;
   /** Write debounce in ms. @default 500 */
   debounceMs?: number;
@@ -134,6 +139,35 @@ const zeroRevisions = (): Record<ViewAxis, number> => ({
   groupBy: 0
 });
 
+/**
+ * The browser's `localStorage` through the access every `prefs` axis uses, which
+ * is the one that knows the ways a browser refuses it — the bare property
+ * already throws where the user blocks site data. `createPersistentState` is
+ * bound to one entry, and `key` spells the one the binding names itself.
+ */
+function browserStorage(key: string): NonNullable<StorageBindingOptions['storage']> {
+  const entry = createPersistentState<string>({
+    key: `table_view_${key}`,
+    defaultValue: '',
+    serialize: String,
+    deserialize: String
+  });
+  return {
+    getItem: () =>
+      untrack(() => {
+        // Another tab may have written since: the write path merges into what
+        // storage holds now.
+        entry.reload();
+        return entry.hasStoredValue ? entry.value : null;
+      }),
+    setItem(_name, value) {
+      entry.value = value;
+      entry.forceSave();
+    },
+    removeItem: () => entry.reset()
+  };
+}
+
 /** Read exactly the bound axes through the view's getters — tracked. */
 function readAxes(view: TableView, axes: readonly ViewAxis[]): void {
   for (const axis of axes) void view[axis];
@@ -156,26 +190,23 @@ export function bindViewToStorage(
 ): StorageBindingHandle {
   const axes = options.axes ?? STORAGE_DEFAULT_AXES;
   const debounceMs = options.debounceMs ?? 500;
-  const storage =
-    options.storage ?? (typeof window === 'undefined' ? undefined : window.localStorage);
+  const storage = options.storage ?? browserStorage(options.key);
   const storageKey = `urbicon_table_view_${options.key}_v1`;
 
   view.claimAxes('storage', axes);
 
   // Synchronous read — construction time. Corrupt entries count as absent.
   let stored: Record<string, unknown> | null = null;
-  if (storage) {
-    try {
-      const raw = storage.getItem(storageKey);
-      if (raw !== null) {
-        const parsed: unknown = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          stored = parsed as Record<string, unknown>;
-        }
+  try {
+    const raw = storage.getItem(storageKey);
+    if (raw !== null) {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        stored = parsed as Record<string, unknown>;
       }
-    } catch {
-      stored = null;
     }
+  } catch {
+    stored = null;
   }
 
   // ── Apply once, after hydration. The decision *which* axes to apply is
@@ -219,7 +250,7 @@ export function bindViewToStorage(
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   function writePending(): void {
-    if (pending.size === 0 || !storage) return;
+    if (pending.size === 0) return;
     let current: Record<string, unknown> = {};
     try {
       const raw = storage.getItem(storageKey);
@@ -262,7 +293,7 @@ export function bindViewToStorage(
           }
         }
       }
-      if (!dirty || !storage) return;
+      if (!dirty) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = null;
@@ -295,7 +326,7 @@ export function bindViewToStorage(
         timer = null;
       }
       try {
-        storage?.removeItem?.(storageKey);
+        storage.removeItem?.(storageKey);
       } catch {
         // Same containment as the write path.
       }

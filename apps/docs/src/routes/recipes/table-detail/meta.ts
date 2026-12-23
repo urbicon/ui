@@ -14,7 +14,7 @@ export const recipeMeta: RecipeMeta = {
   features: [
     'A detail panel beside the table on wide screens; a Drawer below 1024px. One snippet renders both.',
     "Table's onRowClick sets the shown record; activeRowId marks its row without adding a checkbox column.",
-    'activeRowId is matched against item.id, with the position in the items array as fallback.',
+    "activeRowId is matched against item.id; a row without one is '__index:' plus its position in the items array.",
     "The toolbar above the grid is Table's enableSmartFilter, on by default: search, filters, sort, grouping, summaries, column visibility.",
     'TableColumns builds the cells: .text, .status with an order-specific statusMap, .number as currency.'
   ]

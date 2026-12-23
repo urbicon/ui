@@ -1,0 +1,1 @@
+../packages/table/docs/MIGRATION.md

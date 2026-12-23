@@ -142,22 +142,23 @@ ${scriptClose}
   <Section id="merge-semantics" title="Buffer & merge semantics">
     <div class="space-y-4">
       <p class="text-text-secondary text-sm">
-        The buffer holds at most one pending outcome per row, so a busy feed cannot make it grow
-        past the number of rows it touched. A second
-        <code class="text-text-primary">pushInsert</code> replaces the first, consecutive
+        The buffer holds at most one pending change per row, so a busy feed cannot make it grow past
+        the number of rows it touched. Applying it gives you the rows you would have if every
+        message had gone in on its own: consecutive
         <code class="text-text-primary">pushUpdate</code> calls merge into one, a
-        <code class="text-text-primary">pushDelete</code> for a row that is still a pending insert
-        cancels both, and a <code class="text-text-primary">pushUpdate</code> for one is folded into the
-        insert so the row lands already updated. Order of arrival does not matter.
+        <code class="text-text-primary">pushDelete</code> drops whatever was waiting for the row,
+        and a <code class="text-text-primary">pushInsert</code> for a row the table already holds replaces
+        that row. An update may also arrive before the insert of its row: it waits and goes in with it.
       </p>
 
       <p class="text-text-secondary text-sm">
-        Applying runs deletes, then updates, then inserts. A row that just took an update is
-        highlighted for three seconds, so the change is findable in a long list, and a deleted row
-        drops out of the selection along with the table. Updates and deletes are matched against all
-        of <code class="text-text-primary">items</code>, not just the rows on screen, so a filter or
-        a page never swallows one; an id that is nowhere in the data is skipped, with a warning in
-        dev.
+        Applying changes rows where they stand in
+        <code class="text-text-primary">items</code> and adds new ones at the end. A row that was
+        updated or replaced is highlighted for three seconds, so the change is findable in a long
+        list, and a deleted row drops out of the selection along with the table. Updates and deletes
+        are matched against all of <code class="text-text-primary">items</code>, not just the rows
+        on screen, so a filter or a page never swallows one; an id that is nowhere in the data is
+        skipped, with a warning in dev.
       </p>
     </div>
   </Section>

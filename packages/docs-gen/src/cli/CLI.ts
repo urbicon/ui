@@ -73,6 +73,13 @@ const PACKAGE_GUIDES: (PackageGuide & { embedInLlmsFull?: boolean })[] = [
   },
   {
     slug: 'migration-table',
+    title: 'Migrating @urbicon-ui/table',
+    description:
+      'Breaking changes to the table since 8.49.0, newest first — what moved, what it costs you, and what to grep for before you ship',
+    sourcePath: resolveFromDocsGen('..', 'table', 'docs', 'MIGRATION.md')
+  },
+  {
+    slug: 'migration-table-v8',
     title: 'Migrating the Table to v8',
     description:
       'The v8 view-state rewrite — one TableView object you own replaces eleven props and two ownership mechanisms; bindings decide where its axes live',

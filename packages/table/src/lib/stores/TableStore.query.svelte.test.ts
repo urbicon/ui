@@ -269,7 +269,7 @@ describe('view — grouping keeps its gate', () => {
     });
 
     expect(store.state.effectiveGroupBy).toBeNull();
-    expect(store.grouped).toHaveProperty('ungrouped');
+    expect([...store.grouped.keys()]).toEqual(['ungrouped']);
   });
 
   it('and accepted when the table is not virtualized', () => {

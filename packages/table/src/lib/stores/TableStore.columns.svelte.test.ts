@@ -215,13 +215,13 @@ describe('TableStore — state.items', () => {
     expect(seen).toEqual([1, 2]);
   });
 
-  it('normalizes items without an id, as setItems did', () => {
+  it('normalizes items without an id', () => {
     // `normalizeItems` stamps `__index` (not `id`) on items that have none —
-    // the key-stability fallback. The derived has to run it for the same reason
-    // `setItems` did, so the server render keys rows the way the client will.
+    // the key-stability fallback. The derived runs it, so the server render keys
+    // rows the way the client will.
     const store = createTableState(undefined, undefined, {
       source: () => ({ processing: 'client' as const, items: [{ name: 'no id' }] as TableItem[] })
     });
-    expect(store.state.items[0].__index).toBe(0);
+    expect(store.state.items[0].__index).toBe('__index:0');
   });
 });

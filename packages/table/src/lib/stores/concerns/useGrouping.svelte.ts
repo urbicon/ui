@@ -1,6 +1,6 @@
 import { SvelteSet } from 'svelte/reactivity';
 import type { TableItem } from '#lib/types/tableTypes.js';
-import { findColumnById, resolveValueById } from '#lib/utils/index.js';
+import { findColumnById, resolveValueById, toText } from '#lib/utils/index.js';
 import type { TableView } from '#lib/view/view.svelte.js';
 import type { TableState } from './types';
 
@@ -12,9 +12,11 @@ import type { TableState } from './types';
  * @param getSortedItems - Getter for upstream sorted items.
  */
 export function useGrouping(state: TableState, view: TableView, getSortedItems: () => TableItem[]) {
-  const grouped = $derived.by((): Record<string, TableItem[]> => {
+  // A `Map`, because a group name is a cell value: an object would list `2024`
+  // before `2026` whatever the sort says, and already has a `constructor`.
+  const grouped = $derived.by((): Map<string, TableItem[]> => {
     const items = getSortedItems();
-    if (!state.effectiveGroupBy) return { ungrouped: items };
+    if (!state.effectiveGroupBy) return new Map([['ungrouped', items]]);
 
     // Synthetic columns have no accessor — grouping by them would bucket
     // every row under 'Unassigned'. Fall back to ungrouped instead.
@@ -24,35 +26,29 @@ export function useGrouping(state: TableState, view: TableView, getSortedItems: 
     // in the group header, not in every row — so the definition must not
     // depend on the column being displayed.
     const groupColumn = findColumnById(state.allColumns, state.effectiveGroupBy);
-    if (groupColumn && groupColumn.accessor === undefined) return { ungrouped: items };
+    if (groupColumn && groupColumn.accessor === undefined) return new Map([['ungrouped', items]]);
 
-    const result: Record<string, TableItem[]> = {};
+    const result = new Map<string, TableItem[]>();
 
     for (const item of items) {
       const groupValue: unknown = resolveValueById(state.allColumns, item, state.effectiveGroupBy);
       const groupKey =
-        groupValue !== undefined && groupValue !== null ? String(groupValue) : 'Unassigned';
+        groupValue !== undefined && groupValue !== null ? toText(groupValue) : 'Unassigned';
 
-      if (!result[groupKey]) {
-        result[groupKey] = [];
-      }
-      result[groupKey].push(item);
+      const members = result.get(groupKey);
+      if (members) members.push(item);
+      else result.set(groupKey, [item]);
     }
 
     if (state.groupOrder && state.groupOrder.length > 0) {
-      const ordered: Record<string, TableItem[]> = {};
+      const ordered = new Map<string, TableItem[]>();
 
-      state.groupOrder.forEach((groupKey) => {
-        if (result[groupKey]) {
-          ordered[groupKey] = result[groupKey];
-        }
-      });
-
-      Object.keys(result).forEach((groupKey) => {
-        if (!ordered[groupKey]) {
-          ordered[groupKey] = result[groupKey];
-        }
-      });
+      for (const groupKey of state.groupOrder) {
+        const members = result.get(groupKey);
+        if (members) ordered.set(groupKey, members);
+      }
+      // A name already placed keeps its place: `set` on a known key moves nothing.
+      for (const [groupKey, members] of result) ordered.set(groupKey, members);
 
       return ordered;
     }
@@ -99,8 +95,7 @@ export function useGrouping(state: TableState, view: TableView, getSortedItems: 
 
     state.collapsedGroups = newGroups;
 
-    const groupKeys = Object.keys(grouped);
-    if (groupKeys.length > 0) {
+    if (grouped.size > 0) {
       state.allGroupsExpanded = state.collapsedGroups.size === 0;
     }
   }
@@ -108,7 +103,7 @@ export function useGrouping(state: TableState, view: TableView, getSortedItems: 
   function toggleAllGroups() {
     const isExpanded = state.allGroupsExpanded;
     if (isExpanded) {
-      state.collapsedGroups = new SvelteSet(Object.keys(grouped));
+      state.collapsedGroups = new SvelteSet(grouped.keys());
     } else {
       state.collapsedGroups = new SvelteSet();
     }

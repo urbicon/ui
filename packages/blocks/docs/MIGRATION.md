@@ -7,9 +7,11 @@ Entries are headed by the release that shipped the change — an 8.x minor until
 announced, see
 [VERSIONING.md § The pre-launch window](https://github.com/urbicon/ui/blob/main/docs/VERSIONING.md#the-pre-launch-window).
 
-Only this package. The table's v8 view-state rewrite has its own guide,
-[MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change),
-and ships in the `@urbicon-ui/table` tarball.
+Only this package. The table has its own guides, both in the `@urbicon-ui/table` tarball:
+[MIGRATION.md](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION.md) for its
+breaking changes since 8.49.0, and
+[MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
+for the v8 view-state rewrite.
 
 ## 8.48.0
 

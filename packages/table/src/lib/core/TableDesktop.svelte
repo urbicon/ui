@@ -4,7 +4,7 @@
   import { useTableI18n } from '#lib/i18n/index.js';
   import { getInternalTableContext } from '#lib/stores/TableStore.svelte.js';
   import type { Column, TableItem } from '#lib/types/tableTypes.js';
-  import { resolveColumnId, resolveRowItemId } from '#lib/utils/index.js';
+  import { resolveColumnId, resolveRowId, resolveRowKey } from '#lib/utils/index.js';
   import { computeVirtualItems, ROW_HEIGHTS } from '#lib/utils/virtualizer.js';
   import SummaryRow from '../features/SummaryRow.svelte';
   import EmptyState from './EmptyState.svelte';
@@ -79,7 +79,7 @@
   const groupRowOffsets = $derived.by(() => {
     const offsets: number[] = [];
     let running = 0;
-    for (const [groupName, groupItems] of Object.entries(grouped)) {
+    for (const [groupName, groupItems] of grouped) {
       offsets.push(running);
       if (!tableState.collapsedGroups.has(groupName)) running += groupItems.length;
     }
@@ -489,11 +489,7 @@
 
   function getItemIdAtIndex(index: number): string | number | undefined {
     const item = navigableItems[index];
-    if (!item) return undefined;
-    // Same rule as every renderer, but this caller's sentinel is `undefined`,
-    // not -1 — keyboard actions must no-op on an unidentifiable row.
-    const id = resolveRowItemId(item);
-    return id === -1 ? undefined : id;
+    return item ? resolveRowId(item) : undefined;
   }
 
   /**
@@ -880,7 +876,7 @@
         {:else if bodyMode.kind === 'empty'}
           {@render emptyBody()}
         {:else if bodyMode.kind === 'grouped'}
-          {#each Object.entries(grouped) as [groupName, groupItems], groupIndex (groupName)}
+          {#each grouped as [groupName, groupItems], groupIndex (groupName)}
             <GroupedRow
               {groupName}
               items={groupItems}
@@ -908,7 +904,7 @@
         {:else if body}
           {@render body()}
         {:else}
-          {#each paginatedItems as item, i (resolveRowItemId(item))}
+          {#each paginatedItems as item, i (resolveRowKey(item))}
             <TableRow
               {item}
               {expandable}

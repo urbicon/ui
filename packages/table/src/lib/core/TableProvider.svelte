@@ -12,6 +12,7 @@
     type TablePrefsConfig
   } from '#lib/stores/TableStore.svelte.js';
   import type { Column, TableItem } from '#lib/types/tableTypes.js';
+  import { findSharedIds } from '#lib/utils/index.js';
   import { createManagedFetch } from '#lib/view/observe.svelte.js';
   import type { TableSource } from '#lib/view/source.js';
   import {
@@ -193,6 +194,22 @@
         `[Table] the view's sort column "${sortColumn}" does not match any column id — the table renders unsorted.`
       );
     }
+  });
+
+  // Read from the rows the store holds, so a duplicate a live insert or a
+  // server page brings in is named too. In a derived, and as text, so that a
+  // refresh with the same ids does not repeat the line.
+  const sharedIds = $derived(
+    import.meta.env?.DEV ? JSON.stringify(findSharedIds(state.items)) : '[]'
+  );
+  $effect(() => {
+    const ids: Array<string | number> = JSON.parse(sharedIds);
+    if (ids.length === 0) return;
+    console.warn(
+      `[Table] ${ids.length} id(s) are shared by more than one row. Rows that share an id are ` +
+        `selected, expanded and live-updated together — give each row an id of its own:`,
+      ids
+    );
   });
 
   // Turning column visibility off means "all columns visible": reveal everything
