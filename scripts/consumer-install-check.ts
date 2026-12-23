@@ -128,7 +128,9 @@ export function removeOnSignal(dir: string): void {
     ['SIGINT', 130],
     ['SIGTERM', 143]
   ] as const) {
-    process.once(signal, () => {
+    // Not `once`: `bun run` passes the terminal's signal on as a second one, and
+    // without a listener that one ends the process in the middle of the removal.
+    process.on(signal, () => {
       // Without an `await`, or a worker would start the next install meanwhile.
       for (const proc of running) proc.kill('SIGKILL');
       Bun.sleepSync(200);
@@ -278,7 +280,8 @@ export function assertIsolated(dir: string): void {
 
 /**
  * The caller's environment without what `bun run` and `bun test` add to it, and
- * with every cache of the package managers below `work`. `devdir` is node-gyp's:
+ * with every cache and temporary file of the package managers below `work`, where
+ * an interrupted install leaves nothing behind. `devdir` is node-gyp's:
  * npm builds `fsevents` on macOS and downloads Node's headers for it.
  */
 function consumerEnv(registry: Registry, node: string): Record<string, string | undefined> {
@@ -288,6 +291,7 @@ function consumerEnv(registry: Registry, node: string): Record<string, string | 
   return {
     ...env,
     PATH: `${dirname(node)}:${env.PATH}`,
+    TMPDIR: registry.work,
     BUN_INSTALL_CACHE_DIR: join(registry.work, 'cache-bun'),
     npm_config_cache: join(registry.work, 'cache-npm'),
     npm_config_devdir: join(registry.work, 'cache-node-gyp')
