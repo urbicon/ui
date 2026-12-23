@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -304,6 +305,159 @@ describe('createCronRunner', () => {
 
       await vi.advanceTimersByTimeAsync(30_000);
       expect(fetch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('an interval no timer can hold', () => {
+    const runnerWith = (...intervals: number[]) =>
+      createCronRunner({
+        secret: 's',
+        jobs: intervals.map((intervalSeconds, i) => ({ path: `/api/job-${i}`, intervalSeconds })),
+        onError
+      });
+
+    // The number a timer holds is 2^31 - 1 milliseconds.
+    const LIMIT = 2_147_483;
+
+    it.each([
+      ['a month', 2_592_000],
+      ['one second over the limit', LIMIT + 1],
+      ['Infinity', Number.POSITIVE_INFINITY],
+      ['an unset variable read as a number', Number(undefined)],
+      ['zero', 0],
+      ['a negative number', -60],
+      ['a string, which only JavaScript can pass', '3600' as unknown as number],
+      ['nothing, which only JavaScript can pass', undefined as unknown as number]
+    ])('throws while the runner is created: %s', (_name, seconds) => {
+      expect(() => runnerWith(seconds)).toThrow(RangeError);
+    });
+
+    it.each([
+      ['the limit itself', LIMIT],
+      ['a day', 86_400],
+      ['half a second', 0.5]
+    ])('fires once per interval, and not before: %s', async (_name, seconds) => {
+      const runner = runnerWith(seconds);
+      runner.start();
+      await vi.advanceTimersByTimeAsync(seconds * 1000 - 1);
+      expect(fetch).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      runner.stop();
+    });
+
+    it('names the job, the value, the limit and the way out', () => {
+      const messageFor = (seconds: number) => {
+        try {
+          runnerWith(60, seconds);
+        } catch (error) {
+          return (error as Error).message;
+        }
+        return 'did not throw';
+      };
+
+      const tooLong = messageFor(2_592_000);
+      expect(tooLong).toContain('"/api/job-1"');
+      expect(tooLong).toContain('intervalSeconds 2592000');
+      expect(tooLong).toContain(`at most ${LIMIT}`);
+      expect(tooLong).toContain('tick more often');
+
+      // Ticking more often is no answer to a value that is no number.
+      const unset = messageFor(Number.NaN);
+      expect(unset).toContain('intervalSeconds NaN');
+      expect(unset).toContain('environment variable');
+      expect(unset).not.toContain('tick more often');
+      expect(messageFor('3600' as unknown as number)).toContain('intervalSeconds "3600"');
+    });
+
+    it('schedules none of the jobs when one of them is refused', async () => {
+      expect(() => runnerWith(60, 2_592_000, 60)).toThrow(RangeError);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+
+      // Positive control: the valid ones run once the refused one is gone.
+      const runner = runnerWith(60, 60);
+      runner.start();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      runner.stop();
+    });
+
+    it('holds for a job that joins the list between creation and start()', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const jobs = [{ path: '/api/first', intervalSeconds: 60 }];
+      const runner = createCronRunner({ secret: 's', jobs, onError });
+      jobs.push({ path: '/api/second', intervalSeconds: 2_592_000 });
+
+      expect(() => runner.start()).toThrow(/"\/api\/second"/);
+      expect(runner.isRunning()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(registry().size).toBe(0);
+
+      // The refused start leaves a runner that still starts.
+      jobs.pop();
+      runner.start();
+      expect(runner.isRunning()).toBe(true);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(warn).not.toHaveBeenCalled();
+      runner.stop();
+    });
+  });
+
+  describe('the timers and the process', () => {
+    // A process of its own, because no fake timer knows whether a real one
+    // holds the event loop open. The watchdog lets go itself, so it fires only
+    // in a process that something else keeps alive.
+    const run = (script: string) =>
+      spawnSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `${script}; setTimeout(() => process.exit(3), 200).unref(); console.log('armed');`
+        ],
+        { encoding: 'utf8' }
+      );
+    const cronModule = JSON.stringify(new URL('./cron.ts', import.meta.url).href);
+
+    it('ends the process that has nothing else to do', () => {
+      const { stdout, stderr, status } = run(
+        `import { createCronRunner } from ${cronModule};
+         createCronRunner({
+           secret: 's',
+           jobs: [{ path: '/a', intervalSeconds: 60 }, { path: '/b', intervalSeconds: 60 }],
+           onError() {}
+         }).start()`
+      );
+      expect(stderr).toBe('');
+      expect(stdout.trim()).toBe('armed');
+      expect(status).toBe(0);
+
+      // Positive control: a timer that is not let go keeps its process.
+      expect(run('setInterval(() => {}, 60_000)').status).toBe(3);
+    }, 20_000);
+
+    describe('where a timer is a number, as in a browser', () => {
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it('starts and stops', () => {
+        const cleared = vi.fn();
+        vi.stubGlobal('setInterval', () => 7);
+        vi.stubGlobal('clearInterval', cleared);
+        const runner = createCronRunner({
+          secret: 's',
+          jobs: [{ path: '/api/a', intervalSeconds: 60 }],
+          onError
+        });
+        runner.start();
+        expect(runner.isRunning()).toBe(true);
+        runner.stop();
+        expect(cleared.mock.calls.map(([timer]) => timer)).toEqual([7]);
+      });
     });
   });
 

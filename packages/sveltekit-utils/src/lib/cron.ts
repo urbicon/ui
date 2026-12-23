@@ -3,8 +3,10 @@ export interface CronJob {
   /** Path (appended to {@link CronRunnerConfig.baseUrl}) to fetch on each tick. */
   path: string;
   /**
-   * Interval between fires, in seconds. The first fire happens *after* one
-   * interval — there is no leading call at `start()`.
+   * Interval between fires, in seconds: a number above 0 and at most 2147483
+   * (24.8 days), the longest delay a JavaScript timer holds. For anything
+   * longer, tick more often and let the endpoint decide what is due. The first
+   * fire happens *after* one interval — there is no leading call at `start()`.
    */
   intervalSeconds: number;
   /**
@@ -57,6 +59,9 @@ export interface CronRunner {
   /**
    * Arm every job's interval timer. Idempotent — calling `start()` while
    * already running is a no-op (does not double-schedule).
+   *
+   * The timers do not keep the process alive: a server that has closed exits,
+   * and so does a script with nothing else to do.
    *
    * When `import.meta.env.DEV` is set, two wiring mistakes are reported on
    * `console.warn`: a path another runner in this process already ticks, and
@@ -114,6 +119,27 @@ function warnDoubleStart(path: string, armed: number): void {
   );
 }
 
+/**
+ * `setInterval` counts its delay in a signed 32-bit number of milliseconds. A
+ * longer delay, and `NaN`, become 1 ms.
+ */
+const MAX_INTERVAL_SECONDS = Math.floor((2 ** 31 - 1) / 1000);
+
+/** The delay to hand `setInterval` for a job. Throws for one it would not keep. */
+function timerDelay({ path, intervalSeconds: seconds }: CronJob): number {
+  if (Number.isFinite(seconds) && seconds > 0 && seconds <= MAX_INTERVAL_SECONDS) {
+    return seconds * 1000;
+  }
+  const received = typeof seconds === 'string' ? JSON.stringify(seconds) : String(seconds);
+  const remedy =
+    seconds > MAX_INTERVAL_SECONDS
+      ? 'For a longer interval, tick more often, hourly for example, and let the endpoint check what is due.'
+      : 'Check where the value comes from: `Number()` of an unset environment variable is NaN.';
+  throw new RangeError(
+    `[createCronRunner] the job "${path}" has intervalSeconds ${received}. It must be a number above 0 and at most ${MAX_INTERVAL_SECONDS} (24.8 days), the longest a timer can wait. ${remedy}`
+  );
+}
+
 // One runner, one path listed twice: neither remedy above applies, so this is
 // its own sentence rather than a plural of the one above.
 function warnDuplicateJob(path: string): void {
@@ -155,6 +181,8 @@ function cronRequestInit(job: CronJob, config: CronRunnerConfig): RequestInit {
  *   required `onError` handler.
  * @returns A {@link CronRunner} handle (`start` / `stop` / `isRunning`).
  * @throws TypeError if `onError` is not a function.
+ * @throws RangeError if a job's `intervalSeconds` is not a number above 0 and at
+ *   most 2147483. No job of the list is scheduled then, the valid ones included.
  * @example
  * ```typescript
  * // src/lib/server/cron.ts — both variables declared in src/env.ts, the
@@ -182,6 +210,7 @@ export function createCronRunner(config: CronRunnerConfig): CronRunner {
       `[createCronRunner] onError is required and must be a function (received ${typeof config.onError}). It is the only channel a failing job has: without it a 403 or a 500 on every tick is indistinguishable from a job that works. Pass \`onError: (job, err) => console.error(job.path, err)\` if the server log is where you read it.`
     );
   }
+  config.jobs.forEach(timerDelay);
 
   const timers: ReturnType<typeof setInterval>[] = [];
   // What this runner put into the process-wide registry, so `stop()` returns
@@ -214,6 +243,10 @@ export function createCronRunner(config: CronRunnerConfig): CronRunner {
   return {
     start() {
       if (running) return;
+      // Asked again, because the consumer owns `config.jobs` and may have changed
+      // it since; and for every job before the first is armed, so that a throw
+      // leaves no timer behind.
+      const schedule = config.jobs.map((job) => ({ job, delay: timerDelay(job) }));
       running = true;
 
       if (import.meta.env?.DEV) {
@@ -230,7 +263,7 @@ export function createCronRunner(config: CronRunnerConfig): CronRunner {
         }
       }
 
-      for (const job of config.jobs) {
+      for (const { job, delay } of schedule) {
         const timer = setInterval(async () => {
           const base = config.baseUrl ?? 'http://localhost:3000';
           let response: Response;
@@ -249,7 +282,10 @@ export function createCronRunner(config: CronRunnerConfig): CronRunner {
             err.status = response.status;
             await report(job, err);
           }
-        }, job.intervalSeconds * 1000);
+        }, delay);
+        // Node and Bun hand out an object that would hold the process open; a
+        // browser hands out a number.
+        timer.unref?.();
         timers.push(timer);
       }
     },

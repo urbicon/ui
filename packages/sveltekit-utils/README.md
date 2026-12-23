@@ -250,6 +250,16 @@ It is the only channel a failing job has. The runner calls it when the `fetch` r
 
 The handler may be `async` — a webhook, a row in a table — and the runner awaits it. One that throws or rejects does not stop the schedule: the runner writes both errors, the handler's and the job's, to `console.error` and keeps ticking. Letting either escape the interval callback would end the process as an unhandled rejection, and one broken log call would take every other job with it.
 
+**Intervals up to 24.8 days**
+
+`intervalSeconds` is a number above 0 and at most 2147483, the longest delay a JavaScript timer holds. `createCronRunner` throws a `RangeError` for anything else, naming the job and the value, so a mistake shows when the server starts and not on the first tick. That includes `NaN`, which is what `Number()` makes of an unset environment variable, and a string such as `'3600'`. One refused job refuses the runner: none of the others is scheduled either.
+
+A monthly job does not need a longer timer. An interval starts over with every deploy, so one of 30 days might never end. Tick hourly and let the endpoint decide what is due, as in the daily job below.
+
+**The runner does not keep the process alive**
+
+Once the server has closed, the process can end, with or without a call to `stop()`. A script that runs nothing but the runner ends at once for the same reason, so keep the process open there yourself.
+
 **Two runners on one path**
 
 In development the runner warns on `console.warn` when `start()` arms a path another runner in the same process is already ticking — the situation a hot reload produces, where both runners fire and the endpoint sees twice the traffic. `import.meta.hot?.dispose(() => cron.stop())` next to the `start()` call is the fix; the warning names it too. Two runners aimed at one path on purpose (different intervals, say) look the same from the inside and will be warned about as well. One runner whose `jobs` array names the same path twice is a different mistake — no second runner to stop — and gets its own warning.
