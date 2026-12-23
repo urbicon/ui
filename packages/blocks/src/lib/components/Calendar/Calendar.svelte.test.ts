@@ -537,3 +537,22 @@ describe('Calendar (clickable events show a pointer)', () => {
     expect(row?.classList.contains('cursor-pointer')).toBe(true);
   });
 });
+
+describe('Calendar (legend)', () => {
+  const legend = () =>
+    [...document.querySelectorAll('[role="listitem"]')].map((row) => row.textContent?.trim());
+
+  it('lists every category, one that repeats an id included', () => {
+    renderCalendar({
+      defaultDate: new Date(2026, 5, 15),
+      showEventList: false,
+      categories: [
+        { id: 'work', label: 'Work', color: '#224466' },
+        { id: 'home', label: 'Home', color: '#336622' },
+        { id: 'work', label: 'Office', color: '#662244' }
+      ]
+    } as ComponentProps<typeof Calendar>);
+    expect(legend()).toEqual(['Work', 'Home', 'Office']);
+    expect(dayCell('2026-06-15')).not.toBeNull();
+  });
+});

@@ -16,7 +16,9 @@ export function eachKeys<T>(
 ): string[] {
   const seen = new Map<string, number>();
   return items.map((item, index) => {
-    const id = identity(item, index);
+    // An id typed as a string can arrive as a number. Counted as text, because
+    // the key is text: `1` and `'1'` would otherwise both come out as `0:1`.
+    const id = String(identity(item, index));
     const count = seen.get(id) ?? 0;
     seen.set(id, count + 1);
     return `${count}:${id}`;

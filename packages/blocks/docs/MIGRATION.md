@@ -98,6 +98,28 @@ the columns of `ResourceTimeline`.
 `formatTimeRange(start, end)` now prints an `end` at the midnight that closes the day of `start`
 ("8:00 PM – 12:00 AM"). It used to leave it out, like any other `end` on another day.
 
+### Lists render data in which an id or a value repeats
+
+`Select`, `Slider`, `Calendar`, `ResourceTimeline` and `Sankey` used to throw `each_key_duplicate`
+when two options, marks, categories, resources, items or nodes shared their `value` or `id`. Now every
+one of them renders. Where something refers to a repeated one, this is what it means:
+
+- `Select`: options with one `value` are one choice. They are selected together, and the trigger shows
+  the label of the first.
+- `ResourceTimeline`: each lane of a repeated resource `id` shows all items of that id, and
+  `onItemClick` gets the resource of the lane the user is on. A group listed twice counts once.
+- `Sankey`: links attach to the first node with the `id`, and the other one stands without any.
+
+All three warn in development and name the values. `Select` does so only when the labels differ, which
+can also reach a list that rendered before: two groups offering one `value` under two labels.
+
+`LineChart` threw the same error for values that differ only by rounding noise, such as `0.3` and
+`0.1 + 0.2`. It now draws them as a flat line.
+
+`Combobox` still needs a unique `value` per option, across all `groups` and in what `queryFn` returns.
+
+Your code needs no change.
+
 ### StreamingMarkdown: markup nests up to 32 levels
 
 Lists, quotes, links and emphasis now nest up to 32 levels, counted together. Whatever nests deeper

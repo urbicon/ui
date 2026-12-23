@@ -1,5 +1,6 @@
 <script lang="ts">
   import { useBlocksI18n } from '#lib';
+  import { eachKeys } from '#lib/internal/each-keys.js';
   import { createSlotHelper, getCalendarContext } from './calendar.context';
 
   const bt = useBlocksI18n();
@@ -13,6 +14,7 @@
 
   const ctx = getCalendarContext();
   const slot = createSlotHelper(ctx);
+  const categoryKeys = $derived(eachKeys(ctx.categories, (category) => category.id));
 </script>
 
 {#if ctx.categories.length > 0}
@@ -22,7 +24,7 @@
     role="list"
     aria-label={bt('calendar.legend')}
   >
-    {#each ctx.categories as category (category.id)}
+    {#each ctx.categories as category, i (categoryKeys[i])}
       <!-- biome-ignore lint/a11y/useSemanticElements: an li outside a ul is invalid, and the list is a div (see the role=list above) -->
       <div class={slot('legendItem')} role="listitem">
         <span

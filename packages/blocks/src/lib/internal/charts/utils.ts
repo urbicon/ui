@@ -105,9 +105,12 @@ export function niceScale(
     if (lo > 0) lo = 0;
     if (hi < 0) hi = 0;
   }
-  // Degenerate range (all-equal / all-zero data): open a unit window so the
-  // axis still renders sensible ticks.
-  if (lo === hi) hi = lo + 1;
+  // Degenerate range: all-equal data, or data that differs only by rounding
+  // noise (`0.3` and `0.1 + 0.2`), where neighbouring ticks would come out as
+  // one number. Open a unit window so the axis still renders sensible ticks, or
+  // a wider one where the values are too large for steps below 1.
+  const resolvable = 64 * Number.EPSILON * Math.max(Math.abs(lo), Math.abs(hi));
+  if (hi - lo <= resolvable) hi = lo + Math.max(1, resolvable);
 
   const range = niceNum(hi - lo, false);
   const spacing = niceNum(range / Math.max(1, tickCount - 1), true);

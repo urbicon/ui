@@ -5,6 +5,7 @@
   import DangerCircleIconDefault from '#lib/icons/DangerCircleIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
+  import { eachKeys } from '#lib/internal/each-keys.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
@@ -190,6 +191,8 @@
   function clampPct(v: number) {
     return Math.max(0, Math.min(100, v));
   }
+
+  const markKeys = $derived(eachKeys(marks ?? [], (mark) => String(mark.value)));
 
   // Zone boundary points — sorted, deduplicated, clamped to [min, max]
   const zoneBoundaries = $derived.by<number[]>(() => {
@@ -578,7 +581,7 @@
     {/if}
 
     {#if marks}
-      {#each marks as mark (mark.value)}
+      {#each marks as mark, i (markKeys[i])}
         {const pos = $derived(((mark.value - min) / rangeSpan) * 100)}
         {#if mark.label}
           <span

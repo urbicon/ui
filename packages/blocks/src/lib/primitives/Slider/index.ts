@@ -5,6 +5,7 @@ import type { SliderSlots, SliderVariants } from './slider.variants';
 
 /** A labelled tick mark on the slider track. */
 export interface SliderMark {
+  /** Where the mark sits. Two marks on one value both render, one over the other. */
   value: number;
   label?: string;
 }

@@ -8,11 +8,12 @@
   } from '@urbicon-ui/blocks';
   import { mergeAuthLocale, useAuthLocale } from '../../../i18n/index.js';
   import { resolveAuthSlotClasses, slotClass } from '../../utils/slot-class.js';
+  import { uniqueById } from '../../utils/unique-by-id.js';
   import type { NotificationCenterProps } from './index.js';
 
   let {
     t: tProp,
-    notifications,
+    notifications: notificationsProp,
     onMarkAsRead,
     onMarkAllAsRead,
     onDelete,
@@ -33,6 +34,9 @@
 
   const authLocale = useAuthLocale();
   const t = $derived(mergeAuthLocale(authLocale(), tProp));
+  // One row per notification: read and delete go by `id`, so a second row could
+  // only repeat the first.
+  const notifications = $derived(uniqueById(notificationsProp));
   const unreadCount = $derived(notifications.filter((n) => !n.readAt).length);
 
   /**

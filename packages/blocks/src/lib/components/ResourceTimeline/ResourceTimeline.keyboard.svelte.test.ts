@@ -21,7 +21,7 @@
 
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ResourceTimelineProps } from './index';
 import ResourceTimeline from './ResourceTimeline.svelte';
 import type { TimelineResource } from './resource-timeline.types';
@@ -51,23 +51,30 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function renderTimeline(props: Partial<ResourceTimelineProps<Booking>> = {}) {
+const timelineProps = (
+  props: Partial<ResourceTimelineProps<Booking>> = {}
+): ResourceTimelineProps<Booking> => ({
+  resources: rooms,
+  items: bookings,
+  getResourceId: (b) => b.room,
+  getRange: (b) => ({ start: b.from, end: b.to }),
+  getId: (b) => b.id,
+  value: anchor,
+  view: 'week',
+  ...props
+});
+
+function mountTimeline(props: ResourceTimelineProps<Booking>) {
   const instance = mount(ResourceTimeline, {
     target: document.body,
-    props: {
-      resources: rooms,
-      items: bookings,
-      getResourceId: (b: Booking) => b.room,
-      getRange: (b: Booking) => ({ start: b.from, end: b.to }),
-      getId: (b: Booking) => b.id,
-      value: anchor,
-      view: 'week',
-      ...props
-    } as unknown as ComponentProps<typeof ResourceTimeline>
+    props: props as unknown as ComponentProps<typeof ResourceTimeline>
   });
   dispose = () => unmount(instance);
   flushSync();
 }
+
+const renderTimeline = (props?: Partial<ResourceTimelineProps<Booking>>) =>
+  mountTimeline(timelineProps(props));
 
 /** The single cell carrying the roving `tabindex="0"`. */
 function rovingCell(): HTMLElement {
@@ -341,5 +348,115 @@ describe('ResourceTimeline keyboard', () => {
     expect(onItemClick.mock.calls[0][1]).toEqual(rooms[0]);
     // The bar stops the click, so the cell underneath must not also fire.
     expect(onCellClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('ResourceTimeline with ids that repeat', () => {
+  const twins: TimelineResource[] = [
+    { id: 'r1', label: 'North wing' },
+    { id: 'r2', label: 'Garden' },
+    { id: 'r1', label: 'South wing' }
+  ];
+  const bars = () =>
+    [...document.querySelectorAll<HTMLElement>('[data-rt-span]')].map((bar) => [
+      Number(bar.closest<HTMLElement>('[data-lane]')?.dataset.lane),
+      bar.textContent?.trim()
+    ]);
+  const lanes = () =>
+    [...document.querySelectorAll('[role="rowheader"]')].map((h) => h.textContent?.trim());
+
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('gives each resource its lane, and reports the lane the user is on', () => {
+    const onItemClick = vi.fn();
+    const onCellClick = vi.fn();
+    renderTimeline({
+      resources: twins,
+      getLabel: (b) => b.id,
+      onItemClick,
+      onCellClick
+    });
+    expect(lanes()).toEqual(['North wing', 'Garden', 'South wing']);
+    expect(bars()).toEqual([
+      [0, 'b1'],
+      [2, 'b1']
+    ]);
+
+    // Tuesday holds the booking, in both lanes of the shared id.
+    press('ArrowRight');
+    press('Enter');
+    expect(onItemClick).toHaveBeenLastCalledWith(bookings[0], twins[0]);
+    pressTimes('ArrowDown', 2);
+    expect(at()).toEqual({ lane: 2, day: 1, date: '2026-06-16' });
+    press('Enter');
+    expect(onItemClick).toHaveBeenLastCalledWith(bookings[0], twins[2]);
+
+    press('ArrowLeft');
+    press('Enter');
+    expect(onCellClick).toHaveBeenLastCalledWith(twins[2], new Date(2026, 5, 15));
+  });
+
+  it('draws every bar of a day whose items share an id, and Enter reaches each', () => {
+    const onItemClick = vi.fn();
+    const same: Booking[] = [
+      { id: 'b', room: 'r1', from: '2026-06-15', to: '2026-06-16' },
+      { id: 'b', room: 'r1', from: '2026-06-15', to: '2026-06-15' },
+      { id: 'b', room: 'r1', from: '2026-06-18', to: '2026-06-18' }
+    ];
+    renderTimeline({ items: same, onItemClick });
+    expect(bars()).toHaveLength(3);
+
+    press('Enter');
+    press('Enter');
+    expect(onItemClick.mock.calls.map(([item]) => item)).toEqual([same[0], same[1]]);
+  });
+
+  it('lists every category in the legend', () => {
+    renderTimeline({
+      categories: [
+        { id: 'c', label: 'Standard', color: '#123456' },
+        { id: 'c', label: 'Suite', color: '#654321' }
+      ]
+    });
+    expect(document.body.textContent).toContain('Standard');
+    expect(document.body.textContent).toContain('Suite');
+  });
+
+  it('keeps the lanes on screen when the resources reorder', () => {
+    const props = $state(timelineProps({ resources: twins }));
+    mountTimeline(props);
+    const rowOf = (label: string) =>
+      [...document.querySelectorAll('[role="rowheader"]')]
+        .find((h) => h.textContent?.trim() === label)
+        ?.closest('[role="row"]');
+    const before = ['North wing', 'Garden', 'South wing'].map(rowOf);
+
+    props.resources = [twins[1], twins[0], twins[2]];
+    flushSync();
+    expect(lanes()).toEqual(['Garden', 'North wing', 'South wing']);
+    ['North wing', 'Garden', 'South wing'].forEach((label, i) => {
+      expect(rowOf(label)).toBe(before[i]);
+    });
+  });
+
+  it('names the shared resource ids once, not once per render', () => {
+    const props = $state(timelineProps({ resources: twins }));
+    mountTimeline(props);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('["r1"]');
+
+    props.resources = twins.map((r) => ({ ...r }));
+    flushSync();
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    dispose?.();
+    renderTimeline();
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });

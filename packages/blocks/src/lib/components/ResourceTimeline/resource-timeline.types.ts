@@ -25,7 +25,10 @@ export type ResourceTimelineView = 'week' | 'days';
 
 /** One lane of the timeline: a room, a chair, a vehicle, a person. */
 export interface TimelineResource {
-  /** Stable identity; what `getResourceId` has to return. */
+  /**
+   * Stable identity; what `getResourceId` has to return. Give each resource its
+   * own: lanes sharing an id all show the items of that id (DEV warns).
+   */
   id: string;
   /** Lane label, rendered in the sticky resource column. */
   label: string;
@@ -43,6 +46,7 @@ export interface TimelineResource {
 
 /** A heading row above the lanes that carry its id in `groupId`. */
 export interface TimelineGroup {
+  /** What `groupId` refers to. A second group with the same id adds nothing. */
   id: string;
   label: string;
 }

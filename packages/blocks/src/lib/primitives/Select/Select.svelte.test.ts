@@ -2,7 +2,7 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SelectMultipleProps, SelectOption, SelectProps } from './index';
 import Select from './Select.svelte';
 import { selectVariants } from './select.variants';
@@ -590,6 +590,152 @@ describe('Select (option ids)', () => {
 // ── Active row scrolled into view ─────────────────────────────────────────────
 // jsdom lays nothing out, so these pin the call — which row, which options, and
 // when — not the resulting scroll position.
+// Options with one value are one choice, but each is a row of its own: the cursor,
+// the ids and the pointer go by row.
+describe('Select (options sharing a value)', () => {
+  const activeOption = () =>
+    document.getElementById(trigger().getAttribute('aria-activedescendant') ?? '');
+  const selected = () =>
+    screen.getAllByRole('option').map((o) => o.getAttribute('aria-selected') === 'true');
+  const texts = () => screen.getAllByRole('option').map((o) => o.textContent?.trim());
+  const SHARED = [
+    { label: 'Berlin', value: 'de' },
+    { label: 'Paris', value: 'fr' },
+    { label: 'Hamburg', value: 'de' }
+  ];
+
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['a flat list', { options: SHARED }],
+    ['one group', { groups: [{ label: 'Cities', options: SHARED }] }]
+  ])('renders a row for each, and the cursor visits every row: %s', async (_name, lists) => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    renderSelect({ ...lists, onValueChange });
+
+    await user.click(trigger());
+    expect(texts()).toEqual(['Berlin', 'Paris', 'Hamburg']);
+    const rows = screen.getAllByRole('option');
+    expect(new Set(rows.map((o) => o.id)).size).toBe(3);
+
+    for (const row of [...rows, rows[0]]) {
+      await user.keyboard('{ArrowDown}');
+      expect(activeOption()).toBe(row);
+      expect(rows.filter((o) => o.classList.contains('bg-surface-hover'))).toEqual([row]);
+    }
+
+    await user.keyboard('{ArrowUp}{Enter}');
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('de');
+  });
+
+  it('selects them together, opens on the first and names it on the trigger', async () => {
+    const user = userEvent.setup();
+    renderSelect({ options: SHARED, name: 'city' });
+
+    await user.click(trigger());
+    await user.click(option('Hamburg'));
+    expect(trigger().textContent).toContain('Berlin');
+    expect(document.querySelector<HTMLInputElement>('input[name="city"]')?.value).toBe('de');
+
+    await user.click(trigger());
+    expect(selected()).toEqual([true, false, true]);
+    expect(activeOption()).toBe(option('Berlin'));
+  });
+
+  it('toggles them together under multiple, one entry in the value', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    renderSelect({ options: SHARED, multiple: true, onValueChange });
+
+    await user.click(trigger());
+    await user.click(option('Berlin'));
+    expect(onValueChange).toHaveBeenLastCalledWith(['de']);
+    expect(selected()).toEqual([true, false, true]);
+
+    await user.click(option('Hamburg'));
+    expect(onValueChange).toHaveBeenLastCalledWith([]);
+    expect(selected()).toEqual([false, false, false]);
+  });
+
+  it('keeps `1` and `"1"` two choices', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    const options = [
+      { label: 'Number', value: 1 },
+      { label: 'Text', value: '1' }
+    ];
+    const props = $state<SelectProps<string | number | boolean>>({ options, onValueChange });
+    renderSelect(props);
+    await user.click(trigger());
+    await user.click(option('Text'));
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('1');
+    await user.click(trigger());
+    expect(selected()).toEqual([false, true]);
+
+    const [number, text] = screen.getAllByRole('option');
+    props.options = options.toReversed();
+    flushSync();
+    expect(option('Text')).toBe(text);
+    expect(option('Number')).toBe(number);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps the rows on screen when the list reorders, repeated values or not', () => {
+    const [berlin, paris, hamburg] = SHARED;
+    const spain = { label: 'Madrid', value: 'es' };
+    const props = $state<SelectProps<string | number | boolean>>({
+      options: [berlin, paris, spain, hamburg],
+      open: true
+    });
+    renderSelect(props);
+    const before = new Map(screen.getAllByRole('option').map((o) => [o.textContent?.trim(), o]));
+
+    props.options = [spain, berlin, hamburg, paris];
+    flushSync();
+    expect(texts()).toEqual(['Madrid', 'Berlin', 'Hamburg', 'Paris']);
+    for (const [label, row] of before) expect(option(label ?? '')).toBe(row);
+
+    // One of the pair goes; the row that stays says what its option says.
+    props.options = [spain, hamburg, paris];
+    flushSync();
+    expect(texts()).toEqual(['Madrid', 'Hamburg', 'Paris']);
+    expect(option('Paris')).toBe(before.get('Paris'));
+  });
+
+  it('warns about one value under two labels, once per set of values', () => {
+    const props = $state<SelectProps<string | number | boolean>>({ options: SHARED });
+    renderSelect(props);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('["de"]');
+
+    props.options = SHARED.map((o) => ({ ...o }));
+    flushSync();
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    props.options = [...SHARED, { label: 'Lyon', value: 'fr' }];
+    flushSync();
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[1][0]).toContain('["de","fr"]');
+  });
+
+  it('does not warn about one option listed in two groups', () => {
+    renderSelect({
+      groups: [
+        { label: 'Recent', options: [{ label: 'France', value: 'fr' }] },
+        { label: 'All', options: OPTIONS }
+      ]
+    });
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
 describe('Select (scroll into view)', () => {
   afterEach(() => {
     vi.restoreAllMocks();

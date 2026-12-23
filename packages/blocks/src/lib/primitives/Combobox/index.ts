@@ -58,7 +58,8 @@ interface ComboboxBaseProps<T extends SelectValue = string>
    * Grouped options with section labels, at parity with Select. Takes precedence
    * over `options` when set. Filtering runs per group; groups whose options all
    * filter out are hidden, and keyboard navigation flows across the flattened,
-   * still-visible options exactly as it does for a flat list.
+   * still-visible options exactly as it does for a flat list. Each option needs
+   * a `value` that is unique across all groups.
    */
   groups?: ComboboxGroup<T>[];
   /**
@@ -141,7 +142,7 @@ interface ComboboxBaseProps<T extends SelectValue = string>
    * loading state, leave the previous options in place, and are reported via
    * `onError`. `options`/`groups` are ignored in this mode. The selected
    * option's label is cached so it survives result sets that no longer
-   * contain it.
+   * contain it. Each option of a result needs a unique `value`.
    */
   queryFn?: (query: string, signal: AbortSignal) => Promise<ComboboxOption<T>[]>;
   /** Debounce applied to `queryFn` in milliseconds. @default 250 */

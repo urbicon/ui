@@ -318,3 +318,24 @@ describe('Slider (error marks the control, not just the message)', () => {
     expect(screen.getByText('Above your plan limit').className).toContain('text-danger');
   });
 });
+
+describe('Slider (marks)', () => {
+  it('renders two marks on one value, and the thumb still moves', async () => {
+    const user = userEvent.setup();
+    renderSlider({
+      value: 10,
+      marks: [
+        { value: 10, label: 'Default' },
+        { value: 50, label: 'Half' },
+        { value: 10, label: 'Minimum' }
+      ]
+    });
+    const left = (text: string) => screen.getByText(text).style.left;
+    expect(left('Minimum')).toBe(left('Default'));
+    expect(left('Half')).not.toBe(left('Default'));
+
+    slider().focus();
+    await user.keyboard('{ArrowRight}');
+    expect(valueNow(slider())).toBe('11');
+  });
+});
