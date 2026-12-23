@@ -533,7 +533,7 @@ describe('runInit — hook & ci divergence', () => {
 /**
  * The import list is read from `node_modules/@urbicon-ui/*` and the packages' own
  * `exports`, never from the consumer's declarations or a list in the CLI: `bun add
- * @urbicon-ui/table` declares only table while its peers (blocks, i18n, …) land in
+ * @urbicon-ui/table` declares only table while what it pulls in (blocks, i18n, …) lands in
  * `node_modules` undeclared, and a consumer who imports blocks alone gets the classes
  * only table uses compiled to nothing, with nothing reporting it. Both branches
  * (Tailwind wired or not) print the same list.

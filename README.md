@@ -19,7 +19,7 @@
 
 ---
 
-**Urbicon UI** is a Svelte 5 + Tailwind CSS 4 component platform with **zero runtime
+**Urbicon UI** is a Svelte 5 + Tailwind CSS 4 component platform with **zero third-party
 dependencies**. It started as one table component for Svelte 5 and grew into close to a hundred:
 UI primitives, a data grid, auth, i18n and an AI-native toolchain, versioned and shipped as one
 set. Nothing lands in your `node_modules` but the library itself. The charts and the Sankey

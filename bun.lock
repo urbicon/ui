@@ -77,6 +77,9 @@
     "packages/auth": {
       "name": "@urbicon-ui/auth",
       "version": "8.47.0",
+      "dependencies": {
+        "@urbicon-ui/i18n": "^8.0.0",
+      },
       "devDependencies": {
         "@sveltejs/kit": "catalog:",
         "@sveltejs/package": "catalog:",
@@ -84,7 +87,6 @@
         "@testing-library/dom": "catalog:",
         "@testing-library/user-event": "catalog:",
         "@urbicon-ui/blocks": "workspace:*",
-        "@urbicon-ui/i18n": "workspace:*",
         "jsdom": "catalog:",
         "svelte": "catalog:",
         "svelte-check": "catalog:",
@@ -95,13 +97,15 @@
       "peerDependencies": {
         "@sveltejs/kit": "catalog:",
         "@urbicon-ui/blocks": "^8.0.0",
-        "@urbicon-ui/i18n": "^8.0.0",
         "svelte": "catalog:",
       },
     },
     "packages/blocks": {
       "name": "@urbicon-ui/blocks",
       "version": "8.47.0",
+      "dependencies": {
+        "@urbicon-ui/i18n": "^8.0.0",
+      },
       "devDependencies": {
         "@sveltejs/kit": "catalog:",
         "@sveltejs/package": "catalog:",
@@ -110,7 +114,6 @@
         "@tailwindcss/vite": "catalog:",
         "@testing-library/dom": "catalog:",
         "@testing-library/user-event": "catalog:",
-        "@urbicon-ui/i18n": "workspace:*",
         "@urbicon-ui/shared-types": "workspace:*",
         "@urbicon-ui/sveltekit-utils": "workspace:*",
         "jsdom": "catalog:",
@@ -122,7 +125,6 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "@urbicon-ui/i18n": "^8.0.0",
         "svelte": "catalog:",
       },
     },
@@ -165,6 +167,9 @@
     "packages/docs": {
       "name": "@urbicon-ui/docs",
       "version": "8.47.0",
+      "dependencies": {
+        "@urbicon-ui/i18n": "^8.0.0",
+      },
       "devDependencies": {
         "@shikijs/langs": "^4.6.0",
         "@sveltejs/kit": "catalog:",
@@ -175,7 +180,6 @@
         "@testing-library/user-event": "catalog:",
         "@types/node": "catalog:",
         "@urbicon-ui/blocks": "workspace:*",
-        "@urbicon-ui/i18n": "workspace:*",
         "@urbicon-ui/shared-types": "workspace:*",
         "@urbicon-ui/table": "workspace:*",
         "jsdom": "catalog:",
@@ -190,7 +194,6 @@
       "peerDependencies": {
         "@shikijs/langs": "^4.4.3",
         "@urbicon-ui/blocks": "^8.0.0",
-        "@urbicon-ui/i18n": "^8.0.0",
         "@urbicon-ui/shared-types": "^8.0.0",
         "@urbicon-ui/table": "^8.0.0",
         "shiki": "^4.4.3",
@@ -306,6 +309,9 @@
     "packages/table": {
       "name": "@urbicon-ui/table",
       "version": "8.47.0",
+      "dependencies": {
+        "@urbicon-ui/i18n": "^8.0.0",
+      },
       "devDependencies": {
         "@sveltejs/kit": "catalog:",
         "@sveltejs/package": "catalog:",
@@ -314,7 +320,6 @@
         "@testing-library/dom": "catalog:",
         "@testing-library/user-event": "catalog:",
         "@urbicon-ui/blocks": "workspace:*",
-        "@urbicon-ui/i18n": "workspace:*",
         "@urbicon-ui/shared-types": "workspace:*",
         "@urbicon-ui/sveltekit-utils": "workspace:*",
         "jsdom": "catalog:",
@@ -327,7 +332,6 @@
       },
       "peerDependencies": {
         "@urbicon-ui/blocks": "^8.0.0",
-        "@urbicon-ui/i18n": "^8.0.0",
         "svelte": "catalog:",
       },
     },

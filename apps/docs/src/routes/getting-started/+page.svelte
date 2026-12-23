@@ -179,7 +179,7 @@ bunx urbicon init --hook`;
       far” preview grows with every step — by step 04, you repaint it yourself.
     </p>
     <p class="font-meta mt-6">
-      requires svelte 5 · tailwind css 4 · node 20.19+ / 22.12+ or bun 1+ · typescript recommended
+      requires svelte 5 · tailwind css 4 · node 22.17+ or bun 1+ · typescript recommended
     </p>
   </div>
 </div>
@@ -282,8 +282,8 @@ bunx urbicon init --hook`;
           />
         </div>
         <p class="text-text-secondary mt-6 max-w-2xl leading-relaxed">
-          By hand it is one package with zero runtime dependencies: compiled Svelte plus a CSS token
-          file. Only what you import ends up in your bundle, and any package manager works.
+          By hand it is one install with zero third-party dependencies: compiled Svelte plus a CSS
+          token file. Only what you import ends up in your bundle, and any package manager works.
         </p>
         <div class="mt-4">
           <CodeExample

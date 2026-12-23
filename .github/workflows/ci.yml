@@ -448,6 +448,14 @@ jobs:
       # every src/lib whole and is not a consumer (#314). Needs the dist that
       # `build` just produced; its positive controls run in the `test` job.
       - run: bun run consumer-css:check
+      # Consumer-install gate: runs every documented install line with npm and
+      # with Bun, in a SvelteKit app outside the workspace whose @urbicon-ui
+      # registry is the tarballs of the dist above, and requests a page from
+      # `vite dev` and `vite preview` under the runner's Node. The positive
+      # controls sit beside it, not in `test`: they pack the same dist, and this
+      # job has the time (compare as described at `test-async`).
+      - run: bun run consumer-install:check
+      - run: bun test scripts/consumer-install-check.test.ts
       # No two <section> of a prerendered page share an id: the table of
       # contents lists the first, and `#id` reaches only that one. The section
       # registry says so in development only. Here because this is the job

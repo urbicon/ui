@@ -180,6 +180,14 @@ configureI18n({
       server-resolved <code>locale</code> so the first client render matches the server.
     </p>
     <CodeExample code={providerCode} language="svelte" preview={false} />
+    <p class="text-text-secondary mt-4">
+      The import needs <code>@urbicon-ui/i18n</code> in your own <code>package.json</code>, at the
+      version of your other <code>@urbicon-ui</code> packages. Components that stay English under a
+      German provider are reading a second copy of the package:
+      <a href="https://github.com/urbicon/ui/blob/main/packages/i18n/README.md#one-copy-per-app"
+        >One copy per app</a
+      > shows how to find it and get rid of it.
+    </p>
 
     <div class="border-border-subtle mt-4 overflow-x-auto rounded-lg border">
       <table class="w-full text-sm">

@@ -119,6 +119,39 @@ fires even with the optional chain.
 
 **Never resolve it** by adding `esm-env` or `$app/env`.
 
+## `i18n` is a dependency, `blocks` is a peer
+
+`blocks`, `table`, `auth` and `docs` declare `@urbicon-ui/i18n` under `dependencies`, at
+`^<major>.0.0`. `@urbicon-ui/blocks` stays a peer of `table`, `auth` and `docs`, and their install
+lines name it.
+
+vite-plugin-svelte hands Vite the Svelte packages it reaches from the app's `package.json` along
+`dependencies`; it does not follow peers. A Svelte package that is only a peer of what the app
+declares is installed, stays external on the server, and Node refuses its `.svelte` files: every
+page that loads it answers 500 in `vite dev` and `vite preview`, while `vite build` and
+`svelte-check` pass. An app imports blocks itself, so naming it costs nothing. i18n it may never
+import.
+
+**Known consequence:** a dependency can exist twice where a peer could not. npm refused an i18n
+outside the range; now it installs a second copy, and components under the app's `<I18nProvider>`
+stay English without an error. The range decides how often. Measured with npm and Bun, blocks and
+i18n at two consecutive releases:
+
+| Range in `blocks`               | App declares an older i18n | App upgrades blocks alone                     |
+| ------------------------------- | -------------------------- | --------------------------------------------- |
+| `^8.0.0`                        | one copy                   | one copy, i18n stays at the locked version    |
+| `^8.47.0`, `~8.47.0` (or a pin) | two copies                 | two copies if the app declares the older i18n |
+
+So the range spans the major, like every sibling range `scripts/bump.sh` writes, and not
+`workspace:^`, `workspace:~` or `workspace:*`, which `bun pm pack` turns into the second row. What
+is left for the consumer is in
+[the i18n README § One copy per app](../packages/i18n/README.md#one-copy-per-app).
+
+`bun run consumer-install:check` holds the install lines to it.
+
+**Revisit only if:** vitefu follows peer dependencies, or a release of `blocks` needs an export
+that an older `i18n` of the same major lacks: an upgrade of blocks alone does not move i18n.
+
 ## The tv() engine is narrower than `tailwind-variants`
 
 The zero-dependency replacement in `packages/blocks/src/lib/utils/variants.ts` deliberately

@@ -7,7 +7,7 @@
 import { extractSection, type LlmTxtSection } from '@urbicon-ui/design-engine/search';
 import { type Flags, stringFlag } from '../args.js';
 import { loadCatalog, loadComponentLlm } from '../content.js';
-import { installStateFor, readConsumerDependencies } from '../installed.js';
+import { installCommand, installStateFor, readConsumerDependencies } from '../installed.js';
 import { EXIT, printError } from '../output.js';
 
 const SECTIONS: LlmTxtSection[] = ['overview', 'examples', 'variants', 'api', 'slots'];
@@ -51,10 +51,11 @@ async function warnIfNotInstalled(slug: string): Promise<void> {
   try {
     const entry = (await loadCatalog()).components.find((c) => c.slug === slug);
     if (!entry) return;
-    if (installStateFor(entry.package, readConsumerDependencies()) === 'missing') {
+    const deps = readConsumerDependencies();
+    if (installStateFor(entry.package, deps) === 'missing') {
       console.error(
         `⚠ ${entry.name} ships from ${entry.package}, which isn't in your dependencies — ` +
-          `install it before importing (e.g. \`bun add ${entry.package}\`).`
+          `install it before importing (e.g. \`${installCommand(entry.package, deps)}\`).`
       );
     }
   } catch {

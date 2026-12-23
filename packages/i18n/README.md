@@ -14,7 +14,23 @@ The locale lives in **context**, not a module-global singleton — so concurrent
 bun add @urbicon-ui/i18n
 ```
 
+`@urbicon-ui/blocks`, `table`, `auth` and `docs` depend on this package and install it themselves. Add it to your own `package.json` once your code imports from it — the provider, `useI18n`, `resolveLocale`. npm and Bun may resolve the import without that entry; pnpm and Bun's isolated linker do not.
+
 Peer dependencies: `svelte` (^5.57.1 — uses runes + `createContext`-era context). No SvelteKit needed: the package imports neither `$app/*` nor `@sveltejs/kit`, so it works in any Svelte 5 project — the request-scoped locale below is what keeps it SSR-correct wherever you render.
+
+### One copy per app
+
+The provider's context belongs to the copy it was imported from. When your app and blocks load two copies, `<I18nProvider locale="de">` does not reach the blocks components: they stay English, and nothing reports it. Keep every `@urbicon-ui/*` package at the same version, and list the copies when a component ignores the locale:
+
+```bash
+npm ls @urbicon-ui/i18n
+bun pm ls --all | grep @urbicon-ui/i18n
+```
+
+A second copy appears in two cases:
+
+- **Your version lies outside the packages' range** (the same major). Both install; bring your version back into the range.
+- **Bun's lockfile already holds a newer copy** than the one you add. With blocks pinned below the latest release, adding `@urbicon-ui/i18n` at that older version leaves the newer copy to blocks, and `bun update` does not merge the two. Delete `bun.lock` and `node_modules`, then run `bun install`.
 
 ## Quick Start
 

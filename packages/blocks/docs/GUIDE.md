@@ -93,7 +93,7 @@ content out of the library and prevents over-engineering. `GuideTour` / `GuideSt
 
 ### Reused building blocks (zero-dependency contract)
 
-`packages/blocks` has no runtime dependencies, so an external tour library (driver.js, Shepherd)
+`packages/blocks` has no third-party dependencies, so an external tour library (driver.js, Shepherd)
 is out — and unnecessary, because the expensive parts already exist:
 
 | Guide needs…                                        | Existing building block                                        |

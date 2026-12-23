@@ -1,6 +1,6 @@
 # @urbicon-ui/table
 
-Feature-complete data table for Svelte 5 — zero runtime dependencies, part of the Urbicon UI monorepo.
+Feature-complete data table for Svelte 5 — zero third-party dependencies, part of the Urbicon UI monorepo.
 
 > **Maturity:** stable, and versioned together with the rest of `@urbicon-ui` — one version across every package, so there is no standalone `table` version history to point at. The Column API separates `accessor` (value extraction) from `id` (state-targeting), avoiding the `"[object Object]"`-search trap. All nine implementation phases are closed; the suite covers every concern.
 
@@ -16,7 +16,7 @@ bun add @urbicon-ui/table @urbicon-ui/blocks
 @import '@urbicon-ui/table/style/index.css';
 ```
 
-Peer dependencies: `svelte` (^5.57.1), `@urbicon-ui/blocks`, `@urbicon-ui/i18n`. No SvelteKit needed — the package imports neither `$app/*` nor `@sveltejs/kit`.
+Peer dependencies: `svelte` (^5.57.1), `@urbicon-ui/blocks`. Install blocks by name, as above, even if your own code never imports it: without the entry in your `package.json`, every server-rendered page with a table answers 500 (`Unknown file extension ".svelte"`). The one dependency, `@urbicon-ui/i18n`, installs with the package. No SvelteKit needed — the package imports neither `$app/*` nor `@sveltejs/kit`.
 
 ## Capability Overview
 

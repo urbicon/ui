@@ -136,7 +136,7 @@
   <Section id="installation" title="Installation">
     <CodeExample
       title="Install"
-      code={`bun add -d @urbicon-ui/docs`}
+      code={`bun add @urbicon-ui/docs @urbicon-ui/blocks @urbicon-ui/table @urbicon-ui/shared-types shiki @shikijs/langs`}
       language="bash"
       preview={false}
     />

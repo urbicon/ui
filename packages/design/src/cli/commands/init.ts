@@ -117,8 +117,8 @@ async function namesIn(dir: string): Promise<string[]> {
 /**
  * Which installed `@urbicon-ui/*` packages ship a stylesheet. The oracle is
  * `node_modules/@urbicon-ui/` itself, not the consumer's `package.json`: `bun add
- * @urbicon-ui/table` declares only table, and the peers it pulls in (blocks, i18n, …)
- * land in `node_modules` without a line in `package.json` — so a list read from the
+ * @urbicon-ui/table` declares only table, and what it pulls in (blocks, i18n, …)
+ * lands in `node_modules` without a line in `package.json` — so a list read from the
  * declarations misses the one import every consumer needs. Each package found is
  * asked for `exports['./style/index.css']`; a package cannot disagree with its own
  * `package.json`, and no list here needs editing when a package gains a stylesheet.

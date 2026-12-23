@@ -18,17 +18,18 @@ callbacks) · [ComponentStructureStandard.md](ComponentStructureStandard.md) (fi
 
 Urbicon UI is a vertically integrated platform: UI primitives, a data table, auth, i18n,
 documentation tooling and an AI-native developer surface, all under one version and with
-**zero runtime dependencies** in every package that can reach a consumer's bundle.
+**zero third-party runtime dependencies** in every package that can reach a consumer's bundle.
 
 ### The package map
 
-A solid arrow is a `peerDependency`: every package that can reach a consumer's bundle
-declares no runtime dependency — its `dependencies` field is `{}` or absent. Consumers install
-what they use; the workspace wires the same edges as `workspace:*` devDependencies for local
-development. A dashed arrow is a runtime `dependency`, and only the dev-time tools have them,
-because nothing about them ships into an app: `docs-gen` (plus `glob`), the `urbicon` CLI in
-`design`, and the unscoped `urbicon` name that forwards to it. The edges are read off the
-`package.json` files; this prints them:
+A solid arrow is a `peerDependency`: the consumer names that package in the install line, and
+the workspace wires the same edge as a `workspace:*` devDependency for local development. A
+dashed arrow is a runtime `dependency`. In a package that can reach a consumer's bundle the only
+one is `i18n`: a Svelte package that is only a peer makes every page that loads it answer 500
+([DECISIONS.md](DECISIONS.md#i18n-is-a-dependency-blocks-is-a-peer)). The dev-time tools have the
+rest: `docs-gen` (plus `glob`, the one third-party dependency), the `urbicon` CLI in `design`, and
+the unscoped `urbicon` name that forwards to it. The edges are read off the `package.json` files;
+this prints them:
 
 ```sh
 bun -e 'for (const f of new Bun.Glob("packages/*/package.json").scanSync()) { const p = await Bun.file(f).json(); for (const k of ["dependencies", "peerDependencies"]) for (const d of Object.keys(p[k] ?? {})) if (d.startsWith("@urbicon-ui/")) console.log(`${d} → ${p.name} (${k})`) }'
@@ -51,10 +52,10 @@ graph TD
     URB[urbicon<br/><i>unscoped bin name</i>]
     SV[sv<br/><i>Svelte-CLI add-on</i>]
 
-    I18N --> BL
-    I18N --> TB
-    I18N --> AU
-    I18N --> DOCS
+    I18N -.-> BL
+    I18N -.-> TB
+    I18N -.-> AU
+    I18N -.-> DOCS
     BL --> TB
     BL --> AU
     BL --> DOCS
@@ -775,7 +776,8 @@ writing its own.
 
 ### i18n
 
-Runes-based internationalization in `packages/i18n/`, re-exported through `blocks`.
+Runes-based internationalization in `packages/i18n/`, a dependency of `blocks`, `table`, `auth`
+and `docs`. A consumer imports the provider and the hooks from it directly.
 
 - **SSR-correct:** the active locale lives in a request-scoped **context**
   (`<I18nProvider>` / `provideI18n`), not a module-global singleton — concurrent SSR
@@ -932,8 +934,8 @@ Scroll models (page-relative sticky pinning vs. contained scroll):
 
 ### `auth`
 
-Zero-runtime-dependency authentication, user management and notifications for SvelteKit —
-all crypto via the Web Crypto API.
+Authentication, user management and notifications for SvelteKit without a third-party
+dependency — all crypto via the Web Crypto API.
 
 **Server** (`@urbicon-ui/auth/server`): JWT (HMAC-SHA256), PBKDF2 hashing, CSRF,
 rate-limiting, security headers; handler factories for login/logout/register/
@@ -1038,6 +1040,7 @@ failure it catches was silent:
 | `test:conformance`                | The published `mcp-app` dispatcher, behind the package's own fixture server, failing a scenario of the MCP conformance suite at 2026-07-28 (`@modelcontextprotocol/conformance`): the envelope, the status codes, the standard headers, the cache hints, every message against the revision's schema. A check excused in `fixture/conformance-baseline.yml` that passes fails the run as well                                                                                                |
 | `assert-native-light-dark.ts`     | A built docs-app stylesheet in which Lightning CSS downlevelled `light-dark()`: its `--lightningcss-` guard variables freeze every token to the root's colour scheme, so a dark scope inside a light page renders wrong. Runs inside the docs-app `build`, so in CI's `build` and `e2e` jobs                                                                                                                                                                                                 |
 | `consumer-css:check`              | A Tailwind class in a package's shipped markup that no shipped stylesheet compiles, asked of a consumer built from the packed tarballs                                                                                                                                                                                                                                                                                                                                                       |
+| `consumer-install:check`          | A documented install line (every `bun add` / `npm install` of a Svelte package in a tracked `.md` or `.svelte` file) after which an app does not serve a page: the packed tarballs installed with npm and with Bun outside the workspace, `vite dev` and `vite preview` under Node. Also a Svelte package no line names                                                                                                                                                                      |
 | `section-ids:check`               | Two `<section>` elements of one prerendered page sharing an id                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `size --check`                    | Per-component bundle growth against the baseline — runs in `scripts/bump.sh` before the release commit, not per PR; CI's `size-report` job prints the table without `--check`                                                                                                                                                                                                                                                                                                                |
 

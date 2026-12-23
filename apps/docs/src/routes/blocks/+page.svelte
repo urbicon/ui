@@ -410,7 +410,7 @@ Tokens switch light and dark automatically:
 <div data-room-hero>
   <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
     <p class="meta-marker text-text-tertiary text-xs font-medium tracking-wider uppercase">
-      Specimen book — Svelte 5 · Tailwind 4 · zero dependencies
+      Specimen book — Svelte 5 · Tailwind 4 · zero third-party dependencies
     </p>
     <div class="mt-4 flex items-center gap-3">
       <h1 class="text-text-primary text-4xl font-bold tracking-tight sm:text-5xl">Blocks</h1>

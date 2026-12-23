@@ -1,6 +1,6 @@
 # @urbicon-ui/auth
 
-Zero-dependency authentication, user management, and notification system for SvelteKit. Part of the Urbicon UI monorepo.
+Authentication, user management, and notification system for SvelteKit with zero third-party dependencies. Part of the Urbicon UI monorepo.
 
 ## Architecture
 

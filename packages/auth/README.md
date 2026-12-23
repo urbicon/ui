@@ -1,6 +1,6 @@
 # @urbicon-ui/auth
 
-Zero-runtime-dependency authentication, user-management, and notification system for SvelteKit. Part of the vertical Urbicon UI platform.
+Authentication, user-management, and notification system for SvelteKit with zero third-party dependencies. Part of the vertical Urbicon UI platform.
 
 All crypto is implemented with the Web Crypto API — no `bcrypt`, no `jsonwebtoken`, no Web-Push vendor SDK. Server-side handler factories, a Handle-Hook for SvelteKit, an adapter interface (Prisma adapter included), and 14 blocks-based UI components covering login, registration, password reset, email verification, invitation management, passkeys, account management, active sessions, two-factor (TOTP), and notifications.
 
@@ -11,11 +11,11 @@ All crypto is implemented with the Web Crypto API — no `bcrypt`, no `jsonwebto
 ## Installation
 
 ```bash
-bun add @urbicon-ui/auth
+bun add @urbicon-ui/auth @urbicon-ui/blocks
 ```
 
-Peer dependencies: `svelte` (^5.57.1), `@sveltejs/kit` (^3.0.0), `@urbicon-ui/blocks`, `@urbicon-ui/i18n`.
-Runtime dependencies: **none**.
+Peer dependencies: `svelte` (^5.57.1), `@sveltejs/kit` (^3.0.0), `@urbicon-ui/blocks`. The one
+dependency, `@urbicon-ui/i18n`, installs with the package; there are **no third-party ones**.
 
 Pin with `~`, not `^`: until the launch of ui.urbicon.de is announced, an 8.x minor may carry
 breaking changes ([VERSIONING.md § The pre-launch window](https://github.com/urbicon/ui/blob/main/docs/VERSIONING.md#the-pre-launch-window));

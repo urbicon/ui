@@ -15,7 +15,12 @@ import type { ComponentCatalog, ComponentCatalogEntry } from '@urbicon-ui/design
 import { CLOSEST_NOTE, isBooleanAxis, searchComponents } from '@urbicon-ui/design-engine/search';
 import { boolFlag, type Flags, stringFlag } from '../args.js';
 import { loadCatalog } from '../content.js';
-import { type InstallState, installStateFor, readConsumerDependencies } from '../installed.js';
+import {
+  type InstallState,
+  installCommand,
+  installStateFor,
+  readConsumerDependencies
+} from '../installed.js';
 import { EXIT, printError } from '../output.js';
 
 /** Variant summary, skipping pure boolean variants (just true/false). */
@@ -164,9 +169,10 @@ export async function runFind(positionals: string[], flags: Flags): Promise<numb
   const missing = [
     ...new Set(results.filter((e) => stateOf(e) === 'missing').map((e) => e.package))
   ];
-  if (missing.length > 0) {
+  const [first] = missing;
+  if (first) {
     console.log(
-      `⚠ Not in your dependencies: ${missing.join(', ')} — install before importing (e.g. \`bun add ${missing[0]}\`).`
+      `⚠ Not in your dependencies: ${missing.join(', ')} — install before importing (e.g. \`${installCommand(first, deps)}\`).`
     );
   }
   console.log(
