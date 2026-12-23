@@ -132,6 +132,12 @@ function makeTable(opts: {
     }
   };
 
+  // Every table counts from 1, as autoincrement keys do, so a user and a token
+  // share ids here and a check cannot take one table's id for free in another.
+  // Written as UUIDs, because the suite also runs with uuid-typed id columns.
+  let lastId = 0;
+  const newId = () => `00000000-0000-4000-8000-${String(++lastId).padStart(12, '0')}`;
+
   // Mirror Prisma's unique-constraint error: a `P2002` code, so adapters that
   // narrow their catch to that code (e.g. consumeEmailChangeToken) are exercised
   // by the suite rather than swallowing every thrown error blindly.
@@ -175,7 +181,7 @@ function makeTable(opts: {
       return out;
     },
     async create(args) {
-      const row = { id: randomUUID(), ...(opts.defaults?.() ?? {}), ...args.data };
+      const row = { id: newId(), ...(opts.defaults?.() ?? {}), ...args.data };
       enforceUnique(row);
       rows.push(row);
       return row;
@@ -183,7 +189,7 @@ function makeTable(opts: {
     async createMany(args) {
       const data = args.data as Record<string, any>[];
       for (const entry of data) {
-        const row = { id: randomUUID(), ...(opts.defaults?.() ?? {}), ...entry };
+        const row = { id: newId(), ...(opts.defaults?.() ?? {}), ...entry };
         enforceUnique(row);
         rows.push(row);
       }
@@ -256,7 +262,7 @@ function makeTable(opts: {
         applyData(existing, args.update);
         return existing;
       }
-      const row = { id: randomUUID(), ...(opts.defaults?.() ?? {}), ...args.create };
+      const row = { id: newId(), ...(opts.defaults?.() ?? {}), ...args.create };
       rows.push(row);
       return row;
     }

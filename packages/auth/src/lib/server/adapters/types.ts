@@ -777,8 +777,8 @@ export interface RefreshTokenRepository {
    * rotation only when its successors lead to a live one. **Optional, and worth
    * implementing**: without it only the direct successor can be checked, so a
    * request that arrives after its session has rotated twice within those ten
-   * seconds (several tabs calling the refresh endpoint) is refused, with the
-   * session left as it is.
+   * seconds (several tabs calling the refresh endpoint) is refused. The session
+   * stays, but a page navigation refused this way lands on the login page.
    */
   findById?(id: string): Promise<RefreshTokenRecord | null>;
   /**

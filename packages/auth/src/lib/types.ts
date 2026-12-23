@@ -692,7 +692,7 @@ export interface AuthConfig<R extends string = string> {
      * transient failure to block erasure.
      *
      * The deletion can still be refused after the hook has run: a new password
-     * stored in the meantime keeps the account.
+     * stored in the meantime keeps the account, one this hook stores included.
      */
     onBeforeAccountDelete?: (user: AuthUser<R>) => Promise<void>;
     /**

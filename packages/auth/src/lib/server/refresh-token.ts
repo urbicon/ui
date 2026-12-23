@@ -24,6 +24,10 @@ const DEFAULT_COOKIE_PATH = '/';
 // that replaced it leads to a live one — see `successorState`.
 const ROTATION_GRACE_MS = 10_000;
 
+// How many successors a spent token is followed through. Far more than parallel
+// tabs rotate within the grace window; it bounds what one request can cost.
+const MAX_SUCCESSOR_STEPS = 20;
+
 /**
  * Whether the rotation that spent `spent` leads to a live token: `replacedById`
  * from row to row until one is live. A rotation race can only be lost against a
@@ -36,7 +40,8 @@ const ROTATION_GRACE_MS = 10_000;
  *
  * Without the optional `findById` only the first link can be checked. A family
  * that is live through some other row is then `unknown`: rotated on since, or
- * killed with such a leftover in it.
+ * killed with such a leftover in it. So is a chain longer than
+ * {@link MAX_SUCCESSOR_STEPS}.
  *
  * Wherever it is called it is the **last read before the mint**: a kill can
  * land between any two awaits, and the read that decides has to be the one
@@ -52,10 +57,12 @@ async function successorState(
   spent: RefreshTokenRecord
 ): Promise<'live' | 'dead' | 'unknown'> {
   if (repo.findById) {
-    // Ends by itself: a successor is always a row created later than the last.
     let row: RefreshTokenRecord | null = spent;
-    while (row?.revokedAt) row = row.replacedById ? await repo.findById(row.replacedById) : null;
-    return row && row.expiresAt.getTime() > Date.now() ? 'live' : 'dead';
+    for (let step = 0; step < MAX_SUCCESSOR_STEPS && row?.revokedAt; step++) {
+      row = row.replacedById ? await repo.findById(row.replacedById) : null;
+    }
+    if (row?.revokedAt && row.replacedById) return 'unknown';
+    return row && !row.revokedAt && row.expiresAt.getTime() > Date.now() ? 'live' : 'dead';
   }
   if (!spent.replacedById) return 'dead';
   const live = await repo.listActiveByUser(spent.userId);
@@ -168,7 +175,8 @@ export type RotateOutcome<R extends string = string> =
  *   - token already revoked, inside grace, its successors lead to a live token
  *                                               → `race_ok` (concurrent rotation)
  *   - the same, but they lead nowhere           → `reused` (a killed family has no race to lose)
- *   - the same, but the adapter cannot tell     → `superseded` (no `findById`, rotated more than once)
+ *   - the same, but that cannot be told         → `superseded` (no `findById` and rotated more than
+ *                                                 once, or too many rotations to follow)
  *   - token past `expiresAt`                    → `expired`
  *
  * On success the old token is marked revoked with `replacedById` pointing at
@@ -290,7 +298,8 @@ const MAX_REVOKE_ROUNDS = 20;
 /**
  * Revoke every live refresh token of an account, the ones rotations hand out in
  * the meantime included. Throws when the store failed or tokens were still live
- * after {@link MAX_REVOKE_ROUNDS} rounds.
+ * after {@link MAX_REVOKE_ROUNDS} rounds, or after two in a row in which every
+ * revoke failed: the request is waiting, and a store that is down stays down.
  *
  * `revokeAllForUser` alone does not reach them. In a database it is one
  * statement over the rows it saw when it started, and a rotation that inserts
@@ -311,19 +320,25 @@ export async function revokeAllSessions(
   const attempt = async (write: () => Promise<unknown>) => {
     try {
       await write();
+      return true;
     } catch (err) {
       failures.push(err);
+      return false;
     }
   };
 
   await attempt(() => repo.revokeAllForUser(userId));
+  let failedRounds = 0;
   for (let round = 0; round < MAX_REVOKE_ROUNDS; round++) {
     const live = await repo.listActiveByUser(userId);
     if (live.length === 0) {
       if (failures.length > 0) throw failures[0];
       return;
     }
-    for (const { id } of live) await attempt(() => repo.revoke(id));
+    let reached = false;
+    for (const { id } of live) if (await attempt(() => repo.revoke(id))) reached = true;
+    failedRounds = reached ? 0 : failedRounds + 1;
+    if (failedRounds === 2) throw failures[0];
   }
   throw new Error(
     `refresh tokens still listed as live after ${MAX_REVOKE_ROUNDS} rounds of revoking: check that the adapter's listActiveByUser leaves out revoked rows`,

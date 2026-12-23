@@ -51,8 +51,11 @@ export interface SecurityHeadersConfig {
 const DEFAULT_HSTS = 'max-age=63072000; includeSubDomains';
 const DEFAULT_CSP = "frame-ancestors 'none'";
 
-/** The `X-Frame-Options` values browsers act on; they ignore the header for any other. */
-const EFFECTIVE_FRAME_OPTIONS = /^\s*(deny|sameorigin)\s*$/i;
+/**
+ * The `X-Frame-Options` values browsers act on; they ignore the header for any
+ * other. One that is set twice reads as a comma-separated list.
+ */
+const EFFECTIVE_FRAME_OPTIONS = /(^|,)\s*(deny|sameorigin)\s*(,|$)/i;
 
 export interface ApplySecurityHeadersOptions extends SecurityHeadersConfig {
   /**

@@ -250,6 +250,23 @@ describe('rotateRefreshToken', () => {
     expect(await repo.listActiveByUser('user-1'), 'no orphan successor survives').toEqual([]);
   });
 
+  it.each([
+    { rotations: 20, kind: 'race_ok' },
+    { rotations: 21, kind: 'superseded' }
+  ])('follows a spent token through $rotations rotations: $kind', async ({ rotations, kind }) => {
+    const repo = createInMemoryRefreshTokenRepository(createInMemoryStore());
+    const first = await issueRefreshToken(repo, 'user-1', config);
+    let token = first.token;
+    for (let i = 0; i < rotations; i++) {
+      const next = await rotateRefreshToken(repo, token, findUser, config);
+      if (next.kind !== 'rotated') throw new Error(next.kind);
+      token = next.token;
+    }
+
+    expect((await rotateRefreshToken(repo, first.token, findUser, config)).kind).toBe(kind);
+    expect(await repo.listActiveByUser('user-1'), 'the session stays').toHaveLength(1);
+  });
+
   describe.each([
     { adapter: 'with findById', chain: true },
     { adapter: 'without findById', chain: false }
@@ -545,6 +562,26 @@ describe('revokeAllSessions', () => {
       expect(await repo.listActiveByUser('user-1')).toEqual([]);
     }
   );
+
+  it('gives up after two rounds in which every revoke fails', async () => {
+    const repo = await twoSessions();
+    repo.revokeAllForUser = dbDown;
+    const revoke = vi.spyOn(repo, 'revoke').mockImplementation(dbDown);
+
+    await expect(revokeAllSessions(repo, 'user-1')).rejects.toThrow('db down');
+
+    expect(revoke, 'two sessions, two rounds').toHaveBeenCalledTimes(4);
+  });
+
+  it('goes on past a failed round as long as the next one gets through', async () => {
+    const repo = await twoSessions();
+    repo.revokeAllForUser = dbDown;
+    vi.spyOn(repo, 'revoke').mockImplementationOnce(dbDown).mockImplementationOnce(dbDown);
+
+    await expect(revokeAllSessions(repo, 'user-1')).rejects.toThrow('db down');
+
+    expect(await repo.listActiveByUser('user-1')).toEqual([]);
+  });
 
   it('says when the listing never empties', async () => {
     const repo = await twoSessions();

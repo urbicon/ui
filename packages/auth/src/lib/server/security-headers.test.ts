@@ -110,7 +110,7 @@ describe('applySecurityHeaders — headers the app set itself', () => {
     expect(res.headers.get('X-Frame-Options')).toBe('DENY');
   });
 
-  it.each(['SAMEORIGIN', 'DENY', 'sameorigin', ' SameOrigin '])(
+  it.each(['SAMEORIGIN', 'DENY', 'sameorigin', ' SameOrigin ', 'SAMEORIGIN, SAMEORIGIN'])(
     'adds no frame-ancestors baseline over X-Frame-Options: %s',
     (value) => {
       const res = applySecurityHeaders(respondWith({ 'X-Frame-Options': value }));
@@ -118,7 +118,7 @@ describe('applySecurityHeaders — headers the app set itself', () => {
     }
   );
 
-  it.each(['ALLOW-FROM https://partner.test', 'ALLOWALL', ''])(
+  it.each(['ALLOW-FROM https://partner.test', 'ALLOWALL', '', 'NOSAMEORIGIN'])(
     'keeps the baseline next to X-Frame-Options: "%s", which browsers ignore',
     (value) => {
       const res = applySecurityHeaders(respondWith({ 'X-Frame-Options': value }));

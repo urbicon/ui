@@ -1173,8 +1173,17 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
       expect((await repo.findById(third.record.id))?.revokedAt, 'killed').toBeInstanceOf(Date);
       expect((await rotate(first.token)).kind, 'and of a killed one').toBe('reused');
 
-      const missing = await retiredUserId(repos, h.role, 'rt-ghost');
-      expect(await repo.findById(missing), 'missing id → null').toBeNull();
+      // The id of a removed *token*: tables may count their keys separately, so
+      // one retired from another table can belong to a live row here.
+      const expired = await repo.create({
+        userId: user.id,
+        tokenHash: 'rt-chain-expired',
+        family: 'fam-chain-expired',
+        expiresAt: pastDate()
+      });
+      expect((await repo.findById(expired.id))?.id, 'an expired row is found').toBe(expired.id);
+      await repo.deleteExpired();
+      expect(await repo.findById(expired.id), 'missing id → null').toBeNull();
     }
   ),
 
