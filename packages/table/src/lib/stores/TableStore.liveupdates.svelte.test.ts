@@ -309,6 +309,16 @@ describe('what a push may carry', () => {
     expect(store.state.items).toHaveLength(3);
   });
 
+  it('an update that gives a waiting insert its real id and leaves it in its place', () => {
+    const store = makeStore();
+    store.pushInsert({ id: 'temp', v: 1 });
+    store.pushInsert({ id: 8, v: 1 });
+    store.pushUpdate('temp', { id: 7 });
+
+    store.applyAllUpdates();
+    expect(store.state.items.map((item) => item.id)).toEqual([1, 2, 7, 8]);
+  });
+
   it('rows without an id, each one a row of its own', () => {
     const store = makeStore();
     store.pushInsert({ v: 1 });

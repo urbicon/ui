@@ -94,7 +94,10 @@ ${scriptClose}
         <code class="text-text-primary">item.id</code>, and
         <code class="text-text-primary">pushUpdate(id, changes)</code> merges
         <code class="text-text-primary">changes</code> into the row, so a message carrying only
-        <code class="text-text-primary">{'{ status }'}</code> leaves the other fields alone.
+        <code class="text-text-primary">{'{ status }'}</code> leaves the other fields alone. A row
+        without an <code class="text-text-primary">id</code> goes by its position, which is counted
+        anew when a live insert is applied: a selected row can then lose its mark to another one, so
+        give every row of a live table an <code class="text-text-primary">id</code>.
       </p>
     </div>
   </Section>
@@ -147,8 +150,10 @@ ${scriptClose}
         message had gone in on its own: consecutive
         <code class="text-text-primary">pushUpdate</code> calls merge into one, a
         <code class="text-text-primary">pushDelete</code> drops whatever was waiting for the row,
-        and a <code class="text-text-primary">pushInsert</code> for a row the table already holds replaces
-        that row. An update may also arrive before the insert of its row: it waits and goes in with it.
+        and a <code class="text-text-primary">pushInsert</code> for a row the table already holds
+        replaces that row. An update may also arrive before the insert of its row: it waits and goes
+        in with it. If an update changes the <code class="text-text-primary">id</code> of a row the table
+        holds, keep using the old one until the buffer is applied.
       </p>
 
       <p class="text-text-secondary text-sm">

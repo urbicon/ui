@@ -33,9 +33,13 @@ export interface PendingUpdate {
  * `afterDelete` marks an insert that a delete of the same id came before: the
  * row is a new one then and goes to the end, where a plain insert replaces the
  * row the table holds.
+ *
+ * `arrival` counts the inserts: new rows land in that order. The map's own order
+ * would not do, because a row that gets another id moves to its end.
  */
+type Insert = { kind: 'insert'; item: TableItem; arrival: number; afterDelete: boolean };
 type Outcome =
-  | { kind: 'insert'; item: TableItem; afterDelete: boolean }
+  | Insert
   | { kind: 'update'; changes: Partial<TableItem> }
   | { kind: 'delete'; early?: Partial<TableItem> };
 
@@ -101,7 +105,9 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
     return loadedIds.has(id);
   }
 
-  function insert(item: TableItem) {
+  let arrivals = 0;
+
+  function insert(item: TableItem, arrival = ++arrivals) {
     // The row's own id, not the stamp a row from a callback still carries: a
     // copy of a row without an id is a new row.
     const id = resolveOwnRowId(item) ?? Symbol();
@@ -112,12 +118,10 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
     if (waiting?.kind === 'delete') early = waiting.early;
     else if (waiting?.kind === 'update' && !isLoaded(id)) early = waiting.changes;
 
-    // New rows land in the order they were inserted, so an entry that was
-    // something else until now gives up its place in the map.
-    if (waiting && waiting.kind !== 'insert') pending.delete(id);
     pending.set(id, {
       kind: 'insert',
       item: early ? { ...item, ...early } : item,
+      arrival: waiting?.kind === 'insert' ? waiting.arrival : arrival,
       afterDelete: waiting?.kind === 'delete' || (waiting?.kind === 'insert' && waiting.afterDelete)
     });
   }
@@ -140,7 +144,7 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
           pending.set(id, { ...waiting, item });
         } else {
           pending.delete(id);
-          insert(item);
+          insert(item, waiting.arrival);
         }
       } else if (waiting?.kind === 'delete') {
         pending.set(id, { kind: 'delete', early: { ...waiting.early, ...changes } });
@@ -171,9 +175,9 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
     const met = new Set<string | number | symbol>();
     const changed = new Set<string | number>();
     const rows: TableItem[] = [];
+    const added: Insert[] = [];
     let came = false;
     let removed = 0;
-    let added = 0;
 
     // Rows that share an id share its outcome.
     for (const row of state.items) {
@@ -204,13 +208,14 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
 
       if (outcome.kind === 'insert') {
         came = true;
-        if (met.has(id)) continue;
-        rows.push(outcome.item);
-        added++;
+        if (!met.has(id)) added.push(outcome);
       } else if (!met.has(id)) {
         orphans[outcome.kind].push(id);
       }
     }
+
+    added.sort((a, b) => a.arrival - b.arrival);
+    for (const { item } of added) rows.push(item);
 
     // Rows that came in are numbered with the rest, by position: the same list
     // out of the next fetch then answers to the same ids.
@@ -225,7 +230,7 @@ export function useLiveUpdates(state: TableState, hooks: LiveUpdateHooks) {
       // the loaded rows — which trades a small imprecision for ending the
       // measured contradiction (23 rows rendered against "of 400"). Never
       // below zero, in case the client's copy of the total was stale-low.
-      state.serverTotal = Math.max(0, state.serverTotal - removed) + added;
+      state.serverTotal = Math.max(0, state.serverTotal - removed) + added.length;
     }
 
     if (changed.size > 0) startHighlight(changed);

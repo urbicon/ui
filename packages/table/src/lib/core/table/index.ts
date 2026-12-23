@@ -246,7 +246,10 @@ export interface TableContext {
   pushInsert(item: TableItem): void;
   /**
    * Buffer a partial change to the row with `id`. For a row the table does not
-   * hold yet, the change waits and goes into the row's insert.
+   * hold yet, the change waits and goes into the row's insert. A change of the
+   * `id` itself takes effect at once on a row still waiting to be inserted, and
+   * with the apply on a row the table holds: until then, name that one by the
+   * old `id`.
    */
   pushUpdate(id: string | number, changes: Partial<TableItem>): void;
   /** Buffer a row removal. Drops an insert or update still waiting for the row. */
@@ -351,9 +354,10 @@ export interface TableProps<T = TableItem> {
    * Give every row an `id` of its own, a string or a number: it is what the row
    * is selected, expanded, marked active and live-updated by. A row without one
    * goes by its position in this list, as `'__index:0'`, `'__index:1'` and so
-   * on — in the ids callbacks hand you as in the ones you pass — and is another
-   * row once the list changes order. Rows that share an `id` all render, and are
-   * selected, expanded and live-updated together; DEV warns and names the ids.
+   * on — in the ids callbacks hand you as in the ones you pass — and those ids
+   * mean other rows once one before them is added, removed or moved. Rows that
+   * share an `id` all render, and are selected, expanded and live-updated
+   * together; DEV warns and names the ids.
    * @default []
    */
   items?: T[];

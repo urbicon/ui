@@ -41,7 +41,8 @@ const rows = data.map((row, i) => ({ ...row, id: row.id ?? i }));
 ```sh
 rg -n '__index|[sS]electedIds|onSelectionChange|activeRowId|persistSelection|expandedItemId' src
 rg -n '(select|toggle)Item\(|is(Selected|RecentlyUpdated|PendingDelete)\(' src
-rg -n 'push(Update|Delete)\(|table-row-|getElementById' src
+rg -n 'push(Update|Delete)\(|getElementById' src
+rg -n '\b(table-row|expanded-row|expand-button|selection-checkbox|mobile-card(-[a-z]+)?|grouped-item|cell)-(\d|\$\{)' src
 ```
 
 ### Rows may share an `id`
