@@ -1567,7 +1567,9 @@ describe('a store failure while a new password ends the old generation', () => {
       // Told apart from the lines that count the users of a rotated key.
       expect(line).not.toContain('2fa-enable');
       // The factor the line is about is not the later one it says to leave alone.
-      const time = Date.parse(/totpConfirmedAt is later than (\S+Z)/.exec(line)?.[1] ?? '');
+      const time = Date.parse(
+        /totpConfirmedAt is more than a minute later than (\S+Z)/.exec(line)?.[1] ?? ''
+      );
       expect(time).toBeGreaterThanOrEqual(totpConfirmedAt?.getTime() ?? 0);
       expect({ on: totpEnabled, codes: await redeemable() }).toEqual(left);
     }

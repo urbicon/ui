@@ -250,10 +250,12 @@ async function switchOffAgain<R extends string>(
   await attempt(failures, 'repos.backupCode.deleteAll', () => backupCode.deleteAll(userId));
   if (failures.length === 0) return;
   // The line may be read days later, when both calls would hit a factor the
-  // owner has set up properly since; the time in it is what tells the two apart.
+  // owner has set up properly since; the time in it is what tells the two apart. By
+  // a minute, because a database may stamp the row with a clock of its own, and
+  // setting a factor up again takes longer than clocks differ.
   const calls = failures.map(({ step }) => step).join(' and ');
   logger.error(
-    `[auth] 2fa-rollback: switching on the second factor of user ${userId} did not complete, and taking it back failed at ${calls}. If the user's totpConfirmedAt is later than ${new Date().toISOString()}, the owner has set it up again since: leave it. Otherwise call ${calls} with this user id.`,
+    `[auth] 2fa-rollback: switching on the second factor of user ${userId} did not complete, and taking it back failed at ${calls}. If the user's totpConfirmedAt is more than a minute later than ${new Date().toISOString()}, the owner has set it up again since: leave it. Otherwise call ${calls} with this user id.`,
     ...failures.map(({ error }) => error)
   );
 }

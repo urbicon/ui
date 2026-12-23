@@ -1022,8 +1022,8 @@ off again and its backup codes are deleted; the same happens when the switch its
 the account cannot be read right after it. Should that fail too, one `config.logger.error`
 line starting `[auth] 2fa-rollback:` names the user, the calls that failed and a time. While
 the factor is on, the owner cannot sign in with the password alone. Read `totpConfirmedAt` on
-the user row before you repeat those calls: if it is later than that time, the owner has set
-the factor up again since, and it stays.
+the user row before you repeat those calls: if it is more than a minute later than that time,
+the owner has set the factor up again since, and it stays.
 
 **A reset link belongs to the mailbox, not to the password.** It works once, until a
 newer one replaces it or it expires. A password change leaves it usable, so an owner who
@@ -1967,7 +1967,7 @@ Before production use outside of controlled environments:
 - [ ] CSP adapted to the app (SvelteKit's `csp` option or `config.securityHeaders.csp`) — the default `frame-ancestors 'none'` blocks only framing; a complete policy is app-specific.
 - [ ] Monitoring for auth-handler latency and error rate active.
 - [ ] Incident runbook for a compromised JWT secret prepared (`keyId` + `previousSecrets` allows uninterrupted rotation).
-- [ ] Incident runbook for `twoFactor.encryptionKey` prepared — it has **no** overlap mechanism, so a rotation locks out every TOTP user _and_ blocks their re-enrolment; a backup code — or a passkey, which is not TOTP-gated — is the way back in (see the [key-rotation runbook](#key-rotation-runbook-twofactorencryptionkey)). Keep the key backed up separately from the database, and alert on the `2fa-enable` / `2fa-verify` lines in `config.logger` — they never reach `handleError`.
+- [ ] Incident runbook for `twoFactor.encryptionKey` prepared — it has **no** overlap mechanism, so a rotation locks out every TOTP user _and_ blocks their re-enrolment; a backup code — or a passkey, which is not TOTP-gated — is the way back in (see the [key-rotation runbook](#key-rotation-runbook-twofactorencryptionkey)). Keep the key backed up separately from the database, and alert on the `2fa-enable` / `2fa-verify` lines in `config.logger` — they never reach `handleError`. Alert on `2fa-rollback` too: until somebody acts on that line, its user may be unable to sign in.
 - [ ] **Machine callers declared** — every cron, OAuth-token or API-key route that posts without an `Origin` header is listed in `csrf: { exempt }` on `createAuthHandle` and authenticates each request itself (it sees `locals.user === null` by design). For the form-encoded or `Content-Type`-less ones (an OAuth 2.1 token endpoint, a webhook, a body-less cron POST): `csrf: { trustedOrigins: ['*'] }` set on the `sveltekit()` plugin in `vite.config.ts` — the build-time off-switch for SvelteKit's kernel gate, which a _specific_ origin list cannot open for a header-less caller — and confirmed every cookie-authenticated mutating route still flows through the auth handle ([Machine callers](#machine-callers)). The kernel CSRF check never runs under `vite dev`, so this won't show up before a deployed build.
 - [ ] If you run **`createFederatedAuthHandle`** (SSO consumer): the kernel CSRF gate stays **on** — the `trustedOrigins: ['*']` resolution above is off-limits there (no `validateCsrf` backstop behind the federated handle) unless you gate cookie-authenticated mutations yourself via the exported `validateCsrf` in your own hook (see [Federated Identity](#federated-identity-sso)).
 - [ ] If you use **SvelteKit Remote Functions** (`kit.experimental.remoteFunctions`): confirmed each remote function checks `event.locals.user` (and per-user ownership) itself — the handle default-denies unauthenticated remote requests, but per-function checks are defense-in-depth. Only set `allowUnauthenticatedRemote: true` for deliberately public remote functions (see [Known Limitations](#known-limitations--security-gaps)).
