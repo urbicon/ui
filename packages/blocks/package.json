@@ -1,7 +1,7 @@
 {
   "name": "@urbicon-ui/blocks",
   "version": "8.47.0",
-  "description": "Svelte 5 UI component library with Tailwind CSS 4, OKLCH design tokens and zero runtime dependencies",
+  "description": "Svelte 5 UI component library with Tailwind CSS 4, OKLCH design tokens and zero third-party dependencies",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -98,7 +98,9 @@
     "svelte": "catalog:",
     "@urbicon-ui/i18n": "^8.0.0"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@urbicon-ui/i18n": "^8.0.0"
+  },
   "devDependencies": {
     "@sveltejs/kit": "catalog:",
     "@sveltejs/package": "catalog:",
@@ -107,7 +109,6 @@
     "@tailwindcss/vite": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/user-event": "catalog:",
-    "@urbicon-ui/i18n": "workspace:*",
     "@urbicon-ui/shared-types": "workspace:*",
     "@urbicon-ui/sveltekit-utils": "workspace:*",
     "jsdom": "catalog:",

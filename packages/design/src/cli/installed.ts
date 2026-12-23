@@ -13,6 +13,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, parse, resolve } from 'node:path';
 
+const BLOCKS = '@urbicon-ui/blocks';
+
 const DEP_FIELDS = [
   'dependencies',
   'devDependencies',
@@ -49,6 +51,17 @@ export function readConsumerDependencies(cwd: string = process.cwd()): Set<strin
     if (dir === root) return null;
     dir = dirname(dir);
   }
+}
+
+/**
+ * The command that adds `pkg` to an app with these dependencies. It names blocks
+ * when the app does not: every other package with components has it as a peer
+ * only, and the page answers 500 when the app's `package.json` does not name it.
+ */
+export function installCommand(pkg: string, deps: Set<string> | null): string {
+  const names = new Set([pkg]);
+  if (!deps?.has(BLOCKS)) names.add(BLOCKS);
+  return `bun add ${[...names].join(' ')}`;
 }
 
 export type InstallState = 'installed' | 'missing' | 'unknown';

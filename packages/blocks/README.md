@@ -1,6 +1,6 @@
 # @urbicon-ui/blocks
 
-Svelte 5 UI component library with Tailwind CSS 4 — zero runtime dependencies, part of the Urbicon UI monorepo.
+Svelte 5 UI component library with Tailwind CSS 4 — zero third-party dependencies, part of the Urbicon UI monorepo.
 
 ## Installation
 
@@ -25,7 +25,7 @@ bun add @urbicon-ui/blocks
 
 That one import carries the design tokens **and** the Tailwind `@source` directives that make the components' classes reachable — no consumer-side `@source` needed. Import `style/index.css`, never the `foundation`/`semantic`/`interaction` subfiles: they omit those directives, which is the usual cause of responsive utilities going missing in production.
 
-Peer dependencies: `svelte` (^5.57.1), `@urbicon-ui/i18n`. Load the stylesheet wherever your app loads CSS — `+layout.svelte` in SvelteKit, `main.js` in a plain Vite + Svelte app.
+Peer dependencies: `svelte` (^5.57.1), `@urbicon-ui/i18n`. i18n is a dependency as well, the only one, so it installs with the package. Load the stylesheet wherever your app loads CSS — `+layout.svelte` in SvelteKit, `main.js` in a plain Vite + Svelte app.
 
 Pin with `~`, not `^`: until the launch of ui.urbicon.de is announced, an 8.x minor may carry breaking changes ([VERSIONING.md § The pre-launch window](https://github.com/urbicon/ui/blob/main/docs/VERSIONING.md#the-pre-launch-window)); each one is listed under **Breaking Changes** in the changelog and, where nothing reports it, in [docs/MIGRATION.md](./docs/MIGRATION.md), which ships in this package.
 
@@ -135,7 +135,7 @@ Two kinds of axis are deliberately not addressable. A component whose look carri
 
 ## i18n
 
-Re-exports `@urbicon-ui/i18n`. Components with text content (Pagination, Menu, Combobox, Dialog) use internal package-scoped translation keys, resolved against the request-scoped locale from `<I18nProvider>` — or the base locale (`en`) when no provider is mounted. Mount one provider at your app root; switch with `<LocaleSwitcher>` (or `useI18n().setLocale`).
+Components with text content (Pagination, Menu, Combobox, Dialog) use internal package-scoped translation keys, resolved against the request-scoped locale from `<I18nProvider>` — or the base locale (`en`) when no provider is mounted. The provider and the hooks come from `@urbicon-ui/i18n`, so add it to your own `package.json` (`bun add @urbicon-ui/i18n`), at [the version of your other `@urbicon-ui` packages](https://github.com/urbicon/ui/blob/main/packages/i18n/README.md#one-copy-per-app). Mount one provider at your app root; switch with `<LocaleSwitcher>` (or `useI18n().setLocale`).
 
 ```svelte
 <script>

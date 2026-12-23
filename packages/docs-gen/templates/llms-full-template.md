@@ -7,8 +7,14 @@
 Urbicon UI packages are published on the public npm registry — no registry configuration needed:
 
 ```bash
-bun add @urbicon-ui/blocks @urbicon-ui/i18n
+bun add @urbicon-ui/blocks
 ```
+
+`@urbicon-ui/table` and `@urbicon-ui/auth` need blocks named in the same command
+(`bun add @urbicon-ui/table @urbicon-ui/blocks`): without its own entry in the app's `package.json`
+every server-rendered page answers 500 with `Unknown file extension ".svelte"`. Add
+`@urbicon-ui/i18n` as well when the app imports from it (`I18nProvider`, `useI18n`), at the version
+of the other `@urbicon-ui` packages.
 
 Requirements: Svelte 5, Vite and Tailwind 4. SvelteKit is **not** required — `blocks`, `table` and
 `i18n` import neither `$app/*` nor `@sveltejs/kit`, so a plain Vite + Svelte project runs them

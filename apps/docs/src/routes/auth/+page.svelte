@@ -119,14 +119,14 @@ export const POST = createForgotPasswordHandler(authDeps);
 
 <DocsPageLayout
   title="Auth"
-  description="Authentication, user management, and notifications for a SvelteKit app: password and passkey login, sessions, registration with invitation gates, password reset, two-factor, and push. No runtime dependencies; sessions, passwords, passkeys and push all run on the Web Crypto API."
+  description="Authentication, user management, and notifications for a SvelteKit app: password and passkey login, sessions, registration with invitation gates, password reset, two-factor, and push. No third-party dependencies; sessions, passwords, passkeys and push all run on the Web Crypto API."
   maxWidth="2xl"
   showToc={true}
 >
   <Section id="overview" title="Overview" titleHidden intent="primary">
     <p class="text-text-secondary mb-4">
       <code>@urbicon-ui/auth</code> covers registration, login (password or passkey), password reset,
-      sessions, two-factor, and notifications, with zero runtime dependencies. Each flow has two halves:
+      sessions, two-factor, and notifications, with zero third-party dependencies. Each flow has two halves:
       a server handler you mount on an API route, and a UI component that calls it.
     </p>
     <p class="text-text-secondary">

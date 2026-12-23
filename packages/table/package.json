@@ -79,6 +79,9 @@
     "@urbicon-ui/blocks": "^8.0.0",
     "@urbicon-ui/i18n": "^8.0.0"
   },
+  "dependencies": {
+    "@urbicon-ui/i18n": "^8.0.0"
+  },
   "devDependencies": {
     "@sveltejs/kit": "catalog:",
     "@sveltejs/package": "catalog:",
@@ -87,7 +90,6 @@
     "@testing-library/dom": "catalog:",
     "@testing-library/user-event": "catalog:",
     "@urbicon-ui/blocks": "workspace:*",
-    "@urbicon-ui/i18n": "workspace:*",
     "@urbicon-ui/shared-types": "workspace:*",
     "@urbicon-ui/sveltekit-utils": "workspace:*",
     "jsdom": "catalog:",

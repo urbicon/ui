@@ -1,6 +1,6 @@
 # @urbicon-ui/auth
 
-Zero-dependency authentication, user management, and notification system for SvelteKit. Part of the Urbicon UI monorepo.
+Authentication, user management, and notification system for SvelteKit with zero third-party dependencies. Part of the Urbicon UI monorepo.
 
 ## Architecture
 
@@ -57,7 +57,7 @@ A quantum computer large enough to run Shor's algorithm breaks every elliptic-cu
 
 ### Runtime requirements
 
-Zero **dependencies**, but the server runtime must provide a couple of platform
+Zero third-party **dependencies**, but the server runtime must provide a couple of platform
 globals:
 
 - **Web Crypto** — `globalThis.crypto` with `crypto.subtle` + `getRandomValues`

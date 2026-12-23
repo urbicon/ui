@@ -77,6 +77,9 @@
     "packages/auth": {
       "name": "@urbicon-ui/auth",
       "version": "8.47.0",
+      "dependencies": {
+        "@urbicon-ui/i18n": "^8.0.0",
+      },
       "devDependencies": {
         "@sveltejs/kit": "catalog:",
         "@sveltejs/package": "catalog:",
@@ -84,7 +87,6 @@
         "@testing-library/dom": "catalog:",
         "@testing-library/user-event": "catalog:",
         "@urbicon-ui/blocks": "workspace:*",
-        "@urbicon-ui/i18n": "workspace:*",
         "jsdom": "catalog:",
         "svelte": "catalog:",
         "svelte-check": "catalog:",
@@ -102,6 +104,9 @@
     "packages/blocks": {
       "name": "@urbicon-ui/blocks",
       "version": "8.47.0",
+      "dependencies": {
+        "@urbicon-ui/i18n": "^8.0.0",
+      },
       "devDependencies": {
         "@sveltejs/kit": "catalog:",
         "@sveltejs/package": "catalog:",
@@ -110,7 +115,6 @@
         "@tailwindcss/vite": "catalog:",
         "@testing-library/dom": "catalog:",
         "@testing-library/user-event": "catalog:",
-        "@urbicon-ui/i18n": "workspace:*",
         "@urbicon-ui/shared-types": "workspace:*",
         "@urbicon-ui/sveltekit-utils": "workspace:*",
         "jsdom": "catalog:",
@@ -165,6 +169,9 @@
     "packages/docs": {
       "name": "@urbicon-ui/docs",
       "version": "8.47.0",
+      "dependencies": {
+        "@urbicon-ui/i18n": "^8.0.0",
+      },
       "devDependencies": {
         "@shikijs/langs": "^4.6.0",
         "@sveltejs/kit": "catalog:",
@@ -175,7 +182,6 @@
         "@testing-library/user-event": "catalog:",
         "@types/node": "catalog:",
         "@urbicon-ui/blocks": "workspace:*",
-        "@urbicon-ui/i18n": "workspace:*",
         "@urbicon-ui/shared-types": "workspace:*",
         "@urbicon-ui/table": "workspace:*",
         "jsdom": "catalog:",
@@ -306,6 +312,9 @@
     "packages/table": {
       "name": "@urbicon-ui/table",
       "version": "8.47.0",
+      "dependencies": {
+        "@urbicon-ui/i18n": "^8.0.0",
+      },
       "devDependencies": {
         "@sveltejs/kit": "catalog:",
         "@sveltejs/package": "catalog:",
@@ -314,7 +323,6 @@
         "@testing-library/dom": "catalog:",
         "@testing-library/user-event": "catalog:",
         "@urbicon-ui/blocks": "workspace:*",
-        "@urbicon-ui/i18n": "workspace:*",
         "@urbicon-ui/shared-types": "workspace:*",
         "@urbicon-ui/sveltekit-utils": "workspace:*",
         "jsdom": "catalog:",

@@ -6,7 +6,7 @@ Svelte 5 + Tailwind CSS 4 UI component library, a Bun-workspace monorepo (root `
 
 - `blocks` — the Svelte components: `primitives` (atomic) and `components` (widgets built on them)
 - `table` — the data table
-- `auth` — authentication and user management, zero runtime dependencies (Web Crypto)
+- `auth` — authentication and user management, zero third-party dependencies (Web Crypto)
 - `i18n` — runes-based localization and the translation audit
 - `docs` — reusable documentation UI components · `docs-gen` — the generator that extracts props and variants from the AST · `shared-types` — docs-tooling types for those two
 - `design` — the `urbicon` CLI, the consumer surface (`urbicon --help` lists the commands) · `urbicon` — its unscoped bin name · `design-content` — the knowledge bundle it serves · `design-engine` — the zero-dep design linter

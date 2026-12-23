@@ -119,6 +119,51 @@ fires even with the optional chain.
 
 **Never resolve it** by adding `esm-env` or `$app/env`.
 
+## `i18n` is a dependency and a peer, `blocks` only a peer
+
+`blocks`, `table`, `auth` and `docs` name `@urbicon-ui/i18n` twice, under `dependencies` and under
+`peerDependencies`, both at `^<major>.0.0`. Each entry does what the other cannot, so neither is a
+leftover:
+
+- **The dependency makes the page load.** vite-plugin-svelte hands Vite the Svelte packages it
+  reaches from the app's `package.json` along `dependencies`; it does not follow peers. A Svelte
+  package that is only a peer of what the app declares is installed, stays external on the server,
+  and Node refuses its `.svelte` files: every page that loads it answers 500 in `vite dev` and
+  `vite preview`, while `vite build` and `svelte-check` pass.
+- **The peer keeps the app and the packages on one copy.** With two, components under the app's
+  `<I18nProvider>` stay English without an error. An app that declares i18n and raises all its
+  packages with one `add` gets two from pnpm 9 to 11 and from Yarn if i18n is only a dependency:
+  the lockfile still holds the old i18n for `^<major>.0.0`. With the peer the packages take the
+  app's.
+
+`@urbicon-ui/blocks` stays only a peer of `table`, `auth` and `docs`, and their install lines name
+it: an app imports blocks itself. i18n it may never import.
+
+**The range spans the major.** Measured with npm 11, Bun, pnpm 9 to 12, Yarn 1 and Yarn 4 on an app
+that declares i18n and upgrades blocks alone by one release:
+
+| Range in `blocks`               | Copies of i18n                                                       |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `^8.0.0`                        | one, at the version the app declares                                 |
+| `^8.49.0`, `~8.49.0` (or a pin) | two with npm, Bun and Yarn 1; one and a warning with pnpm and Yarn 4 |
+
+So it is written like every sibling range of `scripts/bump.sh`, and not as `workspace:^`,
+`workspace:~` or `workspace:*`, which `bun pm pack` turns into the second row.
+
+**Known consequence:** npm refused an i18n of another major while it was only a peer. Now npm, Bun
+and Yarn 1 install it as a second copy; pnpm and Yarn 4 keep one and warn. Yarn 1 also reports an
+unmet i18n peer in an app that does not declare it, although it has installed it. What a consumer
+does about a second copy is in
+[the i18n README § One copy per app](../packages/i18n/README.md#one-copy-per-app).
+
+`bun run consumer-install:check` holds the install lines to it, and its controls fail when one of
+the two entries is missing.
+
+**Revisit only if:** vitefu follows peer dependencies, or a release of `blocks` needs an export
+that an older `i18n` of the same major lacks. An upgrade of blocks alone does not move i18n, so the
+floor has to rise, and `scripts/bump.sh` has to learn it first: every bump writes the range back to
+`^<major>.0.0`.
+
 ## The tv() engine is narrower than `tailwind-variants`
 
 The zero-dependency replacement in `packages/blocks/src/lib/utils/variants.ts` deliberately

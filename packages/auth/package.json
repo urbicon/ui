@@ -1,7 +1,7 @@
 {
   "name": "@urbicon-ui/auth",
   "version": "8.47.0",
-  "description": "Authentication for SvelteKit — JWT sessions, passkeys/WebAuthn, notifications and email with zero runtime dependencies",
+  "description": "Authentication for SvelteKit — JWT sessions, passkeys/WebAuthn, notifications and email with zero third-party dependencies",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -112,7 +112,9 @@
     "@urbicon-ui/blocks": "^8.0.0",
     "@urbicon-ui/i18n": "^8.0.0"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@urbicon-ui/i18n": "^8.0.0"
+  },
   "devDependencies": {
     "@sveltejs/kit": "catalog:",
     "@sveltejs/package": "catalog:",
@@ -120,7 +122,6 @@
     "@testing-library/dom": "catalog:",
     "@testing-library/user-event": "catalog:",
     "@urbicon-ui/blocks": "workspace:*",
-    "@urbicon-ui/i18n": "workspace:*",
     "jsdom": "catalog:",
     "svelte": "catalog:",
     "svelte-check": "catalog:",

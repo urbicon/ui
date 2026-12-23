@@ -30,7 +30,7 @@ import { conformanceChecks } from './server/adapters/conformance-core.js';
  */
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-// All four peers, as a consumer has them: a server module that reached
+// The peers and the i18n dependency, as a consumer has them: a server module that reached
 // `@urbicon-ui/i18n` has to fail the way it does there, on its `.svelte` files,
 // not as a package missing from this harness.
 const PEERS = ['svelte', '@sveltejs/kit', '@urbicon-ui/i18n', '@urbicon-ui/blocks'];

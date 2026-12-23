@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { installStateFor, readConsumerDependencies } from './installed.js';
+import { installCommand, installStateFor, readConsumerDependencies } from './installed.js';
 
 describe('installStateFor', () => {
   const urbiconCtx = new Set(['@urbicon-ui/blocks', '@urbicon-ui/design', 'svelte']);
@@ -23,6 +23,22 @@ describe('installStateFor', () => {
     // A bunx-from-scratch run, or a project that doesn't use the library: don't
     // stamp a misleading "not installed" on every catalog entry.
     expect(installStateFor('@urbicon-ui/table', new Set(['svelte', 'vite']))).toBe('unknown');
+  });
+});
+
+describe('installCommand', () => {
+  it('names blocks beside a package that needs it, unless the app already does', () => {
+    const table = '@urbicon-ui/table';
+    expect(installCommand(table, new Set(['@urbicon-ui/i18n']))).toBe(
+      'bun add @urbicon-ui/table @urbicon-ui/blocks'
+    );
+    expect(installCommand(table, new Set(['@urbicon-ui/blocks']))).toBe(
+      'bun add @urbicon-ui/table'
+    );
+  });
+
+  it('names blocks once', () => {
+    expect(installCommand('@urbicon-ui/blocks', new Set())).toBe('bun add @urbicon-ui/blocks');
   });
 });
 
