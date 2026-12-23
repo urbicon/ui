@@ -41,6 +41,80 @@ async function openSetup(...responses: Response[]) {
   return fetcher;
 }
 
+describe('TwoFactorManager — when `user` changes', () => {
+  const nextUser = { ...user, id: 'u2', totpEnabled: true } as AuthUser;
+
+  /** Open the setup step on a mounted panel whose `user` the test then replaces. */
+  async function openSetupFor(fetcher: typeof globalThis.fetch) {
+    const props = $state<TwoFactorManagerProps>({ user, fetcher });
+    mountInBody(TwoFactorManager, props);
+    await userEvent.click(enableButton());
+    await settle();
+    await userEvent.type(passwordField(), 'hunter2');
+    await userEvent.type(codeField(), '123456');
+    return props;
+  }
+
+  it('starts over for another account', async () => {
+    const props = await openSetupFor(
+      fetcherReturning(setupAnswer(), jsonResponse(403, { code: 'current_password_incorrect' }))
+    );
+    await userEvent.click(confirmButton());
+    await settle();
+
+    props.user = nextUser;
+    await settle();
+
+    expect(screen.queryByText('JBSWY3DPEHPK3PXP')).toBeNull();
+    expect(errorRegion().textContent?.trim()).toBe('');
+    expect(screen.getByText('Two-factor authentication is on.')).toBeTruthy();
+    expect(passwordField().value).toBe('');
+  });
+
+  it('keeps the backup codes when the same account is loaded again', async () => {
+    const pending = Promise.withResolvers<Response>();
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(setupAnswer())
+      .mockReturnValueOnce(pending.promise);
+    const props = await openSetupFor(fetcher);
+    await userEvent.click(confirmButton());
+
+    // The answer comes in while there is no user to show it to.
+    props.user = null;
+    await settle();
+    pending.resolve(jsonResponse(200, { backupCodes: ['aaaa-1111'] }));
+    await settle();
+    expect(screen.queryByText('aaaa-1111')).toBeNull();
+
+    props.user = { ...user, totpEnabled: true };
+    await settle();
+    expect(screen.getByText('aaaa-1111')).toBeTruthy();
+  });
+
+  it.each([
+    { answer: 'an answer', settleWith: () => jsonResponse(200, { backupCodes: ['aaaa-1111'] }) },
+    { answer: 'a network failure', settleWith: () => Promise.reject(new TypeError('offline')) }
+  ])('drops $answer that was meant for the previous account', async ({ settleWith }) => {
+    const pending = Promise.withResolvers<Response>();
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(setupAnswer())
+      .mockReturnValueOnce(pending.promise);
+    const props = await openSetupFor(fetcher);
+    await userEvent.click(confirmButton());
+
+    props.user = { ...nextUser, totpEnabled: false };
+    await settle();
+    pending.resolve(settleWith());
+    await settle();
+
+    expect(screen.queryByText('aaaa-1111')).toBeNull();
+    expect(errorRegion().textContent?.trim()).toBe('');
+    expect(enableButton().hasAttribute('disabled')).toBe(false);
+  });
+});
+
 describe('TwoFactorManager', () => {
   it('renders a failed setup through the `error` slot', async () => {
     render({

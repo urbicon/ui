@@ -39,25 +39,36 @@
   const authLocale = useAuthLocale();
   const t = $derived(mergeAuthLocale(authLocale(), tProp));
 
-  // Local enabled state, seeded once from the user. Updated optimistically after
+  // The account the panel works for. It outlasts a `user` that is `null` for a
+  // moment: codes that arrive meanwhile are shown only once and must not be lost.
+  let lastAccount: string | undefined;
+  const account = $derived.by(() => (lastAccount = user?.id ?? lastAccount));
+
+  /** A value that belongs to one account: it starts over when another comes in. */
+  function perAccount<T>(initial: () => T): T {
+    void account;
+    return untrack(initial);
+  }
+
+  // Local enabled state, seeded once per account. Updated optimistically after
   // enable/disable so the panel reflects the change without a round-trip.
-  let enabled = $state(untrack(() => user?.totpEnabled) ?? false);
-  let view = $state<'idle' | 'setup' | 'backup'>('idle');
+  let enabled = $derived(perAccount(() => user?.totpEnabled ?? false));
+  let view = $derived(perAccount<'idle' | 'setup' | 'backup'>(() => 'idle'));
 
   // Setup step
-  let setupSecret = $state('');
-  let setupUri = $state('');
-  let setupPassword = $state('');
-  let code = $state('');
+  let setupSecret = $derived(perAccount(() => ''));
+  let setupUri = $derived(perAccount(() => ''));
+  let setupPassword = $derived(perAccount(() => ''));
+  let code = $derived(perAccount(() => ''));
 
   // Backup-codes step
-  let backupCodes = $state.raw<string[]>([]);
+  let backupCodes = $derived(perAccount<string[]>(() => []));
 
   // Disable step
-  let disablePassword = $state('');
+  let disablePassword = $derived(perAccount(() => ''));
 
   let busy = $state(false);
-  let error = $state('');
+  let error = $derived(perAccount(() => ''));
 
   /** The panel root, read to tell focus inside it from focus a user moved away. */
   let panel: HTMLDivElement | undefined = $state();
@@ -92,11 +103,15 @@
 
   const errText = (data: Record<string, unknown>) => errorTextFromBody(data, t);
 
+  // Each request below drops an answer that comes in after `account` has changed:
+  // it is about the previous one.
   async function startSetup() {
+    const asked = account;
     error = '';
     busy = true;
     try {
       const { ok, data } = await postJson('/setup', {});
+      if (asked !== account) return;
       if (!ok) {
         error = errText(data);
         return;
@@ -114,7 +129,7 @@
       view = 'setup';
       void focusStep();
     } catch {
-      error = t.auth.errors.networkError;
+      if (asked === account) error = t.auth.errors.networkError;
     } finally {
       busy = false;
     }
@@ -126,10 +141,12 @@
     // loses focus to <body>, and a refusal would leave a keyboard user there
     // with two fields to correct.
     if (busy) return;
+    const asked = account;
     error = '';
     busy = true;
     try {
       const { ok, data } = await postJson('/enable', { code, currentPassword: setupPassword });
+      if (asked !== account) return;
       if (!ok) {
         // Both fields keep their input: the message says which one was wrong.
         error = errText(data);
@@ -152,7 +169,7 @@
       void focusStep();
       onEnabled?.();
     } catch {
-      error = t.auth.errors.networkError;
+      if (asked === account) error = t.auth.errors.networkError;
     } finally {
       busy = false;
     }
@@ -189,10 +206,12 @@
 
   async function disable(e: SubmitEvent) {
     e.preventDefault();
+    const asked = account;
     error = '';
     busy = true;
     try {
       const { ok, data } = await postJson('/disable', { currentPassword: disablePassword });
+      if (asked !== account) return;
       if (!ok) {
         error = errText(data);
         return;
@@ -204,7 +223,7 @@
       void focusStep();
       onDisabled?.();
     } catch {
-      error = t.auth.errors.networkError;
+      if (asked === account) error = t.auth.errors.networkError;
     } finally {
       busy = false;
     }

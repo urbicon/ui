@@ -1,5 +1,5 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import type { BackupCodeRepository, FullAuthUser, UserRepository } from '../adapters/types.js';
+import type { BackupCodeRepository, FullAuthUser } from '../adapters/types.js';
 import { sanitizeUser } from '../auth.js';
 import { attempt, type Failure, readIfSameGeneration } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
@@ -178,6 +178,14 @@ function enableHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHand
         return authError('current_password_incorrect');
       }
 
+      // Another `enable` may have gone through since the account was read, and its
+      // codes are the ones the owner was shown. Asked only here: once the codes
+      // are replaced, a refusal for that reason would leave a factor on without any.
+      const reread = () => readIfSameGeneration(repos.user, user);
+      const now = await reread();
+      const early = now?.totpEnabled ? 'two_factor_already_enabled' : overtakenBy(user, now);
+      if (early) return authError(early);
+
       // Issue backup codes BEFORE flipping the flag, so that a factor is never on
       // without them. Clearing first guarantees no stale, still-redeemable codes
       // survive a re-enrol.
@@ -188,7 +196,7 @@ function enableHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHand
       // Checked right before the flag is set and again after it
       // (credential-generation.ts): a factor that outlasts a new password would
       // keep the owner out of the account.
-      const refusal = await overtakenBy(repos.user, user);
+      const refusal = overtakenBy(user, await reread());
       if (refusal) {
         await repos.backupCode.deleteAll(user.id);
         return authError(refusal);
@@ -196,7 +204,7 @@ function enableHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHand
       let stands = false;
       try {
         await repos.user.enableTotp(user.id);
-        const late = await overtakenBy(repos.user, user);
+        const late = overtakenBy(user, await reread());
         if (late) return authError(late);
         stands = true;
       } finally {
@@ -211,18 +219,18 @@ function enableHandler<R extends string>(deps: AuthDeps<R>): { POST: RequestHand
 }
 
 /**
- * What came between the read of `user` and now that voids switching its second
- * factor on, as the answer to give, or `null`.
+ * What came in after `user` was read that voids switching its second factor on,
+ * as the answer to give, or `null`. `row` is the account as it is now, `null`
+ * once its generation has ended.
  *
  * The password hash is compared beside the generation because a new password
  * stores it first: in between, the generation still matches. The staged secret,
  * because another `setup` may have replaced the one the code was checked against.
  */
-async function overtakenBy<R extends string>(
-  users: UserRepository<R>,
-  user: FullAuthUser<R>
-): Promise<'current_password_incorrect' | 'two_factor_setup_code_invalid' | null> {
-  const row = await readIfSameGeneration(users, user);
+function overtakenBy(
+  user: FullAuthUser,
+  row: FullAuthUser | null
+): 'current_password_incorrect' | 'two_factor_setup_code_invalid' | null {
   if (row?.passwordHash !== user.passwordHash) return 'current_password_incorrect';
   return row.totpSecret === user.totpSecret ? null : 'two_factor_setup_code_invalid';
 }
@@ -237,12 +245,15 @@ async function switchOffAgain<R extends string>(
   backupCode: BackupCodeRepository,
   userId: string
 ): Promise<void> {
-  const failures: Failure<'disableTotp' | 'backup-code deleteAll'>[] = [];
-  await attempt(failures, 'disableTotp', () => repos.user.disableTotp(userId));
-  await attempt(failures, 'backup-code deleteAll', () => backupCode.deleteAll(userId));
+  const failures: Failure<'repos.user.disableTotp' | 'repos.backupCode.deleteAll'>[] = [];
+  await attempt(failures, 'repos.user.disableTotp', () => repos.user.disableTotp(userId));
+  await attempt(failures, 'repos.backupCode.deleteAll', () => backupCode.deleteAll(userId));
   if (failures.length === 0) return;
+  // The line may be read days later, when both calls would hit a factor the
+  // owner has set up properly since; the time in it is what tells the two apart.
+  const calls = failures.map(({ step }) => step).join(' and ');
   logger.error(
-    `[auth] 2fa-enable: switching on the second factor of user ${userId} did not complete, and taking it back failed (${failures.map(({ step }) => step).join(', ')}). While it is on, the owner cannot sign in with the password alone. Call repos.user.disableTotp and repos.backupCode.deleteAll for this user; the owner can then set it up again.`,
+    `[auth] 2fa-rollback: switching on the second factor of user ${userId} did not complete, and taking it back failed at ${calls}. If the user's totpConfirmedAt is later than ${new Date().toISOString()}, the owner has set it up again since: leave it. Otherwise call ${calls} with this user id.`,
     ...failures.map(({ error }) => error)
   );
 }

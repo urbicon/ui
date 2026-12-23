@@ -174,11 +174,12 @@ describe('createTwoFactorHandlers — enable', () => {
     expectNothingWritten(deps);
   });
 
-  // The account is read for the session, for the password, right before the
-  // factor is switched on and right after.
+  // The account is read for the session, for the password, before the codes are
+  // replaced, right before the factor is switched on and right after.
   it.each([
-    { when: 'before the factor is switched on', reads: 2, switchedOff: 0 },
-    { when: 'while it is being switched on', reads: 3, switchedOff: 1 }
+    { when: 'before the codes are', reads: 2, deleted: 0, switchedOff: 0 },
+    { when: 'before the factor is switched on', reads: 3, deleted: 2, switchedOff: 0 },
+    { when: 'while it is being switched on', reads: 4, deleted: 2, switchedOff: 1 }
   ])('refuses the code of a setup that another one replaced $when', async (c) => {
     const user = await stagedUser();
     const other = { ...user, totpSecret: await encryptSecret(generateTotpSecret(), ENC_KEY) };
@@ -193,7 +194,7 @@ describe('createTwoFactorHandlers — enable', () => {
     expect(deps.repos.user.enableTotp).toHaveBeenCalledTimes(c.switchedOff);
     expect(deps.repos.user.disableTotp).toHaveBeenCalledTimes(c.switchedOff);
     // Once before the new codes, once to take them back.
-    expect(deps.repos.backupCode?.deleteAll).toHaveBeenCalledTimes(2);
+    expect(deps.repos.backupCode?.deleteAll).toHaveBeenCalledTimes(c.deleted);
   });
 
   describe('rateLimit.twoFactorEnable', () => {
@@ -208,6 +209,13 @@ describe('createTwoFactorHandlers — enable', () => {
       expect(res).toMatchObject({ status: 429, json: { code: 'rate_limited' } });
       expect(res.headers.get('Retry-After')).toBeTruthy();
       expectNothingWritten(deps);
+    });
+
+    it('counts a success', async () => {
+      const deps = enableDeps(await stagedUser());
+      const body = { code: await currentCode(), currentPassword: PASSWORD };
+      for (let i = 0; i < 5; i++) expect((await enable(deps, body)).status).toBe(200);
+      expect((await enable(deps, body)).status).toBe(429);
     });
 
     it('does not count a wrong code', async () => {

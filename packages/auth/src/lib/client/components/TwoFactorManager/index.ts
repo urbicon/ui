@@ -31,9 +31,9 @@ import type { CsrfClientOptions } from '../../csrf.js';
 export interface TwoFactorManagerProps {
   /**
    * The current authenticated user: its `totpEnabled` seeds the initial state
-   * and its `email` labels the otpauth entry. While `null` nothing renders.
-   * Resolve `user` before mount, or remount with
-   * `{#key user?.id}…{/key}` to re-seed after an async load.
+   * and its `email` labels the otpauth entry. While `null` nothing renders. A
+   * user with another `id` starts the panel over; a `totpEnabled` that changes
+   * on the same one is not read again.
    */
   user: AuthUser | null;
   /**

@@ -20,6 +20,7 @@ import { createSoftwarePasskey } from './passkey/webauthn-test-utils.js';
 import { hashPassword } from './password.js';
 import { createMockCookies } from './test-utils.js';
 import { base32Decode, totp } from './totp.js';
+import { hashBackupCode } from './two-factor.js';
 
 /**
  * Whole flows over the real handlers and the in-memory adapter, because the
@@ -86,6 +87,17 @@ async function seed({ repos }: Setup) {
   });
 }
 
+/** A body given as a promise is still on its way while the handler already runs. */
+const payload = (body: unknown) =>
+  body instanceof Promise
+    ? new ReadableStream({
+        async start(controller) {
+          controller.enqueue(new TextEncoder().encode(JSON.stringify(await body)));
+          controller.close();
+        }
+      })
+    : JSON.stringify(body);
+
 /** One device: a cookie jar that outlives the requests made from it. */
 function device(jar = new Map<string, string>()) {
   const event = (path: string, body?: unknown) => {
@@ -94,7 +106,7 @@ function device(jar = new Map<string, string>()) {
       request: new Request(url, {
         method: body === undefined ? 'GET' : 'POST',
         headers: { 'content-type': 'application/json' },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+        ...(body === undefined ? {} : { body: payload(body), duplex: 'half' })
       }),
       url,
       locals: {} as { user?: { email: string } | null },
@@ -204,7 +216,9 @@ async function confirmedTwoFactor(s: Setup) {
   const tfa = createTwoFactorHandlers(s.deps);
   const secret = (await d.post(tfa.setup)).json.secret as string;
   const code = await totp(base32Decode(secret));
-  return () => d.post(tfa.enable, { code, currentPassword: OLD });
+  const body = { code, currentPassword: OLD };
+  return ({ deps = s.deps, arrives }: { deps?: Setup['deps']; arrives?: Promise<void> } = {}) =>
+    d.post(createTwoFactorHandlers(deps).enable, arrives ? arrives.then(() => body) : body);
 }
 
 /** Counts the backup codes issued from here on that could still be redeemed, spending them. */
@@ -302,6 +316,68 @@ async function overtakenAfter<T>(
   const made = [...calls];
   nth = 0;
   return { result, calls: made };
+}
+
+/**
+ * Run `request` twice at once, in every order the calls of the two on `repos`
+ * can have, and `check` what each order ends in. The first `free` calls of each
+ * are made before the orders branch.
+ */
+async function inEveryOrder<T>(
+  { repos, free }: { repos: object[]; free: number },
+  request: (repos: object[]) => Promise<T>,
+  prepare: () => Promise<void>,
+  check: (results: T[], order: string) => Promise<void>
+): Promise<void> {
+  let turns: number[] = [];
+  do {
+    await prepare();
+    const results: T[] = [];
+    const waiting = new Map<number, { call: string; go: () => void }>();
+    let paused = Promise.withResolvers<void>();
+    // One of the two runs at a time, up to its next call or to its end.
+    const run = (go: () => void) => {
+      paused = Promise.withResolvers<void>();
+      go();
+      return paused.promise;
+    };
+    const start = async (index: number) => {
+      let made = 0;
+      const own = repos.map((repo) => {
+        const calls = Object.entries(repo).map(([method, original]) => [
+          method,
+          async (...args: unknown[]) => {
+            made += 1;
+            if (made <= free) return original.apply(repo, args);
+            const turn = Promise.withResolvers<void>();
+            waiting.set(index, { call: `${index}.${method}`, go: turn.resolve });
+            paused.resolve();
+            await turn.promise;
+            return original.apply(repo, args);
+          }
+        ]);
+        return Object.fromEntries(calls);
+      });
+      results[index] = await request(own);
+      paused.resolve();
+    };
+    await run(() => void start(0));
+    await run(() => void start(1));
+
+    const taken: { turn: number; last: boolean; call: string }[] = [];
+    while (waiting.size > 0) {
+      const turn = turns[taken.length] ?? 0;
+      const [index, { call, go }] = [...waiting][turn]!;
+      taken.push({ turn, last: turn === waiting.size - 1, call });
+      waiting.delete(index);
+      await run(go);
+    }
+    await check(results, taken.map(({ call }) => call).join(' '));
+
+    // The next order differs at the last call where the other one could have gone.
+    while (taken.at(-1)?.last) taken.pop();
+    turns = taken.map(({ turn }, i) => (i === taken.length - 1 ? turn + 1 : turn));
+  } while (turns.length > 0);
 }
 
 async function account(s: Setup, email = EMAIL) {
@@ -875,21 +951,23 @@ describe('a request a password reset overtakes', () => {
   });
 });
 
-describe('switching on a second factor that a password reset overtakes', () => {
+describe('switching on a second factor that the end of its generation overtakes', () => {
   /** Overtake the request after its `nth` repository call, then let the reset finish. */
   async function enableAcross(
-    land: (s: Setup, token: string) => Promise<() => Promise<unknown>>,
+    land: (s: Setup, token: string, other: Device) => Promise<() => Promise<unknown>>,
     nth: number
   ) {
     const s = setup();
     await seed(s);
     const enable = await confirmedTwoFactor(s);
     const token = await requestReset(s);
+    const other = device();
+    await signIn(s, other);
     const codes = watchBackupCodes(s);
 
     let finish: () => Promise<unknown> = async () => {};
     const { result, calls } = await overtakenAfter(codes.repos, nth, enable, async () => {
-      finish = await land(s, token);
+      finish = await land(s, token, other);
     });
     await finish();
 
@@ -901,6 +979,7 @@ describe('switching on a second factor that a password reset overtakes', () => {
   it.each([
     {
       landing: 'a finished reset',
+      password: NEW,
       land: async (s: Setup, token: string) => {
         expect((await redeemReset(s, token)).status).toBe(200);
         return async () => {};
@@ -908,6 +987,7 @@ describe('switching on a second factor that a password reset overtakes', () => {
     },
     {
       landing: 'a reset that has only stored its hash',
+      password: NEW,
       land: async (s: Setup, token: string) => {
         const held = holdNext(s.repos.user as unknown as Record<string, unknown>, 'updatePassword');
         const reset = redeemReset(s, token);
@@ -917,8 +997,17 @@ describe('switching on a second factor that a password reset overtakes', () => {
           expect((await reset).status).toBe(200);
         };
       }
+    },
+    {
+      // A new generation without a new password.
+      landing: 'a sign-out of every device',
+      password: OLD,
+      land: async (s: Setup, _token: string, other: Device) => {
+        await other.post(createLogoutHandler(s.deps, { invalidateAccessTokens: true }));
+        return async () => {};
+      }
     }
-  ])('leaves it off and no codes behind, wherever $landing lands', async ({ land }) => {
+  ])('leaves it off and no codes behind, wherever $landing lands', async ({ land, password }) => {
     const undisturbed = await enableAcross(land, Number.POSITIVE_INFINITY);
     expect(undisturbed).toMatchObject({
       result: { status: 200 },
@@ -937,13 +1026,13 @@ describe('switching on a second factor that a password reset overtakes', () => {
         totpConfirmedAt: null,
         redeemable: 0
       });
-      expect(await signIn(s, device(), NEW), at).toMatchObject({
+      expect(await signIn(s, device(), password), at).toMatchObject({
         status: 200,
         json: { user: { email: EMAIL } }
       });
     }
 
-    // Its last read was still of the old password: it counts as the earlier one.
+    // Its last read was still of the old generation: it counts as the earlier one.
     expect(await enableAcross(land, calls.length)).toMatchObject({
       result: { status: 200 },
       totpEnabled: true,
@@ -976,6 +1065,94 @@ describe('switching on a second factor that a password reset overtakes', () => {
       expect(switchedOn).toBe(0);
     }
   );
+});
+
+describe('switching on a second factor twice', () => {
+  const alreadyEnabled = { status: 400, json: { code: 'two_factor_already_enabled' } };
+
+  it.each([
+    { read: 'session', nth: 1 },
+    { read: 'password', nth: 2 }
+  ])('keeps the codes of the one that went through since the $read was read', async ({ nth }) => {
+    const s = setup();
+    await seed(s);
+    const enable = await confirmedTwoFactor(s);
+    const { repos, redeemable } = watchBackupCodes(s);
+
+    const { result } = await overtakenAfter(repos, nth, enable, async () => {
+      expect((await enable()).status).toBe(200);
+    });
+
+    expect(result).toMatchObject(alreadyEnabled);
+    expect((await account(s)).totpEnabled).toBe(true);
+    expect(await redeemable()).toBe(10);
+  });
+
+  it('keeps them when the body of the other one arrives only then', async () => {
+    const s = setup();
+    await seed(s);
+    const enable = await confirmedTwoFactor(s);
+    const { redeemable } = watchBackupCodes(s);
+    const read = holdNext(s.repos.user, 'findById');
+    const body = Promise.withResolvers<void>();
+
+    const late = enable({ arrives: body.promise });
+    await read.reached;
+    read.release();
+    expect((await enable()).status).toBe(200);
+    body.resolve();
+
+    expect(await late).toMatchObject(alreadyEnabled);
+    expect((await account(s)).totpEnabled).toBe(true);
+    expect(await redeemable()).toBe(10);
+  });
+
+  it('leaves it on, with a list of codes that was shown and works, in every order', async () => {
+    const s = setup();
+    await seed(s);
+    const enable = await confirmedTwoFactor(s);
+    const { id, totpSecret } = await account(s);
+    const { user, backupCode } = s.repos;
+    if (!backupCode || !totpSecret) throw new Error('these flows need a staged second factor');
+    const isRedeemable = async (codes: unknown) => {
+      for (const code of codes as string[]) {
+        if (!(await backupCode.consumeIfUnused(id, hashBackupCode(code)))) return false;
+      }
+      return true;
+    };
+
+    const outcomes = new Set<string>();
+    await inEveryOrder(
+      // Free are the reads for the session and the password: they end an `enable`
+      // or change nothing.
+      { repos: [user, backupCode], free: 2 },
+      ([users, codes]) =>
+        enable({
+          deps: {
+            ...s.deps,
+            repos: {
+              ...s.repos,
+              user: users as typeof user,
+              backupCode: codes as typeof backupCode
+            }
+          }
+        }),
+      () => user.setTotpSecret(id, totpSecret),
+      async (results, order) => {
+        const shown = results.flatMap(({ json }) => (json.backupCodes ? [json.backupCodes] : []));
+        const working = (await Promise.all(shown.map(isRedeemable))).filter(Boolean).length;
+        expect((await account(s)).totpEnabled, order).toBe(true);
+        expect(working, order).toBeGreaterThan(0);
+        outcomes.add(`${shown.length} shown, ${working} working`);
+      }
+    );
+    // The orders do differ: one refused, one that replaced the other's codes, neither.
+    expect([...outcomes].sort()).toEqual([
+      '1 shown, 1 working',
+      '2 shown, 1 working',
+      '2 shown, 2 working'
+    ]);
+  });
 });
 
 describe('an adapter without updatePasswordIfCurrent', () => {
@@ -1328,8 +1505,8 @@ describe('a store failure while a new password ends the old generation', () => {
   it.each([
     {
       failing: 'account cannot be read again',
-      // The session, the password, the check before it is switched on, the one after.
-      fail: (s: Setup) => failOnce(s.repos.user, 'findById', 3)
+      // The session, the password, the checks before the codes and the switch, the one after.
+      fail: (s: Setup) => failOnce(s.repos.user, 'findById', 4)
     },
     {
       failing: 'switch is stored but reported as failed',
@@ -1356,16 +1533,21 @@ describe('a store failure while a new password ends the old generation', () => {
   });
 
   it.each([
-    { repo: 'user', method: 'disableTotp', step: 'disableTotp', left: { on: true, codes: 0 } },
     {
-      repo: 'backupCode',
+      method: 'disableTotp',
+      failed: 'repos.user.disableTotp',
+      done: 'repos.backupCode.deleteAll',
+      left: { on: true, codes: 0 }
+    },
+    {
       method: 'deleteAll',
-      step: 'backup-code deleteAll',
+      failed: 'repos.backupCode.deleteAll',
+      done: 'repos.user.disableTotp',
       left: { on: false, codes: 10 }
     }
   ] as const)(
     'switching a refused second factor off names what failed and still takes the other step: $method',
-    async ({ repo, method, step, left }) => {
+    async ({ method, failed, done, left }) => {
       const { s, errors } = await withForeignHolds();
       const enable = await confirmedTwoFactor(s);
       const token = await requestReset(s);
@@ -1373,13 +1555,20 @@ describe('a store failure while a new password ends the old generation', () => {
 
       const res = await overtaken(s.repos.user, 'enableTotp', enable, async () => {
         expect((await redeemReset(s, token)).status).toBe(200);
-        failOnce(repo === 'user' ? s.repos.user : backupCode, method);
+        failOnce(method === 'disableTotp' ? s.repos.user : backupCode, method);
       });
 
       expect(res).toMatchObject({ status: 403, json: { code: 'current_password_incorrect' } });
-      expect(errors).toEqual([[expect.stringContaining(`(${step})`), new Error('db down')]]);
-      const { id, totpEnabled } = await account(s);
-      expect(errors[0]?.[0]).toContain(id);
+      expect(errors).toEqual([[expect.stringContaining(failed), new Error('db down')]]);
+      const { id, totpEnabled, totpConfirmedAt } = await account(s);
+      const line = errors[0]?.[0] as string;
+      expect(line).toContain(id);
+      expect(line).not.toContain(done);
+      // Told apart from the lines that count the users of a rotated key.
+      expect(line).not.toContain('2fa-enable');
+      // The factor the line is about is not the later one it says to leave alone.
+      const time = Date.parse(/totpConfirmedAt is later than (\S+Z)/.exec(line)?.[1] ?? '');
+      expect(time).toBeGreaterThanOrEqual(totpConfirmedAt?.getTime() ?? 0);
       expect({ on: totpEnabled, codes: await redeemable() }).toEqual(left);
     }
   );
