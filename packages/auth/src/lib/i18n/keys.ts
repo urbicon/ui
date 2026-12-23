@@ -413,6 +413,7 @@ export interface AuthLocale {
     // Disable
     disableTitle: string;
     disableDescription: string;
+    /** Labels the current-password field when turning 2FA off, and in the setup step. */
     disablePassword: string;
     disableConfirm: string;
     // Login step

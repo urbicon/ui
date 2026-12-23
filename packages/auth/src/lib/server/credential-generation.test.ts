@@ -197,12 +197,40 @@ async function pendingEmailChange(s: Setup) {
 const confirmEmailChange = (s: Setup, token: string) =>
   device().post(createVerifyEmailChangeHandler(s.deps), { token });
 
-async function enrolTwoFactor(s: Setup) {
+/** Set up a second factor on a signed-in device, up to the request that switches it on. */
+async function confirmedTwoFactor(s: Setup) {
   const d = device();
   await signIn(s, d);
   const tfa = createTwoFactorHandlers(s.deps);
   const secret = (await d.post(tfa.setup)).json.secret as string;
-  const enabled = await d.post(tfa.enable, { code: await totp(base32Decode(secret)) });
+  const code = await totp(base32Decode(secret));
+  return () => d.post(tfa.enable, { code, currentPassword: OLD });
+}
+
+/** Counts the backup codes issued from here on that could still be redeemed, spending them. */
+function watchBackupCodes({ repos: { user, backupCode } }: Setup) {
+  if (!backupCode) throw new Error('these flows need the backup-code repository');
+  const issued: { userId: string; hash: string }[] = [];
+  const { createMany } = backupCode;
+  backupCode.createMany = async (userId, hashes) => {
+    issued.push(...hashes.map((hash) => ({ userId, hash })));
+    return createMany(userId, hashes);
+  };
+  return {
+    repos: [user, backupCode],
+    backupCode,
+    async redeemable() {
+      let count = 0;
+      for (const { userId, hash } of issued) {
+        if (await backupCode.consumeIfUnused(userId, hash)) count += 1;
+      }
+      return count;
+    }
+  };
+}
+
+async function enrolTwoFactor(s: Setup) {
+  const enabled = await (await confirmedTwoFactor(s))();
   expect(enabled.status).toBe(200);
   s.backupCodes = enabled.json.backupCodes as string[];
 }
@@ -243,6 +271,37 @@ async function overtaken<T>(
   const result = await running;
   await settle();
   return result;
+}
+
+/**
+ * Run `request`, and once it has made its `nth` call on `repos`, let `other`
+ * finish before it gets the answer. `calls` are the ones it made up to there,
+ * so an `nth` it never reaches lists every place it waits for a repository.
+ */
+async function overtakenAfter<T>(
+  repos: object[],
+  nth: number,
+  request: () => Promise<T>,
+  other: () => Promise<unknown>
+): Promise<{ result: T; calls: string[] }> {
+  const calls: string[] = [];
+  for (const repo of repos) {
+    for (const [method, original] of Object.entries(repo)) {
+      if (typeof original !== 'function') continue;
+      Object.assign(repo, {
+        [method]: async (...args: unknown[]) => {
+          const result = await original.apply(repo, args);
+          // `other` calls the same repositories, and so does what the test checks.
+          if (calls.length < nth && calls.push(method) === nth) await other();
+          return result;
+        }
+      });
+    }
+  }
+  const result = await request();
+  const made = [...calls];
+  nth = 0;
+  return { result, calls: made };
 }
 
 async function account(s: Setup, email = EMAIL) {
@@ -816,6 +875,109 @@ describe('a request a password reset overtakes', () => {
   });
 });
 
+describe('switching on a second factor that a password reset overtakes', () => {
+  /** Overtake the request after its `nth` repository call, then let the reset finish. */
+  async function enableAcross(
+    land: (s: Setup, token: string) => Promise<() => Promise<unknown>>,
+    nth: number
+  ) {
+    const s = setup();
+    await seed(s);
+    const enable = await confirmedTwoFactor(s);
+    const token = await requestReset(s);
+    const codes = watchBackupCodes(s);
+
+    let finish: () => Promise<unknown> = async () => {};
+    const { result, calls } = await overtakenAfter(codes.repos, nth, enable, async () => {
+      finish = await land(s, token);
+    });
+    await finish();
+
+    const { totpEnabled, totpConfirmedAt } = await account(s);
+    const redeemable = await codes.redeemable();
+    return { s, result, calls, totpEnabled, totpConfirmedAt, redeemable };
+  }
+
+  it.each([
+    {
+      landing: 'a finished reset',
+      land: async (s: Setup, token: string) => {
+        expect((await redeemReset(s, token)).status).toBe(200);
+        return async () => {};
+      }
+    },
+    {
+      landing: 'a reset that has only stored its hash',
+      land: async (s: Setup, token: string) => {
+        const held = holdNext(s.repos.user as unknown as Record<string, unknown>, 'updatePassword');
+        const reset = redeemReset(s, token);
+        await held.reached;
+        return async () => {
+          held.release();
+          expect((await reset).status).toBe(200);
+        };
+      }
+    }
+  ])('leaves it off and no codes behind, wherever $landing lands', async ({ land }) => {
+    const undisturbed = await enableAcross(land, Number.POSITIVE_INFINITY);
+    expect(undisturbed).toMatchObject({
+      result: { status: 200 },
+      totpEnabled: true,
+      redeemable: 10
+    });
+    const { calls } = undisturbed;
+    expect(calls).toEqual(expect.arrayContaining(['deleteAll', 'createMany', 'enableTotp']));
+
+    for (let nth = 1; nth < calls.length; nth++) {
+      const at = `after call ${nth}, ${calls[nth - 1]}`;
+      const { s, ...outcome } = await enableAcross(land, nth);
+      expect(outcome, at).toMatchObject({
+        result: { status: 403, json: { code: 'current_password_incorrect' } },
+        totpEnabled: false,
+        totpConfirmedAt: null,
+        redeemable: 0
+      });
+      expect(await signIn(s, device(), NEW), at).toMatchObject({
+        status: 200,
+        json: { user: { email: EMAIL } }
+      });
+    }
+
+    // Its last read was still of the old password: it counts as the earlier one.
+    expect(await enableAcross(land, calls.length)).toMatchObject({
+      result: { status: 200 },
+      totpEnabled: true,
+      redeemable: 10
+    });
+  });
+
+  it.each(['findById', 'deleteAll', 'createMany'])(
+    'never switches it on when the reset lands after the first %s',
+    async (method) => {
+      const s = setup();
+      await seed(s);
+      const enable = await confirmedTwoFactor(s);
+      const token = await requestReset(s);
+      let switchedOn = 0;
+      const { enableTotp } = s.repos.user;
+      s.repos.user.enableTotp = async (id) => {
+        switchedOn += 1;
+        return enableTotp(id);
+      };
+
+      const res = await overtaken(
+        method === 'findById' ? s.repos.user : (s.repos.backupCode as object),
+        method,
+        enable,
+        () => redeemReset(s, token)
+      );
+
+      expect(res.status).toBe(403);
+      expect(switchedOn).toBe(0);
+    }
+  );
+});
+
 describe('an adapter without updatePasswordIfCurrent', () => {
   function withoutCompareAndSet(config?: Partial<AuthConfig<Role>>) {
     const repos = createInMemoryRepos<Role>();
@@ -1162,6 +1324,65 @@ describe('a store failure while a new password ends the old generation', () => {
     expect(res.status).toBe(401);
     expect(errors).toEqual([]);
   });
+
+  it.each([
+    {
+      failing: 'account cannot be read again',
+      // The session, the password, the check before it is switched on, the one after.
+      fail: (s: Setup) => failOnce(s.repos.user, 'findById', 3)
+    },
+    {
+      failing: 'switch is stored but reported as failed',
+      fail: (s: Setup) => {
+        const { enableTotp } = s.repos.user;
+        s.repos.user.enableTotp = async (id) => {
+          await enableTotp(id);
+          throw new Error('db down');
+        };
+      }
+    }
+  ])('a second factor whose $failing is switched off', async ({ fail }) => {
+    const { s, errors } = await withForeignHolds();
+    const enable = await confirmedTwoFactor(s);
+    const { redeemable } = watchBackupCodes(s);
+    fail(s);
+
+    await expect(enable()).rejects.toThrow('db down');
+
+    expect((await account(s)).totpEnabled).toBe(false);
+    expect(await redeemable()).toBe(0);
+    expect((await signIn(s, device())).json).toMatchObject({ user: { email: EMAIL } });
+    expect(errors).toEqual([]);
+  });
+
+  it.each([
+    { repo: 'user', method: 'disableTotp', step: 'disableTotp', left: { on: true, codes: 0 } },
+    {
+      repo: 'backupCode',
+      method: 'deleteAll',
+      step: 'backup-code deleteAll',
+      left: { on: false, codes: 10 }
+    }
+  ] as const)(
+    'switching a refused second factor off names what failed and still takes the other step: $method',
+    async ({ repo, method, step, left }) => {
+      const { s, errors } = await withForeignHolds();
+      const enable = await confirmedTwoFactor(s);
+      const token = await requestReset(s);
+      const { backupCode, redeemable } = watchBackupCodes(s);
+
+      const res = await overtaken(s.repos.user, 'enableTotp', enable, async () => {
+        expect((await redeemReset(s, token)).status).toBe(200);
+        failOnce(repo === 'user' ? s.repos.user : backupCode, method);
+      });
+
+      expect(res).toMatchObject({ status: 403, json: { code: 'current_password_incorrect' } });
+      expect(errors).toEqual([[expect.stringContaining(`(${step})`), new Error('db down')]]);
+      const { id, totpEnabled } = await account(s);
+      expect(errors[0]?.[0]).toContain(id);
+      expect({ on: totpEnabled, codes: await redeemable() }).toEqual(left);
+    }
+  );
 
   it('a password change answers 200 when only its own new session cannot be stored', async () => {
     const { s, errors, elsewhere } = await withForeignHolds();

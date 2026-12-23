@@ -540,6 +540,13 @@ export interface AuthConfig<R extends string = string> {
      */
     twoFactorDisable?: RateLimitConfig | null;
     /**
+     * Limit for the current password that switches 2FA on, enforced on the
+     * `enable` handler. Keyed by the authenticated **user id**, for the reasons
+     * given at `passkeyConfirm`. A request counts once its code has matched, so
+     * a mistyped code costs none of the budget; a successful one counts too.
+     */
+    twoFactorEnable?: RateLimitConfig | null;
+    /**
      * Limit for the 2FA verify handler (the second login step). Brute-force
      * critical — a 6-digit code has only 10^6 combinations — so it carries a
      * strict default, injected whether or not `config.twoFactor` is set (see

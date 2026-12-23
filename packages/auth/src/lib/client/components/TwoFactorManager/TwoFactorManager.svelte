@@ -47,6 +47,7 @@
   // Setup step
   let setupSecret = $state('');
   let setupUri = $state('');
+  let setupPassword = $state('');
   let code = $state('');
 
   // Backup-codes step
@@ -121,11 +122,16 @@
 
   async function confirmEnable(e: SubmitEvent) {
     e.preventDefault();
+    // The guard is here and not on the controls: one that is given `disabled`
+    // loses focus to <body>, and a refusal would leave a keyboard user there
+    // with two fields to correct.
+    if (busy) return;
     error = '';
     busy = true;
     try {
-      const { ok, data } = await postJson('/enable', { code });
+      const { ok, data } = await postJson('/enable', { code, currentPassword: setupPassword });
       if (!ok) {
+        // Both fields keep their input: the message says which one was wrong.
         error = errText(data);
         return;
       }
@@ -140,6 +146,7 @@
       }
       backupCodes = data.backupCodes as string[];
       enabled = true;
+      setupPassword = '';
       code = '';
       view = 'backup';
       void focusStep();
@@ -170,6 +177,8 @@
   }
 
   function cancelSetup() {
+    if (busy) return;
+    setupPassword = '';
     code = '';
     setupSecret = '';
     setupUri = '';
@@ -288,7 +297,7 @@
         </Button>
       {/if}
     {:else if view === 'setup'}
-      <!-- Setup: scan the QR / enter the key, then confirm a code -->
+      <!-- Setup: scan the QR / enter the key, then confirm with the password and a code -->
       <svelte:element
         this={headingTag(headingLevel, { offset: 1 })}
         data-step-heading
@@ -323,11 +332,27 @@
       </div>
 
       <form class={cls('flex flex-col gap-3', slotClasses.section)} onsubmit={confirmEnable}>
+        <!-- The password first: a code would run out while the password is typed,
+             and some password managers fill the username into a text field that
+             stands in front of one. -->
+        <Input
+          label={t.twoFactor.disablePassword}
+          type="password"
+          autoComplete="current-password"
+          bind:value={setupPassword}
+          readonly={busy}
+          aria-busy={busy}
+          required
+          {unstyled}
+          class={slotClasses.field}
+        />
         <Input
           label={t.twoFactor.setupCode}
           inputmode="numeric"
           autoComplete="one-time-code"
           bind:value={code}
+          readonly={busy}
+          aria-busy={busy}
           required
           {unstyled}
           class={slotClasses.field}
@@ -339,7 +364,7 @@
             intent="primary"
             size="sm"
             loading={busy}
-            disabled={busy || !code}
+            disabled={!busy && (!setupPassword || !code)}
             {unstyled}
             class={slotClasses.submit}
           >
@@ -350,7 +375,7 @@
             variant="ghost"
             intent="neutral"
             size="sm"
-            disabled={busy}
+            aria-disabled={busy}
             onclick={cancelSetup}
             {unstyled}
           >

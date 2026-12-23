@@ -6,8 +6,9 @@ import type { CsrfClientOptions } from '../../csrf.js';
 /**
  * @summary Turn on two-factor, keep the backup codes, turn it off again.
  * @description Self-service two-factor (TOTP) management: enrol with an
- * authenticator app, show one-time backup codes, and disable with a password
- * re-auth. Talks to `apiPath` (default `/api/auth/account/2fa`); pair with
+ * authenticator app, show one-time backup codes, and disable again. Turning it
+ * on takes a code from the app and the current password, turning it off the
+ * password. Talks to `apiPath` (default `/api/auth/account/2fa`); pair with
  * `createTwoFactorHandlers` — this panel uses its `setup`, `enable` and
  * `disable` groups. The core stays zero-dependency, so QR
  * rendering is delegated to the `qr` snippet — without it the otpauth URI +
