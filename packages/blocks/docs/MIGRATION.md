@@ -35,7 +35,8 @@ reports the first three:
   15 February.
 - **`7` in `byDay` is Sunday** in a `daily` rule too, where it used to name no day. In a `weekly` rule
   it already came out as the Sunday; one that starts on a Sunday now has that day as well. Write `0`:
-  `7` warns in development.
+  `7` warns in development. Any other number outside 0 to 6 names no day and warns; in a `weekly`
+  rule, `-1` used to come out as the Saturday and `8` as the Monday.
 
 Rules often live in a database or come from an API. Look there for the same four things.
 
@@ -61,7 +62,7 @@ the same look.
 
 ```sh
 rg -nU "allDay[\"']?\s*:\s*false" .
-rg -nU "\bend[\"']?\s*:\s*(new Date\(\s*)?([\"'][^\"']*T00:00|\d+,\s*\d+,\s*\d+\s*\))" .
+rg -nU "\bend[\"']?\s*:\s*(new Date\(\s*)?([\"'][^\"']*[T ]00:00|\d+,\s*\d+,\s*\d+\s*(,\s*0\s*)*\))" .
 ```
 
 ### Calendar: moving and resizing keep the clock
