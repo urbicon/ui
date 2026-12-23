@@ -327,6 +327,28 @@ describe('PasskeyManager — confirming before a passkey is added', () => {
     expect(statusRegion().textContent).toContain('Passkey added.');
   });
 
+  it('says so when the device already holds a passkey of the account, and starts over', async () => {
+    browser({
+      create: () => {
+        throw new DOMException('excluded', 'InvalidStateError');
+      }
+    });
+    const { fetcher, sent } = server();
+    await openForm({ fetcher });
+    await submitPassword();
+
+    expect(errorRegion().textContent).toContain('already has a passkey for your account');
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(document.activeElement).toBe(button('Add passkey'));
+
+    // Nothing was kept of the first attempt: another device takes a new confirmation.
+    await userEvent.click(screen.getByRole('button', { name: 'Add passkey' }));
+    await settle();
+    expect(errorRegion().textContent?.trim()).toBe('');
+    expect(passwordField()?.value).toBe('');
+    expect(sent).toHaveLength(1);
+  });
+
   it('asks for a confirmation again once the options have run out', async () => {
     const { create } = browser({ create: cancelled });
     const { fetcher, sent } = server();

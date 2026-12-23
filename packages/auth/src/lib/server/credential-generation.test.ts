@@ -73,6 +73,7 @@ function setup(config: Partial<AuthConfig<Role>> = {}, repos = createInMemoryRep
   };
 }
 type Setup = ReturnType<typeof setup>;
+type SoftwarePasskey = Awaited<ReturnType<typeof createSoftwarePasskey>>;
 
 async function seed({ repos }: Setup) {
   return repos.user.create({
@@ -130,15 +131,21 @@ async function signIn(s: Setup, d: Device, password = OLD, email = EMAIL) {
 }
 
 /** Confirm with the password and answer the creation options, up to the request that stores. */
-async function confirmedPasskey(s: Setup, d: Device, id = 'laptop') {
+async function confirmedPasskey(s: Setup, d: Device, passkey?: SoftwarePasskey) {
   const { status, json } = await d.post(s.passkeys.registrationOptions, { currentPassword: OLD });
   expect(status).toBe(200);
-  const passkey = await createSoftwarePasskey(SITE, id);
-  return passkey.create(json.options as { challenge: string });
+  const laptop = passkey ?? (await createSoftwarePasskey(SITE, 'laptop'));
+  return laptop.create(json.options as { challenge: string });
 }
 
 const storePasskey = (s: Setup, d: Device, credential: unknown) =>
   d.post(s.passkeys.registrationVerify, { credential });
+
+async function signInWithPasskey(s: Setup, d: Device, passkey: SoftwarePasskey) {
+  const { json } = await d.post(s.passkeys.authenticationOptions);
+  const credential = await passkey.get(json.options as { challenge: string });
+  return d.post(s.passkeys.authenticationVerify, { credential });
+}
 
 const storedPasskeys = async (s: Setup) =>
   (await s.repos.passkey.findByUserId((await account(s)).id)).length;
@@ -384,11 +391,15 @@ describe('what stays usable', () => {
     await seed(s);
     const d = device();
     await signIn(s, d);
-    expect((await storePasskey(s, d, await confirmedPasskey(s, d))).status).toBe(201);
+    const laptop = await createSoftwarePasskey(SITE, 'laptop');
+    expect((await storePasskey(s, d, await confirmedPasskey(s, d, laptop))).status).toBe(201);
 
     await setNewPassword(s);
 
     expect(await storedPasskeys(s)).toBe(1);
+    const other = device();
+    expect((await signInWithPasskey(s, other, laptop)).status).toBe(200);
+    expect(await other.signedInAs(s)).toBe(EMAIL);
   });
 
   it('every flow of an app without refresh tokens', async () => {
@@ -431,6 +442,26 @@ describe('a confirmed address change', () => {
 
     expect(s.mails).toEqual([]);
     expect((await account(s, NEXT_EMAIL)).passwordResetToken).toBeNull();
+  });
+
+  it('takes along the notice about a passkey that is being added', async () => {
+    const s = setup();
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+    const credential = await confirmedPasskey(s, d);
+    const change = await pendingEmailChange(s);
+    s.mails.length = 0;
+
+    const res = await overtaken(
+      s.repos.passkey,
+      'create',
+      () => storePasskey(s, d, credential),
+      () => confirmEmailChange(s, change)
+    );
+
+    expect(res.status).toBe(201);
+    expect(s.mails.map(({ to }) => to)).toEqual([NEXT_EMAIL]);
   });
 });
 
@@ -628,6 +659,68 @@ describe('a request a password reset overtakes', () => {
     expect(res).toMatchObject({ status: 401, json: { code: 'not_authenticated' } });
     expect(await storedPasskeys(s)).toBe(0);
     expect(s.mails).toEqual([]);
+  });
+
+  it('adding a passkey: a session opened with it does not stay either', async () => {
+    const s = setup();
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+    const laptop = await createSoftwarePasskey(SITE, 'laptop');
+    const credential = await confirmedPasskey(s, d, laptop);
+    const token = await requestReset(s);
+    const other = device();
+    // The last sign-in the passkey can give, so the sessions have to end after it.
+    let last: { status: number } | undefined;
+    const remove = s.repos.passkey.delete;
+    s.repos.passkey.delete = async (...args) => {
+      last = await signInWithPasskey(s, other, laptop);
+      return remove(...args);
+    };
+
+    const res = await overtaken(
+      s.repos.passkey,
+      'create',
+      () => storePasskey(s, d, credential),
+      async () => expect((await redeemReset(s, token)).status).toBe(200)
+    );
+
+    expect(res.status).toBe(401);
+    expect(last?.status).toBe(200);
+    expect(await other.signedInAs(s)).toBeNull();
+    expect(await other.signedInAs(s)).toBeNull();
+    expect(await liveSessions(s)).toBe(0);
+  });
+
+  it('adding a passkey: a sign-in with it that is still under way is refused', async () => {
+    const s = setup();
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+    const laptop = await createSoftwarePasskey(SITE, 'laptop');
+    const credential = await confirmedPasskey(s, d, laptop);
+    const token = await requestReset(s);
+    const other = device();
+    const passkeys = s.repos.passkey as unknown as Record<string, unknown>;
+
+    const storing = holdNext(passkeys, 'create');
+    const registration = storePasskey(s, d, credential);
+    await storing.reached;
+    expect((await redeemReset(s, token)).status).toBe(200);
+    const signing = holdNext(passkeys, 'updateCounter');
+    const signingIn = signInWithPasskey(s, other, laptop);
+    await signing.reached;
+    storing.release();
+    expect((await registration).status).toBe(401);
+    signing.release();
+
+    expect(await signingIn).toMatchObject({
+      status: 401,
+      json: { code: 'passkey_verification_failed' }
+    });
+    expect(other.jar.size).toBe(0);
+    expect(await liveSessions(s)).toBe(0);
+    expect(s.failures).toEqual(['credentials_changed']);
   });
 
   it('confirming a passkey registration with the password: no creation options', async () => {
@@ -925,8 +1018,8 @@ describe('a store failure while a new password ends the old generation', () => {
     }
   );
 
-  it('a passkey whose account cannot be read again is not kept', async () => {
-    const { s } = await withForeignHolds();
+  it('a passkey whose account cannot be read again is not kept, and every session ends', async () => {
+    const { s, errors, elsewhere } = await withForeignHolds();
     const d = device();
     await signIn(s, d);
     const credential = await confirmedPasskey(s, d);
@@ -935,25 +1028,96 @@ describe('a store failure while a new password ends the old generation', () => {
     await expect(storePasskey(s, d, credential)).rejects.toThrow('db down');
 
     expect(await storedPasskeys(s)).toBe(0);
+    expect(await elsewhere.signedInAs(s)).toBeNull();
+    expect(await elsewhere.signedInAs(s)).toBeNull();
+    expect(errors).toEqual([]);
   });
 
-  it('a refused passkey that cannot be removed is named in the log', async () => {
+  it.each([
+    { repo: 'passkey', method: 'delete', step: 'passkey delete' },
+    { repo: 'user', method: 'incrementTokenVersion', step: 'token-version bump' },
+    { repo: 'refreshToken', method: 'revokeAllForUser', step: 'refresh-token revoke' }
+  ] as const)(
+    'taking a refused passkey back names what failed and still takes every other step: $method',
+    async ({ repo, method, step }) => {
+      const { s, errors } = await withForeignHolds();
+      const d = device();
+      await signIn(s, d);
+      const laptop = await createSoftwarePasskey(SITE, 'laptop');
+      const credential = await confirmedPasskey(s, d, laptop);
+      const token = await requestReset(s);
+      const other = device();
+
+      const res = await overtaken(
+        s.repos.passkey,
+        'create',
+        () => storePasskey(s, d, credential),
+        async () => {
+          await redeemReset(s, token);
+          await signInWithPasskey(s, other, laptop);
+          failOnce(s.repos[repo], method);
+        }
+      );
+
+      expect(res.status).toBe(401);
+      expect(errors).toEqual([[expect.stringContaining(`(${step})`), new Error('db down')]]);
+      expect(errors[0]?.[0]).toContain(credential.id);
+      expect(await storedPasskeys(s)).toBe(method === 'delete' ? 1 : 0);
+      expect(await other.signedInAs(s)).toBeNull();
+      expect(await other.signedInAs(s)).toBeNull();
+    }
+  );
+
+  it('a refused passkey is named in the log when the store is down altogether', async () => {
     const { s, errors } = await withForeignHolds();
     const d = device();
     await signIn(s, d);
     const credential = await confirmedPasskey(s, d);
-    const token = await requestReset(s);
-    failOnce(s.repos.passkey, 'delete');
+    const down = async () => {
+      throw new Error('db down');
+    };
+
+    const request = overtaken(
+      s.repos.passkey,
+      'create',
+      () => storePasskey(s, d, credential),
+      async () => {
+        Object.assign(s.repos.user, { findById: down, incrementTokenVersion: down });
+        Object.assign(s.repos.passkey, { delete: down });
+        Object.assign(s.repos.refreshToken, { revokeAllForUser: down, listActiveByUser: down });
+      }
+    );
+
+    await expect(request).rejects.toThrow('db down');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.[0]).toContain(
+      '(passkey delete, token-version bump, refresh-token revoke, token-version bump)'
+    );
+    expect(errors[0]?.[0]).toContain(credential.id);
+  });
+
+  it('a refused passkey of an account deleted meanwhile leaves nobody anything to do', async () => {
+    const { s, errors } = await withForeignHolds();
+    const d = device();
+    await signIn(s, d);
+    const credential = await confirmedPasskey(s, d);
+    const { id } = await account(s);
 
     const res = await overtaken(
       s.repos.passkey,
       'create',
       () => storePasskey(s, d, credential),
-      () => redeemReset(s, token)
+      async () => {
+        await s.repos.user.delete(id);
+        // The contract asks for a no-op here; an adapter of an app's own may throw.
+        s.repos.user.incrementTokenVersion = async () => {
+          throw new Error('no such account');
+        };
+      }
     );
 
     expect(res.status).toBe(401);
-    expect(errors).toEqual([[expect.stringContaining(credential.id), new Error('db down')]]);
+    expect(errors).toEqual([]);
   });
 
   it('a password change answers 200 when only its own new session cannot be stored', async () => {

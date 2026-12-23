@@ -332,10 +332,15 @@
       if (!issued) await confirmation();
       await createPasskey();
     } catch (err) {
-      actionError =
-        err instanceof DOMException && err.name === 'NotAllowedError'
-          ? t.passkeys.cancelled
-          : t.passkeys.addFailed;
+      const reason = err instanceof DOMException ? err.name : '';
+      if (reason === 'InvalidStateError') {
+        // `create()` found a passkey from `excludeCredentials` on the device. It
+        // would answer the kept options the same way, so there is no retry.
+        actionError = t.passkeys.alreadyAdded;
+        closeConfirm();
+      } else {
+        actionError = reason === 'NotAllowedError' ? t.passkeys.cancelled : t.passkeys.addFailed;
+      }
     } finally {
       registering = false;
     }

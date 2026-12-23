@@ -23,7 +23,11 @@ import { revokeAllSessions } from './refresh-token.js';
  *   in between.
  * - **Issuing in one** (`establishSession`, {@link mailedTokenStands}, a passkey
  *   registration): store, re-read, and only then hand out. A check before the
- *   store narrows the race; the one after it closes it.
+ *   store narrows the race; the one after it closes it. A passkey needs no
+ *   handing out, it signs in once it is stored. So one that fails the check is
+ *   deleted, and then {@link endAllSessions} ends what was opened with it. That
+ *   holds because a passkey sign-in reads its account before it redeems the
+ *   assertion.
  *
  * A password-reset link belongs to the mailbox instead: it stands until it is
  * used, replaced or expired, or until the account moves to another address.

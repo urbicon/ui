@@ -3,7 +3,7 @@ import type { AuthLogger } from '../../types.js';
 import type { FullAuthUser, Passkey, PasskeyRepository } from '../adapters/types.js';
 import { sanitizeUser } from '../auth.js';
 import { isSecureDeployment } from '../cookie-policy.js';
-import { readIfSameGeneration } from '../credential-generation.js';
+import { endAllSessions, readIfSameGeneration } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
 import type { MailBuilder, PasskeyAddedNoticeContext } from '../email/builders.js';
 import { resolveEmailSettings } from '../email/resolve.js';
@@ -262,13 +262,16 @@ function registrationOptionsHandler<R extends string>(
           return authError('current_password_incorrect');
         }
       } else {
+        const credential = body?.credential as AuthenticationCredentialJSON;
+        const stored = await findSigningPasskey(passkeyRepo, credential);
         const redeemed = await redeemAssertion({
           logger: deps.logger,
           webauthn: confirming,
           passkeyRepo,
           challengeKey: accountChallengeKey('confirm', user),
-          credential: body?.credential as AuthenticationCredentialJSON,
-          ownerId: user.id
+          credential,
+          // A passkey of another account counts as unknown.
+          stored: stored?.userId === user.id ? stored : null
         });
         if (!redeemed.ok) return authError('passkey_confirmation_failed');
       }
@@ -365,7 +368,7 @@ function registrationVerifyHandler<R extends string>(
         try {
           owner = await readIfSameGeneration(deps.repos.user, user);
         } finally {
-          if (!owner) await withdrawPasskey(deps.logger, passkeyRepo, passkey);
+          if (!owner) await withdrawPasskey(deps, passkeyRepo, passkey);
         }
         if (!owner) return authError('not_authenticated');
 
@@ -396,20 +399,36 @@ function registrationVerifyHandler<R extends string>(
   };
 }
 
-/** Remove a passkey that must not stand. Never throws: the answer is a refusal either way. */
-async function withdrawPasskey(
-  logger: AuthLogger,
+/**
+ * Take back a passkey that must not stand, and every session of the account
+ * with it: one opened with the passkey is not told apart from the others. The
+ * passkey goes first, so that no session is opened with it after they ended.
+ * Never throws: the answer is a refusal either way.
+ */
+async function withdrawPasskey<R extends string>(
+  { repos, logger }: Pick<AuthDeps<R>, 'repos' | 'logger'>,
   passkeyRepo: PasskeyRepository,
   { userId, credentialId }: Passkey
 ): Promise<void> {
+  const failures: { step: string; error: unknown }[] = [];
   try {
     await passkeyRepo.delete(userId, credentialId);
-  } catch (err) {
-    logger.error(
-      `[auth] a passkey registration of user ${userId} was refused after the passkey had been stored, and removing it failed. Delete credential ${credentialId} by hand; until then it signs in.`,
-      err
-    );
+  } catch (error) {
+    failures.push({ step: 'passkey delete', error });
   }
+  failures.push(...(await endAllSessions(repos, userId)));
+  if (failures.length === 0) return;
+
+  // An account deleted meanwhile signs nobody in: nothing is left to do by hand.
+  const gone = await repos.user.findById(userId).then(
+    (row) => !row,
+    () => false
+  );
+  if (gone) return;
+  logger.error(
+    `[auth] a passkey registration of user ${userId} was refused after the passkey had been stored, but taking it back failed (${failures.map(({ step }) => step).join(', ')}). Delete credential ${credentialId} if it is still there, then end the user's sessions: raise tokenVersion and revoke the refresh tokens. Until it is deleted the passkey signs in, and deleting it ends no session it opened.`,
+    ...failures.map(({ error }) => error)
+  );
 }
 
 /**
@@ -463,7 +482,7 @@ async function announcePasskey<R extends string>(
 // ---- Assertions ----
 
 type RedeemedAssertion =
-  | { ok: true; stored: Passkey }
+  | { ok: true }
   | {
       ok: false;
       /** Names the outcome for the audit hook; which of them a browser learns is the caller's. */
@@ -473,16 +492,21 @@ type RedeemedAssertion =
         | 'user_handle_mismatch'
         | 'credential_deleted'
         | 'counter_regression';
-      stored: Passkey | null;
     };
 
+/** The stored passkey an assertion names. The id is the browser's word, so it may be anything. */
+async function findSigningPasskey(
+  passkeyRepo: PasskeyRepository,
+  { id }: AuthenticationCredentialJSON
+): Promise<Passkey | null> {
+  return typeof id === 'string' ? passkeyRepo.findByCredentialId(id) : null;
+}
+
 /**
- * Check an assertion against the stored credential it names, consuming the
- * challenge under `challengeKey` and advancing the sign counter. It says whose
- * passkey signed and nothing else: signing in and confirming a registration
- * both start here.
- *
- * With `ownerId`, a credential of another account counts as unknown.
+ * Check an assertion against the stored passkey it names, consuming the
+ * challenge under `challengeKey` and advancing the sign counter. It says
+ * whether that passkey signed and nothing else: signing in and confirming a
+ * registration both start here.
  */
 async function redeemAssertion({
   logger,
@@ -490,20 +514,17 @@ async function redeemAssertion({
   passkeyRepo,
   challengeKey,
   credential,
-  ownerId
+  stored
 }: {
   logger: AuthLogger;
   webauthn: WebAuthnConfig;
   passkeyRepo: PasskeyRepository;
   challengeKey: string;
   credential: AuthenticationCredentialJSON;
-  ownerId?: string;
+  /** From {@link findSigningPasskey}; `null` when the caller knows no such passkey. */
+  stored: Passkey | null;
 }): Promise<RedeemedAssertion> {
-  const stored =
-    typeof credential.id === 'string' ? await passkeyRepo.findByCredentialId(credential.id) : null;
-  if (!stored || (ownerId !== undefined && stored.userId !== ownerId)) {
-    return { ok: false, reason: 'unknown_credential', stored: null };
-  }
+  if (!stored) return { ok: false, reason: 'unknown_credential' };
 
   let verified: VerifiedAssertion;
   try {
@@ -520,7 +541,7 @@ async function redeemAssertion({
     // `invalid_assertion` collapses every WebAuthn cause into one reason; the
     // specific one is only in the error, so it goes to the log.
     logger.warn('[auth] passkey assertion rejected:', err.message);
-    return { ok: false, reason: 'invalid_assertion', stored };
+    return { ok: false, reason: 'invalid_assertion' };
   }
 
   // Defense-in-depth (WebAuthn L2 §7.2 step 6): when the authenticator returns a
@@ -537,7 +558,7 @@ async function redeemAssertion({
       handleUserId = null;
     }
     if (handleUserId !== stored.userId) {
-      return { ok: false, reason: 'user_handle_mismatch', stored };
+      return { ok: false, reason: 'user_handle_mismatch' };
     }
   }
 
@@ -553,7 +574,7 @@ async function redeemAssertion({
     // a routine deletion as a clone attack. One extra read on this rare
     // fail-closed path; the assertion is refused either way.
     if (!(await passkeyRepo.findByCredentialId(stored.credentialId))) {
-      return { ok: false, reason: 'credential_deleted', stored };
+      return { ok: false, reason: 'credential_deleted' };
     }
     // Logged as well as returned: this is the one outcome an operator must see
     // even without an `onLoginFailed` hook wired, and the words "possible cloned
@@ -561,10 +582,10 @@ async function redeemAssertion({
     logger.warn(
       `[auth] passkey counter did not increase for credential ${stored.credentialId} (user ${stored.userId}) — possible cloned authenticator`
     );
-    return { ok: false, reason: 'counter_regression', stored };
+    return { ok: false, reason: 'counter_regression' };
   }
 
-  return { ok: true, stored };
+  return { ok: true };
 }
 
 // ---- Authentication Options ----
@@ -683,6 +704,15 @@ function authenticationVerifyHandler<R extends string>(
         return authError('validation_error', { message: 'Credential is required' });
       }
 
+      const stored = await findSigningPasskey(passkeyRepo, credential);
+      const subject = stored?.userId ?? null;
+      // Read before the assertion is redeemed, and given to `establishSession`
+      // as read. The counter step passes only while the passkey is stored, and
+      // `withdrawPasskey` ends the generation after deleting it, so a session
+      // on this row ends with the passkey. A row read after the counter step
+      // may be of the next generation already, and the session would stay.
+      const user = stored && (await deps.repos.user.findById(stored.userId));
+
       // The challenge is consumed under the ceremony handle (not the owner's
       // id) — that is what makes discoverable login work; the user is identified
       // by the credential that signed.
@@ -691,11 +721,12 @@ function authenticationVerifyHandler<R extends string>(
         webauthn,
         passkeyRepo,
         challengeKey: ceremonyId,
-        credential
+        credential,
+        stored
       });
       if (!redeemed.ok) {
         const { reason } = redeemed;
-        await loginFailed('', reason, redeemed.stored?.userId ?? null);
+        await loginFailed('', reason, subject);
         // The browser offered a passkey this server does not hold — the steady
         // state after a deletion from another device, and what every retry after
         // `credential_deleted` lands on. A distinct code so the page can say
@@ -711,12 +742,9 @@ function authenticationVerifyHandler<R extends string>(
             : 'passkey_verification_failed'
         );
       }
-      const { stored } = redeemed;
 
-      // Load user and create session
-      const user = await deps.repos.user.findById(stored.userId);
       if (!user) {
-        await loginFailed('', 'user_not_found', stored.userId);
+        await loginFailed('', 'user_not_found', subject);
         return authError('passkey_verification_failed');
       }
 
@@ -738,9 +766,9 @@ function authenticationVerifyHandler<R extends string>(
         resolveSessionMeta(event, deps.config)
       );
       if (!established) {
-        // A password reset ends every sign-in under way, this one included;
-        // the passkey itself still works on the next attempt.
-        await loginFailed('', 'credentials_changed', stored.userId);
+        // A password reset ends every sign-in under way, this one included; a
+        // passkey that stands still works on the next attempt.
+        await loginFailed('', 'credentials_changed', subject);
         return authError('passkey_verification_failed');
       }
 

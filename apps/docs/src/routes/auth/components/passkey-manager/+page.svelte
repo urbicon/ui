@@ -83,7 +83,9 @@
           "Add passkey"; like the rename form it keeps the key from a surrounding dialog, and its field
           stays focusable while a request runs. A refused password leaves the field as it was. After a
           cancelled browser prompt focus sits on "Try again", which opens the prompt once more without
-          another confirmation, until the server's options run out.
+          another confirmation, until the server's options run out. A device that already holds a passkey
+          for the account is reported as such; the form closes, because another attempt on it would end
+          the same way.
         </p>
       </Note>
       <Note title="Errors announce in place">

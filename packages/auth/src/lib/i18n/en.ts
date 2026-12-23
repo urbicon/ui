@@ -149,7 +149,7 @@ export const en = {
         heading: 'A passkey was added to your account',
         body: 'The passkey "{passkeyName}" was added to your {appName} account on {date}. It can be used to sign in without your password.',
         ignore:
-          "If this wasn't you, set a new password and remove the passkey in your account settings. A new password alone does not remove it."
+          "If this wasn't you, remove the passkey in your account settings, then set a new password, even if you have just set one. A new password alone does not remove the passkey."
       }
     }
   },
@@ -202,6 +202,7 @@ export const en = {
     loginFailed: 'Passkey sign-in failed. Please try again.',
     cancelled: 'The passkey prompt was cancelled.',
     addFailed: 'Adding the passkey failed. Please try again.',
+    alreadyAdded: 'This device or security key already has a passkey for your account.',
     confirmTitle: 'Confirm to add a passkey',
     confirmPassword: 'Current password',
     confirmSubmit: 'Continue',

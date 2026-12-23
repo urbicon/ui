@@ -437,6 +437,18 @@ describe('what the owner hears of it', () => {
     expect(s.mails).toMatchObject([{ to: 'owner@app.test', subject: 'Own', text: 'own' }]);
   });
 
+  it('goes to the account address whatever recipient the builder names', async () => {
+    const passkeyAddedEmail = () => ({
+      subject: 'Own',
+      html: '<p>own</p>',
+      text: 'own',
+      to: 'elsewhere@app.test'
+    });
+    const s = setup({ handlers: { passkeyAddedEmail } });
+    await (await signedIn(s)).withPasskey('laptop');
+    expect(s.mails.map(({ to }) => to)).toEqual(['owner@app.test']);
+  });
+
   it('without a transport: a log line, and the hook', async () => {
     const s = setup({ email: null });
     await (await signedIn(s)).withPasskey('laptop');

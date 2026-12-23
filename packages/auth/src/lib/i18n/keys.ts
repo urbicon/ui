@@ -318,6 +318,8 @@ export interface AuthLocale {
     cancelled: string;
     /** Registering a new passkey failed client-side. */
     addFailed: string;
+    /** The device the user chose already holds a passkey of this account; a retry on it ends the same. */
+    alreadyAdded: string;
     /** Heading and accessible name of the form that confirms before a passkey is added. */
     confirmTitle: string;
     /** Label of the password field in that form. */

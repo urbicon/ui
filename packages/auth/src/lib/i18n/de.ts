@@ -155,7 +155,7 @@ export const de = {
         heading: 'Zu deinem Konto wurde ein Passkey hinzugefügt',
         body: 'Der Passkey „{passkeyName}“ wurde am {date} zu deinem {appName}-Konto hinzugefügt. Damit ist eine Anmeldung ohne Passwort möglich.',
         ignore:
-          'Falls du das nicht warst, setze ein neues Passwort und entferne den Passkey in deinen Kontoeinstellungen. Ein neues Passwort allein entfernt ihn nicht.'
+          'Falls du das nicht warst, entferne den Passkey in deinen Kontoeinstellungen und setze danach ein neues Passwort, auch wenn du gerade erst eines gesetzt hast. Ein neues Passwort allein entfernt den Passkey nicht.'
       }
     }
   },
@@ -208,6 +208,8 @@ export const de = {
     loginFailed: 'Passkey-Anmeldung fehlgeschlagen. Bitte versuche es erneut.',
     cancelled: 'Der Passkey-Vorgang wurde abgebrochen.',
     addFailed: 'Passkey konnte nicht hinzugefügt werden. Bitte versuche es erneut.',
+    alreadyAdded:
+      'Auf diesem Gerät oder Sicherheitsschlüssel gibt es schon einen Passkey für dein Konto.',
     confirmTitle: 'Zum Hinzufügen bestätigen',
     confirmPassword: 'Aktuelles Passwort',
     confirmSubmit: 'Weiter',
