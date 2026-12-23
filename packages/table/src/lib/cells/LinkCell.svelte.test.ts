@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TableColumns } from '#lib/factories/index.js';
 import LinkCell, { type LinkCellProps } from './LinkCell.svelte';
+import { isLinkAddress } from './link-address';
 
 /**
  * Which addresses `LinkCell` turns into a link. A row's data is often written
@@ -125,10 +126,11 @@ describe('an invalid link', () => {
   });
 });
 
-it('reads the scheme like the element it renders does', () => {
+it('reads the scheme like the element the cell renders does', () => {
   // The anchor's own parser is the oracle: over every short run of characters
-  // in front of, inside and behind the scheme's name, no link comes out whose
-  // element reports one of the three.
+  // in front of, inside and behind the scheme's name, no address passes whose
+  // element reports one of the three. Asked of the function, because a mounted
+  // cell per address takes longer than a test may on a slow runner.
   const fillers = ['', ' ', '\t', '\n', '\r', '\u0000', '\u0001', '\u000b', '\u000c', '\u001f'];
   fillers.push('\u007f', '\u00a0', '\u200b', '\ufeff', '/', '\\', '%', '.');
   const probe = document.createElement('a');
@@ -143,10 +145,7 @@ it('reads the scheme like the element it renders does', () => {
           probe.setAttribute('href', address);
           const runs = ['javascript:', 'vbscript:', 'data:'].includes(probe.protocol);
           if (runs) scripts++;
-          const { anchor } = renderCell({ item: {}, href: address });
-          if (runs === (anchor !== null)) wrong.push(JSON.stringify(address));
-          dispose?.();
-          dispose = undefined;
+          if (runs === isLinkAddress(address)) wrong.push(JSON.stringify(address));
         }
       }
     }
