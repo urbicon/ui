@@ -5,7 +5,7 @@ import {
   normalizeSummaryConfigs,
   resolveValueById
 } from '#lib/utils/index.js';
-import { countDecimals, toNumber } from '#lib/utils/values.js';
+import { roundTo } from '#lib/utils/values.js';
 import type { SummaryConfig } from '../TableStore.svelte';
 import type { TableState } from './types';
 
@@ -14,7 +14,7 @@ import type { TableState } from './types';
  * @param state - Shared table state.
  * @param getSortedItems - Getter for sorted items (used for global summary).
  * @param getGrouped - Getter for grouped items (used for per-group summary).
- * @param getLocale - The language the results are written in.
+ * @param getLocale - The language `column.formatter` is told to write in.
  */
 export function useSummary(
   state: TableState,
@@ -62,9 +62,11 @@ export function useSummary(
    */
   const effectiveSummaryConfigs = $derived(state.showSummary ? state.summaryConfigs : []);
 
-  const summaryData = $derived.by((): Record<string, number> => {
-    if (effectiveSummaryConfigs.length === 0) return {};
-    return calculateSummary(getSortedItems(), effectiveSummaryConfigs, getValue);
+  const totals = $derived.by(() => {
+    const decimals: Record<string, number> = {};
+    if (effectiveSummaryConfigs.length === 0) return { data: {}, decimals };
+    const data = calculateSummary(getSortedItems(), effectiveSummaryConfigs, getValue, decimals);
+    return { data, decimals };
   });
 
   /**
@@ -151,25 +153,8 @@ export function useSummary(
   }
 
   /**
-   * How many decimals the values of an averaged column have. Its own come from the
-   * division, so the average is written with those of the values — over all rows, so
-   * that the averages of the groups and the total line up.
-   */
-  const averageDecimals = $derived.by((): Record<string, number> => {
-    const result: Record<string, number> = {};
-    for (const { column, type } of effectiveSummaryConfigs) {
-      if (type !== 'avg') continue;
-      result[column] = getSortedItems().reduce(
-        (most, item) => Math.max(most, countDecimals(toNumber(getValue(item, column)))),
-        0
-      );
-    }
-    return result;
-  });
-
-  /**
-   * A result as text: by the formatter of the summary, else by that of the column,
-   * else as a number in the language of the table with the decimals it needs. The
+   * A result as text: by the formatter of the summary, else by that of the column, else
+   * plain like the cells above it, which without a formatter show a number as it is. The
    * formatter of the column writes values of the column, and a count is none.
    */
   function getFormattedSummaryValue(column: string, value: number): string {
@@ -181,11 +166,10 @@ export function useSummary(
       return config.formatter(value);
     }
 
-    const locale = getLocale();
     const col = findColumnById(state.allColumns, column);
     if (col?.formatter && config?.type !== 'count') {
       try {
-        const formatted = col.formatter(value, {} as TableItem, locale);
+        const formatted = col.formatter(value, {} as TableItem, getLocale());
         if (formatted !== null) return formatted;
       } catch (err) {
         if (import.meta.env?.DEV)
@@ -193,12 +177,13 @@ export function useSummary(
       }
     }
 
-    const decimals =
-      config?.type === 'avg' ? Math.max(2, averageDecimals[column] ?? 0) : countDecimals(value);
-    // 20 is the most every `Intl` in use accepts; newer ones go to 100.
-    return new Intl.NumberFormat(locale, {
-      maximumFractionDigits: Math.min(decimals, 20)
-    }).format(value);
+    // As many decimals as the values have, over all rows, so that the groups and the
+    // total line up. An average has two at least; values that come from a division have
+    // no last one and get two.
+    let decimals: number | undefined = totals.decimals[column];
+    if (config?.type === 'avg') decimals = Math.max(2, decimals ?? 0);
+    if (decimals === Number.POSITIVE_INFINITY) decimals = 2;
+    return String(decimals === undefined ? value : roundTo(value, decimals));
   }
 
   return {
@@ -206,7 +191,7 @@ export function useSummary(
       return effectiveSummaryConfigs;
     },
     get summaryData() {
-      return summaryData;
+      return totals.data;
     },
     get groupedSummaryData() {
       return groupedSummaryData;

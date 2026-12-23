@@ -7,49 +7,15 @@ import {
   resolveValueById,
   toText
 } from '#lib/utils/index.js';
-import { isEmptyValue, parseCalendarDay, toInstant, toNumber } from '#lib/utils/values.js';
+import { isEmptyValue, toDateComparison, toNumber } from '#lib/utils/values.js';
 import type { TableView } from '#lib/view/view.svelte.js';
 import type { TableState } from './types';
-
-/**
- * The first instant a filter value covers and the first one after it. A calendar
- * day (`2021-03-15`, what an `<input type="date">` emits) covers the whole day where
- * the reader is, which is not always 24 hours; a value with a time of day covers
- * that one instant. `null` when the text is no date.
- */
-function dateSpan(filterValue: string): [start: number, end: number] | null {
-  const day = parseCalendarDay(filterValue);
-  if (day) {
-    // From the parts: adding a day's length misses where the clock changes.
-    const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
-    return [day.getTime(), next.getTime()];
-  }
-  const instant = toInstant(filterValue);
-  return Number.isNaN(instant) ? null : [instant, instant + 1];
-}
-
-/** Whether a value lies in the span ("on"), behind it ("after") or ahead of it ("before"). */
-function matchesDate(
-  value: unknown,
-  span: [start: number, end: number] | null,
-  operator: 'equals' | 'greaterThan' | 'lessThan'
-): boolean {
-  const instant = toInstant(value);
-  // Neither side matches when one is no date, so a malformed filter value never lets
-  // every row through.
-  if (Number.isNaN(instant) || !span) return false;
-
-  const [start, end] = span;
-  if (operator === 'greaterThan') return instant >= end;
-  if (operator === 'lessThan') return instant < start;
-  return instant >= start && instant < end;
-}
 
 /**
  * A filter as a question to one row. What the filter itself says is read here, once,
  * and not again for every row.
  */
-function toPredicate(filter: Filter, columns: TableState['allColumns']) {
+function toPredicate(filter: Filter, columns: TableState['allColumns'], getZone: () => string) {
   // A filter carrying no value is not an assertion — it matches every row rather than
   // silently meaning something. The filter menu guards on `.trim()`, so this is only
   // reachable through the view's filter axis (defaults, URL, storage) or a
@@ -59,7 +25,7 @@ function toPredicate(filter: Filter, columns: TableState['allColumns']) {
   const { operator } = filter;
   const wantedText = filter.value.toLowerCase();
   const wantedNumber = toNumber(filter.value);
-  const wantedSpan = dateSpan(filter.value);
+  const compareDate = toDateComparison(filter.value, getZone);
 
   // Synthetic columns carry no `dataType`, so narrow before reading it — the same
   // discrimination the filter menu does when it builds the operator list.
@@ -77,9 +43,7 @@ function toPredicate(filter: Filter, columns: TableState['allColumns']) {
       case 'contains':
         return text.toLowerCase().includes(wantedText);
       case 'equals':
-        return isDateColumn
-          ? matchesDate(raw, wantedSpan, operator)
-          : text.toLowerCase() === wantedText;
+        return isDateColumn ? compareDate(raw) === 0 : text.toLowerCase() === wantedText;
       case 'startsWith':
         return text.toLowerCase().startsWith(wantedText);
       case 'endsWith':
@@ -96,7 +60,9 @@ function toPredicate(filter: Filter, columns: TableState['allColumns']) {
         if (!Number.isNaN(number) && !Number.isNaN(wantedNumber)) {
           return operator === 'greaterThan' ? number > wantedNumber : number < wantedNumber;
         }
-        return matchesDate(raw, wantedSpan, operator);
+        // No date on either side is `NaN`, so a malformed filter value never lets every
+        // row through.
+        return operator === 'greaterThan' ? compareDate(raw) > 0 : compareDate(raw) < 0;
       }
       default:
         if (import.meta.env?.DEV)
@@ -121,15 +87,23 @@ function toPredicate(filter: Filter, columns: TableState['allColumns']) {
  * resolves over `state.allColumns` — over the visible subset, a hidden
  * function-accessor column fell through to the raw string-path lookup,
  * yielded `undefined` for every row and emptied the table.
+ *
+ * `getZone` names the time zone of a column's dates.
  */
-export function useFiltering(state: TableState, view: TableView) {
+export function useFiltering(
+  state: TableState,
+  view: TableView,
+  getZone: (columnId: string) => string
+) {
   const filteredItems = $derived.by((): TableItem[] => {
     if (!state.items.length) return [];
 
     // In server mode, items are already filtered by the server
     if (state.mode !== 'client') return state.items;
 
-    const predicates = view.filters.map((filter) => toPredicate(filter, state.allColumns));
+    const predicates = view.filters.map((filter) =>
+      toPredicate(filter, state.allColumns, () => getZone(filter.column))
+    );
 
     return state.items.filter((item) => {
       const matchesSearchTerm =

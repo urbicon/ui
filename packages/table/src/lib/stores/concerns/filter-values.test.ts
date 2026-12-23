@@ -13,13 +13,15 @@ function kept<V>(
   values: readonly V[],
   operator: FilterOperator,
   value: string,
-  dataType?: DataType
+  dataType?: DataType,
+  /** The time zone of the column. */
+  zone = 'local'
 ): V[] {
   const items = values.map((v, id) => ({ id, v }));
   const columns = [{ accessor: 'v', title: 'V', dataType }] as Column<TableItem>[];
   const state = { mode: 'client', items, columns, allColumns: columns } as unknown as TableState;
   const view = { search: '', filters: [{ column: 'v', operator, value }] } as unknown as TableView;
-  return useFiltering(state, view).filteredItems.map((item) => item.v as V);
+  return useFiltering(state, view, () => zone).filteredItems.map((item) => item.v as V);
 }
 
 const NOTHING: Array<[string, unknown]> = [
@@ -133,6 +135,80 @@ describe('a day is the day where the reader is', () => {
       }));
   });
 
+  describe('in a column that names a time zone, the day there', () => {
+    // Havana sets the clock back from 01:00 to 00:00, so one day a year has two midnights.
+    const COLUMN_ZONES = [...ZONES, 'America/Havana'];
+
+    it.each(ZONES)('midnight UTC is that day under UTC, read in %s', (reader) => {
+      const [a, b] = [new Date('2021-03-15T00:00Z'), new Date('2021-03-16T00:00Z')];
+      inTimeZone(reader, () => {
+        const spellings: unknown[][] = [
+          [a, b],
+          [a.toISOString(), b.toISOString()],
+          [a.getTime(), b.getTime()]
+        ];
+        for (const values of spellings) {
+          expect(kept(values, 'equals', '2021-03-15', 'date', 'UTC')).toEqual([values[0]]);
+          expect(kept(values, 'greaterThan', '2021-03-15', 'date', 'UTC')).toEqual([values[1]]);
+          expect(kept(values, 'lessThan', '2021-03-16', 'date', 'UTC')).toEqual([values[0]]);
+        }
+      });
+    });
+
+    it.each(COLUMN_ZONES)('%s, as a reader who is there', (zone) => {
+      // Around the start of every day of a year, against the clock of the engine.
+      const starts = inTimeZone(zone, () =>
+        Array.from({ length: 366 }, (_, i) => new Date(2026, 0, 1 + i).getTime())
+      );
+      for (let i = 0; i < 365; i++) {
+        const [start, end] = [starts[i], starts[i + 1]];
+        const day = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+        const values = [start - 1, start, end - 1, end];
+        expect(kept(values, 'equals', day, 'date', zone), day).toEqual([start, end - 1]);
+        expect(kept(values, 'greaterThan', day, 'date', zone), day).toEqual([end]);
+        expect(kept(values, 'lessThan', day, 'date', zone), day).toEqual([start - 1]);
+      }
+    });
+
+    it('reads a time without an offset there', () => {
+      const nine = '2026-07-15T09:00';
+      const utc = (hour: number) => new Date(Date.UTC(2026, 6, 15, hour)).toISOString();
+      expect(kept([nine], 'greaterThan', utc(12), 'date', 'America/New_York')).toEqual([nine]);
+      expect(kept([nine], 'equals', utc(13), 'date', 'America/New_York')).toEqual([nine]);
+      expect(kept([nine], 'lessThan', utc(14), 'date', 'America/New_York')).toEqual([nine]);
+      expect(kept([utc(13)], 'equals', nine, 'date', 'America/New_York')).toEqual([utc(13)]);
+    });
+  });
+
+  it('a day is compared to a day, and asks for no time zone', () => {
+    const days = ['2026-03-14', '2026-03-15T23:30', '2026-03-16'];
+    const items = days.map((v, id) => ({ id, v }));
+    const columns = [{ accessor: 'v', title: 'V', dataType: 'date' }] as Column<TableItem>[];
+    const state = { mode: 'client', items, columns, allColumns: columns } as unknown as TableState;
+    const filters = [{ column: 'v', operator: 'equals', value: '2026-03-15' }];
+    const view = { search: '', filters } as unknown as TableView;
+    const getZone = (): string => {
+      throw new Error('asked');
+    };
+    expect(useFiltering(state, view, getZone).filteredItems).toEqual([items[1]]);
+    // Positive control: a moment has no day without one.
+    items.push({ id: 3, v: '2026-03-15T09:00Z' });
+    expect(() => useFiltering(state, view, getZone).filteredItems).toThrow('asked');
+  });
+
+  it('years before 100 are years', () => {
+    // What .NET sends for a date nobody set.
+    const values = ['0001-01-01', '0099-12-31', '1999-12-31', '0001-01-01T00:00:00'];
+    for (const zone of ['local', 'UTC', 'America/Los_Angeles']) {
+      expect(kept(values, 'equals', '0001-01-01', 'date', zone)).toEqual([values[0], values[3]]);
+      expect(kept(values, 'lessThan', '1900-01-01', 'date', zone)).toEqual([
+        values[0],
+        values[1],
+        values[3]
+      ]);
+    }
+  });
+
   it('a value with a time of day is a moment, not a day', () => {
     const [early, late] = ['2026-03-15T08:00:00Z', '2026-03-15T10:00:00Z'].map((t) => new Date(t));
     expect(kept([early, late], 'greaterThan', '2026-03-15T09:00:00Z', 'date')).toEqual([late]);
@@ -160,5 +236,7 @@ describe('a day is the day where the reader is', () => {
     expect(kept(['2026-02-30', '2026-03-02'], 'equals', '2026-03-02', 'date')).toEqual([
       '2026-03-02'
     ]);
+    const timed = ['2026-02-30T09:00:00Z', '2026-02-30T09:00', '2026-03-02T09:00:00Z'];
+    expect(kept(timed, 'greaterThan', '2026-01-01', 'date')).toEqual([timed[2]]);
   });
 });

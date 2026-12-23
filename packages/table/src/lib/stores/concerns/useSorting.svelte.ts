@@ -12,12 +12,14 @@ import type { TableState } from './types';
  * @param getFilteredItems - Getter for upstream filtered items.
  * @param getLocale - The language text is ordered in: the table's, never the
  * runtime's, or the server and the browser order the same rows differently.
+ * @param getZone - The time zone of a column's dates.
  */
 export function useSorting(
   state: TableState,
   view: TableView,
   getFilteredItems: () => TableItem[],
-  getLocale: () => string
+  getLocale: () => string,
+  getZone: (columnId: string) => string
 ) {
   // A derived of its own: one per language, not one per sort.
   const collator = $derived(new Intl.Collator(getLocale(), { numeric: true }));
@@ -45,7 +47,8 @@ export function useSorting(
     return sortByValue(items, (item) => resolveValueById(state.allColumns, item, sort.column), {
       dataType: sortColumn && 'dataType' in sortColumn ? sortColumn.dataType : undefined,
       direction: sort.direction,
-      collator
+      collator,
+      getZone: () => getZone(sort.column)
     });
   });
 

@@ -58,13 +58,14 @@ describe('the summary shows what the values add up to', () => {
     expect(text([4.75, 3.6], 'min')).toBe('3.6');
     expect(text([4.75, 3.6], 'max')).toBe('4.75');
     expect(text([0.0005, 0.001], 'max')).toBe('0.001');
-    expect(text([1e-7, 2e-7], 'sum')).toBe('0.0000003');
   });
 
   it('adds no decimals the values do not have', () => {
     expect(value([0.1, 0.2], 'sum')).toBe(0.3);
     expect(text([0.1, 0.2], 'sum')).toBe('0.3');
     expect(text([1.1, 2.2, -3.3], 'sum')).toBe('0');
+    // Not -0, which a formatter would write as such.
+    expect(value([0.3, -0.1, -0.2], 'sum')).toBe(0);
     expect(text([0.3, -0.1, -0.2], 'sum')).toBe('0');
     // Values that are themselves the result of a calculation.
     expect(text([0.1 * 3, 19.99 * 3], 'sum')).toBe('60.27');
@@ -80,11 +81,52 @@ describe('the summary shows what the values add up to', () => {
     expect(text([1.0004, 1.0008], 'avg')).toBe('1.0006');
   });
 
-  it('writes the number in the language of the table', () => {
-    expect(text([1234.5, 1000], 'sum', { locale: 'en' })).toBe('2,234.5');
-    expect(text([1234.5, 1000], 'sum', { locale: 'de' })).toBe('2.234,5');
-    expect(text([1234.5, 1000], 'avg', { locale: 'de' })).toBe('1.117,25');
-    expect(text(Array(1500).fill(1), 'count', { locale: 'de' })).toBe('1.500');
+  it('writes the number as a cell without a formatter does', () => {
+    for (const number of [2026, 98000, 4.7, -1234.5, 1e-7, 1e21, 0]) {
+      for (const type of ['sum', 'min', 'max', 'avg'] as const) {
+        if (type === 'avg' && number === 1e-7) continue;
+        expect(text([number], type, { locale: 'de' })).toBe(String(number));
+      }
+    }
+    expect(text(Array(1500).fill(1), 'count', { locale: 'de' })).toBe('1500');
+  });
+
+  it('stops at two decimals where the values have no last one', () => {
+    const ratios = [5 / 12, 3 / 7, 2 / 9];
+    expect(text(ratios, 'avg')).toBe('0.36');
+    expect(text(ratios, 'sum')).toBe('1.07');
+    expect(text(ratios, 'max')).toBe('0.43');
+    expect(text(ratios, 'min')).toBe('0.22');
+    // One of them decides for the column; what a formatter gets is not cut.
+    expect(text([5 / 12, 0.125], 'sum')).toBe('0.54');
+    expect(value(ratios, 'max')).toBe(3 / 7);
+    expect(value(ratios, 'avg')).toBeCloseTo(0.355820105820106, 14);
+    // Positive control: many decimals, but a last one.
+    expect(text([0.12345678, 1.5], 'max')).toBe('1.5');
+    expect(text([0.12345678, 1.5], 'sum')).toBe('1.62345678');
+    expect(text([12345678901.23, 0.01], 'sum')).toBe('12345678901.24');
+    expect(text([1234567890.123, 0.001], 'sum')).toBe('1234567890.124');
+    // 4500000015.834001 in binary, which has the digits of a division and is none.
+    expect(text([1500000005.278 * 3, 0.001], 'sum')).toBe('4500000015.835');
+    // 0.19047619047619: the fifteenth digit is a zero.
+    expect(text([4 / 21], 'max')).toBe('0.19');
+  });
+
+  it('finds a division in any mixture of them', () => {
+    let seed = 11;
+    const next = (below: number) => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return 1 + Math.floor((seed / 2 ** 32) * below);
+    };
+    for (let round = 0; round < 300; round++) {
+      const ratios = Array.from(
+        { length: 2 + (round % 40) },
+        () => (next(500) * 7) / 11 / next(90)
+      );
+      for (const type of ['sum', 'avg', 'min', 'max'] as const) {
+        expect(text(ratios, type)).toMatch(/^\d+(\.\d{1,2})?$/);
+      }
+    }
   });
 
   it('a long column adds up to the last decimal', () => {
@@ -103,7 +145,7 @@ describe('the summary shows what the values add up to', () => {
   it('the smallest numbers do not stop it', () => {
     expect(value([1e-150, 2e-150], 'sum')).toBeCloseTo(3e-150, 160);
     expect(value([1e-150, 2e-150], 'sum')).toBeGreaterThan(0);
-    expect(text([1e-150, 2e-150], 'sum')).toBe('0');
+    expect(text([1e-150, 2e-150], 'sum')).toBe('3e-150');
   });
 
   it('infinity stays infinity', () => {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Column, TableItem } from '#lib/types/tableTypes.js';
+import { sortByValue } from '#lib/utils/values.js';
 import type { TableView } from '#lib/view/view.svelte.js';
 import { inTimeZone, ZONES } from '../../../../../blocks/src/lib/date/__fixtures__/time-zones';
 import type { TableState } from './types.js';
@@ -15,11 +16,17 @@ import { useSorting } from './useSorting.svelte.js';
  */
 
 type DataType = 'text' | 'number' | 'date' | 'boolean';
-type Options = { direction?: 'asc' | 'desc'; dataType?: DataType; locale?: string };
+type Options = {
+  direction?: 'asc' | 'desc';
+  dataType?: DataType;
+  locale?: string;
+  /** The time zone of the column, `'local'` by default. */
+  zone?: string;
+};
 
 function sorted<V>(
   values: readonly V[],
-  { direction = 'asc', dataType, locale = 'en' }: Options = {}
+  { direction = 'asc', dataType, locale = 'en', zone = 'local' }: Options = {}
 ): V[] {
   const items = values.map((v, id) => ({ id, v }));
   const columns = [{ accessor: 'v', title: 'V', dataType }] as Column<TableItem>[];
@@ -29,7 +36,8 @@ function sorted<V>(
     state,
     view,
     () => items as TableItem[],
-    () => locale
+    () => locale,
+    () => zone
   ).sortedItems.map((item) => item.v as V);
 }
 
@@ -177,6 +185,57 @@ describe('dates', () => {
     });
   });
 
+  it.each([...ZONES, 'America/Havana'])('in a column that names %s, as a reader there', (zone) => {
+    // Days and times without an offset between moments, through both clock changes.
+    let seed = 20260315;
+    const random = (below: number) => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return Math.floor((seed / 2 ** 32) * below);
+    };
+    const values = Array.from({ length: 600 }, (_, i) => {
+      const text = new Date(Date.UTC(2026, 0, 1, 0, random(365 * 24 * 60))).toISOString();
+      return [text, text.slice(0, 10), text.slice(0, 16)][i % 3];
+    });
+    const there = inTimeZone(zone, () => sorted(values, { dataType: 'date' }));
+    for (const reader of ['UTC', 'Asia/Kathmandu', 'America/New_York']) {
+      const here = inTimeZone(reader, () => sorted(values, { dataType: 'date', zone }));
+      expect(here).toEqual(there);
+    }
+  });
+
+  it('days among themselves have one order everywhere, and ask for no time zone', () => {
+    const collator = new Intl.Collator('en');
+    const sort = (values: string[]) => {
+      const getZone = vi.fn(() => 'UTC');
+      const order = sortByValue(values, (value) => value, {
+        dataType: 'date',
+        direction: 'asc',
+        collator,
+        getZone
+      });
+      return { order, asked: getZone.mock.calls.length };
+    };
+    const days = ['2026-03-16', '2026-03-15T09:00', '2026-03-15'];
+    expect(sort(days)).toEqual({ order: [days[2], days[1], days[0]], asked: 0 });
+    // Positive control: next to a moment there is no order without one.
+    expect(sort([...days, '2026-03-15T12:00Z']).asked).toBe(1);
+  });
+
+  it('years before 100 come before all others', () => {
+    const values = ['1950-01-01', '0099-01-01', '0001-01-01', '1901-01-01', '0100-01-01'];
+    const inOrder = [2, 1, 4, 3, 0].map((i) => values[i]);
+    expect(sorted(values, { dataType: 'date' })).toEqual(inOrder);
+    // Next to a moment, where they need a time zone.
+    const moment = '1920-01-01T00:00Z';
+    for (const zone of ['local', 'America/Los_Angeles']) {
+      expect(sorted([...values, moment], { dataType: 'date', zone })).toEqual([
+        ...inOrder.slice(0, 4),
+        moment,
+        values[0]
+      ]);
+    }
+  });
+
   it('a Date is a date whatever the column says', () => {
     // As text the weekday would decide: "Fri" before "Mon" before "Sun".
     const [sunday, monday, friday] = [15, 16, 20].map((day) => new Date(2026, 2, day));
@@ -202,9 +261,11 @@ describe('dates', () => {
   });
 
   it('text that is no date follows them', () => {
-    expect(sorted(['tba', '2026-03-15', '2026-02-30'], { dataType: 'date' })).toEqual([
+    const values = ['tba', '2026-03-15', '2026-02-30T09:00Z', '2026-02-30'];
+    expect(sorted(values, { dataType: 'date' })).toEqual([
       '2026-03-15',
       '2026-02-30',
+      '2026-02-30T09:00Z',
       'tba'
     ]);
   });

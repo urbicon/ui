@@ -67,6 +67,8 @@ function fakeState(state: Record<string, unknown>): TableState {
 
 /** The language the sorting and summary concerns are given. */
 const EN = () => 'en';
+/** The time zone the sorting and filtering concerns are given: that of the runtime. */
+const HERE = () => 'local';
 
 // Concern tests for pure logic (non-reactive parts).
 // Reactive $derived chains are tested indirectly via the existing TableStore tests.
@@ -162,7 +164,7 @@ describe('useSorting', () => {
 
   it('contract: handleSort cycles through asc → desc → off', () => {
     const view = fakeView();
-    const sorting = useSorting(state, view, () => [], EN);
+    const sorting = useSorting(state, view, () => [], EN, HERE);
 
     // First click: set column, asc
     sorting.handleSort('name');
@@ -179,7 +181,7 @@ describe('useSorting', () => {
 
   it('contract: a sortDescFirst column cycles desc → asc → off', () => {
     const view = fakeView();
-    const sorting = useSorting(state, view, () => [], EN);
+    const sorting = useSorting(state, view, () => [], EN, HERE);
 
     sorting.handleSort('createdAt');
     expect(view.sort).toEqual({ column: 'createdAt', direction: 'desc' });
@@ -193,7 +195,7 @@ describe('useSorting', () => {
 
   it('contract: clicking a different column resets to asc', () => {
     const view = fakeView({ sort: { column: 'name', direction: 'desc' } });
-    const sorting = useSorting(state, view, () => [], EN);
+    const sorting = useSorting(state, view, () => [], EN, HERE);
 
     sorting.handleSort('age');
     expect(view.sort).toEqual({ column: 'age', direction: 'asc' });
@@ -203,7 +205,7 @@ describe('useSorting', () => {
     // The previous column was left in `desc` — its own first direction, not a
     // state the next column inherits.
     const view = fakeView({ sort: { column: 'createdAt', direction: 'desc' } });
-    const sorting = useSorting(state, view, () => [], EN);
+    const sorting = useSorting(state, view, () => [], EN, HERE);
 
     sorting.handleSort('name');
     expect(view.sort).toEqual({ column: 'name', direction: 'asc' });
@@ -211,7 +213,7 @@ describe('useSorting', () => {
 
   it('contract: leaving a default column for a sortDescFirst one starts it at desc', () => {
     const view = fakeView({ sort: { column: 'name', direction: 'asc' } });
-    const sorting = useSorting(state, view, () => [], EN);
+    const sorting = useSorting(state, view, () => [], EN, HERE);
 
     sorting.handleSort('createdAt');
     expect(view.sort).toEqual({ column: 'createdAt', direction: 'desc' });
@@ -222,7 +224,7 @@ describe('useSorting', () => {
     // default, a URL, the header menu's explicit pick) — the cycle continues
     // from the state, not from the click count.
     const view = fakeView({ sort: { column: 'createdAt', direction: 'asc' } });
-    const sorting = useSorting(state, view, () => [], EN);
+    const sorting = useSorting(state, view, () => [], EN, HERE);
 
     sorting.handleSort('createdAt');
     expect(view.sort).toBeNull();
@@ -230,7 +232,7 @@ describe('useSorting', () => {
 
   it('a column id the table does not define starts at asc', () => {
     const view = fakeView();
-    const sorting = useSorting(state, view, () => [], EN);
+    const sorting = useSorting(state, view, () => [], EN, HERE);
 
     sorting.handleSort('unknown');
     expect(view.sort).toEqual({ column: 'unknown', direction: 'asc' });
@@ -329,7 +331,7 @@ describe('derived ops use the accessor (function or string)', () => {
       columns
     });
 
-    const filtering = useFiltering(state, fakeView({ search: 'bob' }));
+    const filtering = useFiltering(state, fakeView({ search: 'bob' }), HERE);
     expect(filtering.filteredItems).toHaveLength(1);
     expect((filtering.filteredItems[0] as Row).id).toBe(2);
   });
@@ -341,7 +343,7 @@ describe('derived ops use the accessor (function or string)', () => {
     });
 
     const view = fakeView({ sort: { column: 'userName', direction: 'asc' } });
-    const sorting = useSorting(state, view, () => items, EN);
+    const sorting = useSorting(state, view, () => items, EN, HERE);
     expect(sorting.sortedItems.map((r) => (r as Row).id)).toEqual([1, 2, 3]);
   });
 
@@ -367,7 +369,7 @@ describe('derived ops use the accessor (function or string)', () => {
     });
 
     const view = fakeView({ sort: { column: 'actions', direction: 'asc' } });
-    const sorting = useSorting(state, view, () => items, EN);
+    const sorting = useSorting(state, view, () => items, EN, HERE);
     expect(sorting.sortedItems.map((r) => (r as Row).id)).toEqual([1, 2, 3]);
   });
 });
@@ -377,7 +379,7 @@ describe('useFiltering', () => {
     const state = fakeState({ items: [], columns: [] });
     const view = fakeView({ page: 3 });
 
-    const filtering = useFiltering(state, view);
+    const filtering = useFiltering(state, view, HERE);
 
     filtering.addFilter({ column: 'name', operator: 'contains', value: 'Alice' });
     expect(view.filters).toHaveLength(1);
@@ -393,7 +395,7 @@ describe('useFiltering', () => {
       ]
     });
 
-    const filtering = useFiltering(state, view);
+    const filtering = useFiltering(state, view, HERE);
 
     filtering.removeFilter(0);
     expect(view.filters).toHaveLength(1);
@@ -407,7 +409,7 @@ describe('useFiltering', () => {
       page: 2
     });
 
-    const filtering = useFiltering(state, view);
+    const filtering = useFiltering(state, view, HERE);
 
     filtering.clearAllFilters();
     expect(view.filters).toHaveLength(0);
@@ -418,7 +420,7 @@ describe('useFiltering', () => {
     const state = fakeState({ items: [], columns: [] });
     const view = fakeView({ filters: [{ column: 'name', operator: 'contains', value: 'Alice' }] });
 
-    const filtering = useFiltering(state, view);
+    const filtering = useFiltering(state, view, HERE);
 
     expect(filtering.hasFilterForColumn('name')).toBe(true);
     expect(filtering.hasFilterForColumn('age')).toBe(false);
@@ -474,7 +476,7 @@ describe('useFiltering — operator semantics', () => {
     });
 
     return inTimeZone('UTC', () =>
-      useFiltering(state, fakeView({ filters: activeFilters })).filteredItems.map(
+      useFiltering(state, fakeView({ filters: activeFilters }), HERE).filteredItems.map(
         (r) => (r as Row).id
       )
     );
@@ -568,9 +570,9 @@ describe('useFiltering — operator semantics', () => {
       filters: [{ column: 'iso', operator: 'greaterThan', value: '2021-03-15' }]
     });
 
-    expect(useFiltering(state, view).filteredItems.map((r) => (r as { id: number }).id)).toEqual([
-      2
-    ]);
+    expect(
+      useFiltering(state, view, HERE).filteredItems.map((r) => (r as { id: number }).id)
+    ).toEqual([2]);
   });
 
   // `equals` is what the filter menu labels "on date" for a `dataType: 'date'`
@@ -630,7 +632,7 @@ describe('useSummary', () => {
       EN
     );
 
-    expect(s.getFormattedSummaryValue('salary', 50000.7)).toBe('50,000.7');
+    expect(s.getFormattedSummaryValue('salary', 50000.7)).toBe('50000.7');
     expect(s.getFormattedSummaryValue('age', 30.456)).toBe('30.46');
     expect(s.getFormattedSummaryValue('count', 42)).toBe('42');
   });
@@ -883,9 +885,9 @@ describe('a hidden column keeps its definition', () => {
     // `equals` on a date column compares calendar days. Without the narrowing
     // it compares `String(date)` — "Mon Mar 15 2021 …" — against the filter
     // text, which matches nothing at all.
-    expect(useFiltering(state, view).filteredItems.map((r) => (r as { id: number }).id)).toEqual([
-      1
-    ]);
+    expect(
+      useFiltering(state, view, HERE).filteredItems.map((r) => (r as { id: number }).id)
+    ).toEqual([1]);
   });
 });
 
@@ -1061,7 +1063,7 @@ describe('server mode: concern passthrough', () => {
       filters: [{ column: 'name', operator: 'equals', value: 'Nobody' }]
     });
 
-    const filtering = useFiltering(state, view);
+    const filtering = useFiltering(state, view, HERE);
     // In server mode, items pass through unchanged despite search/filter
     expect(filtering.filteredItems).toHaveLength(2);
   });
@@ -1075,7 +1077,7 @@ describe('server mode: concern passthrough', () => {
       { id: 2, name: 'Bob' }
     ];
 
-    const sorting = useSorting(state, view, () => items, EN);
+    const sorting = useSorting(state, view, () => items, EN, HERE);
     // In server mode, items pass through unchanged (server sorted)
     expect(sorting.sortedItems).toBe(items); // Same reference = no copy/sort
   });

@@ -347,7 +347,8 @@ export const TableColumns = {
   },
 
   /**
-   * Creates a DateCell column with locale-aware date formatting.
+   * Creates a DateCell column with locale-aware date formatting. `timezone` is the zone
+   * the cells show and the filter counts days in, the reader's own unless you name one.
    */
   date: <Item>(
     accessor: DataAccessor<Item>,
@@ -385,6 +386,7 @@ export const TableColumns = {
       groupable: groupable ?? true,
       summable: summable ?? false,
       dataType: dataType ?? 'date',
+      timezone: componentProps.timezone ?? 'local',
       priority,
       align,
       width,

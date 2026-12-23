@@ -104,35 +104,61 @@ So declare `dataType: 'number'` for numbers that arrive as text. In a text colum
 is a number of its own, and `'1.5'` now stands before `'1.25'`. The second search lists your columns.
 
 ```sh
-rg -nU '\bsort:\s*\{|setSort\(|handleSort\(' src
+rg -nU '\bsort\s*[:=]\s*\{|setSort\(|handleSort\(' src
 rg -nU "\baccessor:|\.text(<[^>]*>)?\(\s*['\"]" src
 ```
 
-### Filters skip rows without a value, and a day is the reader's day
+### Filters skip rows without a value, and a date column filters by the day it shows
 
 - `greaterThan` and `lessThan` read an empty value as 0, so "less than 10" also listed the rows that
   had no number. A row without a value now matches no filter, whichever operator it carries.
-- `YYYY-MM-DD` is that day where the reader is, in a filter and in a row. It was the day in UTC. A
-  timestamp close to midnight can therefore move to the neighbouring day, which is the one `DateCell`
-  shows. While rendering on the server, "where the reader is" is the time zone of the server.
+- On a `TableColumns.date()` column, a day in a filter is the day its cells show: in the `timezone` of
+  its options, and without one where the reader is. It was the day in UTC, so for a reader in New York
+  the filter could miss a row that showed the very day.
+- A time without an offset (`'2021-03-15T09:00'`) matches the day written in it. It was read as the
+  reader's local time and then compared to the day in UTC.
 - A day that does not exist (`2021-02-30`) matches nothing.
 - Timestamps with microseconds or a short offset (`2021-03-15 09:00:00.123456+00`) are dates now.
   They matched no date filter.
 
-If your rows hold a day as midnight UTC, pass the text `'2021-03-15'` instead. West of Greenwich that
-midnight is the evening of the day before.
+Two uses of `TableColumns.date()` need `timezone: 'UTC'`: a `customFormat` that writes the day in UTC,
+and rows that hold a day as midnight UTC, which west of Greenwich is the evening of the day before.
+
+```ts
+TableColumns.date('bookedAt', 'Booked', { timezone: 'UTC' });
+```
+
+Every other date column still counts days in UTC. If yours shows the reader's day (a `Date` without a
+cell of its own, `component: DateCell`, a formatter that uses the local time), the new field
+`timezone` makes the filter count the same one:
+
+```ts
+const column = { accessor: 'bookedAt', title: 'Booked', dataType: 'date', timezone: 'local' };
+```
+
+A filter value with a time but no offset, which only your own code can set, is read in the same time
+zone, so in UTC on such a column. It was the reader's local time. Set `timezone: 'local'`, or pass
+the offset.
+
+The server does not know where the reader is. For `'local'`, and for `TableColumns.date()` without a
+`timezone`, it counts days in UTC, and the browser counts in the reader's time zone from right after
+hydration. A table that starts with a day filter can then swap a few rows at the edges of the day;
+with a named time zone it does not.
 
 ```sh
 rg -n '(greater|less)Than' src
 rg -nU "dataType:\s*['\"]date['\"]|\.date(<[^>]*>)?\(\s*['\"]" src
+rg -n 'customFormat|datetime-local' src
+rg -nU "timeZone:\s*['\"]UTC['\"]|getUTC(Date|Day|Month|FullYear)\(" src
+rg -nU 'toISOString\(\)\s*\.(slice|split|substring|substr)\(' src
 rg -nU "new Date\(\s*['\"]\d{4}-\d{2}-\d{2}['\"]|T00:00(:00(\.0+)?)?Z" src
 ```
 
 ### The summary row shows the total, not a rounded one
 
 - Sum, minimum and maximum were rounded to whole numbers: 4.70 and 3.60 made 8. They now keep the
-  decimals the values have, and an average has up to two, or as many as the values. All are written in
-  the language of the table: `1,234.5` in English, `1.234,5` in German.
+  decimals the values have, and an average has up to two, or as many as the values. Values that come
+  from a division (`5 / 12`) have no last decimal; what is computed from them has up to two.
 - The total of a `TableColumns.number()` column has the format of its cells, so a currency column
   shows `€8.30`. It gets there through `formatter`, which these columns now have.
 - A count is a plain number. It no longer goes through `column.formatter`, which turned five rows into
@@ -152,15 +178,21 @@ rg -nU 'component:\s*NumberCell\b' src
 
 - `'2021-03-15'` is drawn as March 15 everywhere; west of Greenwich it was March 14. It has no time, so
   `showTime` and `timezone` do nothing for it, the tooltip names none, and `datetime` is the day itself.
-- `customFormat` and `onClick` receive such a day as local midnight. `toISOString().slice(0, 10)`
-  returns the day before east of Greenwich; use `toIso()` from `@urbicon-ui/blocks/date`.
-- `format="relative"` counts the same in both directions. Two hours ahead is "in 2 hours", where it said
-  "tomorrow". A day without a time is "today", "tomorrow" or "in 3 days".
+- `customFormat` and `onClick` receive such a day as local midnight; they received midnight UTC. East
+  of Greenwich, `getUTCDate()`, `timeZone: 'UTC'` and `toISOString().slice(0, 10)` return the day
+  before. Use `getDate()`, no `timeZone`, and `toIso()` from `@urbicon-ui/blocks/date`.
+- A time without an offset (`'2021-03-15T09:00'`) is 09:00 in the `timezone` of the cell. It was 09:00
+  where the reader is, converted to `timezone`.
+- `format="relative"` counts hours up to a day and calendar days from there, the same in both
+  directions. Two hours ahead is "in 2 hours", where it said "tomorrow", and the day before yesterday
+  is "2 days ago", also when that is only 30 hours. A day without a time is "today", "tomorrow" or "in
+  3 days".
 - An invalid `Date` draws `fallback`; it took the table down. So does a day that does not exist, which
   was drawn as a day of the next month.
 
 ```sh
 rg -nU "\bDateCell\b|\.date(<[^>]*>)?\(\s*['\"]" src
+rg -nU "customFormat|getUTC(Date|Day|Month|FullYear)\(|timeZone:\s*['\"]UTC['\"]" src
 rg -nU 'toISOString\(\)\s*\.(slice|split|substring|substr)\(' src
 ```
 

@@ -414,17 +414,33 @@ ${scriptClose}
       <p class="text-text-secondary text-sm">
         A <code class="text-text-primary">date</code> column's filter input emits a calendar day (<code
           class="text-text-primary">YYYY-MM-DD</code
-        >). That is <strong class="text-text-primary">the day where the reader is</strong>, from its
-        first moment to its last: a row stamped 09:00 on March 15 is <em>on</em> 2021-03-15, and
-        neither <em>after</em> nor <em>before</em> it. A filter value that carries a time of day compares
-        instants strictly.
+        >). The filter takes that day whole: a row stamped 09:00 on March 15 is <em>on</em>
+        2021-03-15, and neither <em>after</em> nor <em>before</em> it. A filter value that carries a time
+        of day compares instants strictly.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        On a <code class="text-text-primary">TableColumns.date()</code> column, a day begins and
+        ends in <strong class="text-text-primary">the time zone its cells show</strong>, so the
+        filter finds the rows that show the day you picked. That is the reader's time zone, or the
+        one you
+        <a href={`${resolve('/table/column-config')}#column-config`}>name on the column</a>. Any
+        other column counts days in UTC until you set its
+        <code class="text-text-primary">timezone</code>.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        The server cannot know where the reader is and counts in UTC, so a table that starts with a
+        filter for the reader's day may swap a few rows right after hydration. With a named time
+        zone it does not.
       </p>
 
       <p class="text-text-secondary text-sm">
         A day in your rows is best kept as text, too:
         <code class="text-text-primary">'2021-03-15'</code> is that day in every time zone.
-        <code class="text-text-primary">new Date('2021-03-15')</code> is midnight UTC, which west of Greenwich
-        is still March 14.
+        <code class="text-text-primary">new Date('2021-03-15')</code> is midnight UTC, which west of
+        Greenwich is still March 14, unless the column has
+        <code class="text-text-primary">timezone: 'UTC'</code>.
       </p>
 
       <p class="text-text-secondary text-sm">

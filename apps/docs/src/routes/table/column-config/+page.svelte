@@ -222,6 +222,18 @@ const columns: Column<Employee>[] = [
       </p>
 
       <p class="text-text-secondary text-sm">
+        <code class="text-text-primary">TableColumns.date()</code> shows its dates in the reader's
+        time zone, and its filter counts days in the same one. To pin both, name a time zone:
+        <code class="text-text-primary"
+          >TableColumns.date('bookedAt', 'Booked', &#123; timezone: 'UTC' &#125;)</code
+        >. A column you write by hand with
+        <code class="text-text-primary">dataType: 'date'</code> counts days in UTC. If its cell
+        shows the reader's day, add
+        <code class="text-text-primary">timezone: 'local'</code>; if it shows a time zone of its
+        own, the name of that one.
+      </p>
+
+      <p class="text-text-secondary text-sm">
         <code class="text-text-primary">priority</code> decides only whether a column reaches the
         mobile card: <code class="text-text-primary">1</code> and unset and
         <code class="text-text-primary">2</code> do, <code class="text-text-primary">3</code> stays

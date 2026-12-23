@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { inTimeZone } from '../../../../blocks/src/lib/date/__fixtures__/time-zones';
 import { TableColumns } from '../factories';
 import type { InternalTableContext } from '../stores/TableStore.svelte';
 import { SUMMARY_TYPES } from '../utils/summary-types';
@@ -166,10 +167,113 @@ describe('the language of the app', () => {
     expect(total()).toBe('∑ 3 (fr)');
   });
 
-  it('writes the total', () => {
+  it('leaves a number without a formatter as it is, in the cells and in the total', () => {
     const summaries = { defaults: { summaries: [{ column: 'v', type: 'sum' }] } };
     mountTable({ locale: 'de', items: rowsOf([1234.5, 0.25]), columns: COLUMNS, prefs: summaries });
-    expect(total()).toBe('∑ 1.234,75');
+    expect(cells('v')).toEqual(['1234.5', '0.25']);
+    expect(total()).toBe('∑ 1234.75');
+  });
+});
+
+describe('the total', () => {
+  it.each(SUMMARY_TYPES)('reads each value once for $value', ({ value: type }) => {
+    // Hidden, so that no cell reads them.
+    let reads = 0;
+    const accessor = (row: { v: number }) => {
+      reads++;
+      return row.v;
+    };
+    const prefs = { defaults: { summaries: [{ column: 'v', type }], hiddenColumns: ['v'] } };
+    const columns = [COLUMNS[0], { id: 'v', accessor, title: 'V', summable: true }];
+    mountTable({ items: rowsOf([4.75, 3.6, 1]), columns, prefs });
+    expect(ctx.summaryData.v).toBeGreaterThan(0);
+    ctx.getFormattedSummaryValue('v', ctx.summaryData.v);
+    expect(reads).toBe(3);
+  });
+});
+
+describe('a date column that names a time zone', () => {
+  const midnights = ['2021-03-14', '2021-03-15', '2021-03-16'].map((day) => new Date(day));
+  const viewDefaults = { filters: [{ column: 'v', operator: 'equals', value: '2021-03-15' }] };
+  const shown = (columns: unknown[]) => {
+    mountTable({ items: rowsOf(midnights), columns: [COLUMNS[0], ...columns], viewDefaults });
+    return [cells(), cells('v')];
+  };
+
+  it.each(['UTC', 'Europe/Berlin', 'America/Los_Angeles', 'America/Santiago'])(
+    'filters by the day it shows, read in %s',
+    (reader) => {
+      inTimeZone(reader, () => {
+        const column = TableColumns.date('v', 'V', { timezone: 'UTC' });
+        expect(shown([column])).toEqual([['n1'], ['Mar 15, 2021']]);
+      });
+    }
+  );
+
+  it('also without a date cell', () => {
+    inTimeZone('America/Los_Angeles', () => {
+      const column = { accessor: 'v', title: 'V', dataType: 'date', timezone: 'UTC' };
+      expect(shown([column])).toEqual([['n1'], ['3/15/2021']]);
+    });
+  });
+
+  it("by the day of the reader with 'local', which `TableColumns.date` sets", () => {
+    inTimeZone('America/Los_Angeles', () => {
+      expect(shown([TableColumns.date('v', 'V')])).toEqual([['n2'], ['Mar 15, 2021']]);
+    });
+  });
+
+  it("and with 'local' set by hand", () => {
+    inTimeZone('America/Los_Angeles', () => {
+      const column = { accessor: 'v', title: 'V', dataType: 'date', timezone: 'local' };
+      expect(shown([column])).toEqual([['n2'], ['3/15/2021']]);
+    });
+  });
+});
+
+describe('a date column that names no time zone', () => {
+  const readers = [
+    'UTC',
+    'Europe/Berlin',
+    'America/Los_Angeles',
+    'Asia/Kathmandu',
+    'America/Santiago'
+  ];
+  const column = { accessor: 'v', title: 'V', dataType: 'date' };
+
+  it.each(readers)('filters text by the day written in it, read in %s', (reader) => {
+    const days = ['2021-03-14', '2021-03-15', '2021-03-16'];
+    const times = [
+      '',
+      'T00:00Z',
+      'T02:30',
+      'T04:59:59.999Z',
+      'T12:00Z',
+      ' 19:30:00',
+      'T23:59:59.999Z'
+    ];
+    const values = days.flatMap((day) => times.map((time) => day + time));
+    const day = (value: unknown) => String(value).slice(0, 10);
+    inTimeZone(reader, () => {
+      mountTable({ items: rowsOf(values), columns: [COLUMNS[0], column] });
+      const kept = (operator: 'equals' | 'greaterThan' | 'lessThan') => {
+        ctx.clearAllFilters();
+        ctx.addFilter({ column: 'v', operator, value: '2021-03-15' });
+        return ctx.filteredItems.map((row) => row.v);
+      };
+      expect(kept('equals')).toEqual(values.filter((value) => day(value) === '2021-03-15'));
+      expect(kept('greaterThan')).toEqual(values.filter((value) => day(value) > '2021-03-15'));
+      expect(kept('lessThan')).toEqual(values.filter((value) => day(value) < '2021-03-15'));
+    });
+  });
+
+  it('counts a Date in UTC, though the cell draws it where the reader is', () => {
+    const items = rowsOf([new Date('2021-03-15T00:00Z'), new Date('2021-03-16T00:00Z')]);
+    const viewDefaults = { filters: [{ column: 'v', operator: 'equals', value: '2021-03-15' }] };
+    inTimeZone('America/Los_Angeles', () => {
+      mountTable({ items, columns: [COLUMNS[0], column], viewDefaults });
+      expect([cells(), cells('v')]).toEqual([['n0'], ['3/14/2021']]);
+    });
   });
 });
 

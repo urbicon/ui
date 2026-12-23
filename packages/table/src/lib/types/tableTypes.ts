@@ -218,6 +218,21 @@ interface DerivableMixin {
    * themselves — a hand-written `dataType: 'number'` column stays left-aligned.
    */
   dataType?: 'text' | 'number' | 'date' | 'boolean' | 'email' | 'url';
+  /**
+   * The time zone the column shows its dates in: an IANA name such as `'Europe/Berlin'`,
+   * or `'local'` for that of the reader. A day filter counts days in it, and a time
+   * without an offset is read in it. `TableColumns.date()` sets it from its option, and to
+   * `'local'` without one.
+   *
+   * Set it by hand where your cell shows another day than UTC does. That includes a `Date`
+   * in a column without a cell of its own: it is drawn as the reader's day, and `'local'`
+   * makes the filter count the same one.
+   *
+   * The server does not know where the reader is. For `'local'` it counts in UTC, and the
+   * browser switches right after hydration.
+   * @default 'UTC'
+   */
+  timezone?: 'local' | (string & {});
 }
 
 /**
@@ -314,10 +329,11 @@ export type Column<T = TableItem> =
  *    `2021-03-15T09:00`, `2021-03-15T09:00:00Z`). Anything else — and any other
  *    string format — never matches.
  *
- * A calendar day (`YYYY-MM-DD`, what the SmartFilterBar's date input emits) is the
- * day where the reader is, in `value` as in a cell. The operators take it whole: a
- * cell at 09:00 of that day is on it, and neither after nor before it. A `value`
- * *with* a time of day compares instants strictly.
+ * A calendar day (`YYYY-MM-DD`, what the SmartFilterBar's date input emits) counts in
+ * the `timezone` of the column, and without one in UTC. The operators take it
+ * whole: a cell at 09:00 of that day is on it, and neither after nor before it. A cell
+ * that holds a day itself is compared day to day. A `value` *with* a time of day
+ * compares instants strictly.
  */
 export interface Filter {
   /** Column ID the filter applies to (must match a column's resolved id) */

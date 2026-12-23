@@ -1,8 +1,7 @@
 <script lang="ts" generics="Item">
-  import { daysBetween } from '@urbicon-ui/blocks/date';
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { getNestedValue } from '#lib/utils/index.js';
-  import { isCalendarDay, parseCalendarDay } from '#lib/utils/values.js';
+  import { readDate, toDayNumber, toIntlTimeZone, toMoment } from '#lib/utils/values.js';
   import { type DateCellVariantProps, dateCellVariants } from '#lib/variants/index.js';
 
   export type DateCellProps<Item> = {
@@ -14,8 +13,9 @@
      */
     dateKey?: keyof Item;
     /**
-     * `'relative'` counts in whole minutes, hours or days ("in 2 hours"), a day without
-     * a time in days ("today"), and is a date from eight days on.
+     * `'relative'` counts whole minutes and hours up to a day ("in 2 hours") and calendar
+     * days from there ("tomorrow"). A day without a time counts in days only ("today").
+     * From eight days on it is a date.
      * @default 'medium'
      */
     format?: 'short' | 'medium' | 'long' | 'relative' | 'datetime';
@@ -32,7 +32,14 @@
      */
     locale?: string;
     showTime?: boolean;
-    timezone?: string;
+    /**
+     * The time zone to show the date in, and to read a time without an offset in: an IANA
+     * name, or `'local'` for that of the reader. `TableColumns.date()` hands it to the
+     * filter of the column as well; on a column you write yourself, set `timezone` there
+     * too, also to `'local'`.
+     * @default 'local'
+     */
+    timezone?: 'local' | (string & {});
     fallback?: string;
     onClick?: (item: Item, date: Date | null) => void;
     className?: string;
@@ -47,7 +54,7 @@
     customFormat = undefined,
     locale = 'auto',
     showTime = false,
-    timezone = undefined,
+    timezone = 'local',
     fallback = '—',
     onClick = undefined,
     className = '',
@@ -66,26 +73,27 @@
    * `day` is set where the value names a calendar day and no time. Such a day is the
    * same everywhere: no time zone moves it, and it has no clock to show.
    */
-  type CellDate = { date: Date; day?: string };
+  type CellDate = { date: Date; day?: string; zone: string };
 
-  const readDate = (row: Item, key?: keyof Item): CellDate | null => {
+  const toCellDate = (row: Item, key?: keyof Item): CellDate | null => {
     if (!key) return null;
 
-    const value = getNestedValue(row, String(key));
+    const raw = getNestedValue(row, String(key));
+    if (!raw) return null;
+
+    const value =
+      readDate(raw) ??
+      // Not ISO-8601: what the engine makes of it.
+      (typeof raw === 'string' ? readDate(new Date(raw)) : null);
     if (!value) return null;
 
-    if (isCalendarDay(value)) {
-      const date = parseCalendarDay(value);
-      return date && { date, day: value.trim() };
-    }
-    if (!(value instanceof Date) && typeof value !== 'string' && typeof value !== 'number') {
-      return null;
-    }
-    const date = value instanceof Date ? value : new Date(value);
-    return Number.isNaN(date.getTime()) ? null : { date };
+    const zone = value.isDay ? 'local' : timezone;
+    const date = raw instanceof Date ? raw : new Date(toMoment(value, zone));
+    if (Number.isNaN(date.getTime())) return null;
+    return { date, zone, day: value.isDay ? String(raw).trim() : undefined };
   };
 
-  const cellDate = $derived(readDate(item, dateKey));
+  const cellDate = $derived(toCellDate(item, dateKey));
   const dateValue = $derived(cellDate?.date ?? null);
 
   // Check if date is clickable
@@ -94,7 +102,7 @@
   // Format the date based on options
   const formatDate = (value: CellDate | null): string => {
     if (!value) return fallback;
-    const { date, day } = value;
+    const { date, day, zone } = value;
 
     try {
       // Custom formatter takes precedence
@@ -125,9 +133,7 @@
         options.timeStyle = 'short';
       }
 
-      if (timezone && !day) {
-        options.timeZone = timezone;
-      }
+      options.timeZone = toIntlTimeZone(zone);
 
       return new Intl.DateTimeFormat(resolvedLocale, options).format(date);
     } catch (error) {
@@ -136,30 +142,25 @@
     }
   };
 
-  const RELATIVE_UNITS = [
-    ['day', 86_400_000],
-    ['hour', 3_600_000],
-    ['minute', 60_000]
-  ] as const;
-
-  const formatRelativeDate = ({ date, day }: CellDate): string => {
+  const formatRelativeDate = ({ date, day, zone }: CellDate): string => {
     const now = new Date();
-    const ahead = date.getTime() - now.getTime();
-    // Cut off toward now in both directions, so 90 minutes are "1 hour" on either side.
-    const days = day ? daysBetween(now, date) : Math.trunc(ahead / 86_400_000);
-
-    if (Math.abs(days) > 7) {
-      return new Intl.DateTimeFormat(resolvedLocale, { dateStyle: 'short' }).format(date);
-    }
-
     const rtf = new Intl.RelativeTimeFormat(resolvedLocale, { numeric: 'auto' });
-    if (day) return rtf.format(days, 'day');
 
-    for (const [unit, length] of RELATIVE_UNITS) {
-      const count = Math.trunc(ahead / length);
-      if (count !== 0) return rtf.format(count, unit);
+    // Cut off toward now in both directions, so 90 minutes are "1 hour" on either side.
+    const minutes = Math.trunc((date.getTime() - now.getTime()) / 60_000);
+    if (!day && Math.abs(minutes) < 24 * 60) {
+      const hours = Math.trunc(minutes / 60);
+      if (hours !== 0) return rtf.format(hours, 'hour');
+      return minutes !== 0 ? rtf.format(minutes, 'minute') : rtf.format(0, 'second');
     }
-    return rtf.format(0, 'second');
+
+    // By the calendar, because the words are: 25 hours can be the day after tomorrow.
+    const days = toDayNumber(date.getTime(), zone) - toDayNumber(now.getTime(), zone);
+    if (Math.abs(days) <= 7) return rtf.format(days, 'day');
+    return new Intl.DateTimeFormat(resolvedLocale, {
+      dateStyle: 'short',
+      timeZone: toIntlTimeZone(zone)
+    }).format(date);
   };
 
   // Get formatted date string
@@ -169,12 +170,11 @@
   const tooltipText = $derived.by(() => {
     if (!cellDate) return undefined;
 
-    return new Intl.DateTimeFormat(
-      resolvedLocale,
-      cellDate.day
-        ? { dateStyle: 'full' }
-        : { dateStyle: 'full', timeStyle: 'medium', timeZone: timezone }
-    ).format(cellDate.date);
+    return new Intl.DateTimeFormat(resolvedLocale, {
+      dateStyle: 'full',
+      timeStyle: cellDate.day ? undefined : 'medium',
+      timeZone: toIntlTimeZone(cellDate.zone)
+    }).format(cellDate.date);
   });
 
   const tooltipValue = $derived(tooltipText);
