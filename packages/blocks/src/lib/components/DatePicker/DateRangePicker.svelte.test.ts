@@ -3,9 +3,10 @@ import { fireEvent, screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DateRange } from '.';
-import { typeAsBrowser } from './__fixtures__/browser-input';
+import { typeAsBrowser } from '#lib/utils/__fixtures__/browser-input.js';
+import type { DateRange, DateRangePickerProps } from '.';
 import DateRangePickerHarness from './__fixtures__/DateRangePickerHarness.svelte';
+import DateRangePicker from './DateRangePicker.svelte';
 
 // Interaction layer for DateRangePicker — the range-specific paths its sibling
 // DatePicker can't exercise. The two pickers mirror ~90% of their state-machine
@@ -408,6 +409,285 @@ describe('DateRangePicker (committing a typed draft)', () => {
     const submitted = (half: string) =>
       document.querySelector<HTMLInputElement>(`input[type="hidden"][name="stay_${half}"]`)?.value;
     expect([submitted('start'), submitted('end')]).toEqual(['2026-03-10', '2026-03-20']);
+  });
+});
+
+/** Mounts the picker in a form with its range bound, a submit button after it. */
+function renderInForm(initial: DateRangePickerProps) {
+  type Limits = Pick<DateRangePickerProps, 'minDate' | 'maxDate' | 'isDateDisabled'>;
+  let value = $state.raw<DateRange | undefined>(initial.value);
+  const { minDate, maxDate, isDateDisabled } = initial;
+  const limits = $state<Limits>({ minDate, maxDate, isDateDisabled });
+  const onValueChange = vi.fn();
+  const form = document.createElement('form');
+  const submit = document.createElement('button');
+  document.body.append(form);
+  const instance = mount(DateRangePicker, {
+    target: form,
+    props: {
+      locale: 'de-DE',
+      name: 'stay',
+      ...initial,
+      onValueChange,
+      get minDate() {
+        return limits.minDate;
+      },
+      get maxDate() {
+        return limits.maxDate;
+      },
+      get isDateDisabled() {
+        return limits.isDateDisabled;
+      },
+      get value() {
+        return value;
+      },
+      set value(next) {
+        value = next;
+      }
+    }
+  });
+  form.append(submit);
+  dispose = () => unmount(instance);
+  flushSync();
+  return {
+    form,
+    submit,
+    onValueChange,
+    get value() {
+      return value;
+    },
+    set value(next) {
+      value = next;
+      flushSync();
+    },
+    limit(next: Limits) {
+      Object.assign(limits, next);
+      flushSync();
+    },
+    posted: () =>
+      [...form.querySelectorAll<HTMLInputElement>('input[type="hidden"]')].map((el) => el.value)
+  };
+}
+
+// Focus alone is not an edit.
+describe('DateRangePicker (tabbing through)', () => {
+  it.each<[string, DateRangePickerProps, DateRange]>([
+    [
+      'a two-digit year of another century',
+      { displayFormat: { day: '2-digit', month: '2-digit', year: '2-digit' } },
+      { start: new Date(1960, 4, 6), end: new Date(1960, 4, 9) }
+    ],
+    [
+      'a display format without a year',
+      { displayFormat: { day: '2-digit', month: 'long' } },
+      RANGE()
+    ],
+    ...['de-DE', 'en-US', 'th', 'fa', 'ar-EG', 'ar-SA'].map(
+      (locale): [string, DateRangePickerProps, DateRange] => [locale, { locale }, RANGE()]
+    )
+  ])('leaves the range and its text alone: %s', async (_, props, value) => {
+    const user = userEvent.setup();
+    const host = renderInForm({ ...props, value });
+    const shown = input().value;
+
+    await user.click(input());
+    host.submit.focus();
+    flushSync();
+
+    expect(host.onValueChange).not.toHaveBeenCalled();
+    expect(host.value).toBe(value);
+    expect(input().value).toBe(shown);
+    expect(input().hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('does not write back the range it showed when another one arrives in between', async () => {
+    const user = userEvent.setup();
+    const host = renderInForm({ value: RANGE() });
+
+    await user.click(input());
+    host.value = { start: new Date(2026, 5, 7), end: new Date(2026, 5, 9) };
+    host.submit.focus();
+    flushSync();
+
+    expect(host.onValueChange).not.toHaveBeenCalled();
+    expect(host.posted()).toEqual(['2026-06-07', '2026-06-09']);
+  });
+});
+
+describe('DateRangePicker (text that is no range, in a form)', () => {
+  function typeAndLeave(host: ReturnType<typeof renderInForm>, text: string) {
+    input().focus();
+    fireEvent.input(input(), { target: { value: text } });
+    host.submit.focus();
+    flushSync();
+  }
+
+  it.each([
+    ['unreadable', '31.02.2026 – 05.03.2026', 'Invalid date range'],
+    ['inverted', '20.03.2026 – 10.03.2026', 'Invalid date range'],
+    ['out of range', '10.03.2026 – 10.01.2027', 'Date is outside the allowed range']
+  ])('stops the submit and posts neither old half: %s', (_, text, message) => {
+    const host = renderInForm({ value: RANGE(), maxDate: new Date(2026, 11, 31) });
+    expect(host.form.checkValidity()).toBe(true);
+
+    typeAndLeave(host, text);
+
+    expect(input().validationMessage).toBe(message);
+    expect(host.form.checkValidity()).toBe(false);
+    expect(host.posted()).toEqual(['', '']);
+    expect(host.value).toEqual(RANGE());
+    expect(host.onValueChange).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, (host: ReturnType<typeof renderInForm>) => unknown, string[]]>([
+    [
+      'a readable range',
+      (host) => typeAndLeave(host, '01.03.2026 – 02.03.2026'),
+      ['2026-03-01', '2026-03-02']
+    ],
+    ['emptying the field', (host) => typeAndLeave(host, ''), ['', '']],
+    [
+      'a range set from outside',
+      (host) => (host.value = { start: new Date(2026, 5, 7), end: new Date(2026, 5, 9) }),
+      ['2026-06-07', '2026-06-09']
+    ],
+    ['a range cleared from outside', (host) => (host.value = undefined), ['', '']],
+    [
+      'the clear button',
+      () => screen.getByRole('button', { name: 'Clear input' }).click(),
+      ['', '']
+    ],
+    ['Escape', () => fireEvent.keyDown(input(), { key: 'Escape' }), ['2026-03-10', '2026-03-20']],
+    [
+      'two picks in the calendar',
+      () => {
+        for (const act of [
+          () => calendarButton().click(),
+          () => day('2026-03-05')?.click(),
+          () => day('2026-03-07')?.click()
+        ]) {
+          act();
+          flushSync();
+        }
+      },
+      ['2026-03-05', '2026-03-07']
+    ]
+  ])('is released by %s', (_, act, posted) => {
+    const host = renderInForm({ value: RANGE() });
+    typeAndLeave(host, 'nonsense');
+    expect(host.form.checkValidity()).toBe(false);
+
+    act(host);
+    flushSync();
+
+    expect(host.form.checkValidity()).toBe(true);
+    expect(input().hasAttribute('aria-invalid')).toBe(false);
+    expect(host.posted()).toEqual(posted);
+  });
+
+  it('is settled before a handler further up submits on the same Enter', () => {
+    const host = renderInForm({ value: RANGE() });
+    const seen: [string[], boolean][] = [];
+    host.form.addEventListener('keydown', () => {
+      seen.push([host.posted(), host.form.checkValidity()]);
+    });
+    input().focus();
+    for (const text of ['01.03.2026 – 02.03.2026', 'nonsense']) {
+      fireEvent.input(input(), { target: { value: text } });
+      fireEvent.keyDown(input(), { key: 'Enter', metaKey: true });
+    }
+    expect(seen).toEqual([
+      [['2026-03-01', '2026-03-02'], true],
+      [['', ''], false]
+    ]);
+  });
+});
+
+describe('DateRangePicker (Enter with the calendar open)', () => {
+  it('settles the typed range in the same event and closes the calendar', () => {
+    const host = renderInForm({ value: RANGE() });
+    const seen: [string[], boolean][] = [];
+    host.form.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') seen.push([host.posted(), host.form.checkValidity()]);
+    });
+    input().focus();
+    for (const text of ['01.03.2026 – 02.03.2026', 'nonsense']) {
+      fireEvent.keyDown(input(), { key: 'ArrowDown' });
+      flushSync();
+      expect(calendarButton().getAttribute('aria-expanded')).toBe('true');
+      fireEvent.input(input(), { target: { value: text } });
+      fireEvent.keyDown(input(), { key: 'Enter', metaKey: true });
+      expect(calendarButton().getAttribute('aria-expanded')).toBe('false');
+    }
+    expect(seen).toEqual([
+      [['2026-03-01', '2026-03-02'], true],
+      [['', ''], false]
+    ]);
+    expect(host.onValueChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('only closes the calendar when nothing was typed', () => {
+    const host = renderInForm({ value: RANGE() });
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    flushSync();
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    flushSync();
+
+    expect(calendarButton().getAttribute('aria-expanded')).toBe('false');
+    expect(host.onValueChange).not.toHaveBeenCalled();
+    expect(host.value).toEqual(RANGE());
+  });
+});
+
+// As on DatePicker, with two ends to allow.
+describe('DateRangePicker (limits that change after a range was refused)', () => {
+  const typed = { start: new Date(2026, 4, 10), end: new Date(2026, 4, 20) };
+  function renderRefused(limits: DateRangePickerProps) {
+    const host = renderInForm({ value: RANGE(), ...limits });
+    fireEvent.input(input(), { target: { value: '10.05.2026 – 20.05.2026' } });
+    fireEvent.focusOut(input());
+    flushSync();
+    expect(host.posted()).toEqual(['', '']);
+    expect(host.form.checkValidity()).toBe(false);
+    return host;
+  }
+
+  it.each<[string, DateRangePickerProps, DateRangePickerProps]>([
+    ['maxDate', { maxDate: new Date(2026, 4, 1) }, { maxDate: new Date(2026, 4, 20) }],
+    ['minDate', { minDate: new Date(2026, 4, 15) }, { minDate: undefined }],
+    ['isDateDisabled', { isDateDisabled: () => true }, { isDateDisabled: () => false }]
+  ])('takes the range, once, as soon as %s allows both ends', (_, refusing, allowing) => {
+    const host = renderRefused(refusing);
+
+    host.limit(allowing);
+    host.limit(refusing);
+    host.limit(allowing);
+
+    expect(input().value).toBe('10.05.2026 – 20.05.2026');
+    expect(host.form.checkValidity()).toBe(true);
+    expect(input().hasAttribute('aria-invalid')).toBe(false);
+    expect(host.posted()).toEqual(['2026-05-10', '2026-05-20']);
+    expect(host.value).toEqual(typed);
+    expect(host.onValueChange.mock.calls).toEqual([[typed]]);
+  });
+
+  it('keeps refusing it while one end is excluded', () => {
+    const host = renderRefused({ maxDate: new Date(2026, 4, 1) });
+    host.limit({ maxDate: new Date(2026, 4, 15) });
+    expect(input().validationMessage).toBe('Date is outside the allowed range');
+    expect(host.posted()).toEqual(['', '']);
+    expect(host.value).toEqual(RANGE());
+    expect(host.onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps refusing text that is no range', () => {
+    const host = renderInForm({ value: RANGE(), maxDate: new Date(2026, 4, 1) });
+    fireEvent.input(input(), { target: { value: '20.03.2026 – 10.03.2026' } });
+    fireEvent.focusOut(input());
+    host.limit({ maxDate: undefined });
+    expect(input().validationMessage).toBe('Invalid date range');
+    expect(host.posted()).toEqual(['', '']);
+    expect(host.onValueChange).not.toHaveBeenCalled();
   });
 });
 

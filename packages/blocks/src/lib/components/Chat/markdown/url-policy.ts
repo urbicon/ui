@@ -16,8 +16,12 @@ import type { MarkdownUrlPolicy } from './types';
 
 export const DEFAULT_LINK_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:'];
 
-/** Placeholder base — only used to detect whether a URL is relative. */
-const RELATIVE_PROBE_BASE = 'https://relative-probe.invalid/';
+/**
+ * Stand-ins for the page a reference resolves against. A relative one follows
+ * its base; one that names a host lands there whatever the base, so with two of
+ * them no host, not even a stand-in's own, passes for relative.
+ */
+const PROBE_BASES = ['https://probe-a.invalid/', 'https://probe-b.invalid/'];
 
 /**
  * Strip ASCII tab/newline/CR and C0 controls anywhere in the string (the URL
@@ -40,18 +44,20 @@ type Resolved =
 function resolve(raw: string): Resolved & { invalid?: boolean } {
   const cleaned = cleanRawUrl(raw);
   if (cleaned.length === 0) return { invalid: true } as const;
-  // Protocol-relative URLs (`//host/…`) are absolute in effect; resolving
-  // them against the probe base would otherwise mislabel them as relative.
-  const protocolRelative = cleaned.startsWith('//');
   try {
-    const url = new URL(protocolRelative ? `https:${cleaned}` : cleaned);
-    return { absolute: true, url };
+    return { absolute: true, url: new URL(cleaned) };
   } catch {
     // Not parseable standalone → candidate for a relative reference.
   }
   try {
-    new URL(cleaned, RELATIVE_PROBE_BASE);
-    return { absolute: false, cleaned };
+    // By origin, not by prefix: `//host`, `/\host` and `\\host` all name a host,
+    // because a browser reads `\` in an http(s) URL as `/`.
+    const relative = PROBE_BASES.every(
+      (base) => new URL(cleaned, base).origin === new URL(base).origin
+    );
+    return relative
+      ? { absolute: false, cleaned }
+      : { absolute: true, url: new URL(cleaned, PROBE_BASES[0]) };
   } catch {
     return { invalid: true } as const;
   }

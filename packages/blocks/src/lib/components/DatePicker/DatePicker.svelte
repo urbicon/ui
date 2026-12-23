@@ -1,7 +1,9 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
+  import { flushSync, untrack } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import { Calendar } from '#lib/components/Calendar/index.js';
+  import { isSameDay } from '#lib/date/index.js';
   import CalendarIconDefault from '#lib/icons/CalendarIcon.svelte';
   import CloseIconDefault from '#lib/icons/CloseIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
@@ -17,7 +19,13 @@
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { DatePickerProps } from '.';
-  import { formatDateInput, isDateAllowed, parseDateInput } from './datepicker.engine';
+  import {
+    formatDateInput,
+    gregorianLocale,
+    isDateAllowed,
+    parseDateInput,
+    type RefusedText
+  } from './datepicker.engine';
   import {
     type DatePickerSlots,
     datePickerIconButtonClass,
@@ -109,25 +117,29 @@
   let triggerEl: HTMLDivElement | undefined = $state();
   let calendarButtonEl: HTMLButtonElement | undefined = $state();
   let calendarPanelEl: HTMLDivElement | undefined = $state();
-  let userDraft = $state<string | null>(null);
-  let focused = $state(false);
-  let parseError = $state<string | undefined>();
 
   const dateValue = $derived(coerceToDate(value));
+  const heldTime = $derived(dateValue?.getTime());
   const formattedValue = $derived(
     dateValue ? formatDateInput(dateValue, resolvedLocale, displayFormat) : ''
   );
 
-  // Single source of truth for what the input renders. The user-typed
-  // draft sticks around while the input is focused *or* a parse error
-  // is showing — both are signals that the user wants to see what they
-  // last typed, not the canonical formatted value.
-  const inputValue = $derived(
-    userDraft !== null && (focused || parseError) ? userDraft : formattedValue
-  );
+  // Text somebody typed and has not committed yet. `null` while the field shows
+  // the value's own text, so leaving it has nothing to commit.
+  let typed = $state<string | null>(null);
+  // Committed text that was no date to take. It goes with the value it was typed over.
+  let refused = $derived.by<RefusedText<Date> | null>(() => {
+    void heldTime;
+    return null;
+  });
+  const parseError = $derived(refused ? bt(`datepicker.${refused.reason}`) : undefined);
 
+  const inputValue = $derived(typed ?? refused?.text ?? formattedValue);
+
+  // Text that was refused as a date posts as none, the way a native date input
+  // with `badInput` does: not the date it replaced on screen.
   const hiddenValue = $derived.by(() => {
-    if (!dateValue) return '';
+    if (!dateValue || parseError) return '';
     return valueFormat === 'iso' ? dateValue.toISOString() : toDateInputValue(dateValue);
   });
 
@@ -142,7 +154,7 @@
   // attribute, which a reset leaves alone, so the hidden input keeps posting
   // it. The typed draft and its parse error go, as a native input's typed text
   // does, and the text shows the value again.
-  useFormReset(
+  const formReset = useFormReset(
     () => triggerEl,
     () => discardDraft
   );
@@ -221,43 +233,71 @@
     input?.focus();
   }
 
+  // The field and the calendar name a day, so the day the value already falls
+  // on is no change: its time of day stays, and nothing is reported.
+  function takeDay(day: Date) {
+    if (!dateValue || !isSameDay(dateValue, day)) {
+      value = day;
+      onValueChange?.(day);
+    }
+  }
+
+  const isAllowed = (day: Date) => isDateAllowed(day, { minDate, maxDate, isDateDisabled });
+
   function commitDraft() {
-    if (userDraft === null) return;
-    const trimmed = userDraft.trim();
-    if (trimmed === '') {
+    const text = typed ?? refused?.text;
+    if (text === undefined) return;
+    discardDraft();
+    if (text.trim() === '') {
       if (dateValue !== undefined) {
         value = undefined;
         onValueChange?.(undefined);
       }
-      parseError = undefined;
-      userDraft = null;
       return;
     }
-    const parsed = parseDateInput(trimmed, resolvedLocale, displayFormat);
+    const parsed = parseDateInput(text, resolvedLocale, displayFormat, dateValue);
     if (!parsed) {
-      parseError = bt('datepicker.invalidDate');
-      return;
+      refused = { text, reason: 'invalidDate' };
+    } else if (!isAllowed(parsed)) {
+      refused = { text, reason: 'outOfRange', parsed };
+    } else {
+      takeDay(parsed);
     }
-    if (!isDateAllowed(parsed, { minDate, maxDate, isDateDisabled })) {
-      parseError = bt('datepicker.outOfRange');
-      return;
-    }
-    parseError = undefined;
-    if (!dateValue || dateValue.getTime() !== parsed.getTime()) {
-      value = parsed;
-      onValueChange?.(parsed);
-    }
-    userDraft = null;
   }
 
+  // Another field often sets the limits, so they can come to allow a date they
+  // had refused. It is taken then, as if committed now: left refused, a valid
+  // date on screen would hold the form back and post nothing. An effect, because
+  // taking it writes the consumer's `value` and calls `onValueChange`; it cannot
+  // repeat, since what is taken is no longer refused.
+  $effect(() => {
+    if (refused?.reason !== 'outOfRange' || disabled || !isAllowed(refused.parsed)) return;
+    // A reset can lift the limit itself (a native checkbox behind it, the form's
+    // `onreset`) before it discards the text.
+    if (formReset.resetting()) return;
+    const { parsed } = refused;
+    untrack(() => {
+      discardDraft();
+      takeDay(parsed);
+    });
+  });
+
   function handleInput(e: Event) {
-    userDraft = (e.currentTarget as HTMLInputElement).value;
-    if (parseError) parseError = undefined;
+    const text = (e.currentTarget as HTMLInputElement).value;
+    typed = text === formattedValue ? null : text;
+    refused = null;
   }
 
   function discardDraft() {
-    userDraft = null;
-    parseError = undefined;
+    typed = null;
+    refused = null;
+  }
+
+  // The visible field is a text input, which accepts any text, so a refused one
+  // has to say itself what a native date input reports as `badInput`. A disabled
+  // field is exempt from validation in the browser.
+  function reportRefusal(node: HTMLInputElement) {
+    node.setCustomValidity(parseError ?? '');
   }
 
   // The text is derived from the draft and the value, and keystrokes reach the
@@ -270,12 +310,6 @@
   // the keystroke.
   function dropTextWrite() {}
 
-  function handleFocus() {
-    // A draft held while focus was in the calendar or on a button survives the way back.
-    userDraft ??= formattedValue;
-    focused = true;
-  }
-
   // Listens on the root and on the calendar panel, which the Popover renders
   // outside the root. Focus moving between the field, its two buttons and the
   // calendar is still editing; focus leaving all of them commits the draft —
@@ -285,7 +319,6 @@
     if (next instanceof Node && (triggerEl?.contains(next) || calendarPanelEl?.contains(next))) {
       return;
     }
-    focused = false;
     commitDraft();
   }
 
@@ -310,26 +343,23 @@
         if (!open) setOpen(true);
         break;
       case 'Enter':
-        // Enter on the clear or calendar button is that button's own. `focused`
-        // cannot tell: it stays true while focus sits on either (see handleFocusOut).
+        // Enter on the clear or calendar button is that button's own.
         if (!(e.target instanceof HTMLInputElement)) break;
-        if (open) {
-          e.preventDefault();
-          setOpen(false);
-        } else if (focused) {
-          e.preventDefault();
-          commitDraft();
-        }
+        e.preventDefault();
+        commitDraft();
+        setOpen(false);
+        // A handler further up may submit the form in this very event
+        // (Cmd+Enter), before Svelte would write the date into it.
+        flushSync();
         break;
       case 'Escape':
         if (open) {
           e.preventDefault();
           setOpen(false);
           onEscape?.();
-        } else if (focused && userDraft !== null && userDraft !== formattedValue) {
+        } else if (typed !== null || refused) {
           e.preventDefault();
-          userDraft = null;
-          parseError = undefined;
+          discardDraft();
         }
         break;
     }
@@ -344,13 +374,8 @@
       );
       return;
     }
-    // Picking the date the field holds — the button may just have committed it — is no change.
-    if (!dateValue || dateValue.getTime() !== newValue.getTime()) {
-      value = newValue;
-      onValueChange?.(newValue);
-    }
-    parseError = undefined;
-    userDraft = null;
+    takeDay(newValue);
+    discardDraft();
     if (closeOnSelect) {
       setOpen(false);
       refocusFromPanel();
@@ -360,8 +385,7 @@
   function handleClear() {
     value = undefined;
     onValueChange?.(undefined);
-    userDraft = null;
-    parseError = undefined;
+    discardDraft();
     setOpen(false);
     focusInput();
   }
@@ -403,7 +427,7 @@
       ? { base: dualIconClasses.padding, iconContainer: dualIconClasses.container }
       : undefined}
     oninputcapture={handleInput}
-    onfocus={handleFocus}
+    {@attach reportRefusal}
     aria-labelledby={ariaLabelledby}
     aria-describedby={ariaDescribedby}
     aria-haspopup="dialog"
@@ -475,7 +499,7 @@
         animated={false}
         variant={calendarVariant}
         size={calendarSize}
-        locale={resolvedLocale}
+        locale={gregorianLocale(resolvedLocale)}
         {weekStartsOn}
         {showWeekNumbers}
         {showOutsideDays}

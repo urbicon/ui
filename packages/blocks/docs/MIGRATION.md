@@ -11,6 +11,59 @@ Only this package. The table's v8 view-state rewrite has its own guide,
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change),
 and ships in the `@urbicon-ui/table` tarball.
 
+## 8.48.0
+
+### DatePicker and DateRangePicker: text that is no date no longer submits the old one
+
+Typed text the picker refuses, because it cannot be read or lies outside the allowed dates, used to
+leave the form submitting the date from before while the field showed the new text. Now the text
+field is invalid (`setCustomValidity`, with the message shown under it), so the browser holds the
+submit back. The hidden input posts `""`, both of them for a range, which is what a form with
+`novalidate` and a `new FormData(form)` get, and a remote form `field` is set to `""` as well. That
+is how a native date input treats text it cannot read. `value` keeps the last date taken, and
+`onValueChange` does not fire. It fires once, without another edit, when `minDate`, `maxDate` or
+`isDateDisabled` changes to allow the typed date: the picker takes it then. A picker in a collapsed
+section holds the submit back as well, and the browser shows no message for a field it cannot focus.
+Check the handler behind a `novalidate` form: a required date can now arrive empty where it used to
+arrive stale.
+
+```sh
+rg -ni 'novalidate' src
+```
+
+### DatePicker and DateRangePicker: Gregorian years in every locale
+
+The pickers now write the Gregorian calendar whatever the locale's own is, in the field and in the
+calendar below it: `th` shows 2026 where it showed 2569, `fa` and `ar-SA` show Gregorian months. The
+picker never could read the other calendars back, so leaving the field under these locales moved the
+date by centuries or reported an error. A `calendar` in `displayFormat` or a `-u-ca-` in `locale` has
+no effect any more.
+
+Leaving the field without typing no longer changes `value` or fires `onValueChange`, and typing or
+picking the day `value` already falls on keeps its time of day. Enter in the field commits typed text
+with the calendar open too, where it only closed the calendar before, and a year of three digits or
+before 1000 no longer counts as a date.
+
+### Combobox: `query` no longer follows a `value` set from code
+
+The field now shows the label of the selected value whoever set it, and shows nothing once the value
+is cleared. Before, it copied the label into `query` once and then went stale. What changes for a
+consumer of `query`:
+
+- `bind:query` no longer receives the label when code sets `value`, including the value the Combobox
+  mounts with. It still receives what the user types, the label of a picked option and `''` on a
+  clear, and it takes the field's text when the user focuses the field.
+- A `query` written while a value is selected no longer covers that value's label. Without a value it
+  shows as before.
+- Emptying the field, or typing over a value of `0`, `false` or `''`, now sets `value` to `null` and
+  fires `onValueChange(null)`.
+
+To read the selected label, look it up in your options by `value`.
+
+```sh
+rg -nU '<Combobox\b(?:=>| >=? |[^>])*?(bind:query|\bquery=|\{query\}|\{\.\.\.)' src
+```
+
 ## 8.47.0
 
 ### CurrencyInput, NumberInput, Checkbox and Toggle keep their value through a form reset

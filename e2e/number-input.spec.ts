@@ -96,4 +96,19 @@ test.describe('NumberInput stepper', () => {
     await page.keyboard.press('ArrowDown');
     await expect(input).toHaveValue('0.5');
   });
+
+  // Chromium fires `change` on an edited field as it is removed, jsdom does not.
+  test('a field that is removed while it is edited raises no error', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.goto(FIXTURE_URL, { waitUntil: 'networkidle' });
+
+    const removable = page.getByTestId('ni-removable');
+    await removable.getByRole('spinbutton').fill('12');
+    await page.keyboard.press('Escape');
+
+    await expect(removable.getByRole('spinbutton')).toHaveCount(0);
+    await expect(removable.getByTestId('ni-removable-value')).toHaveText('12');
+    expect(errors).toEqual([]);
+  });
 });

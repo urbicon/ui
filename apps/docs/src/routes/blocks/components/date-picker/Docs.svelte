@@ -68,9 +68,25 @@
         into the calendar. There the arrow keys move between days and weeks and
         <Kbd keys="PageUp" />/<Kbd keys="PageDown" />
         between months, and <Kbd keys="Escape" /> or picking a date returns focus to the calendar button.
-        In the field, <Kbd keys="Enter" /> closes an open calendar and otherwise commits the date you
-        typed. A typed date also commits when the calendar button opens the calendar and when focus leaves
-        the picker.
+        In the field, <Kbd keys="Enter" /> commits the date you typed and closes an open calendar. A typed
+        date also commits when the calendar button opens the calendar and when focus leaves the picker.
+      </p>
+    </Note>
+    <Note title="Text that is no date">
+      <p>
+        Typed text the picker cannot read, or a date outside the allowed ones, stays in the field
+        with a message under it, and <code class="text-text-primary">value</code> keeps the last
+        date taken. The field is invalid until the text is corrected or
+        <code class="text-text-primary">value</code> changes, so the browser holds the form's submit
+        back. A form with <code class="text-text-primary">novalidate</code> submits an empty string for
+        it.
+      </p>
+      <p>
+        When <code class="text-text-primary">minDate</code>,
+        <code class="text-text-primary">maxDate</code> or
+        <code class="text-text-primary">isDateDisabled</code> changes to allow the typed date, the
+        picker takes it and fires <code class="text-text-primary">onValueChange</code>. An end date
+        typed before its start date counts as soon as the start is corrected.
       </p>
     </Note>
     <Note title="Screen Reader Labels">
@@ -86,7 +102,10 @@
         Formatting goes through the native
         <code class="text-text-primary">Intl.DateTimeFormat</code> with the configured
         <code class="text-text-primary">locale</code>, so weekday names, month names and the input
-        format follow the language without further configuration.
+        format follow the language without further configuration. Years and months are Gregorian in
+        every locale, also in Thai and Persian. A typed date is read in the format the field shows,
+        in the locale's numeric format or as
+        <code class="text-text-primary">2026-03-12</code>.
       </p>
     </Note>
   </NoteList>

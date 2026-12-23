@@ -408,6 +408,27 @@ describe('never throws on adversarial Urbicon payloads', () => {
   }
 });
 
+describe('UrbiconA2UINode — images (URL policy)', () => {
+  const spelled = ['https://evil.example/pic.png', '/\\evil.example/pic.png'];
+  const cases = spelled.flatMap((url) => [
+    ['Image', { component: 'Image', url }] as const,
+    ['Avatar', { component: 'Avatar', src: url, name: 'Ada' }] as const
+  ]);
+
+  it.each(cases)('requests nothing for a blocked %s: %j', (_, component) => {
+    render({ payload: [surface(), comps([{ id: 'root', ...component }])] });
+    expect(document.querySelector('img')).toBeNull();
+  });
+
+  it.each([
+    ['Image', { component: 'Image', url: '/pic.png' }],
+    ['Avatar', { component: 'Avatar', src: '/pic.png', name: 'Ada' }]
+  ])('renders a relative %s', (_, component) => {
+    render({ payload: [surface(), comps([{ id: 'root', ...component }])] });
+    expect(document.querySelector('img')?.getAttribute('src')).toBe('/pic.png');
+  });
+});
+
 describe('UrbiconA2UINode — @accessibility', () => {
   // The name is dom-accessibility-api's (through getByRole); its 0.5 line reads
   // `aria-describedby` but not `aria-description`, so the description is

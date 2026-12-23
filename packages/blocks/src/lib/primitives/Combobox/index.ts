@@ -61,7 +61,13 @@ interface ComboboxBaseProps<T extends SelectValue = string>
    * still-visible options exactly as it does for a flat list.
    */
   groups?: ComboboxGroup<T>[];
-  /** Current search query text. Supports `bind:query` for external control (e.g. server-side filtering). */
+  /**
+   * The text typed into the field, and after a pick the option's label.
+   * Supports `bind:query` for external control (e.g. server-side filtering).
+   * While a single value is selected the field shows that value's label,
+   * whatever `query` holds, and setting `value` from code does not write
+   * `query`: it takes the field's text again once the user focuses the field.
+   */
   query?: string;
   /** Placeholder shown when the input is empty. @default 'Search…' */
   placeholder?: string;
@@ -154,16 +160,19 @@ interface ComboboxBaseProps<T extends SelectValue = string>
    * Label seed for pre-selected values whose options are not (yet) in the
    * option list — the async-mode pattern of binding `value` on mount before
    * any `queryFn` result has arrived. Consulted as the LAST lookup source when
-   * resolving a selected value's label (current options first, then the
-   * pick-cache, then this seed), so it can never shadow a live option, and it
-   * works identically for single and multi selection. Without a matching seed
-   * such a value renders as its raw `String(value)` (and warns DEV-only).
+   * resolving a selected value's label (current options first, then the option
+   * last seen behind that value, then this seed), so it can never shadow a
+   * live option, and it works identically for single and multi selection.
+   * Without a matching seed such a value renders as its raw `String(value)`
+   * (and warns DEV-only).
    * Declarative and idempotent — not a second selection source: `value` alone
    * decides what is selected; `seedOptions` only supplies labels. A string value
    * under `allowCustom` needs no seed and raises no DEV warning — there the
    * value is its own label, in the input and on the tag alike. The exception is
    * `queryFn` mode, where a pre-bound single value still needs a seed until the
-   * server supplies its label.
+   * server supplies its label. An option seen earlier outranks the seed: where
+   * the same value means something else in another context (city `1` of another
+   * country), remount the Combobox with `{#key country}`.
    */
   seedOptions?: ComboboxOption<T>[];
   /**

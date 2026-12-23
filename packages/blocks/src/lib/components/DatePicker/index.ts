@@ -74,7 +74,8 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    * via {@link DatePickerProps.onValueChange}. When both `bind:value` and
    * `onValueChange` are wired, both fire on every user-driven change —
    * pick one to drive side-effects (saves, analytics) to avoid duplicates.
-   * A reset of the surrounding form (Kit's default after a successful remote
+   * Typing or picking the day the value already falls on is no change: it
+   * keeps its time of day. A reset of the surrounding form (Kit's default after a successful remote
    * form submit) keeps it and discards a typed date not yet committed; to
    * clear the picker on reset, set `value` from the form's `onreset`.
    */
@@ -85,7 +86,12 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
   label?: string;
   /** Placeholder when no date is selected. */
   placeholder?: string;
-  /** Intl.DateTimeFormat options for the displayed date. */
+  /**
+   * Intl.DateTimeFormat options for the displayed date, always in the Gregorian
+   * calendar. A typed date is read in this format, spelled-out months included,
+   * in the locale's numeric one, or as `YYYY-MM-DD`; with a weekday in the
+   * format, only in the latter two.
+   */
   displayFormat?: DateFormatOptions;
 
   // === Validation ===
@@ -158,6 +164,8 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    * Compare calendar days, not `Date` objects (`list.includes(d)` matches nothing): keep a
    * list as a `Set` of `toIso` keys from `@urbicon-ui/blocks/date` and pass
    * `(d) => blocked.has(toIso(d))`. It must not throw; the calendar does not catch it.
+   * While the list is loading, disable every day rather than none: a typed date that was
+   * refused is taken as soon as it is allowed, and stays when it is disabled again.
    */
   isDateDisabled?: (date: Date) => boolean;
 
@@ -170,7 +178,14 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
   // === Callbacks ===
-  /** Fires when the selected date changes. */
+  /**
+   * Fires when the selected date changes. A typed date refused as outside the
+   * allowed ones is taken, and reported here, once `minDate`, `maxDate` or
+   * `isDateDisabled` changes to allow it, or once the picker is enabled again.
+   * To discard it from your code, reset the form or remount the picker: writing
+   * the `value` it already has changes nothing. Change limits in the form's
+   * `onreset`, not in a reset button's `onclick`, which runs before the reset.
+   */
   onValueChange?: (value: Date | undefined) => void;
   /** Fires when the popover opens or closes. */
   onOpenChange?: (open: boolean) => void;
@@ -209,7 +224,10 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    * never submitted instead.
    *
    * Empty / unset values submit as `""` so the field still appears in
-   * the FormData payload.
+   * the FormData payload. Typed text that was refused, as no date or as one
+   * outside the allowed dates, makes the field invalid, so the browser holds
+   * the submit back; a form with `novalidate` submits `""` for it. `value`
+   * keeps the last date taken.
    */
   name?: string;
 
@@ -221,10 +239,12 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
    * below a parse error of the typed text; an explicit `error` wins, `""`
    * included. The posted string reaches the field's `set()` on every change
    * after mount, so its `value()` and `dirty()` follow the picker; a `set()`
-   * from your code does not reach the picker, so write `value` instead. A form
-   * reset keeps the date, so Kit's reset after a successful submit reads it
-   * back into `value()`. With `field` set, `name` is ignored, with a warning in
-   * development.
+   * from your code does not reach the picker, so write `value` instead. Give
+   * `value` a state of its own, not `field.value()`: refused text sets the
+   * field to `""`, which would come back as an empty `value` and take the text
+   * and its message with it. A form reset keeps the date, so Kit's reset after
+   * a successful submit reads it back into `value()`. With `field` set, `name`
+   * is ignored, with a warning in development.
    */
   field?: RemoteTextField;
 
@@ -283,7 +303,12 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
   label?: string;
   /** Placeholder when no range is selected. */
   placeholder?: string;
-  /** Intl.DateTimeFormat options for displayed dates. */
+  /**
+   * Intl.DateTimeFormat options for displayed dates, always in the Gregorian
+   * calendar. A typed range is read in this format, spelled-out months included,
+   * in the locale's numeric one, or as `YYYY-MM-DD`; with a weekday in the
+   * format, only in the latter two.
+   */
   displayFormat?: DateFormatOptions;
 
   // === Validation ===
@@ -361,7 +386,9 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    * day. It runs again when `$state` it reads changes. Compare calendar days, not `Date`
    * objects (`list.includes(d)` matches nothing): keep a list as a `Set` of `toIso` keys
    * from `@urbicon-ui/blocks/date` and pass `(d) => blocked.has(toIso(d))`. It must not
-   * throw; the calendar does not catch it.
+   * throw; the calendar does not catch it. While the list is loading, disable every day
+   * rather than none: a typed range that was refused is taken as soon as it is allowed,
+   * and stays when a day of it is disabled again.
    */
   isDateDisabled?: (date: Date) => boolean;
 
@@ -379,7 +406,12 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    * twice, once for the start and once for the end, and it fires on the
    * second click, once the range is complete (start ≠ end). The intermediate
    * `{ start: d, end: d }` state after the first click is not reported; use
-   * `bind:value` if you need it.
+   * `bind:value` if you need it. A typed range refused as outside the allowed
+   * dates is taken, and reported here, once `minDate`, `maxDate` or
+   * `isDateDisabled` changes to allow it, or once the picker is enabled again.
+   * To discard it from your code, reset the form or remount the picker: writing
+   * the `value` it already has changes nothing. Change limits in the form's
+   * `onreset`, not in a reset button's `onclick`, which runs before the reset.
    */
   onValueChange?: (value: DateRange | undefined) => void;
   /** Fires when the popover opens or closes. */
@@ -418,8 +450,12 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    * carrying the serialized date, so the visible input's locale-formatted
    * display string is never submitted instead.
    *
-   * Empty range submits both halves as `""`. The `_start` / `_end`
-   * convention reflects the picker's domain language — date ranges read
+   * Empty range submits both halves as `""`. Typed text that was refused, as
+   * no range or as one with an end outside the allowed dates, makes the field
+   * invalid, so the browser holds the submit back; a form with `novalidate`
+   * submits `""` for both halves. `value` keeps the last range taken.
+   *
+   * The `_start` / `_end` convention reflects the picker's domain language — date ranges read
    * naturally as start/end rather than min/max.
    */
   name?: string;
@@ -433,10 +469,13 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    * {@link DateRangePickerProps.endField}'s, both below a parse error of the
    * typed text; an explicit `error` wins, `""` included. The posted string
    * reaches the field's `set()` on every change after mount; a `set()` from
-   * your code does not reach the picker, so write `value` instead. A form
-   * reset keeps the range, so Kit's reset after a successful submit reads both
-   * halves back into their fields' `value()`. With `startField` set, `name` is
-   * ignored for the start, with a warning in development.
+   * your code does not reach the picker, so write `value` instead. Give
+   * `value` a state of its own, not one built from the fields' `value()`:
+   * refused text sets both fields to `""`, which would come back as an empty
+   * `value` and take the text and its message with it. A form reset keeps the
+   * range, so Kit's reset after a successful submit reads both halves back
+   * into their fields' `value()`. With `startField` set, `name` is ignored for
+   * the start, with a warning in development.
    */
   startField?: RemoteTextField;
 

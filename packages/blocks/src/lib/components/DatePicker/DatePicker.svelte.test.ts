@@ -2,9 +2,11 @@
 import { fireEvent, screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
+import { SvelteSet } from 'svelte/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { toIso } from '#lib/date/index.js';
+import { typeAsBrowser } from '#lib/utils/__fixtures__/browser-input.js';
 import type { DatePickerProps } from '.';
-import { typeAsBrowser } from './__fixtures__/browser-input';
 import DatePicker from './DatePicker.svelte';
 
 // Interaction layer for DatePicker — the input↔date parse/commit wiring plus the popover-calendar
@@ -191,7 +193,7 @@ describe('DatePicker (component interaction)', () => {
     fireEvent.focus(el);
     // A *valid* draft: without the Escape below, the blur would commit it (onValueChange fires).
     fireEvent.input(el, { target: { value: '20.03.2026' } });
-    fireEvent.keyDown(el, { key: 'Escape' }); // discard the draft (userDraft → null)
+    fireEvent.keyDown(el, { key: 'Escape' }); // discard the draft
     fireEvent.focusOut(el);
     flushSync();
 
@@ -514,6 +516,543 @@ describe('DatePicker (a keystroke as a browser delivers it)', () => {
 
     expect(value).toEqual(new Date(2026, 8, 1));
     expect(input().value).toBe('01.09.2026');
+  });
+});
+
+/** Mounts the picker in a form with its value bound, a submit button after it. */
+function renderInForm({
+  accept = (next) => next,
+  ...initial
+}: DatePickerProps & {
+  /** What the parent does with a value the picker writes; stores it by default. */
+  accept?: (next: DatePickerProps['value'], held: DatePickerProps['value']) => typeof next;
+}) {
+  let value = $state<DatePickerProps['value']>(initial.value);
+  type Limits = Pick<DatePickerProps, 'minDate' | 'maxDate' | 'isDateDisabled'>;
+  const { minDate, maxDate, isDateDisabled } = initial;
+  const extra = $state<Limits & Pick<DatePickerProps, 'disabled'>>({
+    minDate,
+    maxDate,
+    isDateDisabled
+  });
+  const onValueChange = vi.fn();
+  const form = document.createElement('form');
+  const submit = document.createElement('button');
+  document.body.append(form);
+  const instance = mount(DatePicker, {
+    target: form,
+    props: {
+      locale: 'de-DE',
+      name: 'd',
+      ...initial,
+      onValueChange,
+      get disabled() {
+        return extra.disabled;
+      },
+      get minDate() {
+        return extra.minDate;
+      },
+      get maxDate() {
+        return extra.maxDate;
+      },
+      get isDateDisabled() {
+        return extra.isDateDisabled;
+      },
+      get value() {
+        return value;
+      },
+      set value(next) {
+        value = accept(next, value);
+      }
+    }
+  });
+  form.append(submit);
+  dispose = () => unmount(instance);
+  flushSync();
+  return {
+    form,
+    submit,
+    onValueChange,
+    get value() {
+      return value;
+    },
+    set value(next) {
+      value = next;
+      flushSync();
+    },
+    limit(next: Limits) {
+      Object.assign(extra, next);
+      flushSync();
+    },
+    disable() {
+      extra.disabled = true;
+      flushSync();
+    },
+    posted: () => form.querySelector<HTMLInputElement>('input[type="hidden"]')?.value
+  };
+}
+
+// Focus alone is not an edit. The text the picker writes need not parse back to
+// the value it was written from: a time of day and a century are not in it.
+describe('DatePicker (tabbing through)', () => {
+  const march = new Date(2026, 2, 15);
+
+  it.each<[string, Omit<DatePickerProps, 'value'>, DatePickerProps['value']]>([
+    ['a value with a time of day', {}, '2026-04-22T08:00:00Z'],
+    [
+      'a two-digit year of another century',
+      { displayFormat: { day: '2-digit', month: '2-digit', year: '2-digit' } },
+      new Date(1960, 4, 6)
+    ],
+    [
+      'a display format without a year',
+      { displayFormat: { day: '2-digit', month: 'long' } },
+      march
+    ],
+    ...['de-DE', 'en-US', 'he', 'ja', 'th', 'fa', 'ar', 'ar-EG', 'ar-SA'].map(
+      (locale): [string, Omit<DatePickerProps, 'value'>, Date] => [locale, { locale }, march]
+    )
+  ])('leaves the value and its text alone: %s', async (_, props, value) => {
+    const user = userEvent.setup();
+    const host = renderInForm({ ...props, value });
+    const shown = input().value;
+    const posted = host.posted();
+
+    await user.click(input());
+    host.submit.focus();
+    flushSync();
+
+    expect(host.onValueChange).not.toHaveBeenCalled();
+    expect(host.value).toBe(value);
+    expect(host.posted()).toBe(posted);
+    expect(input().value).toBe(shown);
+    expect(input().hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('does not write back the date it showed when another one arrives in between', async () => {
+    const user = userEvent.setup();
+    const host = renderInForm({ value: new Date(2026, 0, 1) });
+
+    await user.click(input());
+    host.value = new Date(2026, 5, 7);
+    expect(input().value).toBe('07.06.2026');
+    host.submit.focus();
+    flushSync();
+
+    expect(host.onValueChange).not.toHaveBeenCalled();
+    expect(host.posted()).toBe('2026-06-07');
+  });
+
+  it('keeps what is being typed when another date arrives, and commits it on leaving', () => {
+    const host = renderInForm({ value: new Date(2026, 0, 1) });
+    input().focus();
+    fireEvent.input(input(), { target: { value: '15.03.2026' } });
+
+    host.value = new Date(2026, 5, 7);
+    expect(input().value).toBe('15.03.2026');
+    host.submit.focus();
+    flushSync();
+
+    expect(host.value).toEqual(new Date(2026, 2, 15));
+    expect(host.posted()).toBe('2026-03-15');
+  });
+
+  it('keeps the time of day when the same day is typed or picked again', async () => {
+    const user = userEvent.setup();
+    const value = new Date(2026, 3, 22, 10, 30);
+    const host = renderInForm({ value });
+
+    await user.clear(input());
+    await user.type(input(), '22.4.2026');
+    host.submit.focus();
+    flushSync();
+    expect(input().value).toBe('22.04.2026');
+    await user.click(calendarButton());
+    flushSync();
+    await user.click(day('2026-04-22') as HTMLElement);
+    flushSync();
+
+    expect(host.onValueChange).not.toHaveBeenCalled();
+    expect(host.value).toBe(value);
+  });
+});
+
+// A native date input with text it cannot read is invalid (`badInput`) and posts "".
+describe('DatePicker (text that is no date, in a form)', () => {
+  const held = () => new Date(2026, 0, 5);
+
+  it.each([
+    ['unreadable', '31.02.2026', 'Invalid date'],
+    ['out of range', '05.01.2027', 'Date is outside the allowed range']
+  ])('stops the submit and posts nothing of the old date: %s', (_, text, message) => {
+    const host = renderInForm({ value: held(), maxDate: new Date(2026, 11, 31) });
+    expect(host.form.checkValidity()).toBe(true);
+
+    typeAndLeave(text);
+
+    expect(input().validationMessage).toBe(message);
+    expect(host.form.checkValidity()).toBe(false);
+    expect(host.posted()).toBe('');
+    // The bound date is the consumer's and nobody entered another one.
+    expect(host.value).toEqual(held());
+    expect(host.onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('counts for a required field without a date', () => {
+    const host = renderInForm({ value: undefined, required: true });
+    typeAndLeave('99.99.9999');
+    expect(host.form.checkValidity()).toBe(false);
+  });
+
+  it.each<[string, (host: ReturnType<typeof renderInForm>) => unknown, string, string]>([
+    [
+      'another keystroke',
+      () => fireEvent.input(input(), { target: { value: '07.03.2026' } }),
+      '07.03.2026',
+      '2026-01-05'
+    ],
+    ['a readable date', () => typeAndLeave('07.03.2026'), '07.03.2026', '2026-03-07'],
+    ['emptying the field', () => typeAndLeave(''), '', ''],
+    [
+      'a date set from outside',
+      (host) => (host.value = new Date(2026, 5, 7)),
+      '07.06.2026',
+      '2026-06-07'
+    ],
+    ['a value cleared from outside', (host) => (host.value = undefined), '', ''],
+    ['the clear button', () => screen.getByRole('button', { name: 'Clear input' }).click(), '', ''],
+    ['Escape', () => fireEvent.keyDown(input(), { key: 'Escape' }), '05.01.2026', '2026-01-05'],
+    [
+      'a pick in the calendar',
+      () => {
+        calendarButton().click();
+        flushSync();
+        day('2026-01-20')?.click();
+      },
+      '20.01.2026',
+      '2026-01-20'
+    ],
+    [
+      'the held day picked in the calendar',
+      () => {
+        calendarButton().click();
+        flushSync();
+        day('2026-01-05')?.click();
+      },
+      '05.01.2026',
+      '2026-01-05'
+    ]
+  ])('is released by %s', (_, act, shown, posted) => {
+    const host = renderInForm({ value: held() });
+    typeAndLeave('31.02.2026');
+    expect(host.form.checkValidity()).toBe(false);
+
+    act(host);
+    flushSync();
+
+    expect(host.form.checkValidity()).toBe(true);
+    expect(input().hasAttribute('aria-invalid')).toBe(false);
+    expect(input().value).toBe(shown);
+    expect(host.posted()).toBe(posted);
+  });
+
+  it('does not come back with the date it was typed over', () => {
+    const host = renderInForm({ value: held() });
+    typeAndLeave('31.02.2026');
+
+    host.value = new Date(2026, 5, 7);
+    host.value = held();
+
+    expect(input().value).toBe('05.01.2026');
+    expect(host.form.checkValidity()).toBe(true);
+  });
+
+  // A plain list tells nobody that it changed.
+  it('reads the refused text again on Enter, under the limits that apply by then', () => {
+    const closed = new Set(['2026-03-07']);
+    const host = renderInForm({
+      value: held(),
+      isDateDisabled: (d) => closed.has(toIso(d))
+    });
+    typeAndLeave('07.03.2026');
+    expect(host.form.checkValidity()).toBe(false);
+
+    closed.clear();
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    flushSync();
+
+    expect(host.value).toEqual(new Date(2026, 2, 7));
+    expect(host.form.checkValidity()).toBe(true);
+  });
+
+  it('is settled before a handler further up submits on the same Enter', () => {
+    const host = renderInForm({ value: held() });
+    const seen: [string | undefined, boolean][] = [];
+    host.form.addEventListener('keydown', () => {
+      seen.push([host.posted(), host.form.checkValidity()]);
+    });
+    input().focus();
+    for (const text of ['07.03.2026', '31.02.2026']) {
+      fireEvent.input(input(), { target: { value: text } });
+      fireEvent.keyDown(input(), { key: 'Enter', metaKey: true });
+    }
+    expect(seen).toEqual([
+      ['2026-03-07', true],
+      ['', false]
+    ]);
+  });
+
+  // The calendar button opens on the text, so it is the arrow key that opens
+  // the calendar over a draft.
+  it('is settled on the same Enter with the calendar open, which closes', () => {
+    const onOpenChange = vi.fn();
+    const host = renderInForm({ value: held(), onOpenChange });
+    const seen: [string | undefined, boolean][] = [];
+    host.form.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') seen.push([host.posted(), host.form.checkValidity()]);
+    });
+    input().focus();
+    for (const text of ['07.03.2026', '31.02.2026']) {
+      fireEvent.keyDown(input(), { key: 'ArrowDown' });
+      flushSync();
+      expect(calendarButton().getAttribute('aria-expanded')).toBe('true');
+      fireEvent.input(input(), { target: { value: text } });
+      fireEvent.keyDown(input(), { key: 'Enter', metaKey: true });
+      expect(calendarButton().getAttribute('aria-expanded')).toBe('false');
+    }
+    expect(seen).toEqual([
+      ['2026-03-07', true],
+      ['', false]
+    ]);
+    expect(host.onValueChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange.mock.calls).toEqual([[true], [false], [true], [false]]);
+  });
+
+  it('only closes an open calendar on Enter when nothing was typed', () => {
+    const host = renderInForm({ value: held() });
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    flushSync();
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    flushSync();
+
+    expect(calendarButton().getAttribute('aria-expanded')).toBe('false');
+    expect(host.onValueChange).not.toHaveBeenCalled();
+    expect(host.value).toEqual(held());
+  });
+
+  it('does not bar a disabled picker’s form', () => {
+    const host = renderInForm({ value: held() });
+    typeAndLeave('31.02.2026');
+    host.disable();
+    expect(host.form.checkValidity()).toBe(true);
+  });
+});
+
+// Another field often sets a picker's limits, so a date can be refused before the user gets to
+// correct that field. It counts from the moment the limits allow it.
+describe('DatePicker (limits that change after a date was refused)', () => {
+  const held = () => new Date(2026, 0, 5);
+  const typed = new Date(2026, 2, 15);
+  type Host = ReturnType<typeof renderInForm>;
+
+  function expectRefused(host: Host) {
+    expect(input().value).toBe('15.03.2026');
+    expect(input().validationMessage).toBe('Date is outside the allowed range');
+    expect(input().getAttribute('aria-invalid')).toBe('true');
+    expect(host.posted()).toBe('');
+    expect(host.value).toEqual(held());
+    expect(host.onValueChange).not.toHaveBeenCalled();
+  }
+
+  function expectTaken(host: Host) {
+    expect(input().value).toBe('15.03.2026');
+    expect(host.form.checkValidity()).toBe(true);
+    expect(input().hasAttribute('aria-invalid')).toBe(false);
+    expect(document.body.textContent).not.toContain('outside the allowed range');
+    expect(host.posted()).toBe('2026-03-15');
+    expect(host.value).toEqual(typed);
+    expect(host.onValueChange.mock.calls).toEqual([[typed]]);
+  }
+
+  it.each<[string, Omit<DatePickerProps, 'value'>, Parameters<Host['limit']>[0]]>([
+    ['maxDate', { maxDate: new Date(2026, 1, 1) }, { maxDate: new Date(2026, 5, 1) }],
+    ['no maxDate', { maxDate: new Date(2026, 1, 1) }, { maxDate: undefined }],
+    ['minDate', { minDate: new Date(2026, 5, 1) }, { minDate: new Date(2026, 1, 1) }],
+    ['isDateDisabled', { isDateDisabled: () => true }, { isDateDisabled: () => false }]
+  ])('takes the date, once, as soon as %s allows it', (_, refusing, allowing) => {
+    const host = renderInForm({ value: held(), ...refusing });
+    typeAndLeave('15.03.2026');
+    expectRefused(host);
+
+    host.limit(allowing);
+    expectTaken(host);
+    host.limit(refusing);
+    host.limit(allowing);
+    expectTaken(host);
+  });
+
+  it.each<[string, Omit<DatePickerProps, 'value'>, Parameters<Host['limit']>[0]]>([
+    ['the changed one', { maxDate: new Date(2026, 1, 1) }, { maxDate: new Date(2026, 2, 14) }],
+    [
+      'another one',
+      { maxDate: new Date(2026, 1, 1), isDateDisabled: () => true },
+      { maxDate: undefined }
+    ]
+  ])('keeps refusing a date %s still excludes', (_, refusing, next) => {
+    const host = renderInForm({ value: held(), ...refusing });
+    typeAndLeave('15.03.2026');
+    host.limit(next);
+    expectRefused(host);
+  });
+
+  it('takes it when state that isDateDisabled reads changes', () => {
+    const closed = new SvelteSet(['2026-03-15']);
+    const host = renderInForm({ value: held(), isDateDisabled: (d) => closed.has(toIso(d)) });
+    typeAndLeave('15.03.2026');
+    expectRefused(host);
+    closed.delete('2026-03-15');
+    flushSync();
+    expectTaken(host);
+  });
+
+  // `isDateDisabled={(d) => …}` in a template is a new function at every parent update.
+  it('is not worked up by an isDateDisabled that is a new function each time', () => {
+    let allowed = false;
+    const asked = vi.fn();
+    const rule = () => (d: Date) => {
+      asked(d);
+      return !allowed;
+    };
+    const host = renderInForm({ value: held(), isDateDisabled: rule() });
+    typeAndLeave('15.03.2026');
+    for (let i = 0; i < 5; i++) host.limit({ isDateDisabled: rule() });
+    expectRefused(host);
+
+    allowed = true;
+    for (let i = 0; i < 5; i++) host.limit({ isDateDisabled: rule() });
+    expectTaken(host);
+    // Closed calendar: nobody but the text asks, once per rule while it is refused.
+    expect(asked.mock.calls.length).toBeLessThanOrEqual(8);
+  });
+
+  it('keeps refusing text that is no date', () => {
+    const host = renderInForm({ value: held(), maxDate: new Date(2026, 1, 1) });
+    typeAndLeave('31.02.2026');
+    host.limit({ maxDate: undefined });
+    expect(input().value).toBe('31.02.2026');
+    expect(input().validationMessage).toBe('Invalid date');
+    expect(host.posted()).toBe('');
+    expect(host.onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('leaves a draft nobody committed yet alone', () => {
+    const host = renderInForm({ value: held(), maxDate: new Date(2026, 1, 1) });
+    typeAndLeave('15.03.2026');
+    input().focus();
+    fireEvent.input(input(), { target: { value: '15.03.202' } });
+    host.limit({ maxDate: undefined });
+    expect(input().value).toBe('15.03.202');
+    expect(host.onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('leaves a date alone that the new limits exclude', () => {
+    const host = renderInForm({ value: held() });
+    host.limit({ minDate: new Date(2026, 5, 1) });
+    expect(input().value).toBe('05.01.2026');
+    expect(host.posted()).toBe('2026-01-05');
+    expect(host.form.checkValidity()).toBe(true);
+    expect(host.onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('settles on the held date under a parent that does not take the typed one', () => {
+    const host = renderInForm({
+      value: held(),
+      maxDate: new Date(2026, 1, 1),
+      accept: (_, before) => before
+    });
+    typeAndLeave('15.03.2026');
+    host.limit({ maxDate: undefined });
+
+    expect(host.onValueChange).toHaveBeenCalledTimes(1);
+    expect(input().value).toBe('05.01.2026');
+    expect(host.form.checkValidity()).toBe(true);
+    expect(host.posted()).toBe('2026-01-05');
+  });
+
+  it('settles two pickers that limit each other, whichever is typed first', () => {
+    let from = $state<DatePickerProps['value']>(new Date(2026, 0, 10));
+    let to = $state<DatePickerProps['value']>(new Date(2026, 0, 15));
+    const reported: string[] = [];
+    const form = document.createElement('form');
+    document.body.append(form);
+    const pickers = [
+      mount(DatePicker, {
+        target: form,
+        props: {
+          locale: 'de-DE',
+          label: 'From',
+          name: 'from',
+          get value() {
+            return from;
+          },
+          set value(next) {
+            from = next;
+          },
+          get maxDate() {
+            return to as Date;
+          },
+          onValueChange: (d) => reported.push(`from ${d && toIso(d)}`)
+        }
+      }),
+      mount(DatePicker, {
+        target: form,
+        props: {
+          locale: 'de-DE',
+          label: 'To',
+          name: 'to',
+          get value() {
+            return to;
+          },
+          set value(next) {
+            to = next;
+          },
+          get minDate() {
+            return from as Date;
+          },
+          onValueChange: (d) => reported.push(`to ${d && toIso(d)}`)
+        }
+      })
+    ];
+    dispose = () => {
+      for (const picker of pickers) unmount(picker);
+    };
+    flushSync();
+    const type = (label: string, text: string) => {
+      const field = screen.getByRole('textbox', { name: label });
+      fireEvent.input(field, { target: { value: text } });
+      fireEvent.focusOut(field);
+      flushSync();
+    };
+    const posted = () => Object.fromEntries(new FormData(form));
+
+    // Later than both: From is refused until To has moved.
+    type('From', '20.02.2026');
+    expect(posted()).toEqual({ from: '', to: '2026-01-15' });
+    type('To', '25.02.2026');
+    expect(posted()).toEqual({ from: '2026-02-20', to: '2026-02-25' });
+    // Earlier than both, the other way round.
+    type('To', '09.01.2026');
+    expect(posted()).toEqual({ from: '2026-02-20', to: '' });
+    type('From', '05.01.2026');
+    expect(posted()).toEqual({ from: '2026-01-05', to: '2026-01-09' });
+
+    expect(reported).toEqual([
+      'to 2026-02-25',
+      'from 2026-02-20',
+      'from 2026-01-05',
+      'to 2026-01-09'
+    ]);
+    expect(form.checkValidity()).toBe(true);
   });
 });
 
