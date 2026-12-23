@@ -22,12 +22,13 @@ import { revokeAllSessions } from './refresh-token.js';
  *   its refresh token is revoked, but its access token carries the generation
  *   in between.
  * - **Issuing in one** (`establishSession`, {@link mailedTokenStands}, a passkey
- *   registration): store, re-read, and only then hand out. A check before the
- *   store narrows the race; the one after it closes it. A passkey needs no
- *   handing out, it signs in once it is stored. So one that fails the check is
- *   deleted, and then {@link endAllSessions} ends what was opened with it. That
- *   holds because a passkey sign-in reads its account before it redeems the
- *   assertion.
+ *   registration, switching on a second factor): store, re-read, and only then
+ *   hand out. A check before the store narrows the race; the one after it closes
+ *   it. A passkey needs no handing out, it signs in once it is stored. So one
+ *   that fails the check is deleted, and then {@link endAllSessions} ends what
+ *   was opened with it. That holds because a passkey sign-in reads its account
+ *   before it redeems the assertion. A second factor that fails it is switched
+ *   off again; it opens no session, so none has to end.
  *
  * A password-reset link belongs to the mailbox instead: it stands until it is
  * used, replaced or expired, or until the account moves to another address.
@@ -74,13 +75,13 @@ export async function replacePasswordHash<R extends string>(
 type SessionStep = 'token-version bump' | 'refresh-token revoke';
 
 /** A teardown step that did not go through. */
-interface Failure<Step extends string> {
+export interface Failure<Step extends string> {
   step: Step;
   error: unknown;
 }
 
 /** Run one step and note its failure instead of throwing, so the next one still runs. */
-async function attempt<Step extends string>(
+export async function attempt<Step extends string>(
   failures: Failure<Step>[],
   step: Step,
   run: () => Promise<unknown>

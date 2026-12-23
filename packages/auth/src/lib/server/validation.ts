@@ -263,7 +263,7 @@ export function validatePasskeyPasswordInput(
 }
 
 /**
- * Validate a 2FA code submission (the `enable` and `verify` steps). The field is
+ * Validate a 2FA code (the `verify` step, and one half of `enable`). The field is
  * a non-empty, length-bounded string — it may be a 6-digit TOTP code **or** a
  * formatted backup code, so the strict "6 digits" shape is intentionally NOT
  * enforced here; `verifyTotp` rejects a non-numeric/short TOTP and the backup
@@ -277,6 +277,21 @@ export function validateTotpInput(body: unknown): ValidationResult<{ code: strin
   const codeLen = tooLong(obj?.code, MAX_2FA_CODE_LENGTH, 'code');
   if (codeLen) return { success: false, errors: [codeLen] };
   return { success: true, data: { code: (obj.code as string).trim() } };
+}
+
+/** What switches the second factor on: a code from the authenticator and the current password. */
+export function validateEnable2faInput(
+  body: unknown
+): ValidationResult<{ code: string; currentPassword: string }> {
+  const code = validateTotpInput(body);
+  const password = validateCurrentPassword(body);
+  if (code.success && password.success) {
+    return { success: true, data: { ...code.data, ...password.data } };
+  }
+  return {
+    success: false,
+    errors: [code, password].flatMap((field) => (field.success ? [] : field.errors))
+  };
 }
 
 /**

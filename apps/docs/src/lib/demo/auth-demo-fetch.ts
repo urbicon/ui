@@ -268,8 +268,8 @@ export function createSessionDemoFetcher(): typeof globalThis.fetch {
 
 /**
  * Simulates the 2FA endpoints (`/api/auth/account/2fa`): setup returns a fixed
- * demo secret + otpauth URI, enable accepts any 6-digit code and returns backup
- * codes, disable always succeeds. No real TOTP verification happens.
+ * demo secret + otpauth URI, enable accepts any 6-digit code with any password
+ * and returns backup codes, disable always succeeds. Nothing is verified.
  */
 export function createTwoFactorDemoFetcher(): typeof globalThis.fetch {
   const secret = 'JBSWY3DPEHPK3PXP';

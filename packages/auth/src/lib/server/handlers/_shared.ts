@@ -333,8 +333,8 @@ export async function requireSessionUser<R extends string>(
 
 /**
  * Re-authenticate a known user by their current password — the gate for
- * security-critical actions (change-email, delete-account, 2FA-disable, adding
- * a passkey). It reuses the same `verifyPasswordWithMigration` path as login, so
+ * security-critical actions (change-email, delete-account, 2FA-enable and
+ * -disable, adding a passkey). It reuses the same `verifyPasswordWithMigration` path as login, so
  * a legacy bcrypt hash still verifies, but unlike login it performs **no** side
  * effects: it neither transparently rehashes nor records a failed attempt.
  * Keeping it a pure check means a caller that is about to delete the account —

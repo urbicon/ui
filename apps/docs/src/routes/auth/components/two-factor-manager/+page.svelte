@@ -19,12 +19,12 @@
 
 <SeoMeta
   title="TwoFactorManager - Auth"
-  description="Self-service TOTP two-factor setup, backup codes, and disable with password re-auth."
+  description="Self-service TOTP two-factor setup, backup codes, and disable, each confirmed with the current password."
 />
 
 <DocsPageLayout
   title="TwoFactorManager"
-  description="Self-service two-factor (TOTP) management: enrol with an authenticator app, show one-time backup codes, and disable with a password re-auth. Pass a `qr` snippet to render the setup QR code; the package ships no QR encoder, so without one the otpauth URI and Base32 secret are shown as text to type in."
+  description="Self-service two-factor (TOTP) management: enrol with an authenticator app, show one-time backup codes, and disable again. Turning it on takes a code from the app and the current password, turning it off the password. Pass a `qr` snippet to render the setup QR code; the package ships no QR encoder, so without one the otpauth URI and Base32 secret are shown as text to type in."
   maxWidth="2xl"
   showToc={true}
   breadcrumbs={[
@@ -38,7 +38,7 @@
   <Section marker id="usage" title="Usage" intent="primary">
     <CodeExample
       title="Basic"
-      description="The live preview runs against a mocked demo API (injected via the fetcher prop): setup returns a demo secret and URI, and any 6-digit code reveals demo backup codes (nothing is verified). No `qr` snippet is passed here, so the page falls back to manual entry. The code below shows the production setup."
+      description="The live preview runs against a mocked demo API (injected via the fetcher prop): setup returns a demo secret and URI, and any password with any 6-digit code reveals demo backup codes (nothing is verified). No `qr` snippet is passed here, so the page falls back to manual entry. The code below shows the production setup."
       code={basicCode}
       language="svelte"
     >
@@ -67,9 +67,10 @@
       </Note>
       <Note title="Autofill hints on both entry paths">
         <p>
-          Disabling 2FA re-authenticates with an
-          <code class="text-text-primary">autoComplete="current-password"</code> field; the setup
-          code uses
+          Turning 2FA on and off both take the password in an
+          <code class="text-text-primary">autoComplete="current-password"</code> field, which the
+          setup step puts before the code, so the code is typed last and does not run out meanwhile.
+          The setup code uses
           <code class="text-text-primary">inputmode="numeric"</code> with
           <code class="text-text-primary">autoComplete="one-time-code"</code>, which brings up the
           numeric keypad and lets the OS offer the code directly.
@@ -83,10 +84,10 @@
           step has rendered — the reader hears "Save your backup codes" instead of falling to
           <code class="text-text-primary">&lt;body&gt;</code>. Turning 2FA off does the same: the
           disable form is replaced by the enable button, and focus goes to the panel heading, which
-          is also where a cancelled setup returns. A refused code changes no step, so nothing moves
-          and the caret stays in the field being corrected. The QR code is your snippet, so its
-          alternative text is yours to provide; the secret sits next to it as text for anyone who
-          cannot scan.
+          is also where a cancelled setup returns. A refused code or password changes no step: focus
+          stays where it was, also while the request runs, and both fields keep what was typed. The
+          QR code is your snippet, so its alternative text is yours to provide; the secret sits next
+          to it as text for anyone who cannot scan.
         </p>
       </Note>
     </NoteList>
