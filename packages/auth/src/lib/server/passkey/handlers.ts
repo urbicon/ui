@@ -350,6 +350,13 @@ function registrationVerifyHandler<R extends string>(
           credential
         );
 
+        // Checked right before the store as well, once the body is read and the
+        // ceremony verified: a registration that a new password has overtaken by
+        // now stores nothing, so no session has to end for taking it back.
+        if (!(await readIfSameGeneration(deps.repos.user, user))) {
+          return authError('not_authenticated');
+        }
+
         const passkey = await passkeyRepo.create(user.id, {
           credentialId: verified.credentialId,
           publicKey: verified.publicKey,
@@ -426,7 +433,7 @@ async function withdrawPasskey<R extends string>(
   );
   if (gone) return;
   logger.error(
-    `[auth] a passkey registration of user ${userId} was refused after the passkey had been stored, but taking it back failed (${failures.map(({ step }) => step).join(', ')}). Delete credential ${credentialId} if it is still there, then end the user's sessions: raise tokenVersion and revoke the refresh tokens. Until it is deleted the passkey signs in, and deleting it ends no session it opened.`,
+    `[auth] a passkey registration of user ${userId} was refused after the passkey had been stored, but taking it back failed (${failures.map(({ step }) => step).join(', ')}). Delete credential ${credentialId} if it is still there and every later passkey of the account that the user does not recognise, then end the user's sessions: raise tokenVersion and revoke the refresh tokens. Until it is deleted the passkey signs in, and deleting it ends no session it opened.`,
     ...failures.map(({ error }) => error)
   );
 }

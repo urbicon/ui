@@ -978,7 +978,8 @@ session refresh, a password change, an address change or a passkey registration 
 the account before the new password and finishes after it is refused, or leaves nothing
 behind. If a refused registration had stored its passkey already, the passkey is deleted and
 every session of the account ends once more; the device the password was changed from may
-then have to sign in again. A refused login
+then have to sign in again. The same happens when the account cannot be read right after the
+passkey was stored: the request fails, and every device is signed out. A refused login
 answers like a wrong password and reaches `hooks.onLoginFailed` as
 `credentials_changed`. An account deletion or a 2FA-disable is refused when the new
 password lands while the current one is being checked, a deletion also while
@@ -1011,9 +1012,9 @@ address change from before may still be live, so alert on that line. The device 
 came from may have to sign in again. Taking back the passkey of a refused registration has a
 line of its own, `[auth] a passkey registration of user … was refused after the passkey had
 been stored, but taking it back failed`, with the steps. Delete the credential it names if it
-is still there, then end the user's sessions: raise `tokenVersion` and revoke the refresh
-tokens. The order matters, because the passkey signs in until it is deleted, and deleting it
-ends no session.
+is still there and every later passkey of the account that the user does not recognise, then
+end the user's sessions: raise `tokenVersion` and revoke the refresh tokens. The order
+matters, because the passkey signs in until it is deleted, and deleting it ends no session.
 
 When storing the password itself fails, the answer is `500` and nothing has been ended.
 The database may have stored it all the same and lost only the reply: the new password

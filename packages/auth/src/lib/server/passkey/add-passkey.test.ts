@@ -406,6 +406,8 @@ describe('what the owner hears of it', () => {
     const year = String(stored?.createdAt.getUTCFullYear());
     expect(s.mails[0]?.text).toContain(year);
     expect(s.mails[0]?.text).toContain('UTC');
+    // In this order: removing a passkey ends no session, the new password does.
+    expect(s.mails[0]?.text).toMatch(/remove the passkey.*, then set a new password/);
     expect(s.hooks.onPasskeyAdded.mock.calls).toEqual([
       [
         browser.user.id,

@@ -14,6 +14,7 @@ import { createRefreshHandler } from './handlers/refresh.js';
 import { createResetPasswordHandler } from './handlers/reset-password.js';
 import { createTwoFactorHandlers } from './handlers/two-factor.js';
 import { createVerifyEmailChangeHandler } from './handlers/verify-email-change.js';
+import { createInMemoryChallengeStore } from './passkey/challenge-store.js';
 import { createPasskeyHandlers } from './passkey/handlers.js';
 import { createSoftwarePasskey } from './passkey/webauthn-test-utils.js';
 import { hashPassword } from './password.js';
@@ -661,6 +662,43 @@ describe('a request a password reset overtakes', () => {
     expect(s.mails).toEqual([]);
   });
 
+  it('adding a passkey: one that is overtaken before the store is never stored', async () => {
+    const challengeStore = createInMemoryChallengeStore();
+    const base = setup();
+    const s = {
+      ...base,
+      passkeys: createPasskeyHandlers(base.deps, { ...SITE, rpName: 'App', challengeStore })
+    };
+    await seed(s);
+    const d = device();
+    await signIn(s, d);
+    const credential = await confirmedPasskey(s, d);
+    const token = await requestReset(s);
+    const fresh = device();
+    let stored = 0;
+    const create = s.repos.passkey.create;
+    s.repos.passkey.create = async (...args) => {
+      stored += 1;
+      return create(...args);
+    };
+
+    // The last thing the request waits for before it stores.
+    const res = await overtaken(
+      challengeStore,
+      'take',
+      () => storePasskey(s, d, credential),
+      async () => {
+        expect((await redeemReset(s, token)).status).toBe(200);
+        expect((await signIn(s, fresh, NEW)).status).toBe(200);
+      }
+    );
+
+    expect(res).toMatchObject({ status: 401, json: { code: 'not_authenticated' } });
+    expect(stored).toBe(0);
+    expect(await fresh.signedInAs(s)).toBe(EMAIL);
+    expect(await d.signedInAs(s)).toBeNull();
+  });
+
   it('adding a passkey: a session opened with it does not stay either', async () => {
     const s = setup();
     await seed(s);
@@ -1023,7 +1061,8 @@ describe('a store failure while a new password ends the old generation', () => {
     const d = device();
     await signIn(s, d);
     const credential = await confirmedPasskey(s, d);
-    failOnce(s.repos.user, 'findById', 1);
+    // The session, the check before the store, the check after it.
+    failOnce(s.repos.user, 'findById', 2);
 
     await expect(storePasskey(s, d, credential)).rejects.toThrow('db down');
 
@@ -1061,7 +1100,11 @@ describe('a store failure while a new password ends the old generation', () => {
 
       expect(res.status).toBe(401);
       expect(errors).toEqual([[expect.stringContaining(`(${step})`), new Error('db down')]]);
-      expect(errors[0]?.[0]).toContain(credential.id);
+      expect(errors[0]?.[0]).toMatch(
+        new RegExp(
+          `Delete credential ${credential.id} .* every later passkey .* end the user's sessions`
+        )
+      );
       expect(await storedPasskeys(s)).toBe(method === 'delete' ? 1 : 0);
       expect(await other.signedInAs(s)).toBeNull();
       expect(await other.signedInAs(s)).toBeNull();
