@@ -229,7 +229,8 @@ interface DerivableMixin {
    * makes the filter count the same one.
    *
    * The server does not know where the reader is. For `'local'` it counts in UTC, and the
-   * browser switches right after hydration.
+   * browser switches right after hydration. A name that is no time zone throws as soon as
+   * a day filter or a sort needs it.
    * @default 'UTC'
    */
   timezone?: 'local' | (string & {});

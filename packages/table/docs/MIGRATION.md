@@ -118,6 +118,7 @@ rg -nU "\baccessor:|\.text(<[^>]*>)?\(\s*['\"]" src
 - A time without an offset (`'2021-03-15T09:00'`) matches the day written in it. It was read as the
   reader's local time and then compared to the day in UTC.
 - A day that does not exist (`2021-02-30`) matches nothing.
+- `Infinity` is a number: "greater than 10" matches it.
 - Timestamps with microseconds or a short offset (`2021-03-15 09:00:00.123456+00`) are dates now.
   They matched no date filter.
 
