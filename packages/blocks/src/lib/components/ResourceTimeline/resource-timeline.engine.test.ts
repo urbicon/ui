@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { inTimeZone, ZONES } from '#lib/date/__fixtures__/time-zones.js';
 import { toDateKey } from '../Planner/planner.bucket';
 import {
   getTimelineDays,
@@ -67,6 +68,16 @@ describe('getTimelineWindow', () => {
     expect(iso(w.start)).toBe('2026-06-17'); // Wednesday, not the Monday
     expect(iso(w.end)).toBe('2026-06-30');
     expect(getTimelineDays(w)).toHaveLength(14);
+  });
+
+  it.each(ZONES)('%s: a window of n days has n columns, whichever day it opens on', (zone) => {
+    // Chile's clock moves at midnight on 6 September 2026, Egypt's on 24 April.
+    inTimeZone(zone, () => {
+      for (let day = 0; day < 365; day++) {
+        const days = getTimelineDays(getTimelineWindow(new Date(2026, 0, 1 + day), 'days', 14, 1));
+        expect(days, iso(days[0])).toHaveLength(14);
+      }
+    });
   });
 
   it('clamps a nonsensical day count to one column', () => {

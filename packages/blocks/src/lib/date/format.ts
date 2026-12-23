@@ -4,7 +4,7 @@
  * given BCP 47 locale tag.
  */
 
-import { isSameDay } from './compare';
+import { isSameDay, lastDayBefore } from './compare';
 import { getWeekDates, getWeekNumber } from './geometry';
 
 /**
@@ -211,8 +211,9 @@ function getTimeFormatter(locale: string): Intl.DateTimeFormat {
  * punctuation follows the runtime's ICU data and shifts between versions (Bun
  * and Node already disagree on the "Uhr").
  *
- * `end` is rendered **only when it falls on the same calendar day as `start`**.
- * `formatRange` otherwise widens to the full date on both sides
+ * `end` is rendered **only when it falls on the same calendar day as `start`**, or
+ * at the midnight that closes that day ("8:00 PM – 12:00 AM"). `formatRange`
+ * otherwise widens to the full date on both sides
  * ("15.6.2026, 09:00 – 17.6.2026, 17:00"), which is a paragraph in a list row.
  * A caller listing a span across days therefore states one end per row and says
  * so — `CalendarEventItem` passes `start` on the event's first day and calls
@@ -222,13 +223,18 @@ function getTimeFormatter(locale: string): Intl.DateTimeFormat {
  * `$derived`.
  *
  * @param start - Start of the appointment (local time)
- * @param end - Optional end; ignored when it is on another day
+ * @param end - Optional end; ignored when it is later than the midnight that closes `start`'s day
  * @param locale - BCP 47 locale tag
  */
 export function formatTimeRange(start: Date, end?: Date, locale: string = DEFAULT_LOCALE): string {
   const formatter = getTimeFormatter(locale);
-  if (!end || !isSameDay(start, end)) return formatter.format(start);
-  return formatter.formatRange(start, end);
+  if (!end) return formatter.format(start);
+  if (isSameDay(start, end)) return formatter.formatRange(start, end);
+  // Joined by hand: `formatRange` prints both dates as soon as the two differ.
+  if (isSameDay(start, lastDayBefore(end))) {
+    return `${formatter.format(start)} – ${formatter.format(end)}`;
+  }
+  return formatter.format(start);
 }
 
 /**

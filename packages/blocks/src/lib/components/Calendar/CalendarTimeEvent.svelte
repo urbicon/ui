@@ -4,11 +4,13 @@
   import CalendarEventPopover from './CalendarEventPopover.svelte';
   import { createSlotHelper, getCalendarContext } from './calendar.context';
   import { draggableEvent, resizableEvent } from './calendar.drag';
-  import { getContrastTextColor } from './calendar.engine';
+  import { getContrastTextColor, moveEventToDay } from './calendar.engine';
   import type { CalendarEvent, DateCategory } from './calendar.types';
 
   interface CalendarTimeEventInternalProps {
     event: CalendarEvent;
+    /** The day of the column this block is drawn in, which an overnight event has two of. */
+    date: Date;
     category?: DateCategory;
     top: number;
     height: number;
@@ -19,6 +21,7 @@
 
   let {
     event,
+    date,
     category,
     top,
     height,
@@ -95,11 +98,8 @@
 
   function handleDragEnd(targetDate: Date | null) {
     if (!targetDate || !ctx.onEventMove) return;
-    const eventDuration = event.end ? event.end.getTime() - event.start.getTime() : 60 * 60 * 1000;
-    const newStart = new Date(targetDate);
-    newStart.setHours(event.start.getHours(), event.start.getMinutes(), event.start.getSeconds());
-    const newEnd = new Date(newStart.getTime() + eventDuration);
-    ctx.onEventMove(event, newStart, newEnd);
+    const { start, end } = moveEventToDay(event, targetDate);
+    ctx.onEventMove(event, start, end ?? new Date(start));
   }
 
   function handleResizeEnd(ev: CalendarEvent, newEnd: Date) {
@@ -155,6 +155,7 @@
         class="absolute right-0 bottom-0 left-0 h-1.5 cursor-row-resize rounded-b-md hover:bg-white/30"
         {@attach resizableEvent({
           event,
+          date,
           dayColumnEl,
           eventEl,
           startHour: ctx.timeGridStartHour,

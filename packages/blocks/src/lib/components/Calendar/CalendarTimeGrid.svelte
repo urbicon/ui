@@ -227,6 +227,7 @@
         )}
         <CalendarTimeEvent
           event={pos.event}
+          {date}
           {category}
           top={pos.top}
           height={pos.height}

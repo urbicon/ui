@@ -2,7 +2,7 @@
 <script lang="ts">
   import { formatDateRange } from '#lib/date/index.js';
   import { createSlotHelper, getCalendarContext } from './calendar.context';
-  import { getContrastTextColor } from './calendar.engine';
+  import { getContrastTextColor, getEventDays } from './calendar.engine';
   import type { CalendarEvent } from './calendar.types';
 
   interface CalendarMultiDayBarProps {
@@ -48,9 +48,8 @@
   // The dates are in the name because the column is not: Chromium's
   // accessibility tree places a cell by DOM order and ignores aria-colindex and
   // aria-colspan, so a bar's cell reports neither its days nor their headers.
-  const label = $derived(
-    `${event.title}, ${formatDateRange(event.start, event.end ?? event.start, ctx.locale)}`
-  );
+  const days = $derived(getEventDays(event));
+  const label = $derived(`${event.title}, ${formatDateRange(days.first, days.last, ctx.locale)}`);
   // `title` stays only on the first segment, as the tooltip for its truncated
   // text. A continuation segment shows no text, and with the name already set
   // VoiceOver reads its title as a redundant hint.

@@ -29,16 +29,14 @@
   const gridKey = $derived(`${ctx.displayedYear}-${ctx.displayedMonth}`);
 
   // Compute multi-day bar layout
-  const multiDayLayout = $derived(getMultiDayEventLayout(ctx.events as CalendarEvent[], ctx.grid));
+  const gridEvents = $derived.by(() => {
+    const cells = ctx.grid.flat();
+    return ctx.getEventsBetween(cells[0], cells[cells.length - 1]);
+  });
+  const multiDayLayout = $derived(getMultiDayEventLayout(gridEvents, ctx.grid));
 
   // Map event IDs to events for quick lookup
-  const eventById = $derived.by(() => {
-    const map = new Map<string, CalendarEvent>();
-    for (const e of ctx.events) {
-      map.set(e.id, e);
-    }
-    return map;
-  });
+  const eventById = $derived(new Map(gridEvents.map((event) => [event.id, event])));
 
   // A week's multi-day bars, one entry per stacking line. Each line renders as
   // its own `role="row"` with one gridcell per bar: the grid may own rows only,

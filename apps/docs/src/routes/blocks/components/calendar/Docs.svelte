@@ -32,7 +32,8 @@ const events: CalendarEvent[] = [
   // A series: one object plus a rule, expanded by the calendar.
   // byDay is 0-6 (Sunday-Saturday): on \`weekly\` it generates one occurrence
   // per listed day, on \`daily\` it filters the days the interval produces.
-  // interval repeats every n periods; until ends the series (inclusive).
+  // interval repeats every n periods, with weeks from Monday to Sunday; until
+  // ends the series (inclusive).
   {
     id: '3',
     title: 'Standup',
@@ -51,7 +52,7 @@ const events: CalendarEvent[] = [
   },
 
   // At a time: allDay: false, and the event list prints the clock in the
-  // calendar's locale ahead of the title.
+  // calendar's locale ahead of the title. An end at 00:00 closes the day before.
   { id: '5', title: 'Checkup', start: new Date(2026, 2, 26, 14, 30), allDay: false }
 ];
 

@@ -311,7 +311,7 @@ export interface CalendarProps
    * Replaces the default row entirely, including the clock time an event with
    * `allDay: false` shows there — format it from `event.start`/`event.end`
    * yourself (`formatTimeRange` from `@urbicon-ui/blocks/date` is the same
-   * helper the default uses). For a multi-day event the context's `isStart` /
+   * helper the default uses, which passes no `end` when it is not after `start`). For a multi-day event the context's `isStart` /
    * `isEnd` say which end of the span this row is: the default prints `start`
    * on the first day, "until <end>" on the last, nothing in between, because
    * `event.start` is the same instant on every row. The chronological order of
@@ -397,13 +397,24 @@ export interface CalendarProps
   // === Drag & drop ===
   /** Enable drag & drop to move events between dates. @default false */
   draggable?: boolean;
-  /** Fires when an event is moved via drag & drop. */
+  /**
+   * Fires when an event is moved via drag & drop. The event keeps its clock times
+   * and the number of days between them, so a 22:00–06:00 shift dropped on the
+   * night of a clock change still ends at 06:00. `newEnd` equals `newStart` for an
+   * event without an `end`.
+   * @summary Fires when an event is moved via drag & drop, with its new start and end.
+   */
   onEventMove?: (event: CalendarEvent, newStart: Date, newEnd: Date) => void;
 
   // === Resize ===
   /** Enable resize handles on timed events in the time grid. @default false */
   resizable?: boolean;
-  /** Fires when an event is resized via drag handle. */
+  /**
+   * Fires when an event is resized via drag handle. `newEnd` is the time the handle
+   * was dropped at, on the day of the column it was dragged in: on the second day of
+   * an overnight event the event still starts the day before.
+   * @summary Fires when an event is resized via drag handle, with its new end.
+   */
   onEventResize?: (event: CalendarEvent, newEnd: Date) => void;
 
   // === Standard ===

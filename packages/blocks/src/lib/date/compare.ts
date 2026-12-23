@@ -61,13 +61,48 @@ export function isInMonth(date: Date, month: number, year: number): boolean {
   return date.getMonth() === month && date.getFullYear() === year;
 }
 
+/** The length of a UTC day. A local one can be an hour shorter or longer. */
+export const DAY_MS = 86_400_000;
+
+/**
+ * A calendar day as a whole number: consecutive days differ by exactly 1, however
+ * long the clock makes them. Counted from the local date read as UTC, which has no
+ * clock changes; {@link dayFromNumber} turns it back into a local `Date`.
+ */
+export function dayNumber(date: Date): number {
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS;
+}
+
+/** The start of the calendar day a {@link dayNumber} stands for, in local time. */
+export function dayFromNumber(day: number): Date {
+  const utc = new Date(day * DAY_MS);
+  return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate());
+}
+
 /**
  * DST-safe count of whole calendar days from `a` to `b`.
- * Positive when `b` is after `a`. Computed via UTC midnight to avoid
- * daylight-saving hour shifts skewing the division.
+ * Positive when `b` is after `a`.
  */
 export function daysBetween(a: Date, b: Date): number {
-  const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
-  const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
-  return Math.round((utcB - utcA) / 86400000);
+  return dayNumber(b) - dayNumber(a);
+}
+
+/**
+ * The start of the calendar day after `date`: what a day-by-day walk steps with.
+ *
+ * Built from the date's parts, because carrying a `Date` forward does not work.
+ * Where the clock moves at midnight (Chile, Egypt, Lebanon) one day a year starts
+ * at 01:00, and `setDate` keeps that hour for every day after it, so the walk is
+ * past its last day before it has listed it.
+ */
+export function nextDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+}
+
+/**
+ * The last calendar day a timed span ending at `end` covers. An end at the very
+ * start of a day (00:00) closes the day before, it does not open another one.
+ */
+export function lastDayBefore(end: Date): Date {
+  return stripTime(new Date(end.getTime() - 1));
 }

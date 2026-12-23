@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getMonthGrid } from '#lib/date/index.js';
+import { inTimeZone, ZONES } from '#lib/date/__fixtures__/time-zones.js';
+import { eachDayOfRange, getMonthGrid, toIso } from '#lib/date/index.js';
 import {
   compareDayEvents,
+  createEventIndex,
   expandRecurrence,
   generateTimeSlots,
   getContrastTextColor,
   getEventDayInfo,
+  getEventDays,
   getMultiDayEventLayout,
+  moveEventToDay,
   positionEvents
 } from './calendar.engine';
 import type { CalendarEvent } from './calendar.types';
@@ -116,12 +120,11 @@ describe('expandRecurrence', () => {
         expect(results).toHaveLength(5);
       });
 
-      // The filter removed the last thing bounding the loop: its three exits are
-      // "cursor past the range", "cursor past until" and the occurrence counter,
-      // and a filtered-out day advances none of them. An interval that does not
-      // move the cursor then hangs the tab — and `Number('')` is 0, so a form
-      // field reaches it. Each case gets a real deadline, because the failure
-      // mode under test is "never returns", which no assertion can catch.
+      // The loop ends when a period begins past the range, and a filtered-out day
+      // brings nothing else that could end it. An interval that does not step
+      // forward would hang the tab — and `Number('')` is 0, so a form field
+      // reaches it. Each case gets a real deadline, because the failure mode
+      // under test is "never returns", which no assertion can catch.
       it.each([
         ['zero', 0],
         ['negative', -1],
@@ -154,6 +157,23 @@ describe('expandRecurrence', () => {
           const results = expandRecurrence(event, new Date(2026, 2, 1), new Date(2026, 2, 31));
 
           expect(results).toEqual([]);
+          expect(warn).toHaveBeenCalledTimes(1);
+          expect(warn.mock.calls[0][0]).toContain('[7]');
+        } finally {
+          warn.mockRestore();
+        }
+      });
+
+      it('reads the same value the same way on a weekly rule: it names no day', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+          const event = makeEvent({
+            start: new Date(2026, 2, 2),
+            recurrence: { frequency: 'weekly', byDay: [1, 7] }
+          });
+          const results = expandRecurrence(event, new Date(2026, 2, 1), new Date(2026, 2, 15));
+
+          expect(results.map((r) => r.start.getDate())).toEqual([2, 9]);
           expect(warn).toHaveBeenCalledTimes(1);
           expect(warn.mock.calls[0][0]).toContain('[7]');
         } finally {
@@ -244,8 +264,182 @@ describe('expandRecurrence', () => {
     });
   });
 
+  // The property suite (calendar.recurrence.test.ts) covers the rules at large.
+  // These are the cases a reader wants to see spelled out.
+  const days = (
+    event: Pick<CalendarEvent, 'start' | 'recurrence'>,
+    from: Date,
+    to: Date
+  ): string[] =>
+    expandRecurrence({ id: 'evt', title: 'evt', ...event }, from, to).map((e) => toIso(e.start));
+
+  describe('weeks run from Monday to Sunday', () => {
+    it('keeps the two days of "every other weekend" together', () => {
+      const event: Pick<CalendarEvent, 'start' | 'recurrence'> = {
+        start: new Date(2026, 0, 3), // Saturday
+        recurrence: { frequency: 'weekly', interval: 2, byDay: [6, 0] }
+      };
+      expect(days(event, new Date(2026, 0, 1), new Date(2026, 1, 1))).toEqual([
+        '2026-01-03',
+        '2026-01-04',
+        '2026-01-17',
+        '2026-01-18',
+        '2026-01-31',
+        '2026-02-01'
+      ]);
+    });
+
+    it('finds the Sunday of a week that begins before the range', () => {
+      const event: Pick<CalendarEvent, 'start' | 'recurrence'> = {
+        start: new Date(2026, 0, 3),
+        recurrence: { frequency: 'weekly', byDay: [6, 0] }
+      };
+      expect(days(event, new Date(2026, 0, 11), new Date(2026, 0, 11))).toEqual(['2026-01-11']);
+    });
+
+    it('includes the `until` day itself', () => {
+      const event: Pick<CalendarEvent, 'start' | 'recurrence'> = {
+        start: new Date(2026, 0, 1), // Thursday
+        recurrence: { frequency: 'weekly', byDay: [1, 5], until: new Date(2026, 0, 12) }
+      };
+      expect(days(event, new Date(2026, 0, 1), new Date(2026, 0, 31))).toEqual([
+        '2026-01-02',
+        '2026-01-05',
+        '2026-01-09',
+        '2026-01-12'
+      ]);
+    });
+  });
+
+  it('gives each day once, in order, for a list that is unsorted and repeats itself', () => {
+    const start = new Date(2026, 2, 2);
+    const march: [Date, Date] = [new Date(2026, 2, 1), new Date(2026, 2, 31)];
+    expect(
+      days({ start, recurrence: { frequency: 'weekly', byDay: [5, 1, 5, 1], count: 3 } }, ...march)
+    ).toEqual(['2026-03-02', '2026-03-06', '2026-03-09']);
+    expect(
+      days({ start, recurrence: { frequency: 'monthly', byMonthDay: [20, 5, 20] } }, ...march)
+    ).toEqual(['2026-03-05', '2026-03-20']);
+  });
+
+  it('spends `count` from the start of the series, however far away the range is', () => {
+    const event: Pick<CalendarEvent, 'start' | 'recurrence'> = {
+      start: new Date(2020, 0, 31),
+      // Seven months a year have a 31st: 35 of them by the end of 2024, five more by August.
+      recurrence: { frequency: 'monthly', byMonthDay: [31], count: 40 }
+    };
+    const all = days(event, new Date(2020, 0, 1), new Date(2040, 0, 1));
+    expect(all).toHaveLength(40);
+    expect(all.at(-1)).toBe('2025-08-31');
+    expect(days(event, new Date(2025, 7, 1), new Date(2026, 11, 31))).toEqual(['2025-08-31']);
+    expect(days(event, new Date(2025, 9, 1), new Date(2025, 9, 31))).toEqual([]);
+  });
+
+  it.each([0, -1, Number.NaN])('yields nothing for a count of %s', (count) => {
+    expect(
+      days(
+        { start: new Date(2026, 2, 1), recurrence: { frequency: 'daily', count } },
+        new Date(2026, 2, 1),
+        new Date(2026, 2, 31)
+      )
+    ).toEqual([]);
+  });
+
+  it('does not cut an unbounded series off inside a long range', () => {
+    expect(
+      days(
+        { start: new Date(2020, 0, 1), recurrence: { frequency: 'daily' } },
+        new Date(2020, 0, 1),
+        new Date(2025, 11, 31)
+      )
+    ).toHaveLength(2192);
+  });
+
+  it('finds an occurrence that began before the range and lasts longer than the period', () => {
+    const event: CalendarEvent = {
+      id: 'evt',
+      title: 'evt',
+      start: new Date(2026, 2, 2),
+      end: new Date(2026, 2, 18), // 17 days, every week
+      recurrence: { frequency: 'weekly' }
+    };
+    const day = new Date(2026, 3, 1);
+    expect(expandRecurrence(event, day, day).map((e) => e.id)).toEqual([
+      'evt-2026-03-16',
+      'evt-2026-03-23',
+      'evt-2026-03-30'
+    ]);
+  });
+
+  // A rule that names no day at all, or steps by no usable amount, still has to
+  // come back. Asked for the far future, because a loop that only ends when a day
+  // is found, or when `count` is spent, would not.
+  it.each<[string, CalendarEvent['recurrence']]>([
+    ['a daily step that never meets its weekday', { frequency: 'daily', interval: 7, byDay: [3] }],
+    ['a weekday that does not exist', { frequency: 'weekly', byDay: [9] }],
+    ['a day no month of the series has', { frequency: 'monthly', interval: 12, byMonthDay: [31] }],
+    ['a day that does not exist', { frequency: 'monthly', byMonthDay: [0, 32, -1, 1.5] }],
+    ['an infinite interval', { frequency: 'weekly', interval: Infinity, byDay: [9] }],
+    ['an interval past the end of time', { frequency: 'monthly', interval: 1e300, byMonthDay: [9] }]
+  ])('returns for %s, with and without a count', (_label, recurrence) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const start = new Date(2026, 1, 2); // a Monday in February
+    const started = performance.now();
+    for (const count of [undefined, 5]) {
+      const event = { start, recurrence: { ...recurrence, count } as CalendarEvent['recurrence'] };
+      expect(days(event, new Date(3000, 0, 1), new Date(3000, 11, 31))).toEqual([]);
+    }
+    expect(performance.now() - started).toBeLessThan(1000);
+    vi.restoreAllMocks();
+  });
+
+  it('shows an event whose frequency does not exist once, as if it had no rule', () => {
+    const event = {
+      id: 'evt',
+      title: 'evt',
+      start: new Date(2026, 2, 5),
+      recurrence: { frequency: 'fortnightly' }
+    } as unknown as CalendarEvent;
+    expect(createEventIndex([event]).on(new Date(2026, 2, 5))).toEqual([event]);
+    expect(createEventIndex([event]).on(new Date(2026, 2, 19))).toEqual([]);
+  });
+
   // --- Monthly ---
   describe('monthly recurrence', () => {
+    it('skips the months without the start day, and never leaves it', () => {
+      const event: Pick<CalendarEvent, 'start' | 'recurrence'> = {
+        start: new Date(2026, 0, 31),
+        recurrence: { frequency: 'monthly' }
+      };
+      const year = days(event, new Date(2026, 0, 1), new Date(2026, 11, 31));
+      expect(year).toEqual([
+        '2026-01-31',
+        '2026-03-31',
+        '2026-05-31',
+        '2026-07-31',
+        '2026-08-31',
+        '2026-10-31',
+        '2026-12-31'
+      ]);
+      const months = Array.from({ length: 12 }, (_, m) =>
+        days(event, new Date(2026, m, 1), new Date(2026, m + 1, 0))
+      );
+      expect(months.flat()).toEqual(year);
+    });
+
+    it('does not name a day before the series starts', () => {
+      expect(
+        days(
+          {
+            start: new Date(2026, 0, 20),
+            recurrence: { frequency: 'monthly', byMonthDay: [5, 20] }
+          },
+          new Date(2026, 0, 1),
+          new Date(2026, 1, 28)
+        )
+      ).toEqual(['2026-01-20', '2026-02-05', '2026-02-20']);
+    });
+
     it('generates monthly occurrences without byMonthDay', () => {
       const event = makeEvent({
         start: new Date(2026, 0, 15), // Jan 15
@@ -303,15 +497,13 @@ describe('expandRecurrence', () => {
         start: new Date(2024, 1, 29), // Feb 29 2024 (leap year)
         recurrence: { frequency: 'yearly' }
       });
-      const results = expandRecurrence(event, new Date(2024, 0, 1), new Date(2028, 11, 31));
-      // Feb 29 only exists in leap years: 2024 and 2028.
-      expect(
-        results.some(
-          (r) =>
-            r.start.getFullYear() === 2024 && r.start.getMonth() === 1 && r.start.getDate() === 29
-        )
-      ).toBe(true);
-      expect(results.length).toBeGreaterThanOrEqual(1);
+      const results = expandRecurrence(event, new Date(2024, 0, 1), new Date(2032, 11, 31));
+      // Feb 29 only exists in leap years, and the years between are skipped.
+      expect(results.map((r) => toIso(r.start))).toEqual([
+        '2024-02-29',
+        '2028-02-29',
+        '2032-02-29'
+      ]);
     });
   });
 
@@ -616,6 +808,152 @@ describe('positionEvents', () => {
   it('returns empty array for no events', () => {
     expect(positionEvents([], day, startHour, endHour)).toHaveLength(0);
   });
+
+  /** Where an event is drawn on `on`, as clock hours of a 0–24 grid. */
+  function drawnAt(start: Date, end: Date | undefined, on: Date): [number, number] | null {
+    const [drawn] = positionEvents([{ id: 'e', title: 'e', allDay: false, start, end }], on, 0, 24);
+    if (!drawn) return null;
+    const hour = (percent: number) => Math.round(percent * 0.24 * 1000) / 1000;
+    return [hour(drawn.top), hour(drawn.top + drawn.height)];
+  }
+
+  it.each(ZONES)('%s: draws an event at its clock time on every day of the year', (zone) => {
+    inTimeZone(zone, () => {
+      for (const date of eachDayOfRange(new Date(2026, 0, 1), new Date(2026, 11, 31))) {
+        const at = (hour: number, minute = 0) =>
+          new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, minute);
+        expect(drawnAt(at(10), at(11), date), toIso(date)).toEqual([10, 11]);
+        expect(drawnAt(at(23, 15), at(23, 45), date), toIso(date)).toEqual([23.25, 23.75]);
+        // Overnight, on both of its days.
+        expect(drawnAt(at(22), at(30), date), toIso(date)).toEqual([22, 24]);
+        expect(drawnAt(at(-2), at(6), date), toIso(date)).toEqual([0, 6]);
+        // Up to the midnight that closes the day, and nothing on the next one.
+        expect(drawnAt(at(20), at(24), date), toIso(date)).toEqual([20, 24]);
+        expect(drawnAt(at(-4), at(0), date), toIso(date)).toBeNull();
+      }
+    });
+  });
+
+  it('draws an hour for an event without a usable end', () => {
+    const at = (hour: number, minute = 0) => new Date(2026, 2, 10, hour, minute);
+    expect(drawnAt(at(14), undefined, day)).toEqual([14, 15]);
+    expect(drawnAt(at(14), at(14), day)).toEqual([14, 15]);
+    expect(drawnAt(at(14), at(13), day)).toEqual([14, 15]);
+    expect(drawnAt(at(23, 30), undefined, day)).toEqual([23.5, 24]);
+    // Midnight to the same midnight is that moment, not the day before.
+    expect(drawnAt(at(0), at(0), day)).toEqual([0, 1]);
+  });
+
+  it('draws an event that ends in the second pass of the repeated hour', () => {
+    inTimeZone('Europe/Berlin', () => {
+      const autumn = new Date(2026, 9, 25);
+      const first = new Date(2026, 9, 25, 2, 30);
+      // 02:30 summer time to 02:15 winter time: 45 minutes, and an earlier clock.
+      const end = new Date(first.getTime() + 45 * 60_000);
+      expect([end.getHours(), end.getMinutes()]).toEqual([2, 15]);
+      expect(drawnAt(first, end, autumn)).toEqual([2.5, 3.25]);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// moveEventToDay
+// ---------------------------------------------------------------------------
+describe('moveEventToDay', () => {
+  it.each(ZONES)(
+    '%s: an all-day event keeps its number of days on every day of the year',
+    (zone) => {
+      inTimeZone(zone, () => {
+        const event = { start: new Date(2026, 2, 28), end: new Date(2026, 2, 30) };
+        for (const day of eachDayOfRange(new Date(2026, 0, 1), new Date(2026, 11, 31))) {
+          const { first, last } = getEventDays(moveEventToDay(event, day));
+          expect(toIso(first)).toBe(toIso(day));
+          expect(eachDayOfRange(first, last), toIso(day)).toHaveLength(3);
+        }
+      });
+    }
+  );
+
+  it.each(ZONES)('%s: a night shift keeps its hours on every day of the year', (zone) => {
+    inTimeZone(zone, () => {
+      const event = {
+        allDay: false,
+        start: new Date(2026, 2, 28, 22),
+        end: new Date(2026, 2, 29, 6)
+      };
+      for (const day of eachDayOfRange(new Date(2026, 0, 1), new Date(2026, 11, 31))) {
+        const moved = moveEventToDay(event, day);
+        const [y, m, d] = [day.getFullYear(), day.getMonth(), day.getDate()];
+        expect(moved.start).toEqual(new Date(y, m, d, 22));
+        expect(moved.end).toEqual(new Date(y, m, d + 1, 6));
+      }
+    });
+  });
+
+  it('leaves an event without an end without one, and an end at the start at the start', () => {
+    const start = new Date(2026, 2, 10, 14);
+    const day = new Date(2026, 2, 12);
+    const moved = new Date(2026, 2, 12, 14);
+    expect(moveEventToDay({ start, allDay: false }, day)).toEqual({ start: moved, end: undefined });
+    for (const end of [start, new Date(2026, 2, 10, 13)]) {
+      expect(moveEventToDay({ start, end, allDay: false }, day)).toEqual({
+        start: moved,
+        end: moved
+      });
+    }
+  });
+
+  it('keeps an all-day event on its day when the day lacks its clock time', () => {
+    inTimeZone('America/Nuuk', () => {
+      // 23:00–24:00 does not exist on 28 March 2026 in Nuuk.
+      const event = { start: new Date(2026, 2, 10, 23, 30) };
+      expect(toIso(moveEventToDay(event, new Date(2026, 2, 28)).start)).toBe('2026-03-28');
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// createEventIndex
+// ---------------------------------------------------------------------------
+describe('createEventIndex', () => {
+  const series: CalendarEvent = {
+    id: 'camp',
+    title: 'Camp',
+    start: new Date(2026, 0, 29),
+    end: new Date(2026, 1, 3),
+    recurrence: { frequency: 'monthly' }
+  };
+
+  it('lists an event that spans two months on each of its days, as one object', () => {
+    const index = createEventIndex([series]);
+    const seen = eachDayOfRange(new Date(2026, 6, 28), new Date(2026, 7, 4)).map((day) =>
+      index.on(day)
+    );
+    expect(seen.map((events) => events.length)).toEqual([0, 1, 1, 1, 1, 1, 1, 0]);
+    const [july, august] = [seen[1][0], seen[5][0]];
+    expect(july.id).toBe('camp-2026-07-29');
+    expect(august).toBe(july);
+    expect(index.between(new Date(2026, 6, 31), new Date(2026, 6, 31))[0]).toBe(july);
+  });
+
+  it('answers the same whatever was asked before', () => {
+    const asked = createEventIndex([series]);
+    for (const day of [new Date(2030, 0, 1), new Date(2020, 0, 1), new Date(2026, 6, 30)]) {
+      asked.on(day);
+    }
+    const day = new Date(2026, 3, 30);
+    expect(asked.on(day)).toEqual(createEventIndex([series]).on(day));
+    expect(asked.on(day)).toHaveLength(1);
+  });
+
+  it('keeps the order of `events` between two days, and the reading order on one', () => {
+    const at = (hour: number) => new Date(2026, 2, 10, hour);
+    const late: CalendarEvent = { id: 'late', title: 'late', allDay: false, start: at(15) };
+    const early: CalendarEvent = { id: 'early', title: 'early', allDay: false, start: at(9) };
+    const index = createEventIndex([late, early]);
+    expect(index.between(at(0), at(0))).toEqual([late, early]);
+    expect(index.on(at(0))).toEqual([early, late]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -726,6 +1064,45 @@ describe('compareDayEvents', () => {
     };
     const sameDay: CalendarEvent = { id: 'sameDay', title: 'sameDay', start: at(0, 0) };
     expect(sorted([sameDay, span])).toEqual(['span', 'sameDay']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// getEventDays
+// ---------------------------------------------------------------------------
+describe('getEventDays', () => {
+  const span = (start: Date, end: Date | undefined, allDay?: boolean) => {
+    const { first, last } = getEventDays({ start, end, allDay });
+    return [toIso(first), toIso(last)];
+  };
+
+  it.each(ZONES)('%s: a timed event up to 00:00 ends with the day before', (zone) => {
+    inTimeZone(zone, () => {
+      for (const day of eachDayOfRange(new Date(2026, 0, 1), new Date(2026, 11, 31))) {
+        const [y, m, d] = [day.getFullYear(), day.getMonth(), day.getDate()];
+        const evening = new Date(y, m, d - 1, 20);
+        const before = toIso(new Date(y, m, d - 1));
+        expect(span(evening, new Date(y, m, d), false)).toEqual([before, before]);
+        // Controls: a minute past the start of the day, and the same end all-day.
+        const later = new Date(new Date(y, m, d).getTime() + 60_000);
+        expect(span(evening, later, false)).toEqual([before, toIso(day)]);
+        expect(span(evening, new Date(y, m, d))).toEqual([before, toIso(day)]);
+      }
+    });
+  });
+
+  it('reads an end that says nothing as none', () => {
+    const noon = new Date(2026, 2, 10, 12);
+    const midnight = new Date(2026, 2, 10);
+    const only = ['2026-03-10', '2026-03-10'];
+    expect(span(noon, noon, false)).toEqual(only);
+    expect(span(midnight, midnight, false)).toEqual(only);
+    expect(span(noon, new Date(2026, 2, 8), false)).toEqual(only);
+    expect(span(noon, new Date(2026, 2, 8))).toEqual(only);
+    expect(span(noon, new Date(Number.NaN), false)).toEqual(only);
+    expect(span(noon, new Date(Number.NaN))).toEqual(only);
+    // An all-day event is its days: an earlier clock on the same day is no inversion.
+    expect(span(noon, midnight)).toEqual(only);
   });
 });
 

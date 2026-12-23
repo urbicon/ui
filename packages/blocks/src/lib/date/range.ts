@@ -9,7 +9,7 @@
  * instead.
  */
 
-import { stripTime } from './compare';
+import { nextDay, stripTime } from './compare';
 
 /**
  * Add (or subtract, with a negative `days`) whole days to a date, preserving
@@ -39,12 +39,13 @@ export function startOfWeek(date: Date, weekStartsOn: number = 1): Date {
  * @param weekStartsOn - Day the week starts on (0=Sun, 1=Mon, ..., 6=Sat)
  */
 export function endOfWeek(date: Date, weekStartsOn: number = 1): Date {
-  return addDays(startOfWeek(date, weekStartsOn), 6);
+  return stripTime(addDays(startOfWeek(date, weekStartsOn), 6));
 }
 
 /**
  * List every local calendar day from `start` to `end`, inclusive.
- * Each entry is local midnight. Returns an empty array if `start` is after
+ * Each entry is local midnight, or 01:00 on the one day a year that has no
+ * midnight where the clock moves then. Returns an empty array if `start` is after
  * `end` (an inverted range yields no days rather than throwing).
  */
 export function eachDayOfRange(start: Date, end: Date): Date[] {
@@ -53,7 +54,7 @@ export function eachDayOfRange(start: Date, end: Date): Date[] {
   let current = stripTime(start);
   while (current.getTime() <= last) {
     days.push(current);
-    current = addDays(current, 1);
+    current = nextDay(current);
   }
   return days;
 }
