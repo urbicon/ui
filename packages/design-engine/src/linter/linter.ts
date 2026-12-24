@@ -56,7 +56,7 @@ export function maskComments(code: string): string {
 const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
 
 const MODE_BY_EXTENSION: readonly (readonly [RegExp, LintMode])[] = [
-  [/\.(?:svelte|svx|html?)$/i, 'markup'],
+  [/\.(?:svelte|svx|md|html?)$/i, 'markup'],
   [/\.(?:[mc]?[jt]s|[jt]sx)$/i, 'code'],
   [/\.(?:css|pcss|postcss)$/i, 'css']
 ];

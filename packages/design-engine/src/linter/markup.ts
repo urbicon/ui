@@ -80,6 +80,9 @@ function blankNonMarkup(src: string): string {
   return maskScriptAndStyle(maskHtmlComments(src));
 }
 
+/** Where each `{` of a document closes, shared so that an unclosed one is read to the end once. */
+type Braces = Map<number, number>;
+
 const isNameStart = (c: string | undefined): boolean => c !== undefined && /[A-Za-z]/.test(c);
 const isTagNameChar = (c: string | undefined): boolean =>
   c !== undefined && /[A-Za-z0-9.\-:]/.test(c);
@@ -89,9 +92,10 @@ const isAttrNameChar = (c: string | undefined): boolean =>
 /** Every `{…}` of a string attribute's value, as the span of the code inside it. */
 export function attributeHoles(src: string, start: number, end: number): Span[] {
   const holes: Span[] = [];
+  const braces: Braces = new Map();
   for (let i = start; i < end; i++) {
     if (src[i] !== '{') continue;
-    const close = braceEnd(src, i, end);
+    const close = braceEnd(src, i, end, braces);
     if (close === -1) break;
     holes.push([i + 1, close - 1]);
     i = close - 1;
@@ -104,10 +108,10 @@ export function attributeHoles(src: string, start: number, end: number): Span[] 
  * Svelte, the expression inside an attribute value may hold that character itself
  * (`class="p-4 {open ? "flex" : ""}"`). A brace that never closes is ordinary text.
  */
-function valueEnd(src: string, i: number, isEnd: (c: string) => boolean): number {
+function valueEnd(src: string, i: number, braces: Braces, isEnd: (c: string) => boolean): number {
   let j = i;
   while (j < src.length && !isEnd(src[j] as string)) {
-    const close = src[j] === '{' ? braceEnd(src, j, src.length) : -1;
+    const close = src[j] === '{' ? braceEnd(src, j, src.length, braces) : -1;
     j = close === -1 ? j + 1 : close;
   }
   return j;
@@ -125,9 +129,14 @@ function pastTrivia(src: string, i: number): number {
 }
 
 /** Parse one attribute starting at `src[i]` (first name/`{` char). Returns the attr + next index, or null if malformed. */
-function parseAttr(src: string, i: number, line: number): { attr: Attr; end: number } | null {
+function parseAttr(
+  src: string,
+  i: number,
+  line: number,
+  braces: Braces
+): { attr: Attr; end: number } | null {
   if (src[i] === '{') {
-    const end = braceEnd(src, i, src.length);
+    const end = braceEnd(src, i, src.length, braces);
     if (end === -1) return null;
     const value = src.slice(i + 1, end - 1);
     const trimmed = value.trim();
@@ -159,52 +168,30 @@ function parseAttr(src: string, i: number, line: number): { attr: Attr; end: num
   k++; // past '='
   while (k < src.length && /\s/.test(src[k] ?? '')) k++;
 
-  const c = src[k];
-  if (c === '"' || c === "'") {
-    const stop = valueEnd(src, k + 1, (q) => q === c);
-    return {
-      attr: {
-        name,
-        value: src.slice(k + 1, stop),
-        kind: 'string',
-        line,
-        nameStart: i,
-        valueStart: k + 1,
-        valueEnd: stop
-      },
-      end: stop + 1
-    };
-  }
-  if (c === '{') {
-    const end = braceEnd(src, k, src.length);
-    if (end === -1) return null;
-    return {
-      attr: {
-        name,
-        value: src.slice(k + 1, end - 1),
-        kind: 'expression',
-        line,
-        nameStart: i,
-        valueStart: k + 1,
-        valueEnd: end - 1
-      },
-      end
-    };
-  }
-  // Bare unquoted value: read until whitespace or tag end.
-  const m = valueEnd(src, k, (v) => /[\s/>]/.test(v));
-  return {
+  const valued = (kind: 'string' | 'expression', from: number, to: number, end: number) => ({
     attr: {
       name,
-      value: src.slice(k, m),
-      kind: 'string',
+      value: src.slice(from, to),
+      kind,
       line,
       nameStart: i,
-      valueStart: k,
-      valueEnd: m
+      valueStart: from,
+      valueEnd: to
     },
-    end: m
-  };
+    end
+  });
+  const c = src[k];
+  if (c === '"' || c === "'") {
+    const stop = valueEnd(src, k + 1, braces, (q) => q === c);
+    return valued('string', k + 1, stop, stop + 1);
+  }
+  if (c === '{') {
+    const end = braceEnd(src, k, src.length, braces);
+    return end === -1 ? null : valued('expression', k + 1, end - 1, end);
+  }
+  // Bare unquoted value: read until whitespace or tag end.
+  const stop = valueEnd(src, k, braces, (v) => /[\s/>]/.test(v));
+  return valued('string', k, stop, stop);
 }
 
 /** Parse an opening tag starting at `src[start]` (`<`). Returns the element + index past `>`, or null. */
@@ -213,7 +200,8 @@ function parseOpenTag(
   start: number,
   line: number,
   parent: Element | null,
-  unclosed: boolean
+  unclosed: boolean,
+  braces: Braces
 ): { element: Element; end: number } | null {
   let i = start + 1;
   while (isTagNameChar(src[i])) i++;
@@ -247,7 +235,7 @@ function parseOpenTag(
       closed = true;
       break;
     }
-    const parsed = parseAttr(src, i, curLine);
+    const parsed = parseAttr(src, i, curLine, braces);
     if (!parsed) break; // unparseable attribute — `closed` stays false, rejected below
     attrs.push(parsed.attr);
     bump(i, parsed.end);
@@ -285,7 +273,7 @@ export function scanDocument(source: string, { unclosed = false } = {}): MarkupD
   const expressions: Span[] = [];
   /** The elements open at `i`, outermost first. */
   const open: Element[] = [];
-  const braces = new Map<number, number>();
+  const braces: Braces = new Map();
   let line = 1;
   let i = 0;
   const advance = (to: number): void => {
@@ -295,7 +283,7 @@ export function scanDocument(source: string, { unclosed = false } = {}): MarkupD
     const c = src[i];
     // A tag opens at `<` immediately followed by a letter (not `</`, `<!`, `< `).
     if (c === '<' && isNameStart(src[i + 1])) {
-      const parsed = parseOpenTag(src, i, line, open[open.length - 1] ?? null, unclosed);
+      const parsed = parseOpenTag(src, i, line, open[open.length - 1] ?? null, unclosed, braces);
       if (parsed) {
         const { element } = parsed;
         elements.push(element);

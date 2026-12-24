@@ -7,14 +7,14 @@
  * Every string and template literal, every class attribute and every `@apply` gets
  * one of three verdicts, and each verdict its own view:
  *
- *  - **`classes`** — it is a class: the value of an attribute whose name contains
- *    "class", a `class:` directive, `@apply`, an argument of `tv()`/`cn()`/…, a
- *    variable or key named for classes, a variable such an expression reads
+ *  - **`classes`** — it is a class: the value of an attribute, variable or key named
+ *    for classes (`class`, `slotClasses`, `rowClass`), a `class:` directive, `@apply`,
+ *    what `tv()` or `cn()` takes, a variable such an expression reads
  *    (`const cls = …; <div class={cls}>`), or a string no id would spell that way
  *    ({@link classForm}). A rule may report an error here.
  *  - **`candidates`** — it may be one: any other string whose form allows it, such as
- *    a lone `'z-10'` in a script. The linter cannot tell a class from a status key
- *    here, so what a rule finds is capped at a warning.
+ *    a lone `'z-10'` in a script or the argument of `toneFor('…')`. What a rule finds
+ *    here is capped at a warning.
  *  - **left out** — it cannot be one: what an attribute, key or variable that never
  *    holds a class (`id`, `href`, `data-*`, `itemKey`) receives, any attribute of a
  *    native element but `class`, an operand of a comparison, a path, prose, element
@@ -25,27 +25,29 @@
  * is blanked too and only its delimiters stay: `gap-${   }`.
  *
  * Sensitivity contract: every place a class string can *actually take effect* is in
- * `classes` or, where the linter cannot see that it does, in `candidates`; it is
- * never left out (guarded by scope.test.ts). The one exception is a lone utility
- * spelled as an object key and taken out with `Object.keys` or `Object.entries`. A string holding quoted markup is read
- * as markup, by the same rules. What the builder cannot parse it leaves blanked,
- * which can only silence, never invent, a finding.
+ * `classes` or, where the linter cannot see that it does, in `candidates` (guarded by
+ * scope.test.ts). Two lone utilities are left out although a class position in another
+ * file could read them: one that names a text (`{ 'z-10': 'Top' }`), and one under a key
+ * for text (`label: 'z-10'`). A string holding quoted markup is read as markup, by the
+ * same rules. What the builder cannot parse it leaves blanked, which can only silence,
+ * never invent, a finding.
  */
 
 import {
   CLASS,
   classVariables,
+  holdsClasses,
   INERT,
   INERT_NAME,
+  isGlued,
   type Literal,
+  namedSink,
   OPEN,
   patternOwners,
   type Ref,
   readsOf,
-  type Scan,
-  type Sink,
+  Scan,
   scanCode,
-  TEXT_NAME,
   walk
 } from './flow.js';
 import { type Span, type Token, tokenize } from './js.js';
@@ -61,8 +63,8 @@ export interface CodeViews {
   modules: string;
 }
 
-/** An attribute that carries classes: `class`, `slotClasses`, a consumer's `inputClass`. */
-const CLASS_ATTRIBUTE = /class/i;
+/** An attribute whose name mentions classes without saying that it carries one: `classPrefix`. */
+const CLASS_MENTION = /(?:^c|C)lass(?![a-z])/;
 /** A string that quotes markup: a tag, or a class attribute whose tag stands elsewhere. */
 const QUOTED_MARKUP = /<[A-Za-z][\w:.-]*(?:[\s/>]|$)|\bclass=["']/;
 /** Un-escapes quoted markup without moving a character: `\${` → ` ${`, `<\/script>` → `</script >`. */
@@ -96,20 +98,23 @@ class ViewBuilder {
       verdicts.set(literal, known);
       return known;
     };
-    const judge = ({ token, frame, isKey, parent }: Literal): Verdict => {
+    const judge = ({ token, frame, key, parent }: Literal): Verdict => {
       const { sink } = frame;
       if (sink === 'inert' || sink === 'axes') return 'foreign';
-      // The keys of a config object name things; those of a whole object handed to `class` are classes.
-      if (sink === 'class') return isKey && frame.keys.length > 0 ? 'foreign' : 'class';
-      const isEntry = frame.keys.length > 0 || frame.valuesOnly;
-      if (readsOf(frame, reads).some((read) => !isKey || (read.whole && !isEntry))) return 'class';
-      // What an interpolation adds to a class list is one, and to a path is none.
-      const around = parent && verdict(parent);
-      if (around === 'class' || around === 'foreign') return around;
-      const form = classForm(literalText(src, token));
-      // A quoted key names an entry far more often than a class.
-      if (sink !== 'unlikely' && !isKey) return form;
-      return form === 'class' ? 'maybe' : form === 'maybe' ? 'none' : form;
+      const read = readsOf(frame, reads);
+      if (key === undefined && (holdsClasses(sink) || read.length > 0)) return 'class';
+      const rendered = sink === 'class' || read.some((r) => r.exact && r.props.length === 0);
+      if (key === 'test' && rendered) return 'class';
+      // What an interpolation adds to a path or a paragraph is no class either.
+      if (parent && verdict(parent) === 'foreign') return 'foreign';
+      if (key === 'test' && sink === 'map') return 'maybe';
+      const text = literalText(src, token);
+      const form = classForm(text);
+      if (form === 'foreign' || (sink !== 'unlikely' && key !== 'entry')) return form;
+      // `label: 'z-10'` is a label, but `text: 'text-…'` names the utility it holds.
+      const names = (utility: string): boolean =>
+        frame.keys.some((k) => utility.startsWith(`${k}-`));
+      return form === 'class' || text.split(/[\s:!]+/).some(names) ? 'maybe' : 'none';
     };
 
     for (const literal of scan.literals) {
@@ -132,7 +137,7 @@ class ViewBuilder {
 
   /** Reads one document; returns the variables its code reads. */
   document(src: string, offset: number, quoted = false): Ref[] {
-    const scan: Scan = { literals: [], refs: [], modules: [] };
+    const scan = new Scan();
     const noComments = maskHtmlComments(src);
 
     // 1. Script bodies: tv() configs, class maps, imports.
@@ -150,9 +155,11 @@ class ViewBuilder {
     for (const [s, e] of expressions) textExpression(src, s, e, scan);
     // A builder's class attribute may stand on no tag we can read: `<${tag} class="p-4">`.
     if (quoted) {
+      let next = 0;
       for (const m of src.matchAll(/\bclass=(["'])/g)) {
         const start = m.index + m[0].length;
-        if (elements.some((el) => el.openStart <= m.index && m.index < el.openEnd)) continue;
+        while (m.index >= (elements[next]?.openEnd ?? Infinity)) next++;
+        if (m.index >= (elements[next]?.openStart ?? Infinity)) continue;
         const close = src.indexOf(m[1] as string, start);
         const end = close === -1 ? src.length : close;
         const holes = attributeHoles(src, start, end);
@@ -174,26 +181,29 @@ class ViewBuilder {
     }
     if (valueStart === undefined || valueEnd === undefined) return;
     if (name === 'style' || name.startsWith('style:')) return; // CSS values, not classes
-    const carries = CLASS_ATTRIBUTE.test(name);
+    const named = namedSink(name);
+    const carries = named !== null && holdsClasses(named);
 
     if (attr.kind === 'string') {
       const holes = attributeHoles(src, valueStart, valueEnd);
-      if (carries) this.keep(this.classes, { start: valueStart, end: valueEnd, holes }, offset);
-      for (const [s, e] of holes) scanCode(src, s, e, carries ? CLASS : INERT, scan);
+      const value = { start: valueStart, end: valueEnd, holes };
+      if (carries) this.keep(this.classes, value, offset);
+      else if (CLASS_MENTION.test(name) && !INERT_NAME.test(name)) {
+        this.keep(this.candidates, value, offset);
+      }
+      for (const [s, e] of holes) {
+        const { length } = scan.refs;
+        scanCode(src, s, e, carries ? CLASS : INERT, scan);
+        if (isGlued(src, s - 2, e + 1)) scan.refs.length = length;
+      }
       return;
     }
     // A native element renders a class from `class` alone. What a handler, a directive
     // or a spread does with a string is up to the code in it.
     const native = !el.isComponent && !el.tag.includes('-') && attr.kind === 'expression';
-    const runsCode = /^on|:/.test(name);
-    const sink: Sink = carries
-      ? 'class'
-      : (native && !runsCode) || INERT_NAME.test(name)
-        ? 'inert'
-        : TEXT_NAME.test(name)
-          ? 'unlikely'
-          : 'open';
-    scanCode(src, valueStart, valueEnd, { ...OPEN, sink }, scan);
+    const inert = INERT_NAME.test(name) || (native && !carries && !/^on|:/.test(name));
+    const frame = { owner: [], keys: [name], sink: inert ? 'inert' : (named ?? 'open') } as const;
+    scanCode(src, valueStart, valueEnd, frame, scan);
   }
 
   stylesheet(css: string, offset: number): void {
@@ -246,11 +256,16 @@ function literalText(src: string, token: Token): string {
  * linted, which is a finding lost rather than one invented.
  */
 export function blockBodySpans(src: string, tag: 'script' | 'style'): Span[] {
-  const re = new RegExp(`(<${tag}\\b[^>]*>)([\\s\\S]*?)</${tag}\\s*>`, 'gi');
+  const open = new RegExp(`<${tag}\\b[^>]*>`, 'gi');
+  const close = new RegExp(`</${tag}\\s*>`, 'gi');
   const spans: Span[] = [];
-  for (const m of src.matchAll(re)) {
-    const bodyStart = (m.index ?? 0) + (m[1] ?? '').length;
-    spans.push([bodyStart, bodyStart + (m[2] ?? '').length]);
+  while (open.test(src)) {
+    const start = open.lastIndex;
+    close.lastIndex = start;
+    const end = close.exec(src);
+    if (!end) break; // nor does a later opener find a closer
+    spans.push([start, end.index]);
+    open.lastIndex = close.lastIndex;
   }
   return spans;
 }
@@ -264,9 +279,6 @@ function stylesOf(source: string, mode: LintMode): string {
 const styleBodies = (source: string): string[] =>
   blockBodySpans(maskHtmlComments(source), 'style').map(([s, e]) => source.slice(s, e));
 
-/** An `@theme` block, up to two levels of nested braces (`@keyframes`) inside. */
-const THEME_BLOCK = /@theme[^{;]*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g;
-
 /**
  * The names a file's own styles make real: classes and `@utility` names, and the
  * colour tokens of its `@theme` (`--color-surface-brand:`). The same property on a
@@ -277,13 +289,26 @@ export function declaredInStyles(
   mode: LintMode
 ): { classes: string[]; tokens: string[] } {
   const css = stylesOf(source, mode);
-  const all = (re: RegExp): string[] => [...css.matchAll(re)].map((m) => m[1] ?? '');
-  return {
-    classes: [...all(/\.(-?[A-Za-z_][\w-]*)(?=[^{};]*\{)/g), ...all(/@utility\s+([\w-]+)/g)],
-    tokens: all(THEME_BLOCK).flatMap((theme) =>
-      [...theme.matchAll(/--color-([\w-]+)\s*:/g)].map((m) => m[1] ?? '')
-    )
-  };
+  const classes: string[] = [];
+  const tokens: string[] = [];
+  /** What stands before the `{` of each block that is open. */
+  const open: string[] = [];
+  let from = 0;
+  for (const { 0: mark, index } of css.matchAll(/[{};]/g)) {
+    const text = css.slice(from, index).trim();
+    from = index + 1;
+    if (mark === '{') {
+      open.push(text);
+      for (const m of text.matchAll(/\.(-?[A-Za-z_][\w-]*)|^@utility\s+([\w-]+)/g)) {
+        classes.push(m[1] ?? m[2] ?? '');
+      }
+      continue;
+    }
+    const token = open.at(-1)?.startsWith('@theme') && /^--color-([\w-]+)\s*:/.exec(text);
+    if (token) tokens.push(token[1] ?? '');
+    if (mark === '}') open.pop();
+  }
+  return { classes, tokens };
 }
 
 /** Materialise kept spans over an all-blank canvas (newlines preserved → offsets/lines identical). */
@@ -306,7 +331,7 @@ export function buildCodeViews(source: string, mode: LintMode): CodeViews {
   } else if (mode === 'css') {
     views.stylesheet(source, 0);
   } else {
-    const scan: Scan = { literals: [], refs: [], modules: [] };
+    const scan = new Scan();
     scanCode(source, 0, source.length, OPEN, scan);
     views.settle(source, 0, scan);
   }

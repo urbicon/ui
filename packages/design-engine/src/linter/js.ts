@@ -46,10 +46,14 @@ function stringEnd(src: string, i: number, end: number): number {
   return end;
 }
 
-/** From the `/` at `i`, the index past the regex literal and its flags, or -1 when it closes on no line. */
+/**
+ * From the `/` at `i`, the index past the regex literal and its flags, or -1 when it does
+ * not close on its line. The limit keeps a line full of lone slashes from being read once
+ * per slash.
+ */
 function regexEnd(src: string, i: number, end: number): number {
   let inClass = false;
-  for (let j = i + 1; j < end; j++) {
+  for (let j = i + 1; j < Math.min(end, i + 2_000); j++) {
     const c = src[j];
     if (c === '\n') return -1;
     if (c === '\\') j++;
@@ -63,14 +67,20 @@ function regexEnd(src: string, i: number, end: number): number {
   return -1;
 }
 
+/** Templates inside templates that are read; each level is lexed again by whoever walks it. */
+const MAX_NESTING = 50;
+let nesting = 0;
+
 function templateToken(src: string, i: number, end: number): Token {
   const holes: Span[] = [];
+  if (nesting === MAX_NESTING) return { kind: 'template', start: i, end, text: '', holes };
+  nesting++;
   let j = i + 1;
   while (j < end && src[j] !== '`') {
     if (src[j] === '\\') {
       j += 2;
     } else if (src[j] === '$' && src[j + 1] === '{') {
-      const close = braceEnd(src, j + 1, end);
+      const close = braceEnd(src, j + 1, end, new Map());
       const stop = close === -1 ? end : close;
       holes.push([j + 2, close === -1 ? end : close - 1]);
       j = stop;
@@ -78,6 +88,7 @@ function templateToken(src: string, i: number, end: number): Token {
       j++;
     }
   }
+  nesting--;
   return { kind: 'template', start: i, end: Math.min(j + 1, end), text: '', holes };
 }
 
@@ -135,12 +146,7 @@ export function tokenize(src: string, start: number, end: number): Token[] {
  * `seen` remembers the braces met on the way: a caller that tries every `{` of a text
  * would otherwise read to the end once per unclosed one.
  */
-export function braceEnd(
-  src: string,
-  i: number,
-  end: number,
-  seen: Map<number, number> = new Map()
-): number {
+export function braceEnd(src: string, i: number, end: number, seen: Map<number, number>): number {
   const open: number[] = [];
   let prev: Token | null = null;
   for (let at = i; !seen.has(i); at = prev.end) {

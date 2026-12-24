@@ -158,7 +158,7 @@ Commands — knowledge (what to build with):
 Commands — judgment (is what you built right):
   validate [paths...]   Lint .svelte markup against the Urbicon UI design rules.
                         Paths may be files, directories (their .svelte files), or
-                        "-" (stdin). A .css or .ts/.js file is linted when named.
+                        "-" (stdin). A .md, .css or .ts/.js file is linted when named.
                         Reads ## Token Overrides from the manifest (if any) so your
                         project's own tokens are not flagged as hallucinated.
                         Class rules scan class attributes / slotClasses / tv()

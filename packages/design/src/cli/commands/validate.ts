@@ -123,7 +123,7 @@ async function gather(positionals: string[]): Promise<Unit[] | null> {
       }
     } else if (modeOfFile(abs) === null) {
       printError(
-        `cannot lint "${p}" — validate reads .svelte, .svx and .html markup, .css, .pcss and .postcss stylesheets, and .ts/.js modules. Leave the file out, or pipe markup in: \`urbicon validate - < ${p}\`.`
+        `cannot lint "${p}" — validate reads .svelte, .svx, .md and .html markup, .css, .pcss and .postcss stylesheets, and .ts/.js modules. Leave the file out.`
       );
       return null;
     } else {

@@ -1,7 +1,8 @@
 /**
  * What the linter knows about Tailwind's vocabulary: the palette, the roots that
  * take a colour, and the shape of a utility. Copies, because the engine ships
- * without Tailwind; the tests hold each list against the installed one.
+ * without Tailwind. The tests hold the palette, the colour roots and the variants
+ * against the installed one, and check that every other root exists there.
  */
 
 import { INTENT_NAMES, SEMANTIC_NAMESPACES, VALID_TOKEN_CORES } from './tokens.js';
@@ -23,62 +24,45 @@ export const RAW_PALETTE_STEPLESS = 'white|black';
  * `linter.test.ts` reads every root Tailwind's class list feeds a theme colour into
  * and fails on one missing here that its exception list does not name.
  */
-export const COLOR_PREFIXES = [
-  'scrollbar-thumb',
-  'scrollbar-track',
-  'inset-shadow',
-  'drop-shadow',
-  'text-shadow',
-  'ring-offset',
-  'inset-ring',
-  'border-bs',
-  'border-be',
-  'border-x',
-  'border-y',
-  'border-t',
-  'border-r',
-  'border-b',
-  'border-l',
-  'border-s',
-  'border-e',
-  'bg',
-  'text',
-  'border',
-  'shadow',
-  'ring',
-  'divide',
-  'outline',
-  'decoration',
-  'fill',
-  'stroke',
-  'from',
-  'via',
-  'to',
-  'accent',
-  'caret',
-  'placeholder'
-];
+export const COLOR_PREFIXES = (
+  'scrollbar-thumb scrollbar-track inset-shadow drop-shadow text-shadow ring-offset ' +
+  'inset-ring border-bs border-be border-x border-y border-t border-r border-b border-l ' +
+  'border-s border-e bg text border shadow ring divide outline decoration fill stroke from ' +
+  'via to accent caret placeholder'
+).split(' ');
+
+/**
+ * Roots that are ordinary words as well. `placeholder-{kind}` may be a class of the
+ * project's own, defined in a stylesheet the linter does not see, so it is a warning.
+ */
+export const WORD_ROOTS = (
+  'shadow ring divide outline decoration fill stroke from via to accent caret placeholder ' +
+  'font ease basis translate me'
+).split(' ');
 
 /**
  * Roots that make a glued interpolation (`gap-{n}`) a broken utility: every colour
- * prefix, plus the scales. Roots that are ordinary words in a project's own class
- * names (`order-{id}`, `list-{kind}`, `content-{slug}`) stay out, because in a
- * class attribute those name a hand-written class as often as a utility.
+ * prefix, plus the scales. `justify`, `items`, `order`, `list` and `content` stay out:
+ * they name a hand-written class as often as a utility.
  */
 export const INTERPOLATED_ROOTS = [
-  ...COLOR_PREFIXES,
-  ...'gap gap-x gap-y space-x space-y divide-x divide-y'.split(' '),
-  ...'p px py pt pb pl pr ps pe m mx my mt mb ml mr ms me'.split(' '),
-  ...'w h min-w min-h max-w max-h size basis'.split(' '),
-  ...'top left right bottom inset inset-x inset-y z'.split(' '),
-  ...'grid-cols grid-rows col-span col-start col-end row-span row-start row-end'.split(' '),
-  ...'rounded rounded-t rounded-r rounded-b rounded-l rounded-s rounded-e'.split(' '),
-  ...'rounded-tl rounded-tr rounded-bl rounded-br rounded-ss rounded-se rounded-es rounded-ee'.split(
-    ' '
-  ),
-  ...'font leading tracking line-clamp opacity duration delay ease'.split(' '),
-  ...'scale scale-x scale-y rotate translate translate-x translate-y skew-x skew-y'.split(' ')
+  ...new Set([
+    ...COLOR_PREFIXES,
+    ...WORD_ROOTS,
+    ...(
+      'gap gap-x gap-y space-x space-y divide-x divide-y p px py pt pb pl pr ps pe m mx my mt mb ' +
+      'ml mr ms w h min-w min-h max-w max-h size top left right bottom inset inset-x inset-y z ' +
+      'grid-cols grid-rows col-span col-start col-end row-span row-start row-end rounded ' +
+      'leading tracking line-clamp opacity duration delay scale scale-x scale-y rotate ' +
+      'translate-x translate-y skew-x skew-y'
+    ).split(' '),
+    ...'t r b l s e tl tr bl br ss se es ee'.split(' ').map((side) => `rounded-${side}`)
+  ])
 ];
+/** Those that take a side or an axis: `p` as in `pt`, `gap` as in `gap-x`. */
+export const SIDED_ROOTS = INTERPOLATED_ROOTS.filter((root) =>
+  ['t', 'x', '-t', '-x'].some((side) => INTERPOLATED_ROOTS.includes(root + side))
+);
 
 /** Colour names that may stand between a colour root and an interpolated step (`bg-red-{n}`). */
 export const COLOR_FAMILIES = [
@@ -90,43 +74,13 @@ export const COLOR_FAMILIES = [
 /** Marks an interpolation in the text handed to {@link classForm}. */
 export const HOLE = '\uFFFC';
 
-const KEYWORDS = new Set(
-  (
-    'flex grid block inline inline-block inline-flex inline-grid hidden contents relative absolute ' +
-    'fixed sticky static truncate underline uppercase lowercase capitalize italic antialiased ' +
-    'rounded border shadow ring outline transition sr-only not-sr-only container visible invisible ' +
-    'group peer grow shrink tabular-nums isolate'
-  ).split(' ')
-);
 const ROOT = new RegExp(
-  `^(?:${[
-    ...INTERPOLATED_ROOTS,
-    ...'flex grid items justify self place-items place-content content overflow overflow-x overflow-y'.split(
-      ' '
-    ),
-    ...'cursor select pointer-events whitespace break object align aspect order columns'.split(' '),
-    ...'transition animate origin blur backdrop-blur underline-offset outline-offset grow shrink'.split(
-      ' '
-    ),
-    ...'list snap touch resize will-change scroll-m scroll-mt scroll-p stroke bg-linear-to'.split(
-      ' '
-    )
-  ]
-    .sort((a, b) => b.length - a.length)
-    .join('|')})-(.+)$`
+  `^(?:${[...INTERPOLATED_ROOTS].sort((a, b) => b.length - a.length).join('|')})-(.+)$`
 );
+/** The values most utilities share; a rarer one only makes the verdict more careful. */
 const SCALE_VALUE = new RegExp(
-  `^(?:\\d+(?:\\.\\d+)?(?:/\\d+)?%?|\\[\\]|\\(\\)|${(
-    'px full auto none screen min max fit xs sm base md lg xl 2xs 3xs \\d?xl svh dvh svw dvw ' +
-    'center start end between around evenly stretch baseline row col row-reverse col-reverse wrap ' +
-    'nowrap pre pre-line pre-wrap words all hidden scroll visible clip pointer default not-allowed ' +
-    'grab wait help colors opacity transform left right top bottom middle justify cover contain ' +
-    'square video thin extralight light normal medium semibold bold extrabold black mono sans serif ' +
-    'tight snug relaxed loose tighter wide wider widest in out in-out linear spin pulse bounce ping ' +
-    'inside outside disc decimal dashed dotted solid double transparent current inherit'
-  )
-    .split(' ')
-    .join('|')}|(?:${RAW_PALETTE})-(?:${RAW_PALETTE_STEP})|${RAW_PALETTE_STEPLESS})$`
+  `^(?:\\d+(?:\\.\\d+)?(?:/\\d+)?%?|\\[\\]|\\(\\)|full|auto|none|xs|sm|base|md|lg|\\d?xl|` +
+    `(?:${RAW_PALETTE})-(?:${RAW_PALETTE_STEP})|${RAW_PALETTE_STEPLESS})$`
 );
 const PALETTE_UTILITY = new RegExp(
   `^(?:${COLOR_PREFIXES.join('|')})-(?:${RAW_PALETTE})-(?:${RAW_PALETTE_STEP})(?:/|$)`
@@ -173,7 +127,7 @@ function isKnownValue(value: string): boolean {
 type TokenShape =
   /** Only a class looks like this: `bg-red-500`, `w-[40%]`, `hover:p-4`. */
   | 'proof'
-  /** A utility Tailwind has, whose spelling an id may share: `z-10`, `flex`, `text-sm`. */
+  /** A utility Tailwind has, whose spelling an id may share: `z-10`, `text-sm`. */
   | 'utility'
   /** On a utility root, but with a value Tailwind does not know: `from-status-open`, `gap-${n}`. */
   | 'candidate'
@@ -192,11 +146,11 @@ function tokenShape(raw: string): TokenShape {
   const body = (parts.pop() ?? '').replace(/^!/, '').replace(/!$/, '').replace(/^-/, '');
   const variants = parts.length > 0 && parts.every((v) => VARIANT.test(v));
   const value = ROOT.exec(body)?.[1];
-  if (KEYWORDS.has(body) || (value !== undefined && isKnownValue(value))) {
+  if (value !== undefined && isKnownValue(value)) {
     return variants || /[[(]/.test(body) || PALETTE_UTILITY.test(body) ? 'proof' : 'utility';
   }
   // A measured value around the interpolation (`w-[${n}%]`); a bare `row-[${n}]` is a key as well.
-  if (value !== undefined) return /\[[^\]]*\uFFFC[^\]]+\]/.test(raw) ? 'proof' : 'candidate';
+  if (value !== undefined) return /\[[^[\]]*\uFFFC[^\]]+\]/.test(raw) ? 'proof' : 'candidate';
   if (variants) return 'candidate';
   return token.includes('/') ? 'foreign' : 'word';
 }

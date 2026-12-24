@@ -4,7 +4,7 @@ import { Scanner } from '@tailwindcss/oxide';
 import { __unstable__loadDesignSystem, compile } from 'tailwindcss';
 import { describe, expect, it } from 'vitest';
 import { lintDesign } from './linter.js';
-import { areVariants, INTERPOLATED_ROOTS } from './utilities.js';
+import { areVariants, INTERPOLATED_ROOTS, WORD_ROOTS } from './utilities.js';
 
 /**
  * Tailwind is the oracle for `dynamic-class-interpolation`: a spelling is a violation
@@ -113,10 +113,37 @@ describe('dynamic-class-interpolation agrees with Tailwind', () => {
     const unknown = INTERPOLATED_ROOTS.filter((r) => !values.some((v) => real.has(`${r}-${v}`)));
     expect(unknown, `not a Tailwind root: ${unknown.join(', ')}`).toEqual([]);
 
-    const silent = INTERPOLATED_ROOTS.filter(
-      (root) => reported(`<div class="${root}-{x}">x</div>`)[0] !== 'error'
-    );
-    expect(silent, `interpolation not reported: ${silent.join(', ')}`).toEqual([]);
+    const as = (severity: string): string[] =>
+      INTERPOLATED_ROOTS.filter(
+        (root) => reported(`<div class="${root}-{x}">x</div>`)[0] === severity
+      );
+    expect(as('warning').sort()).toEqual([...WORD_ROOTS].sort());
+    expect(as('warning').length + as('error').length).toBe(INTERPOLATED_ROOTS.length);
+  });
+
+  it('warns where the root is a word, since another stylesheet may define the class', () => {
+    const [finding] = lintDesign('<div class="slide from-{side}">x</div>').findings;
+    expect(finding?.message).toContain('If a stylesheet of yours defines the `from-…` classes');
+    expect(reported("<div class={'from-' + side}>x</div>")).toEqual(['warning']);
+    // Neither a class nor a utility for certain: nothing to say.
+    expect(reported('<script>const key = `from-${side}`;</script>')).toEqual([]);
+    // The word with a value only a utility takes.
+    expect(reported('<div class="from-red-{n}">x</div>')).toEqual(['error']);
+    expect(reported('<div class="from-[{x}]">x</div>')).toEqual(['error']);
+  });
+
+  it('leaves a class alone that only begins like a utility with a side', () => {
+    for (const own of ['h{n}-title', 'w{week}-day', 'm{month}-cell', 'top{rank}-item', 'h{n}-2']) {
+      expect(reported(`<div class="${own}">x</div>`), own).toEqual([]);
+    }
+    for (const side of ['m{s}-auto', 'gap{axis}-4', 'border{s}-2', 'rounded{s}-[3px]']) {
+      expect(reported(`<div class="${side}">x</div>`), side).toEqual(['error']);
+    }
+  });
+
+  it('suggests a variable that keeps its unit', () => {
+    const [finding] = lintDesign('<div class="w-[{pct}%]">x</div>').findings;
+    expect(finding?.fix).toContain('style:--w="{pct}%"');
   });
 
   it('knows every variant Tailwind has, and reports no other prefix', async () => {

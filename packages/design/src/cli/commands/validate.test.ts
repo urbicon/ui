@@ -97,13 +97,25 @@ describe('urbicon validate', () => {
     expect(await runValidate([file], {})).toBe(0);
   });
 
-  it.each(['notes.md', 'theme.scss', 'data.json', 'Makefile'])(
+  it('lints the markup of a Markdown file that is named, not its code or prose', async () => {
+    const file = join(dir, 'notes.md');
+    await writeFile(file, 'Not `bg-white`:\n\n<div class="bg-white">x</div>\n');
+    expect(await runValidate([file], {})).toBe(1);
+    await writeFile(file, 'Not `bg-white`, nor focus:ring-2.\n\n<div class="p-4">x</div>\n');
+    expect(await runValidate([file], {})).toBe(0);
+  });
+
+  it.each(['notes.mdx', 'theme.scss', 'data.json', 'Makefile'])(
     'refuses %s, which it has no reading of (exit 2)',
     async (name) => {
       await writeFile(join(dir, name), '.card { @apply bg-white; }\n');
       await writeFile(join(dir, 'Clean.svelte'), '<p class="p-4">x</p>\n');
       expect(await runValidate([join(dir, 'Clean.svelte'), join(dir, name)], {})).toBe(2);
       expect(log).not.toHaveBeenCalled();
+      const said = vi.mocked(console.error).mock.calls.flat().join(' ');
+      expect(said).toContain('Leave the file out.');
+      // Piped in, a stylesheet would be read as Svelte and pass.
+      expect(said).not.toContain('validate -');
     }
   );
 
