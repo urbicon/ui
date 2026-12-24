@@ -83,13 +83,17 @@ export function describeArms(
         'literal the others do not take, or a prop they rule out with `?: never`.'
     );
 
-  // An arm that the prop itself selects needs no condition: writing the value is it.
+  // An arm that the prop itself selects needs no condition: writing the value is it, and
+  // so is setting the prop at all where the arm without it asks for nothing.
+  const free = arms.some((arm) => !arm.facts && arm.when.length === 0);
   const seen = arms.map((arm) => ({
     ...arm,
     when: arm.when.filter((condition) => condition.propName !== name),
-    selected: arm.when.some(({ propName, values }) => propName === name && values.length > 0)
+    selected: arm.when.some(
+      ({ propName, values }) => propName === name && (values.length > 0 || free)
+    )
   }));
-  const groups = new Map<string, { when: ArmCondition[]; arms: UnionArm[] }>();
+  const groups = new Map<string, { when: ArmCondition[]; arms: typeof seen }>();
   for (const arm of seen) {
     if (arm.selected && arm.when.length === 0) continue;
     const key = arm.when.map(writeCondition).join(' and ');
@@ -104,8 +108,12 @@ export function describeArms(
   };
   const agree = (a: ArmFacts | null, b: ArmFacts | null): boolean =>
     a && b ? a.required === b.required && same(a.type, b.type) : a === b;
+  // Under one condition, the arms that the prop selects are its values. The others have to
+  // agree, and speak for the group.
+  const asked = (group: { arms: typeof seen }) => group.arms.filter((arm) => !arm.selected);
   for (const group of groups.values()) {
-    if (group.arms.some((arm) => !agree(arm.facts, group.arms[0]?.facts ?? null))) {
+    const [first, ...others] = asked(group);
+    if (first && others.some((arm) => !agree(arm.facts, first.facts))) {
       throw unclear('nothing tells them apart');
     }
   }
@@ -123,8 +131,9 @@ export function describeArms(
   const openUnder = (when: ArmCondition[]): UnionArm[] =>
     arms.filter((arm) => when.every((condition) => arm.allows(condition)));
 
-  const having = [...groups.values()].filter((group) => group.arms[0]?.facts);
-  const lacking = [...groups.values()].filter((group) => !group.arms[0]?.facts);
+  const takes = (group: { arms: UnionArm[] }) => group.arms.some((arm) => arm.facts);
+  const having = [...groups.values()].filter(takes);
+  const lacking = [...groups.values()].filter((group) => !takes(group));
   const named = [...groups.values()].filter((group) => group.when.length > 0);
   const selects = seen.some((arm) => arm.selected && arm.when.length === 0);
 
@@ -135,12 +144,15 @@ export function describeArms(
     if (!selects && having.every(isNamed)) {
       only = true;
       sentences.push(`Only with ${writeArms(having.map((group) => group.when))}.`);
-    } else if (
-      lacking.every((group) => isNamed(group) && openUnder(group.when).every((arm) => !arm.facts))
-    ) {
-      sentences.push(`Not with ${writeArms(lacking.map((group) => group.when))}.`);
-    } else if (having.length > 0) {
-      throw unclear('no condition says when it is there');
+    } else {
+      const told = lacking.filter(
+        (group) => isNamed(group) && openUnder(group.when).every((arm) => !arm.facts)
+      );
+      if (told.length < lacking.length && having.length > 0) {
+        throw unclear('no condition says when it is there');
+      }
+      if (told.length > 0)
+        sentences.push(`Not with ${writeArms(told.map((group) => group.when))}.`);
     }
   }
 
@@ -153,7 +165,7 @@ export function describeArms(
         ? arms.filter((arm) => !named.some(({ when }) => when.every((c) => arm.implies(c))))
         : openUnder(group.when)
     );
-    if (group.arms[0]?.facts?.required && !facts.required) {
+    if (asked(group)[0]?.facts?.required && !facts.required) {
       throw unclear('no condition says when it is required');
     }
     const defaultValue = group.arms.find((arm) => arm.facts?.defaultValue)?.facts?.defaultValue;
@@ -175,8 +187,10 @@ export function describeArms(
     if (parts === 'required') sentences.push(`Required with ${writeArms(whens)}.`);
     else if (parts) sentences.push(`With ${writeArms(whens)}: ${parts}.`);
   }
-  if (remaining === 'required' && sentences.length > 0) sentences.push('Required otherwise.');
-  else if (remaining) {
+  // "Otherwise" is every arm the sentences leave out, so none of them may be unnamed.
+  if (remaining === 'required' && sentences.length > 0 && !statements.has('')) {
+    sentences.push('Required otherwise.');
+  } else if (remaining) {
     const without = writeArms(named.map((group) => group.when));
     sentences.push(
       remaining === 'required'

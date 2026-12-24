@@ -182,6 +182,50 @@ describe('PropsExtractor — the sentence about the arms', () => {
     expect(shade?.condition).toBeUndefined();
   });
 
+  it('takes the default from the code where only one arm has a tag', async () => {
+    const result = await extractor.extract({
+      filePath: path.join(FIXTURES, 'union-shapes.ts'),
+      componentName: 'Lone',
+      pattern: new Map([['tone', { bindable: false, defaultValue: "'filled'" }]])
+    });
+    const tone = result.data?.find((prop) => prop.name === 'tone');
+    expect(tone?.defaultValue).toBe("'filled'");
+    expect(tone?.condition).toBeUndefined();
+    // Without a literal in the code, the tag is all there is.
+    expect((await conditions('Lone')).tone).toBe("With `flat`: default `'soft'`.");
+  });
+
+  it('says "otherwise" only of arms that all require the prop', async () => {
+    expect((await conditions('Partly')).label).toBe(
+      'Not with `variant="icon"`. Required without `variant="icon"` or `variant="avatar"`.'
+    );
+    expect((await conditions('Often')).size).toBe(
+      'With `several={false}`: `number`. Without `several` or `several={false}`: `string`, required.'
+    );
+  });
+
+  it('needs no condition for a prop that selects its arm by being set', async () => {
+    expect(await conditions('Link')).toEqual({
+      href: undefined,
+      target: 'Only with `href`.',
+      onclick: 'Not with `href`.'
+    });
+    expect(await conditions('LinkOrFile')).toEqual({
+      href: 'Not with `file`.',
+      file: 'Not with `href`.',
+      onclick: 'Not with `href` or `file`.'
+    });
+  });
+
+  it('needs all conditions of an arm to be in it', async () => {
+    const { size, unit } = await conditions('Grid');
+    expect(unit).toBe('Only with `mode="x"`. Required there.');
+    expect(size).toBe(
+      'Only with `mode="x"` and `unit="p"`, or `mode="x"` and `unit="q"`. ' +
+        'Required with `mode="x"` and `unit="p"`.'
+    );
+  });
+
   it('tells the arms apart that treat the prop differently', async () => {
     expect((await conditions('Kind')).size).toBe(
       'Only with `kind="a"` or `kind="b"`. Required with `kind="a"`.'
@@ -196,6 +240,7 @@ describe('PropsExtractor — the sentence about the arms', () => {
     };
     expect(await failure('Either')).toMatch(/^EitherProps: .*nothing tells them apart/);
     expect(await failure('Loose')).toMatch(/^LooseProps: .*`label`.* when it is required/);
+    expect(await failure('Bare')).toMatch(/^BareProps: .*`label`.* when it is required/);
     expect(await failure('Half')).toMatch(/^HalfProps: .*`label`.* when it is there/);
   });
 });

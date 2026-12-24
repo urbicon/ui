@@ -190,9 +190,8 @@ export class VariantsExtractor extends TypeScriptBaseExtractor<
 
     // Find variants declaration
     const variantsDeclaration = this.findVariantsDeclaration(sourceFile, componentName);
-    if (!variantsDeclaration) {
-      throw new Error(`No variants declaration found in ${variantsFilePath}`);
-    }
+    // Several components can share a file, and not each of them has a config in it.
+    if (!variantsDeclaration) return [];
 
     console.log(`🎯 Found variants declaration: ${variantsDeclaration.name?.getText()}`);
 
@@ -297,8 +296,9 @@ export class VariantsExtractor extends TypeScriptBaseExtractor<
 
     // Extract variants property
     const variantsProperty = this.findPropertyInObject(configObject, 'variants');
-    if (!variantsProperty || !ts.isObjectLiteralExpression(variantsProperty)) {
-      throw new Error('No variants property found in tv() config');
+    if (!variantsProperty) return []; // slots only
+    if (!ts.isObjectLiteralExpression(variantsProperty)) {
+      throw new Error('`variants` in the tv() config is not an object literal');
     }
 
     // Extract default variants if present

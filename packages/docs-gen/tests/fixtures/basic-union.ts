@@ -3,8 +3,7 @@
  * - Dot variant: no children/counter/removable
  * - Standard variant: full surface
  *
- * Used to verify discriminator detection, ?:never semantics, source
- * re-attribution, and conditionalOn propagation.
+ * Used to verify discriminator detection, ?:never semantics and the condition.
  */
 
 interface BasicBaseProps {

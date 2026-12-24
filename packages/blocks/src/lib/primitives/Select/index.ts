@@ -378,7 +378,7 @@ export interface SelectSingleProps<T extends SelectValue = string> extends Selec
    */
   multiple?: false;
 
-  /** Currently selected value. Supports `bind:value`. */
+  /** Currently selected value. Supports `bind:value`. @default null */
   value?: T | null;
 
   /** Fires after the selected value changes. Receives the new value or `null` on clear. */

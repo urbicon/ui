@@ -1,7 +1,7 @@
 /**
  * Tab-style discriminated union: orientation is the discriminator;
  * `fullWidth` is only available on the horizontal arm via `?: never` on
- * the vertical arm. Verifies the conditionalOn payload.
+ * the vertical arm. Verifies the condition.
  */
 
 interface HVBaseProps {

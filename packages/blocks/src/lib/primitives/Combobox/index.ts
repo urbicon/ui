@@ -271,7 +271,7 @@ export interface ComboboxSingleProps<T extends SelectValue = string> extends Com
    * that one or `null`.
    */
   multiple?: false;
-  /** Currently selected value. Supports `bind:value` for two-way binding. */
+  /** Currently selected value. Supports `bind:value` for two-way binding. @default null */
   value?: T | null;
   /** Fires after the selected value changes. Receives the new value or `null` on clear. */
   onValueChange?: (value: T | null) => void;

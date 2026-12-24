@@ -341,8 +341,11 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
 
       const written = pattern?.get(name);
       // The code has one literal for all arms: the state the component starts from. Where
-      // the arms' tags differ, they say what that amounts to in each.
-      const tagsDiffer = new Set(present.map(({ prop }) => prop.defaultValue)).size > 1;
+      // the arms' tags differ, they say what that amounts to in each. An arm without a tag
+      // says nothing against the literal, and everything where there is none.
+      const tags = new Set(present.map(({ prop }) => prop.defaultValue));
+      const tagsDiffer =
+        tags.size > (tags.has(undefined) && written?.defaultValue !== undefined ? 2 : 1);
       const defaultValue =
         (tagsDiffer ? head.defaultValue : undefined) ?? written?.defaultValue ?? head.defaultValue;
 

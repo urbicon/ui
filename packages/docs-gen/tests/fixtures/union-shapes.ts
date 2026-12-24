@@ -60,3 +60,43 @@ export type HalfProps =
   | { kind: 'a'; label?: never }
   | { kind?: 'a' | 'b'; label?: string }
   | { kind: 'c'; label?: string };
+
+/** The arm in the middle leaves `label` open, so "otherwise" would not be true of it. */
+export type PartlyProps =
+  | { variant: 'icon'; label?: never }
+  | { variant: 'avatar'; label?: string }
+  | { variant?: 'text'; label: string };
+
+/** A link or a button, and the button asks for nothing. */
+export type LinkProps =
+  | { href: string; target?: string; onclick?: never }
+  | { href?: never; target?: never; onclick?: () => void };
+
+/** As `LinkProps`, with a third arm that needs a prop of its own. */
+export type LinkOrFileProps =
+  | { href: string; file?: never; onclick?: never }
+  | { file: string; href?: never; onclick?: never }
+  | { href?: never; file?: never; onclick?: () => void };
+
+/** `kind="a"` leaves the arm open that lacks `label`, so it does not require it. */
+export type BareProps =
+  { kind: 'a'; label: string } | { kind?: 'a' | 'b'; wide: true } | { kind: 'c' };
+
+/** Each of the first two arms shares one of its two conditions with the other. */
+export type GridProps =
+  { mode: 'x'; unit: 'p'; size: number } | { mode: 'x'; unit: 'q'; size?: number } | { mode: 'y' };
+
+/** The arm in the middle takes `several` and does not ask for it. */
+export type OftenProps =
+  | { several: true; size?: number }
+  | { several?: true; size: string }
+  | { several: false; size?: number };
+
+/** One arm's tag, and the other has none. */
+export type LoneProps =
+  | {
+      flat: true;
+      /** @default 'soft' */
+      tone?: 'soft' | 'filled';
+    }
+  | { flat?: false; tone?: 'soft' | 'filled' };

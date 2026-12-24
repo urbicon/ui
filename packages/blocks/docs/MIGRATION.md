@@ -217,7 +217,7 @@ that arrives in a spread object. The search below works without a type check; it
 `>` in an expression before the prop.
 
 ```sh
-rg -nU "<(Accordion|Stepper|Calendar|CompositionBar|Button)\b(=>|[^>])*?\s(expanded|optionalNote|stacksOnNarrow|navPlacement|showToday|fill|dimmed|buttonGroupConnected)\b" .
+rg -nU "<(Accordion|Stepper|Calendar|CompositionBar|Button)\b(=>|[^>])*?\s\{?(expanded|optionalNote|stacksOnNarrow|navPlacement|showToday|fill|dimmed|buttonGroupConnected)\b" .
 ```
 
 ### Calendar, ChatMessageList, JourneyTimeline: entries that share an `id` are all shown
