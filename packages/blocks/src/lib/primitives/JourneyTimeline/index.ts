@@ -7,7 +7,10 @@ export type JourneyStatus = 'complete' | 'active' | 'pending' | 'attention' | 'b
 
 /** A single node (waypoint) on a {@link JourneyTimelineProps | JourneyTimeline}. */
 export interface JourneyNode {
-  /** Stable unique identifier — used as the focus key and for `{#each}` keying. */
+  /**
+   * Stable identifier, which `focusId` and `onFocusChange` name the node by. Nodes that
+   * share one are all shown and open one at a time.
+   */
   id: string;
   /** Node title, always visible next to the marker. */
   title: string;
@@ -124,7 +127,8 @@ export interface JourneyTimelineProps
   /**
    * The focused node id. Supports `bind:focusId`. When omitted the component is
    * uncontrolled and falls back to `defaultFocusId`, then the first `active`
-   * node, then the first focusable node.
+   * node, then the first focusable node. An id that several nodes share stands for
+   * the one last opened by hand, else for the first of them.
    */
   focusId?: string;
   /** Initial focused node id in uncontrolled mode. Ignored once `focusId` is bound. */

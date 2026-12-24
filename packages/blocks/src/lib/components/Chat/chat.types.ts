@@ -60,7 +60,10 @@ export type ChatReasoningPart = Extract<ChatMessagePart, { type: 'reasoning' }>;
  * export `ChatMessage` is the component that renders it.
  */
 export interface ChatMessageData {
-  /** Stable unique id — keyed `{#each}` identity, never an array index. */
+  /**
+   * Stable id, never an array index. Give each message its own: those that share one are
+   * all shown, but code that replaces a message by `id` replaces every one of them.
+   */
   id: string;
   role: ChatRole;
   /** Ordered renderable segments. A plain text answer is `[{ type: 'text', text }]`. */

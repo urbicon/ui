@@ -220,6 +220,45 @@ that arrives in a spread object. The search below works without a type check; it
 rg -nU "<(Accordion|Stepper|Calendar|CompositionBar|Button)\b(=>|[^>])*?\s(expanded|optionalNote|stacksOnNarrow|navPlacement|showToday|fill|dimmed|buttonGroupConnected)\b" .
 ```
 
+### Calendar, ChatMessageList, JourneyTimeline: entries that share an `id` are all shown
+
+All three used to throw `each_key_duplicate` when two events, messages or nodes had one `id`, as merged
+feeds can. Now every entry is shown and stands for itself: click, drag, resize, keys and focus reach the
+one that was used. Of the lists that 8.49.0 left needing unique ones, only the options of `Combobox`
+still do. With repeated ids there is this to know:
+
+- **Calendar: find the event a callback passes by a key of your own**, not by `id`, which finds the
+  others too. Put the key in `meta`. An occurrence of a recurring event is a copy whose `id` ends in its
+  date, so `e === event` does not find the series, but the copy keeps the `meta`:
+
+  ```ts
+  let nextKey = 0;
+  const withKey = (e: CalendarEvent) => ({ ...e, meta: { ...e.meta, key: nextKey++ } });
+
+  const events = merged.map(withKey); // an event you add later goes through it too
+  // in onEventClick, onEventMove and onEventResize
+  events.find((e) => e.meta?.key === event.meta?.key);
+  ```
+
+- **ChatMessageList** passes the message itself to `onRetry` and `onRegenerate`: `m === message`.
+- **JourneyTimeline names a node by `id` only.** `onFocusChange` does not say which one of several was
+  opened, and `focusId` stands for the one last opened by hand, else for the first.
+- **All three warn in development** and name the ids.
+
+With unique ids, Calendar and ChatMessageList behave as before. JourneyTimeline changes in three points:
+
+- Opening a node whose `id` contains a quote or a backslash keeps its header in place, and a quote no
+  longer raises an error.
+- A timeline inside the detail of another one keeps its arrow keys.
+- The arrow keys start from the header that has the focus. They used to start from the one last used,
+  which is another one after a `focus()` from your code.
+
+The exported type `MultiDayBarSegment` has the `event` itself in place of its `eventId`.
+
+```sh
+rg -n "MultiDayBarSegment|onEventMove|onEventResize" .
+```
+
 ## 8.49.0
 
 ### Calendar: a recurring event falls on the same days in every view

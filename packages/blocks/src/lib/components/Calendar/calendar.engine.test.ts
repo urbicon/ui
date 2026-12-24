@@ -653,7 +653,7 @@ describe('getMultiDayEventLayout', () => {
     );
     const seg = layout[weekIdx].segments;
     expect(seg).toHaveLength(1);
-    expect(seg[0].eventId).toBe('a');
+    expect(seg[0].event).toBe(events[0]);
     expect(seg[0].spanCols).toBe(3); // Tue, Wed, Thu
     expect(seg[0].isFirstSegment).toBe(true);
     expect(seg[0].isLastSegment).toBe(true);

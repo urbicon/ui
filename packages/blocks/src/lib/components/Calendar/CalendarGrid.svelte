@@ -35,18 +35,12 @@
   });
   const multiDayLayout = $derived(getMultiDayEventLayout(gridEvents, ctx.grid));
 
-  // Map event IDs to events for quick lookup
-  const eventById = $derived(new Map(gridEvents.map((event) => [event.id, event])));
-
   // A week's multi-day bars, one entry per stacking line. Each line renders as
   // its own `role="row"` with one gridcell per bar: the grid may own rows only,
   // and a bar spans several day columns, so it cannot sit inside a day's cell
-  // (that cell is a <button>). Lines whose events are unknown are dropped
-  // rather than rendered as rows without cells.
+  // (that cell is a <button>).
   function barLines(weekIdx: number) {
-    const segments = (multiDayLayout[weekIdx]?.segments ?? []).filter((s) =>
-      eventById.has(s.eventId)
-    );
+    const segments = multiDayLayout[weekIdx]?.segments ?? [];
     const rows = [...new Set(segments.map((s) => s.row))].sort((a, b) => a - b);
     return rows.map((row) => ({ row, segments: segments.filter((s) => s.row === row) }));
   }
@@ -123,24 +117,22 @@
       >
         {#each ctx.grid as week, weekIdx (week[0] ? toIso(week[0]) : weekIdx)}
           {#each barLines(weekIdx) as line (line.row)}
+            {const barKeys = $derived(ctx.getEventKeys(line.segments.map((seg) => seg.event)))}
             <div
               class={slot('multiDayBarContainer')}
               role="row"
               style="grid-template-columns: repeat({ctx.showWeekNumbers ? 8 : 7}, minmax(0, 1fr));"
             >
-              {#each line.segments as seg (`${seg.eventId}-${weekIdx}`)}
-                {const event = $derived(eventById.get(seg.eventId))}
+              {#each line.segments as seg, i (barKeys[i])}
                 {const colOffset = $derived(ctx.showWeekNumbers ? 1 : 0)}
-                {#if event}
-                  <CalendarMultiDayBar
-                    {event}
-                    startCol={seg.startCol + colOffset}
-                    spanCols={seg.spanCols}
-                    isFirstSegment={seg.isFirstSegment}
-                    isLastSegment={seg.isLastSegment}
-                    {onEventClick}
-                  />
-                {/if}
+                <CalendarMultiDayBar
+                  event={seg.event}
+                  startCol={seg.startCol + colOffset}
+                  spanCols={seg.spanCols}
+                  isFirstSegment={seg.isFirstSegment}
+                  isLastSegment={seg.isLastSegment}
+                  {onEventClick}
+                />
               {/each}
             </div>
           {/each}

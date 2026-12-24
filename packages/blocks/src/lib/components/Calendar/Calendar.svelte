@@ -15,6 +15,8 @@
   import type { DateGridSelection, DateGridView } from '#lib/internal/date-grid/index.js';
   import { DateGridController } from '#lib/internal/date-grid/index.js';
   import { warnRemovedDisabledDates } from '#lib/internal/date-grid/removed-disabled-dates.js';
+  import { eachKeys } from '#lib/internal/each-keys.js';
+  import { repeatedIds, warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import CalendarAgendaView from './CalendarAgendaView.svelte';
@@ -26,7 +28,7 @@
   import CalendarMiniMonth from './CalendarMiniMonth.svelte';
   import CalendarWeekGrid from './CalendarWeekGrid.svelte';
   import CalendarYearGrid from './CalendarYearGrid.svelte';
-  import { type CalendarContext, setCalendarContext } from './calendar.context';
+  import { type CalendarContext, keepEventKeys, setCalendarContext } from './calendar.context';
   import { createEventIndex, getEventDayInfo } from './calendar.engine';
   import type {
     CalendarEvent,
@@ -447,7 +449,14 @@
   // --- Derived: events by day ---
   // Not bound to `visibleRange`: the mini calendar, the event list and a composed
   // sub-component ask for days the active view does not cover.
-  const eventIndex = $derived(createEventIndex(events));
+  const eventKeys = keepEventKeys(() => events);
+  const eventIndex = $derived(createEventIndex(events, eventKeys()));
+
+  warnSharedIds(
+    () => repeatedIds(events.map((event) => event.id)),
+    '[Calendar] events share an id. Each is shown, but the id does not say which one a callback ' +
+      'passes: give each a key of its own in `meta`, which an occurrence of a series keeps too'
+  );
 
   // --- Derived: category lookup ---
   const categoryMap = $derived.by(() => {
@@ -480,6 +489,11 @@
       const info = getEventDayInfo(event, date);
       return { event, ...info };
     });
+  }
+
+  function getEventKeys(list: readonly CalendarEvent[]): string[] {
+    // `eachKeys`, because the same object can stand in `events` twice.
+    return eachKeys(list, (event) => eventIndex.keyOf(event) ?? event.id);
   }
 
   function getCategoryById(id: string): DateCategory | undefined {
@@ -700,6 +714,7 @@
     getEventsForDate,
     getEventsWithDayInfo,
     getEventsBetween: (start: Date, end: Date) => eventIndex.between(start, end),
+    getEventKeys,
     getCategoryById,
     get size() {
       return size;

@@ -22,7 +22,14 @@ import {
   stripTime
 } from '#lib/date/compare.js';
 import { packSpans } from '#lib/internal/date-grid/pack-spans.js';
-import type { CalendarEvent, PositionedEvent, RecurrenceRule, TimeSlot } from './calendar.types';
+import { eachKeys } from '#lib/internal/each-keys.js';
+import type {
+  CalendarEvent,
+  MultiDayBarSegment,
+  PositionedEvent,
+  RecurrenceRule,
+  TimeSlot
+} from './calendar.types';
 
 /** What decides when an event happens. */
 type EventTimes = Pick<CalendarEvent, 'start' | 'end' | 'allDay'>;
@@ -170,23 +177,13 @@ export { getContrastTextColor } from '#lib/internal/contrast.js';
  * @param maxRows - Maximum bar rows per week before overflow (default: 3)
  * @returns Per-week array of bar segments and overflow counts
  */
-export function getMultiDayEventLayout(
-  events: Array<EventTimes & { id: string }>,
+export function getMultiDayEventLayout<E extends EventTimes>(
+  events: E[],
   grid: Date[][],
   maxRows: number = 3
-): Array<{
-  segments: Array<{
-    eventId: string;
-    startCol: number;
-    spanCols: number;
-    isFirstSegment: boolean;
-    isLastSegment: boolean;
-    row: number;
-  }>;
-  overflow: number;
-}> {
+): Array<{ segments: MultiDayBarSegment<E>[]; overflow: number }> {
   const multiDay = events
-    .map((event) => ({ id: event.id, ...getEventDays(event) }))
+    .map((event) => ({ event, ...getEventDays(event) }))
     .filter(({ first, last }) => last > first)
     // By start day, then longer events first for stable stacking.
     .sort((a, b) => +a.first - +b.first || +b.last - +a.last);
@@ -198,16 +195,9 @@ export function getMultiDayEventLayout(
     // Clip each event to this week's columns; the stacking itself is the shared
     // first-fit packer in internal/date-grid (ResourceTimeline packs its lane
     // bars through the same one).
-    const clipped: Array<{
-      eventId: string;
-      startCol: number;
-      endCol: number;
-      spanCols: number;
-      isFirstSegment: boolean;
-      isLastSegment: boolean;
-    }> = [];
+    const clipped: Array<Omit<MultiDayBarSegment<E>, 'row'> & { endCol: number }> = [];
 
-    for (const { id, first: evStart, last: evEnd } of multiDay) {
+    for (const { event, first: evStart, last: evEnd } of multiDay) {
       if (evEnd < weekStart || evStart > weekEnd) continue;
 
       // biome-ignore-start lint/complexity/useMathMinMax: Date operands; Math.max/min return a number timestamp, daysBetween needs the Date
@@ -219,7 +209,7 @@ export function getMultiDayEventLayout(
       const endCol = daysBetween(weekStart, visEnd);
 
       clipped.push({
-        eventId: id,
+        event,
         startCol,
         endCol,
         spanCols: endCol - startCol + 1,
@@ -237,7 +227,7 @@ export function getMultiDayEventLayout(
 
     return {
       segments: packed.map(({ span, row }) => ({
-        eventId: span.eventId,
+        event: span.event,
         startCol: span.startCol,
         spanCols: span.spanCols,
         isFirstSegment: span.isFirstSegment,
@@ -432,6 +422,11 @@ export interface EventIndex {
   on(day: Date): CalendarEvent[];
   /** The events that touch any day from `from` to `to`, in the order of `events`. */
   between(from: Date, to: Date): CalendarEvent[];
+  /**
+   * What an event `on` or `between` returned is told apart by, its `id` being
+   * whatever the consumer has. `undefined` for an event from anywhere else.
+   */
+  keyOf(event: CalendarEvent): string | undefined;
 }
 
 /**
@@ -446,10 +441,24 @@ export interface EventIndex {
  * What the index is made of is read here and not while a month is filled in: which
  * days an event covers, its rule, and its clock times. The `$derived` this runs in
  * depends on all of it, whoever asks first.
+ *
+ * @param keys - One per event and no two alike. An occurrence of a series derives
+ *   its own from them, and it is the same one in every index with that key.
  */
-export function createEventIndex(events: readonly CalendarEvent[]): EventIndex {
+export function createEventIndex(
+  events: readonly CalendarEvent[],
+  keys: readonly string[] = eachKeys(events, (event) => event.id)
+): EventIndex {
   warnUnusableEnds(events);
-  const sources = events.map((event) => createSeries(event) ?? createSingle(event));
+  const keyed = new Map<CalendarEvent, string>();
+  const sources = events.map((event, i) => {
+    // The same object again keeps the first key, which is the one it had alone.
+    if (!keyed.has(event)) keyed.set(event, keys[i]);
+    // `@`, because the keys passed in hold a colon behind their digits.
+    const keyOccurrence = (occurrence: CalendarEvent, day: number) =>
+      keyed.set(occurrence, `${day}@${keys[i]}`);
+    return createSeries(event, keyOccurrence) ?? createSingle(event);
+  });
   const collect = (from: number, to: number) => sources.flatMap((source) => source(from, to));
 
   const months = new Map<string, CalendarEvent[][]>();
@@ -476,7 +485,8 @@ export function createEventIndex(events: readonly CalendarEvent[]): EventIndex {
       }
       return month[day.getDate() - 1] ?? [];
     },
-    between: (from, to) => collect(dayNumber(from), dayNumber(to)).map(({ event }) => event)
+    between: (from, to) => collect(dayNumber(from), dayNumber(to)).map(({ event }) => event),
+    keyOf: (event) => keyed.get(event)
   };
 }
 
@@ -642,8 +652,12 @@ const weekdayOf = (day: number): number => (((day + 4) % 7) + 7) % 7;
 /**
  * Read a recurring event once and answer for any range of days. `undefined` for an
  * event that does not recur, which includes a `frequency` that does not exist.
+ * `onOccurrence` hears of every occurrence once, when it is made.
  */
-function createSeries(event: CalendarEvent): EventSource | undefined {
+function createSeries(
+  event: CalendarEvent,
+  onOccurrence?: (occurrence: CalendarEvent, day: number) => void
+): EventSource | undefined {
   const rule = event.recurrence;
   const cadence = rule && cadenceOf(rule, event.start);
   if (!cadence) return undefined;
@@ -696,6 +710,7 @@ function createSeries(event: CalendarEvent): EventSource | undefined {
       const id = `${source.id}-${new Date(day * DAY_MS).toISOString().slice(0, 10)}`;
       instance = place({ ...source, id, ...moveEventToDay(source, dayFromNumber(day)) });
       instances.set(day, instance);
+      onOccurrence?.(instance.event, day);
     }
     return instance;
   };

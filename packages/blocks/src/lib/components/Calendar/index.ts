@@ -398,10 +398,14 @@ export interface CalendarProps
   swipeable?: boolean;
 
   // === Drag & drop ===
-  /** Enable drag & drop to move events between dates. @default false */
+  /**
+   * Let events be dragged to another date. Only the days of the month view take a drop:
+   * in the week, day and agenda views a drag ends without `onEventMove`.
+   * @default false
+   */
   draggable?: boolean;
   /**
-   * Fires when an event is moved via drag & drop. The event keeps its clock times
+   * Fires when an event is dropped on a day of the month view. The event keeps its clock times
    * and the number of days between them, so a 22:00–06:00 shift dropped on the
    * night of a clock change still ends at 06:00. `newEnd` equals `newStart` for an
    * event without an `end`.

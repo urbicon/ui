@@ -40,6 +40,7 @@
 
   let showAll = $state(false);
   const displayedEvents = $derived(showAll ? eventsWithInfo : visibleEvents);
+  const eventKeys = $derived(ctx.getEventKeys(displayedEvents.map((info) => info.event)));
 
   const slot = createSlotHelper(ctx);
 </script>
@@ -57,7 +58,7 @@
     {#if eventsWithInfo.length === 0}
       <div class={slot('empty')}>{bt('calendar.noEvents')}</div>
     {:else}
-      {#each displayedEvents as info (info.event.id)}
+      {#each displayedEvents as info, i (eventKeys[i])}
         <CalendarEventRenderer {info} {eventItem} {onEventClick} />
       {/each}
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createSlotHelper, getCalendarContext } from './calendar.context';
+  import { createSlotHelper, getCalendarContext, keepEventKeys } from './calendar.context';
   import type { CalendarEvent } from './calendar.types';
 
   interface CalendarEventPopoverInternalProps {
@@ -11,10 +11,13 @@
 
   const ctx = getCalendarContext();
   const slot = createSlotHelper(ctx);
+  // Not `ctx.getEventKeys`: a list composed by hand can hold events the calendar
+  // no longer has, and they must not lose their buttons when it loses them.
+  const eventKeys = keepEventKeys(() => events);
 </script>
 
 <div class={slot('eventPopover')}>
-  {#each events as event (event.id)}
+  {#each events as event, i (eventKeys()[i])}
     {const category = $derived(
       event.categoryId ? ctx.getCategoryById(event.categoryId) : undefined
     )}

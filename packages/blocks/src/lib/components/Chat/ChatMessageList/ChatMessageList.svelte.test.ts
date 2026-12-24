@@ -380,6 +380,170 @@ describe('ChatMessageList — a message nested deeper than the renderer goes', (
   });
 });
 
+// A backend that numbers turns hands a question and its answer over under one id,
+// and a history merged from two sources repeats what both hold. Each case also
+// runs with an id per message: what is asked here is what the list does anyway.
+describe.each<[string, (name: string) => string]>([
+  ['an id each', (name) => name],
+  ['one id', () => 'x']
+])('ChatMessageList — messages with %s', (_ids, idOf) => {
+  const named = (name: string, overrides: Partial<ChatMessageData> = {}): ChatMessageData =>
+    msg(idOf(name), { parts: [{ type: 'text', text: `Message ${name}` }], ...overrides });
+  const texts = (target: HTMLElement) =>
+    [...target.querySelectorAll('[data-testid="msg"]')].map((el) => el.textContent);
+  /** Shows the text and holds a focus target; `named` above gives each a text of its own. */
+  const focusable = createRawSnippet((ctx: () => ChatMessageListItemContext) => {
+    const text = () =>
+      ctx()
+        .message.parts.map((p) => (p.type === 'text' ? p.text : ''))
+        .join();
+    return {
+      render: () => `<button data-testid="msg">${text()}</button>`,
+      setup: (el) => {
+        $effect(() => {
+          el.textContent = text();
+        });
+      }
+    };
+  });
+
+  function mountNamed(messages: ChatMessageData[]) {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const reactive = $state<{ messages: ChatMessageData[]; message: unknown }>({
+      messages,
+      message: focusable
+    });
+    const { target } = mountList(reactive);
+    const find = (name: string) =>
+      [...target.querySelectorAll<HTMLElement>('[data-testid="msg"]')].find(
+        (el) => el.textContent === `Message ${name}`
+      );
+    return { reactive, target, find };
+  }
+
+  it('shows every one', () => {
+    const { target } = mountNamed(['a', 'b', 'c'].map((name) => named(name)));
+    expect(texts(target)).toEqual(['Message a', 'Message b', 'Message c']);
+  });
+
+  it.each<[string, (messages: ChatMessageData[]) => ChatMessageData[], string[]]>([
+    ['appended', (all) => [...all, named('new')], ['a', 'b', 'new']],
+    ['prepended', (all) => [named('new'), ...all], ['new', 'a', 'b']],
+    [
+      'prepended by a reload that brings new objects',
+      (all) => [named('new'), ...all.map((m) => ({ ...m, parts: [...m.parts] }))],
+      ['new', 'a', 'b']
+    ],
+    ['put in between', (all) => [all[0], named('new'), all[1]], ['a', 'new', 'b']]
+  ])('keeps the elements and the focus when another is %s', (_how, change, order) => {
+    const { reactive, target, find } = mountNamed([named('a'), named('b')]);
+    const [a, b] = [find('a'), find('b')];
+    b?.focus();
+    flushSync(() => {
+      reactive.messages = change(reactive.messages);
+    });
+    expect(texts(target)).toEqual(order.map((name) => `Message ${name}`));
+    expect(find('a')).toBe(a);
+    expect(find('b')).toBe(b);
+    expect(document.activeElement).toBe(b);
+  });
+
+  it('keeps the elements while one of them streams and another arrives', () => {
+    const { reactive, target, find } = mountNamed([named('a'), named('b')]);
+    const [a, b] = [find('a'), find('b')];
+    for (const text of ['b1', 'b2', 'b3']) {
+      flushSync(() => {
+        reactive.messages = reactive.messages.map((m, i) =>
+          i === 1 ? { ...m, parts: [{ type: 'text', text: `Message ${text}` }] } : m
+        );
+      });
+      expect(find(text)).toBe(b);
+    }
+    flushSync(() => {
+      reactive.messages.push(named('new'));
+    });
+    expect(texts(target)).toEqual(['Message a', 'Message b3', 'Message new']);
+    expect(find('a')).toBe(a);
+    expect(find('b3')).toBe(b);
+  });
+
+  it('holds the view when one is prepended, and does not count it as new', () => {
+    const { reactive, target } = mountNamed(['a', 'b', 'c', 'd', 'e'].map((name) => named(name)));
+    const viewport = viewportOf(target);
+    Object.defineProperty(viewport, 'scrollHeight', {
+      configurable: true,
+      get: () => 100 * target.querySelectorAll('[data-testid="msg"]').length
+    });
+    Object.defineProperty(viewport, 'clientHeight', { value: 200, configurable: true });
+    userScroll(viewport, 300);
+    userScroll(viewport, 100);
+
+    flushSync(() => {
+      reactive.messages = [named('older'), ...reactive.messages];
+    });
+    expect(viewport.scrollTop).toBe(200);
+    expect(target.querySelector('button:not([data-testid])')?.getAttribute('aria-label')).toBe(
+      'Scroll to bottom'
+    );
+  });
+
+  it('announces the one that settles, next to one that has', () => {
+    const { reactive, target } = mountNamed([
+      named('question', { role: 'user' }),
+      named('first', { status: 'complete' }),
+      named('second', { status: 'streaming', parts: [] })
+    ]);
+    const status = target.querySelector('[role="status"]');
+    expect(status?.textContent).toBe('Generating response…');
+
+    flushSync(() => {
+      reactive.messages = [...reactive.messages, named('aside', { role: 'user' })];
+    });
+    expect(status?.textContent).toBe('Generating response…');
+
+    flushSync(() => {
+      reactive.messages = reactive.messages.map((m) =>
+        m.status === 'streaming'
+          ? { ...m, status: 'complete', parts: [{ type: 'text', text: 'The answer.' }] }
+          : m
+      );
+    });
+    expect(status?.textContent).toBe('The answer.');
+  });
+
+  it('hands the message itself to onRetry', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const onRetry = vi.fn();
+    const messages = ['a', 'b'].map((name) => named(name, { status: 'error' }));
+    const { target } = mountList({ message: undefined, messages, onRetry });
+    const retry = [...target.querySelectorAll('button')].filter((b) =>
+      /retry/i.test(b.ariaLabel ?? b.textContent ?? '')
+    );
+    expect(retry).toHaveLength(2);
+    for (const [i, button] of retry.entries()) {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(onRetry.mock.lastCall?.[0]).toBe(messages[i]);
+    }
+  });
+});
+
+describe('ChatMessageList — the warning about a shared id', () => {
+  it('names the ids once, however the conversation goes on', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const reactive = $state({ messages: [msg('a'), msg('b')] });
+    mountList(reactive);
+    expect(warn).not.toHaveBeenCalled();
+
+    for (const id of ['a', 'c', 'd']) {
+      flushSync(() => {
+        reactive.messages = [...reactive.messages, msg(id)];
+      });
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('["a"]');
+  });
+});
+
 describe('ChatMessageList — instance API', () => {
   it('exposes scrollToBottom that re-sticks and scrolls', () => {
     const onStickChange = vi.fn();
