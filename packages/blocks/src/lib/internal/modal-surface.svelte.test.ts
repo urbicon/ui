@@ -272,6 +272,49 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(surface().getAttribute('data-state')).toBe('open');
     });
 
+    // An open GuidePanel sits in the `<dialog>`, next to the panel, and takes its
+    // Escape on the window, which the browser reaches after the `<dialog>`.
+    describe('of a guest', () => {
+      function pressIn(guestTakesIt: (event: KeyboardEvent) => void, when: 'before' | 'after') {
+        const listen = () => {
+          window.addEventListener('keydown', guestTakesIt);
+          disposers.push(() => window.removeEventListener('keydown', guestTakesIt));
+        };
+        return async (props: SurfaceProps) => {
+          if (when === 'before') listen();
+          render({ open: true, ...props });
+          if (when === 'after') listen();
+          await settleFocus();
+          const guest = document.createElement('button');
+          surface().append(guest);
+          guest.focus();
+          const event = escapeKeydown();
+          guest.dispatchEvent(event);
+          flushSync();
+          return event;
+        };
+      }
+
+      it.each(['before', 'after'] as const)(
+        'goes to the guest first, whose listener was added %s the surface',
+        async (when) => {
+          const onClose = vi.fn();
+          await pressIn((event) => event.preventDefault(), when)({ onClose });
+          expect(onClose).not.toHaveBeenCalled();
+        }
+      );
+
+      it.each([true, false])(
+        'comes back when the guest leaves it, with closeOnEscape=%s',
+        async (closeOnEscape) => {
+          const onClose = vi.fn();
+          const event = await pressIn(() => {}, 'after')({ onClose, closeOnEscape });
+          expect(onClose).toHaveBeenCalledTimes(closeOnEscape ? 1 : 0);
+          expect(event.defaultPrevented).toBe(true);
+        }
+      );
+    });
+
     it.each([
       ['during a composition', { isComposing: true }],
       ['that ends one in Safari', { keyCode: 229 }]

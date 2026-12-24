@@ -224,6 +224,14 @@
     unknown id, or one rendered outside a panel, degrades to plain text instead of a dead link. The
     panel's back button returns to the index from any article.
   </p>
+
+  <p class="text-text-secondary mt-4 max-w-2xl text-sm leading-relaxed">
+    A <code>GuideMarker</code> also works in a <code>Dialog</code> or <code>Drawer</code>. The open
+    panel moves into the topmost one and back when that closes, so readers can keep the article open
+    while they fill in the form. Where the two overlap, the one opened or focused last is in front.
+    A <code>&lt;dialog&gt;</code> you open yourself with <code>showModal()</code> does not take the panel
+    in.
+  </p>
 </Section>
 
 <!-- ─── Contextual hints ─── -->
@@ -475,8 +483,9 @@
     <Note title="Non-modal by design">
       <p>
         The help panel has no focus trap and no backdrop, so it coexists with the app: a mention can
-        highlight a field behind it. Escape only closes it while focus is inside, so a foreground
-        dialog keeps priority. Motion (panel slide, beacon pulse, step fade) honors
+        highlight a field behind it. Escape only closes it while focus is inside. In a dialog, that
+        Escape leaves the dialog open, and any other closes the dialog as usual. Motion (panel
+        slide, beacon pulse, step fade) honors
         <code>prefers-reduced-motion</code>.
       </p>
     </Note>

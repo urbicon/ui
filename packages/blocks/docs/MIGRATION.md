@@ -13,6 +13,46 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.53.0
+
+### GuidePanel: an open panel moves into an open Dialog or Drawer
+
+A `GuideMarker` in a dialog used to open the panel behind the backdrop, where it was blurred and could
+be neither read nor closed. While a Dialog or Drawer is open, the open panel now sits in the topmost
+one, and at its own place again when that has closed. The article and the form can be used at the same
+time. A workaround for forms in dialogs (help in place, a second panel inside the dialog) can go. What
+to check:
+
+- **The open panel is not always where you rendered it.** While a dialog is open it is a child of that
+  `<dialog>`. A CSS rule or a test that reaches it through its parent has to go by the panel itself.
+  What you set with `class`, `slotClasses` or a preset moves along. A CSS variable, a font or a theme
+  class set on an ancestor of the panel does not: set it on `:root`, or on the panel. A closed panel
+  stays at its place.
+- **Its z-index is the library's while it is in there**: in front of the dialog's surface when the panel
+  was opened or focused last, behind it otherwise. A `z-…` in `class` applies on the page only. With
+  `unstyled` the panel has no z-index of its own; style `[data-in-dialog="front"]` and
+  `[data-in-dialog="back"]`.
+- **Its role in there is `region`**, under the same name. On the page it is still `complementary`.
+- **Events of the panel bubble through the dialog it is in.** `onclick`, `onkeydown` and `oninput` on the
+  Dialog, or on a `<form>` around it, see them too. An Escape with focus in the panel closes the panel
+  and leaves the dialog open. With `closeOnEscape={false}` on the panel it closes the dialog.
+- **In Safari an `<iframe>` in the article loads again** on each move. Chrome and Firefox keep it.
+
+A `<dialog>` you open yourself with `showModal()` does not take the panel in. A marker in one warns in
+DEV.
+
+### GuidePanel: header and footer are `<div>`s, and a click on the text focuses the panel
+
+- **The header was a `<header>`, the footer a `<footer>`.** In a dialog they would count as the banner
+  and the footer of the page. Slots and classes are the same. Selectors and CSS that name the elements
+  (`aside header`) find nothing; style the `header` and `footer` slots.
+- **The panel has `tabindex="-1"`.** It is not a Tab stop, but a click on the text of an article now puts
+  focus in the panel, so Escape closes it, on the page too. Before, that Escape did nothing.
+
+```sh
+rg -n "<GuidePanel|ByRole\(['\"]complementary|aside[^'\"\`]*(header|footer)" .
+```
+
 ## 8.52.0
 
 ### Dialog and Drawer: the header, body and footer are `<div>`s

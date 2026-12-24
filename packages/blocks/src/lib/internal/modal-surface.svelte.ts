@@ -114,6 +114,15 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     options.onClose()?.();
   }
 
+  // Whether a key comes from a guest of the `<dialog>` (`modal-hosts.ts`),
+  // which sits in it next to the panel. An open GuidePanel takes its Escape in
+  // a window listener, after everything it contains.
+  function fromGuest(event: KeyboardEvent): boolean {
+    const dialog = options.dialog();
+    const target = event.target as Node;
+    return !!dialog?.contains(target) && target !== dialog && !options.panel()?.contains(target);
+  }
+
   function handleKeydown(event: KeyboardEvent) {
     // Honour an inner widget that already consumed this Escape — the same
     // rule `handleWindowKeydown` below applies, and it has to hold here too
@@ -132,7 +141,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     // still claims below, so an Escape during its outro reaches nothing else.
     // A layer that leaves the key unclaimed hands it back: see
     // `armEscapeFallback`.
-    if (options.open() && !overlayStack.isTop(overlayId)) {
+    if (fromGuest(event) || (options.open() && !overlayStack.isTop(overlayId))) {
       armEscapeFallback(event);
       return;
     }
@@ -188,7 +197,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   // stacked overlays close one-at-a-time.
   function handleWindowKeydown(event: KeyboardEvent) {
     if (!options.open() || !asksToClose(event)) return;
-    if (!overlayStack.isTop(overlayId)) return;
+    if (!overlayStack.isTop(overlayId) || fromGuest(event)) return;
     event.preventDefault();
     if (options.closeOnEscape()) requestClose();
   }

@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { enterModalHosts, followModalHosts, nextModalHost, topModalHost } from './modal-hosts';
+import {
+  enterModalHosts,
+  followModalHosts,
+  isModalHost,
+  nextModalHost,
+  topModalHost
+} from './modal-hosts';
 
 const dialog = () => document.createElement('dialog');
 
@@ -32,6 +38,15 @@ describe('modal hosts', () => {
     upper.leave();
     lower.leave();
     expect(nextModalHost()).toBeNull();
+  });
+
+  it('knows its own dialogs from others', () => {
+    const [a, b] = [dialog(), dialog()];
+    const entry = enterModalHosts(a);
+    expect(isModalHost(a)).toBe(true);
+    expect(isModalHost(b)).toBe(false);
+    entry.leave();
+    expect(isModalHost(a)).toBe(false);
   });
 
   it('tells its followers of every change once, synchronously, until they stop', () => {

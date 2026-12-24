@@ -1,6 +1,7 @@
 /**
  * The library's open modal `<dialog>`s, for content that has to stay usable
- * while one is open: the toasts.
+ * while one is open: the toasts and an open GuidePanel. Such a guest is moved
+ * into the dialog and sits there next to the panel, not in it.
  *
  * Everything outside the topmost modal dialog is inert: it takes no click and
  * no focus and is missing from the accessibility tree. Neither a z-index nor
@@ -57,6 +58,11 @@ export function topModalHost(): HTMLDialogElement | null {
 /** The dialog that is on top once the closing ones are gone, or `null`. */
 export function nextModalHost(): HTMLDialogElement | null {
   return hosts.findLast((host) => !host.closing)?.dialog ?? null;
+}
+
+/** Whether `dialog` takes guests in: not one an app opens with `showModal()` itself. */
+export function isModalHost(dialog: HTMLDialogElement): boolean {
+  return hosts.some((host) => host.dialog === dialog);
 }
 
 /** Calls `follow` synchronously on every change. Returns the unsubscribe. */

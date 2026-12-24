@@ -190,9 +190,10 @@ export function showDialogModal(
  * Take a `<dialog>` out of the top layer and give focus back along
  * `returnPath` (see {@link focusReturnPath}).
  *
- * `release` runs first: what lives in the dialog as a guest (the toasts) leaves
- * it there, and a guest that had focus keeps it. The dialog is still modal at
- * that moment and the page around it inert, so focus follows after `close()`.
+ * `release` runs first: what lives in the dialog as a guest (the toasts, an
+ * open GuidePanel) leaves it there, and a guest that had focus keeps it. The
+ * dialog is still modal at that moment and the page around it inert, so focus
+ * follows after `close()`.
  */
 export function closeDialogModal(
   dialogEl: HTMLDialogElement | undefined,
@@ -209,8 +210,12 @@ export function closeDialogModal(
     inner.close();
   }
   if (dialogEl?.open) dialogEl.close();
-  const leftWithGuest = wasInside && !dialogEl?.contains(focused);
-  returnFocus(leftWithGuest ? [focused, ...returnPath] : returnPath);
+  if (wasInside && !dialogEl?.contains(focused)) {
+    // The guest keeps its place in what it shows, too.
+    returnFocus([focused], { preventScroll: true });
+    if (document.activeElement === focused) return;
+  }
+  returnFocus(returnPath);
 }
 
 /**

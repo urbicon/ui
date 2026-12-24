@@ -215,9 +215,18 @@ z-index would vanish _behind_ an open dialog. Therefore:
 - Active tours/spotlight register in the `overlayStack`.
 - The engine **pauses/dims** (`paused` getter) when `overlayStack.depth` grows from a _foreign_
   overlay; non-modal surfaces (`GuideHint`) hide while `overlayDepth > 0`.
+- **An open `GuidePanel` sits in the topmost open Dialog or Drawer**, and at its own place
+  otherwise. Outside a modal `<dialog>` everything is inert, so neither a z-index nor the top layer
+  would make it readable from a `GuideMarker` in a form. It is moved, not rendered again; a closed
+  panel stays at its place. Where the panel and the surface overlap, the one opened or focused last
+  is in front (`data-in-dialog="front"` / `"back"`). In there the `<aside>` is a `region`, because
+  `complementary` is a part of the page. A `<dialog>` the app opens with `showModal()` does not
+  take the panel in; a marker in one warns in DEV.
+- A `GuideMention` still highlights a target behind the open dialog, but the backdrop covers it.
+  Only a target inside the dialog can be seen and used from there.
 - z-index is token-only. **`--z-guide: 1550`** (D4), between `--z-popover` (1500) and
-  `--z-skiplink` (1600), drives the spotlight tour. `GuidePanel` inherits `--z-sidebar` (1350),
-  `GuideHint` `--z-popover` (1500). The stacking guarantee versus a native `<dialog>` (browser
+  `--z-skiplink` (1600), drives the spotlight tour. `GuidePanel` inherits `--z-sidebar` (1350), and
+  `--z-modal` (1400) while it is in front of a dialog's surface; `GuideHint` `--z-popover` (1500). The stacking guarantee versus a native `<dialog>` (browser
   top layer) comes from the `overlayStack.depth` pause, **not** from z-index.
 
 Tunable tokens (defined in `blocks/src/lib/style/interaction.css`, the `[data-guide-highlight]`
@@ -233,7 +242,9 @@ rule in `index.css`):
 - **D1 — Panel placement: a standalone, _non-modal_ `GuidePanel`.** It takes the `Sidebar`
   mechanics (coexists with the app) and only the `Drawer` styling/`slotClasses` pattern. `Drawer`
   is modal (`<dialog>.showModal()`, backdrop, inert page) — that would break direction B (§4),
-  which must hover a mention _and simultaneously_ highlight the element behind the panel.
+  which must hover a mention _and simultaneously_ highlight the element behind the panel. It stays
+  non-modal next to a Dialog or Drawer as well: it moves in there (§6), and the form and the article
+  are both usable.
 - **D2 — Marker naming: `GuideMarker`.** The interactive "ⓘ" is **not** a "Badge" (collision with
   the non-interactive status `Badge` primitive). It may still _look_ like "ⓘ".
 - **D3 — Topic definition: declarative anchors.** Anchors stay declarative & distributed;
@@ -255,7 +266,9 @@ The build deviated from the original plan in ways that are now the intended cont
 - **`createOptionalContext`** (not `createContext`): surfaces render inert without a provider.
 - **Controller-driven panel visibility** (`panelOpen`), not `bind:open` — single source of truth.
   The panel uses `inert` (not `aria-hidden`) when closed, and focus-sensitive Escape (non-modal
-  courtesy). Closing from _within_ returns focus to the opener (`aria-labelledby` on the header).
+  courtesy): in a dialog, an Escape with focus in the panel closes the panel, any other the dialog.
+  Closing from _within_ returns focus to the opener (`aria-labelledby` on the header), or, when that
+  is gone or behind a dialog, to where focus was last outside the panel.
 - **Native Popover API top-layer** (not `Portal`) for `GuideHint` and `Guide` — mirrors
   `Tooltip`/`Popover`. The tour is one `popover="manual"` shell (`pointer-events:none`) with an
   SVG even-odd scrim **and** the bubble inside.
@@ -473,6 +486,7 @@ Deliberately **out** of the first cut (avoiding over-engineering):
 | Lazy/vanishing-target watcher                            | `packages/blocks/src/lib/utils/observe-target.ts`             |
 | Surfaces                                                 | `packages/blocks/src/lib/components/Guide/*.svelte`           |
 | Context + panel context                                  | `components/Guide/guide.context.ts`, `guide-panel.context.ts` |
+| Panel in a Dialog or Drawer                              | `components/Guide/guide-panel.placement.svelte.ts`            |
 | Variants                                                 | `components/Guide/guide.variants.ts`                          |
 | Tokens / highlight CSS                                   | `blocks/src/lib/style/{interaction,index,foundation}.css`     |
 | i18n keys (`guide.*`)                                    | `blocks/src/lib/translations/{en,de}.ts`                      |

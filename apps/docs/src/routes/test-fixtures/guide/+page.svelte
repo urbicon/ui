@@ -5,6 +5,8 @@
   // and a lazily-rendered target (Phase-8 hardening). Not part of the docs nav.
   import {
     Button,
+    Dialog,
+    Drawer,
     Guide,
     GuideArticle,
     GuideBeacon,
@@ -15,7 +17,8 @@
     GuidePanel,
     GuideProvider,
     GuideRef,
-    type GuideTour
+    type GuideTour,
+    Input
   } from '@urbicon-ui/blocks';
   import SeoMeta from '#lib/SeoMeta.svelte';
 
@@ -25,6 +28,9 @@
 
   let showLazy = $state(false);
   let hintOpen = $state(false);
+  let dialogOpen = $state(false);
+  let drawerOpen = $state(false);
+  let submitCount = $state(0);
 
   const targetBtn =
     'rounded-lg border border-border-hairline bg-surface-elevated px-3 py-1.5 text-sm text-text-primary';
@@ -95,6 +101,13 @@
 </script>
 
 <SeoMeta title="Guide Test Fixtures" noindex />
+
+{#snippet readingForm(surface: string)}
+  <div class="flex items-end gap-1">
+    <Input label="Reading" data-testid="{surface}-field" />
+    <GuideMarker article="exporting" label="Help: reading" data-testid="{surface}-marker" />
+  </div>
+{/snippet}
 
 <GuideProvider controller={guide}>
   <div class="bg-surface-base min-h-screen p-8" data-testid="guide-fixtures">
@@ -187,6 +200,31 @@
           </button>
         {/if}
       </div>
+    </section>
+
+    <!-- ── Marker in a modal surface ── Below the first screen, which the tour snapshots show. -->
+    <section data-testid="section-modal" class="mt-[100vh]">
+      <h2 class="text-text-secondary mb-3 text-sm font-semibold">In a dialog</h2>
+      <Button size="sm" data-testid="open-dialog" onclick={() => (dialogOpen = true)}>
+        Open dialog
+      </Button>
+      <Button size="sm" data-testid="open-drawer" onclick={() => (drawerOpen = true)}>
+        Open drawer
+      </Button>
+      <output data-testid="submit-count">{submitCount}</output>
+      <form
+        onsubmit={(event) => {
+          event.preventDefault();
+          submitCount += 1;
+        }}
+      >
+        <Dialog bind:open={dialogOpen} title="Enter a reading" data-testid="dialog">
+          {@render readingForm('dialog')}
+        </Dialog>
+      </form>
+      <Drawer bind:open={drawerOpen} title="Enter a reading" data-testid="drawer">
+        {@render readingForm('drawer')}
+      </Drawer>
     </section>
 
     <!-- Hint, panel, and the tour renderer. -->
