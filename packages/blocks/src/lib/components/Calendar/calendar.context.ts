@@ -42,6 +42,11 @@ export interface CalendarContext {
   getEventsWithDayInfo: (date: Date) => EventDayInfo[];
   /** The events that touch any day from `start` to `end`, both inclusive. */
   getEventsBetween: (start: Date, end: Date) => CalendarEvent[];
+  /**
+   * The `{#each}` keys of a list of events, no two alike: an `id` can stand on
+   * several events. An event keeps its key when the list or `events` changes.
+   */
+  getEventKeys: (events: readonly CalendarEvent[]) => string[];
   getCategoryById: (id: string) => DateCategory | undefined;
 
   // Styling

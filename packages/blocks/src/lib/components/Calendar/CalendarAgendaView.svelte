@@ -122,6 +122,7 @@
           <div class={slot('empty')}>{bt('calendar.noEvents')}</div>
         {:else}
           {#each agendaEntries as entry (toIso(entry.date))}
+            {const eventKeys = $derived(ctx.getEventKeys(entry.events.map((info) => info.event)))}
             <!-- The day label is a styled div, not a heading, so the region has
                  nothing to point `aria-labelledby` at — labelled directly, or a
                  screen reader announces one unnamed region per day. -->
@@ -134,7 +135,7 @@
                 {entry.dateLabel}
               </div>
               <div class={slot('agendaEventList')}>
-                {#each entry.events as info (info.event.id)}
+                {#each entry.events as info, i (eventKeys[i])}
                   <CalendarEventRenderer {info} {eventItem} {onEventClick} />
                 {/each}
               </div>

@@ -181,9 +181,9 @@ export interface PositionedEvent {
 }
 
 /** A segment of a multi-day event bar rendered within one week row. */
-export interface MultiDayBarSegment {
-  /** Event ID (resolved to full event object by the consumer). */
-  eventId: string;
+export interface MultiDayBarSegment<E = CalendarEvent> {
+  /** The event this is a segment of. */
+  event: E;
   /** 0-based start column in the 7-column grid. */
   startCol: number;
   /** Number of columns this segment spans. */

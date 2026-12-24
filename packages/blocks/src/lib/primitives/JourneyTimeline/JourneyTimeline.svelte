@@ -1,5 +1,7 @@
 <script lang="ts">
   import { useBlocksI18n } from '#lib';
+  import { createEachKeys } from '#lib/internal/each-keys.js';
+  import { repeatedIds, warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { JourneyNode, JourneyStatus, JourneyTimelineProps } from './index';
@@ -43,53 +45,74 @@
   // `meta` snippet is provided).
   const hasMetaRail = $derived(!!meta || items.some((it) => it.meta !== undefined));
 
+  // --- which node is which ---------------------------------------------------
+  // Several nodes can have one id. It only comes in through `focusId` and
+  // `defaultFocusId` and goes out through `onFocusChange`; in between, a node is
+  // known by its key.
+  const keysOf = createEachKeys<JourneyNode>(
+    (item) => item.id,
+    (item) => `${item.title} ${item.meta}`
+  );
+  const itemKeys = $derived(keysOf(items));
+  const focusableNodes = $derived(
+    items.flatMap((item, i) => (item.focusable === false ? [] : [{ item, key: itemKeys[i] }]))
+  );
+  const byKey = (key: string | undefined) => focusableNodes.find((it) => it.key === key);
+  const byId = (id: string) => focusableNodes.find((it) => it.item.id === id);
+
+  warnSharedIds(
+    () => repeatedIds(items.map((item) => item.id)),
+    '[JourneyTimeline] nodes share an id. Each opens by itself, but `focusId` names the first of ' +
+      'them only, and `onFocusChange` does not say which one it was'
+  );
+
   // --- focus state (controlled via bind:focusId, else internal) -------------
-  const focusableItems = $derived(items.filter((it) => it.focusable !== false));
-  const isFocusable = (id: string | undefined) =>
-    id !== undefined && focusableItems.some((it) => it.id === id);
+  let internalFocusKey = $state<string | undefined>(undefined);
+  // The node last opened by hand while `focusId` was set. Of several with that
+  // id, this is the one it stands for.
+  let pickedKey = $state<string | undefined>(undefined);
 
-  // Default focus: explicit → first `active` node → first focusable node.
-  const defaultFocus = $derived(
-    (isFocusable(defaultFocusId) ? defaultFocusId : undefined) ??
-      items.find((it) => it.status === 'active' && it.focusable !== false)?.id ??
-      focusableItems[0]?.id
-  );
-
-  let internalFocusId = $state<string | undefined>(undefined);
   // A stale internal focus (the focused node was removed) falls back to the
-  // default so a node is always in focus. A controlled `focusId` is honoured
-  // as-is (write-strict) and only surfaced via the dev warning below.
-  const activeFocusId = $derived(
-    focusId !== undefined ? focusId : isFocusable(internalFocusId) ? internalFocusId : defaultFocus
-  );
+  // default so a node is always in focus: explicit → first `active` node → first
+  // focusable node. A controlled `focusId` is honoured as-is (write-strict): one
+  // that names no node focuses none, and only the dev warning below says so.
+  const focusedNode = $derived.by(() => {
+    if (focusId !== undefined) {
+      const picked = byKey(pickedKey);
+      return picked?.item.id === focusId ? picked : byId(focusId);
+    }
+    return (
+      byKey(internalFocusKey) ??
+      (defaultFocusId === undefined ? undefined : byId(defaultFocusId)) ??
+      focusableNodes.find(({ item }) => item.status === 'active') ??
+      focusableNodes[0]
+    );
+  });
+  const focusedKey = $derived(focusedNode?.key);
 
   // The roving-tabindex target: the last keyboard/click-touched node, else the
-  // focused node. Kept distinct from `activeFocusId` so arrow keys can move DOM
+  // focused node. Kept distinct from `focusedKey` so arrow keys can move DOM
   // focus without changing the focused node (that happens on Enter/Space/click).
-  // Guarded against removed nodes so the tab stop never lands on nothing.
-  let rovingId = $state<string | undefined>(undefined);
-  // Every candidate is validated against the live focusable set (not just the
-  // first non-undefined one), so a stale roving/active id — or a bad controlled
+  let rovingKey = $state<string | undefined>(undefined);
+  // Looked up in the live focusable set, so a removed node — or a bad controlled
   // focusId — can never leave every button with tabindex=-1.
-  const tabbableId = $derived(
-    [rovingId, activeFocusId, focusableItems[0]?.id].find((id) => isFocusable(id))
-  );
+  const tabbableKey = $derived((byKey(rovingKey) ?? focusedNode ?? focusableNodes[0])?.key);
 
   // Dev-only signals for caller mistakes that otherwise fail silently. Mirrors
   // the `Select`/`Guide` precedent (`import.meta.env?.DEV && console.warn`).
   $effect(() => {
     if (!import.meta.env?.DEV || items.length === 0) return;
-    if (focusId !== undefined && !isFocusable(focusId)) {
+    if (focusId !== undefined && !byId(focusId)) {
       console.warn(
         `[JourneyTimeline] focusId "${focusId}" matches no focusable node — no node shows its detail.`
       );
     }
-    if (focusId === undefined && defaultFocusId !== undefined && !isFocusable(defaultFocusId)) {
+    if (focusId === undefined && defaultFocusId !== undefined && !byId(defaultFocusId)) {
       console.warn(
         `[JourneyTimeline] defaultFocusId "${defaultFocusId}" matches no focusable node — falling back to the first active/focusable node.`
       );
     }
-    if (!node && focusableItems.length > 0) {
+    if (!node && focusableNodes.length > 0) {
       console.warn(
         '[JourneyTimeline] focusable nodes render as buttons but no `node` snippet was provided. Pass a `node` snippet or set focusable:false on nodes that carry no detail.'
       );
@@ -101,18 +124,16 @@
     }
   });
 
-  function setFocus(id: string): boolean {
-    const target = items.find((it) => it.id === id);
-    if (!target || target.focusable === false || id === activeFocusId) return false;
-    if (focusId !== undefined) focusId = id;
-    else internalFocusId = id;
-    onFocusChange?.(id);
-    return true;
-  }
-
-  function activate(item: JourneyNode) {
-    rovingId = item.id;
-    if (setFocus(item.id)) pinFocusAnchor(item.id);
+  function activate(item: JourneyNode, key: string, header: HTMLElement) {
+    rovingKey = key;
+    if (key === focusedKey) return;
+    if (focusId === undefined) internalFocusKey = key;
+    else {
+      pickedKey = key;
+      focusId = item.id;
+    }
+    onFocusChange?.(item.id);
+    pinFocusAnchor(header);
   }
 
   // --- focus anchor pinning --------------------------------------------------
@@ -126,13 +147,9 @@
   // a pin is in flight cancels it first (two loops anchored to different
   // headers would fight over the scroll position frame by frame).
   let cancelActivePin: (() => void) | undefined;
-  function pinFocusAnchor(id: string) {
+  function pinFocusAnchor(anchor: HTMLElement) {
     if (orientation !== 'vertical' || detailMode !== 'inline' || !node || !rootRef) return;
     cancelActivePin?.();
-    const anchor = rootRef.querySelector<HTMLElement>(
-      `[data-journey-trigger][data-node-id="${id}"]`
-    );
-    if (!anchor) return;
 
     // Nearest scrollable ancestor, else the window.
     let scroller: HTMLElement | null = rootRef.parentElement;
@@ -187,57 +204,42 @@
   // --- keyboard roving navigation -------------------------------------------
   let rootRef = $state<HTMLDivElement>();
 
-  function triggerEls(): HTMLElement[] {
-    return rootRef
-      ? Array.from(rootRef.querySelectorAll<HTMLElement>('[data-journey-trigger]'))
-      : [];
-  }
-
-  function moveFocus(delta: number) {
-    const els = triggerEls();
-    if (els.length === 0) return;
-    const currentId = rovingId ?? activeFocusId;
-    const currentIdx = els.findIndex((el) => el.dataset.nodeId === currentId);
-    const startIdx = currentIdx === -1 ? (delta > 0 ? -1 : 0) : currentIdx;
-    const next = els[(startIdx + delta + els.length) % els.length];
-    if (!next) return;
-    rovingId = next.dataset.nodeId;
-    next.focus();
-  }
-
-  function focusEdge(edge: 'first' | 'last') {
-    const els = triggerEls();
-    const el = edge === 'first' ? els[0] : els[els.length - 1];
-    if (!el) return;
-    rovingId = el.dataset.nodeId;
-    el.focus();
+  /** This timeline's headers, in the order of `focusableNodes`. A detail can hold a timeline too. */
+  function headersOf(rail: HTMLElement): HTMLElement[] {
+    return Array.from(rail.querySelectorAll<HTMLElement>('[data-journey-trigger]')).filter(
+      (el) => el.closest('[data-journey-node]')?.parentElement === rail
+    );
   }
 
   function handleKeydown(e: KeyboardEvent) {
+    const headers = headersOf(e.currentTarget as HTMLElement);
+    const from = headers.indexOf(e.target as HTMLElement);
     // Only navigate when a node header is focused — never hijack arrow keys
     // typed inside an expanded node's detail content.
-    if (!(e.target as HTMLElement)?.hasAttribute?.('data-journey-trigger')) return;
+    if (from === -1) return;
     const forward = orientation === 'vertical' ? 'ArrowDown' : 'ArrowRight';
     const backward = orientation === 'vertical' ? 'ArrowUp' : 'ArrowLeft';
+    let to: number;
     switch (e.key) {
       case forward:
-        e.preventDefault();
-        moveFocus(1);
+        to = (from + 1) % headers.length;
         break;
       case backward:
-        e.preventDefault();
-        moveFocus(-1);
+        to = (from - 1 + headers.length) % headers.length;
         break;
       case 'Home':
-        e.preventDefault();
-        focusEdge('first');
+        to = 0;
         break;
       case 'End':
-        e.preventDefault();
-        focusEdge('last');
+        to = headers.length - 1;
         break;
       // Enter / Space activate via the native <button> click → activate().
+      default:
+        return;
     }
+    e.preventDefault();
+    rovingKey = focusableNodes[to].key;
+    headers[to].focus();
   }
 
   // --- styling ---------------------------------------------------------------
@@ -293,9 +295,7 @@
   }
 
   // --- misc derived ----------------------------------------------------------
-  const focusedItem = $derived(
-    items.find((it) => it.focusable !== false && it.id === activeFocusId)
-  );
+  const focusedItem = $derived(focusedNode?.item);
 
   const propsId = $props.id();
   const uid = `journey-${propsId}`;
@@ -346,13 +346,14 @@
 
 {#snippet trigger(item: JourneyNode, index: number, focused: boolean, styles: Styles | null)}
   {const interactive = $derived(item.focusable !== false)}
+  {const key = $derived(itemKeys[index])}
   {#if interactive}
     <button
       type="button"
       class={sc(styles, 'trigger')}
       data-journey-trigger=""
       data-node-id={item.id}
-      tabindex={item.id === tabbableId ? 0 : -1}
+      tabindex={key === tabbableKey ? 0 : -1}
       aria-expanded={node ? focused : undefined}
       aria-controls={node
         ? detailMode === 'panel'
@@ -361,7 +362,7 @@
             focusedItem && panelId
           : detailDomId(index)
         : undefined}
-      onclick={() => activate(item)}
+      onclick={(e) => activate(item, key, e.currentTarget)}
     >
       {@render labels(item, styles)}
     </button>
@@ -385,8 +386,8 @@
     aria-label={bt('journeyTimeline.label')}
     onkeydown={handleKeydown}
   >
-    {#each items as item, index (item.id)}
-      {const focused = $derived(item.focusable !== false && item.id === activeFocusId)}
+    {#each items as item, index (itemKeys[index])}
+      {const focused = $derived(itemKeys[index] === focusedKey)}
       {const last = $derived(index === items.length - 1)}
       {const styles = $derived(nodeStyles(item, focused))}
       {#if orientation === 'horizontal'}

@@ -15,6 +15,8 @@
   import type { DateGridSelection, DateGridView } from '#lib/internal/date-grid/index.js';
   import { DateGridController } from '#lib/internal/date-grid/index.js';
   import { warnRemovedDisabledDates } from '#lib/internal/date-grid/removed-disabled-dates.js';
+  import { createEachKeys, eachKeys } from '#lib/internal/each-keys.js';
+  import { repeatedIds, warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import CalendarAgendaView from './CalendarAgendaView.svelte';
@@ -447,7 +449,17 @@
   // --- Derived: events by day ---
   // Not bound to `visibleRange`: the mini calendar, the event list and a composed
   // sub-component ask for days the active view does not cover.
-  const eventIndex = $derived(createEventIndex(events));
+  const keysOf = createEachKeys<CalendarEvent>(
+    (event) => event.id,
+    (event) => `${+event.start} ${event.end && +event.end} ${event.title}`
+  );
+  const eventIndex = $derived(createEventIndex(events, keysOf(events)));
+
+  warnSharedIds(
+    () => repeatedIds(events.map((event) => event.id)),
+    '[Calendar] events share an id. Each is shown, and the callbacks get the one that was used: ' +
+      'find it by the event itself (`e === event`), since its id finds the others too'
+  );
 
   // --- Derived: category lookup ---
   const categoryMap = $derived.by(() => {
@@ -480,6 +492,12 @@
       const info = getEventDayInfo(event, date);
       return { event, ...info };
     });
+  }
+
+  function getEventKeys(list: readonly CalendarEvent[]): string[] {
+    // The same object can stand in `events` twice, and a composed
+    // `CalendarEventPopover` can list events that are not in there at all.
+    return eachKeys(list, (event) => eventIndex.keyOf(event) ?? `id:${event.id}`);
   }
 
   function getCategoryById(id: string): DateCategory | undefined {
@@ -700,6 +718,7 @@
     getEventsForDate,
     getEventsWithDayInfo,
     getEventsBetween: (start: Date, end: Date) => eventIndex.between(start, end),
+    getEventKeys,
     getCategoryById,
     get size() {
       return size;

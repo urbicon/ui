@@ -210,8 +210,9 @@
 
 {#snippet allDayCell({ date }: { date: Date; index: number })}
   {const items = $derived(allDayByDate.get(toIso(date)) ?? [])}
+  {const itemKeys = $derived(ctx.getEventKeys(items.map((item) => item.event)))}
   <div class="flex min-h-5 flex-col gap-px">
-    {#each items as item (item.event.id)}
+    {#each items as item, i (itemKeys[i])}
       <button
         type="button"
         class={slot('weekAllDayEvent')}

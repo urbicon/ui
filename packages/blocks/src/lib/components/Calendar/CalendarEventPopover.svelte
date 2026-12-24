@@ -11,10 +11,11 @@
 
   const ctx = getCalendarContext();
   const slot = createSlotHelper(ctx);
+  const eventKeys = $derived(ctx.getEventKeys(events));
 </script>
 
 <div class={slot('eventPopover')}>
-  {#each events as event (event.id)}
+  {#each events as event, i (eventKeys[i])}
     {const category = $derived(
       event.categoryId ? ctx.getCategoryById(event.categoryId) : undefined
     )}
