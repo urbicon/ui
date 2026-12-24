@@ -271,7 +271,7 @@ describe('Tooltip (pointer on the panel)', () => {
       wrapper.dispatchEvent(pointer('pointerleave', x, y, init));
       fireEvent.mouseLeave(wrapper);
     };
-    return { wrapper, isOpen, leave };
+    return { wrapper, isOpen, leave, onOpenChange };
   }
 
   it('stays open in the gap and on the panel, and closes when the pointer has left', async () => {
@@ -315,6 +315,19 @@ describe('Tooltip (pointer on the panel)', () => {
     fireEvent.focusOut(wrapper);
     await settle();
     expect(isOpen()).toBe(false);
+  });
+
+  it('reports nothing once it is gone from under the pointer', async () => {
+    const { leave, onOpenChange } = await shown();
+    leave(150, 75);
+    await settle();
+    onOpenChange.mockClear();
+    dispose?.();
+    dispose = undefined;
+
+    move(300, 75);
+    await settle();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it('comes back from the panel to the trigger without closing', async () => {

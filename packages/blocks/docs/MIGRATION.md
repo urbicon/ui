@@ -65,7 +65,8 @@ check:
 - **Events of a toast bubble through the dialog it is in.** `onclick` and `onkeydown` on the Dialog
   see them too.
 - **On a phone, a toast at the bottom covers the buttons in the dialog's footer** until it goes. The
-  default `placement` is `bottom-right`; `top-right`, `top-left` and `top-center` keep them free.
+  default `placement` is `bottom-right`; `top-left` and `top-center` keep them free. `top-right` does
+  too, but covers the close button of a Drawer on the right.
 
 A `<dialog>` you open yourself with `showModal()` does not take the toasts in.
 
@@ -85,8 +86,9 @@ button without an `aria-label` stays unnamed.
 `defaultPrevented` set, and a Dialog, Drawer or Popover around the tooltip closes on the second press. An
 open listbox or Menu closes with the first.
 
-A tooltip also stays open while the pointer is on its panel. Clicks go through the panel to what lies
-under it, as before.
+A tooltip also stays open while the pointer is on its panel, and covers what lies under it for that
+long. Clicks go through the panel, as before. If one covers a control people reach for next, give it
+another `placement`.
 
 ```sh
 rg -nU "<Tooltip[^>]*>" --glob '*.svelte' .

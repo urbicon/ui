@@ -8,7 +8,7 @@
 
 ## Overlay & Layout Surfaces
 
-Four components occupy overlapping territory: **Sidebar** (primitive, semantic landmark), **Drawer** (primitive, modal sheet), **Popover** (primitive, anchored floating panel), and **SidebarLayout** (component, full app-shell). Picking the right one is mostly about persistence (transient vs. always-present), modality (focus-trapped vs. inline), and the consumer's need to handle the page-shell themselves.
+Four components occupy overlapping territory: **Sidebar** (primitive, semantic landmark), **Drawer** (primitive, modal sheet), **Popover** (primitive, anchored floating panel), and **SidebarLayout** (component, full app-shell). Picking the right one is mostly about persistence (transient vs. always-present), modality (an inert page behind it vs. inline), and the consumer's need to handle the page-shell themselves.
 
 ### Decision matrix
 
