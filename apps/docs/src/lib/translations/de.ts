@@ -139,6 +139,7 @@ export default {
     pages: 'Seiten',
     privacy: 'Datenschutz',
     search: 'Suche...',
+    searchLabel: 'Dokumentation durchsuchen',
     searchPlaceholder: 'Komponenten, Seiten suchen...',
     skipToContent: 'Zum Hauptinhalt springen',
     themeVariant: {
