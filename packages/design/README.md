@@ -100,8 +100,12 @@ the link-as-button recipe — one call),
 `urbicon validate` what it produced.
 
 > The component knowledge is **local and version-pinned**: `@urbicon-ui/design` pulls in the
-> [`@urbicon-ui/design-content`](https://github.com/urbicon/ui/blob/main/packages/design-content/README.md) bundle, so `find` / `get-component` match the
-> library version you installed — no extra install, no skew against the latest-only hosted docs.
+> [`@urbicon-ui/design-content`](https://github.com/urbicon/ui/blob/main/packages/design-content/README.md) bundle, so `find` / `get-component` describe the
+> library version this CLI was released with — no extra install, no skew against the latest-only
+> hosted docs. Library and CLI are separate packages, though, and an upgrade can move one without
+> the other. The commands that hand out knowledge compare themselves with the `blocks`, `table`
+> and `auth` in your `node_modules` and, when a version differs, say so in one line on stderr with
+> the command that aligns them. stdout and the exit code stay as they are.
 
 ## Commands
 
@@ -264,7 +268,9 @@ references, anti-references), the token overrides, the pattern-usage index, the
 recorded ADRs — and, when a `*.history.ndjson` sidecar exists, the recent
 validation-drift trend. All commands default the manifest to
 `./design.manifest.md` and the scan root to `./src`; override with `--manifest`
-/ `--src`.
+/ `--src`. A project without a manifest is a normal answer for `context` (exit 0); a
+`--manifest` it cannot read, a source tree that does not exist and a `--date` that is
+no calendar day are usage errors (exit 2), and nothing is written.
 
 The manifest is a plain Markdown file with these sections (`urbicon` creates a
 scaffold on first write):
@@ -365,6 +371,8 @@ bunx urbicon validate src/ --json              # correctness gate (blocking)
   content-free (engine + your repo only); `verbs` / `verb` read the recipes shipped
   under `skill/` (package-relative, still no content-bundle dependency);
   `css-reference` and `principles --rubric` come straight from the engine.
+- An empty argument or flag value (`--src "$DIR"` with the variable unset) is a usage
+  error everywhere, never a silent fallback to the default.
 - `find` / `get-component` / `icons` / `recipe` / `guide` / `pattern` / `principles`
   read the version-pinned [`@urbicon-ui/design-content`](https://github.com/urbicon/ui/blob/main/packages/design-content/README.md) bundle (a
   runtime dependency). The guided onboarding _interview_ lives in the `adopt` /

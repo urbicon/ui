@@ -7,11 +7,11 @@
  * when they run `urbicon` or a hook fires). The CLI trusts its `--manifest`/`--src`
  * flags rather than containment-checking them: the agent running the local CLI is
  * the consumer's own (the trust model of the package-centric architecture). The
- * only guard kept is the `.md` extension check at the call sites, so a typo never
- * clobbers a code file.
+ * only guard kept is the `.md` extension check of `writableManifestPath`, so a typo
+ * never clobbers a code file.
  */
 
-import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import type { ExemptEntry, ValidationHistoryEntry } from '@urbicon-ui/design-engine/manifest';
 import {
@@ -19,15 +19,28 @@ import {
   parseHistory,
   parseManifest
 } from '@urbicon-ui/design-engine/manifest';
+import { printError } from './output.js';
 
 /** Resolve the manifest path from `--manifest`, defaulting to ./design.manifest.md. */
 export function resolveManifestPath(flag: string | undefined): string {
   return resolve(flag ?? 'design.manifest.md');
 }
 
-/** Resolve the scan root from `--src`, defaulting to ./src. */
-export function resolveSourceDir(flag: string | undefined): string {
-  return resolve(flag ?? 'src');
+/** The manifest path for a command that writes it; null, with the reason printed, if it is no `.md` file. */
+export function writableManifestPath(flag: string | undefined): string | null {
+  const path = resolveManifestPath(flag);
+  if (path.endsWith('.md')) return path;
+  printError(`refusing to write: "${path}" is not a .md file`);
+  return null;
+}
+
+/** Whether `path` is a directory — the only thing a source tree may be. */
+export async function isDirectory(path: string): Promise<boolean> {
+  try {
+    return (await stat(resolve(path))).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 /** The sidecar validation-history path for a manifest (`*.md` → `*.history.ndjson`). */

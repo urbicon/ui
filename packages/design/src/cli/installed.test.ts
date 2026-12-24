@@ -2,7 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { installCommand, installStateFor, readConsumerDependencies } from './installed.js';
+import {
+  installCommand,
+  installStateFor,
+  readConsumerDependencies,
+  skewNote
+} from './installed.js';
 
 describe('installStateFor', () => {
   const urbiconCtx = new Set(['@urbicon-ui/blocks', '@urbicon-ui/design', 'svelte']);
@@ -98,5 +103,91 @@ describe('readConsumerDependencies', () => {
     mkdirSync(nested, { recursive: true });
     writeFileSync(join(nested, 'package.json'), '{ this is not json');
     expect(readConsumerDependencies(nested)?.has('@urbicon-ui/blocks')).toBe(true);
+  });
+});
+
+describe('skewNote', () => {
+  const LIBRARY = ['@urbicon-ui/blocks', '@urbicon-ui/auth', '@urbicon-ui/table'];
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'urbicon-skew-'));
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  const write = (path: string, pkg: object): void => {
+    mkdirSync(join(root, path), { recursive: true });
+    writeFileSync(join(root, path, 'package.json'), JSON.stringify(pkg));
+  };
+  const install = (version: string, name = 'blocks', at = '.'): void =>
+    write(join(at, 'node_modules', '@urbicon-ui', name), { version });
+  const note = (cli = '8.50.0', at = '.') => skewNote(LIBRARY, cli, join(root, at));
+
+  it('is null when the versions match, and when nothing is installed', () => {
+    expect(note()).toBeNull();
+    install('8.50.0');
+    expect(note()).toBeNull();
+  });
+
+  it('names both versions and moves the CLI to the library, older or newer', () => {
+    install('8.40.0');
+    install('8.40.0', 'auth');
+    expect(note()).toContain('8.50.0');
+    expect(note()).toContain('@urbicon-ui/blocks 8.40.0, @urbicon-ui/auth 8.40.0');
+    expect(note()).toContain('`bun add -d @urbicon-ui/design@8.40.0`');
+    expect(note('8.9.0')).toContain('`bun add -d @urbicon-ui/design@8.40.0`');
+  });
+
+  it('goes by what is installed, not by the declared range', () => {
+    write('.', { dependencies: { '@urbicon-ui/blocks': '^8.50.0' } });
+    install('8.40.0');
+    expect(note()).toContain('@urbicon-ui/blocks 8.40.0');
+    write('.', { dependencies: { '@urbicon-ui/blocks': '^8.40.0' } });
+    install('8.50.0');
+    expect(note()).toBeNull();
+  });
+
+  it('brings packages that disagree to the newest version among them', () => {
+    install('8.50.0');
+    install('8.9.0', 'table');
+    expect(note()).toContain('installed here: @urbicon-ui/table 8.9.0.');
+    expect(note()).toContain('`bun add @urbicon-ui/table@8.50.0`');
+    expect(note('8.9.0')).toContain('`bun add @urbicon-ui/table@8.50.0 @urbicon-ui/design@8.50.0`');
+  });
+
+  it('tells a prerelease from its release', () => {
+    install('8.51.0-next.1');
+    expect(note('8.51.0-next.1')).toBeNull();
+    expect(note('8.51.0')).toContain('@urbicon-ui/design@8.51.0-next.1');
+  });
+
+  it('ignores packages of the scope the bundle does not describe', () => {
+    install('8.50.0');
+    install('0.4.2', 'biome-config');
+    install('8.45.0', 'mcp-app');
+    expect(note()).toBeNull();
+  });
+
+  it('names the package the project gets the CLI from', () => {
+    install('8.40.0');
+    write('.', { devDependencies: { urbicon: '8.50.0' } });
+    expect(note()).toContain('`bun add -d urbicon@8.40.0`');
+  });
+
+  it('reads the nearest node_modules, like an import from there', () => {
+    install('8.50.0');
+    install('8.40.0', 'blocks', 'apps/web');
+    expect(note()).toBeNull();
+    expect(note('8.50.0', 'apps/web/src')).toContain('@urbicon-ui/blocks 8.40.0');
+    expect(note('8.50.0', 'apps/other')).toBeNull();
+  });
+
+  it.each([
+    ['a list', ['apps/*']],
+    ['an object with a catalog', { packages: ['./apps/web'], catalog: {} }]
+  ])('asks the members of a workspace root that has none itself: %s', (_, workspaces) => {
+    write('.', { workspaces });
+    install('8.40.0', 'blocks', 'apps/web');
+    expect(note()).toContain('@urbicon-ui/blocks 8.40.0');
   });
 });

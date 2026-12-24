@@ -159,6 +159,20 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
   }
 
   /**
+   * Extract all `@synonym` values from the *Props declaration JSDoc: what other
+   * libraries call this component. Search text for the catalog, not copy.
+   */
+  async extractSynonyms(input: { filePath: string; componentName: string }): Promise<string[]> {
+    const sourceFile = await this.getSourceFile(input.filePath);
+    if (!sourceFile) return [];
+
+    const declaration = this.findPropsDeclaration(sourceFile, input.componentName);
+    if (!declaration) return [];
+
+    return this.extractJSDocTagAll(declaration.node, 'synonym');
+  }
+
+  /**
    * Extract all @related values from the *Props declaration JSDoc.
    */
   async extractRelated(input: { filePath: string; componentName: string }): Promise<string[]> {

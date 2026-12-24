@@ -146,4 +146,30 @@ describe('runFind', () => {
     expect(stdout()).toContain('2 component(s)');
     expect(stdout()).not.toContain('--limit');
   });
+
+  it('keeps --tag a filter when there is a query', async () => {
+    expect(await runFind(['button'], { tag: 'display' })).toBe(0);
+    expect(stdout()).toContain('No components tagged "display" match "button"');
+    expect(stdout()).not.toContain('@urbicon-ui/blocks');
+  });
+
+  it('points at `icons` when the query names one, matches or not', async () => {
+    await runFind(['MagnifierIcon'], {});
+    expect(stdout()).toContain('No components match');
+    expect(stdout()).toContain('→ Icons (SearchIcon): `urbicon icons magnifier`');
+  });
+
+  it('points at a recipe when no component matches', async () => {
+    await runFind(['login'], {});
+    expect(stdout()).toContain('`urbicon recipe login`');
+    out.length = 0;
+    await runFind(['button'], {});
+    expect(stdout()).not.toContain('urbicon recipe');
+  });
+
+  it('keeps the pointers off stdout with --json', async () => {
+    await runFind(['MagnifierIcon'], { json: true });
+    expect(JSON.parse(stdout())).toEqual([]);
+    expect(stderr()).toContain('`urbicon icons magnifier`');
+  });
 });

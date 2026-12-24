@@ -9,12 +9,26 @@
  *
  * A result needs a query word the engine says *landed*; when none did, the answer is
  * "no components match" and whatever still scored prints as `Closest (weak)` (#444).
+ *
+ * The catalog holds components only, so a query for something else the bundle has is
+ * pointed at the command that answers it: `icons` whenever the query names an icon,
+ * `recipe` when no component matches — `kpi` is a recipe, there is no such component.
  */
 
-import type { ComponentCatalog, ComponentCatalogEntry } from '@urbicon-ui/design-engine/search';
-import { CLOSEST_NOTE, isBooleanAxis, searchComponents } from '@urbicon-ui/design-engine/search';
+import type {
+  ComponentCatalog,
+  ComponentCatalogEntry,
+  RecipeEntry
+} from '@urbicon-ui/design-engine/search';
+import {
+  CLOSEST_NOTE,
+  isBooleanAxis,
+  matchRecipes,
+  nameIcons,
+  searchComponents
+} from '@urbicon-ui/design-engine/search';
 import { boolFlag, type Flags, stringFlag } from '../args.js';
-import { loadCatalog } from '../content.js';
+import { loadCatalog, loadIconEntries } from '../content.js';
 import {
   type InstallState,
   installCommand,
@@ -53,6 +67,22 @@ function formatEntry(entry: ComponentCatalogEntry, state: InstallState): string 
     lines.push(`    related: ${entry.relatedComponents.join(', ')}`);
   }
   return lines.join('\n');
+}
+
+/** How many names a pointer line lists; the command it names prints the rest. */
+const POINTER_NAMES = 3;
+
+/** `→ Icon: EditIcon — ...` when the query names icons; the bundle may lack the list. */
+async function iconPointer(query: string): Promise<string | undefined> {
+  const named = nameIcons(await loadIconEntries().catch(() => []), query);
+  if (!named) return undefined;
+  const names = named.icons.map((icon) => icon.componentName);
+  const listed = names.length > 0 ? ` (${names.slice(0, POINTER_NAMES).join(', ')})` : '';
+  return `→ Icons${listed}: \`urbicon icons${named.query ? ` ${named.query}` : ''}\``;
+}
+
+function recipePointer(recipe: RecipeEntry): string {
+  return `→ Recipe ${recipe.title}, built from ${recipe.components.join(', ')}: \`urbicon recipe ${recipe.id}\``;
 }
 
 export async function runFind(positionals: string[], flags: Flags): Promise<number> {
@@ -105,7 +135,18 @@ export async function runFind(positionals: string[], flags: Flags): Promise<numb
   const stateOf = (entry: ComponentCatalogEntry): InstallState =>
     installStateFor(entry.package, deps);
 
+  const pointers: string[] = [];
+  if (query) {
+    if (results.length === 0) {
+      pointers.push(...matchRecipes(catalog.recipes, query, POINTER_NAMES).map(recipePointer));
+    }
+    const icons = await iconPointer(query);
+    if (icons) pointers.push(icons);
+  }
+
   if (asJson) {
+    // stdout is the array alone.
+    for (const pointer of pointers) console.error(pointer);
     // Additive `installed` annotation (true/false/null) for machine consumers.
     // `propDocs` is the ranker's text, not the entry's identity — it is what
     // `get-component` prints, and inline it multiplies every result by its prop
@@ -146,10 +187,11 @@ export async function runFind(positionals: string[], flags: Flags): Promise<numb
   if (results.length === 0) {
     console.log(
       query
-        ? `No components match "${query}". Try broader terms, or run \`urbicon find\` with no query to list all.`
+        ? `No components${tag ? ` tagged "${tag}"` : ''} match "${query}". Try broader terms, or run \`urbicon find\` with no query to list all.`
         : `No components${tag ? ` tagged "${tag}"` : ''} in the catalog.`
     );
     printClosest();
+    if (pointers.length > 0) console.log(`\n${pointers.join('\n')}`);
     return EXIT.OK;
   }
 
@@ -178,5 +220,6 @@ export async function runFind(positionals: string[], flags: Flags): Promise<numb
   console.log(
     '→ `urbicon get-component <slug>` for the full API · `urbicon css-reference` for tokens.'
   );
+  for (const pointer of pointers) console.log(pointer);
   return EXIT.OK;
 }

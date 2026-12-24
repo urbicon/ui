@@ -27,6 +27,8 @@ export interface TrailingProseProps {
  * The same paragraph, but above the tags.
  *
  * @tag feedback
+ * @synonym snackbar
+ * @synonym pop up
  * @related Alert
  * @related Toast
  */

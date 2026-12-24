@@ -123,3 +123,53 @@ describe.skipIf(!catalogAvailable)('matchComponents on the shipped catalog', () 
     expect(misses).toEqual([]);
   });
 });
+
+// The names shadcn/ui, Radix, MUI, Chakra, Bootstrap and Skeleton give a component
+// this library has under another one, with the component each should lead with.
+describe.skipIf(!catalogAvailable)('names from other libraries', () => {
+  it.each([
+    ['modal', 'Dialog'],
+    ['alert dialog', 'ConfirmDialog'],
+    ['dropdown', 'Menu', 'Select'],
+    ['dropdown menu', 'Menu'],
+    ['listbox', 'Select'],
+    ['autocomplete', 'Combobox'],
+    ['command', 'CommandPalette'],
+    ['switch', 'Toggle'],
+    ['sheet', 'Drawer'],
+    ['offcanvas', 'Drawer'],
+    ['snackbar', 'Toast'],
+    ['sonner', 'Toast'],
+    ['chip', 'Badge'],
+    ['tag', 'Badge'],
+    ['divider', 'Separator'],
+    ['collapse', 'Collapsible'],
+    ['disclosure', 'Collapsible'],
+    ['placeholders', 'Skeleton'],
+    ['steps', 'Stepper'],
+    ['popper', 'Popover'],
+    ['toggle tip', 'Popover'],
+    ['input otp', 'PinInput'],
+    ['one-time-password-field', 'PinInput'],
+    ['text field', 'Input'],
+    ['number field', 'NumberInput'],
+    ['data table', 'Table'],
+    ['data grid', 'Table'],
+    ['segmented control', 'SegmentGroup'],
+    ['toggle group', 'ButtonGroup'],
+    ['toggle button', 'ButtonGroup'],
+    ['date input', 'DatePicker'],
+    ['resizable', 'SplitPane'],
+    ['splitter', 'SplitPane'],
+    ['tour', 'Guide'],
+    ['clipboard', 'CopyButton']
+  ])('%s', (query, ...expected) => {
+    expect(names(query).slice(0, expected.length).sort()).toEqual([...expected].sort());
+  });
+
+  it('still reports none for a component the library does not have', () => {
+    for (const query of ['rating', 'masonry', 'scrollspy']) {
+      expect(names(query), query).toEqual([]);
+    }
+  });
+});

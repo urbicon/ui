@@ -35,6 +35,14 @@ describe('repeated JSDoc tags stop at the end of their line', () => {
     expect(tags).toEqual(['feedback']);
   });
 
+  it('reads every @synonym, a phrase as one', async () => {
+    const synonyms = await extractor.extractSynonyms({
+      filePath: FILE,
+      componentName: 'CleanTags'
+    });
+    expect(synonyms).toEqual(['snackbar', 'pop up']);
+  });
+
   it('says so instead of dropping the prose silently', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await extractor.extractRelated({ filePath: FILE, componentName: 'TrailingProse' });

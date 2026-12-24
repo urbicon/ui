@@ -57,6 +57,12 @@ export async function runGuide(positionals: string[], flags: Flags): Promise<num
     return EXIT.FAIL;
   }
 
+  if (asJson) {
+    const entry = index.find((g) => g.slug === slug);
+    console.log(JSON.stringify({ ...(entry ?? { slug }), content }, null, 2));
+    return EXIT.OK;
+  }
+
   console.log(content.trim());
   return EXIT.OK;
 }

@@ -12,7 +12,7 @@
  */
 
 import { parseArgs } from './args.js';
-import { applyFlagAliases, checkFlags, checkPositionals } from './command-flags.js';
+import { applyFlagAliases, checkFlags, checkPositionals, GLOBAL_FLAGS } from './command-flags.js';
 import { runContext } from './commands/context.js';
 import { runCssReference } from './commands/css-reference.js';
 import { runFind } from './commands/find.js';
@@ -30,8 +30,9 @@ import { runRecordDecision } from './commands/record-decision.js';
 import { runSyncManifest } from './commands/sync-manifest.js';
 import { runValidate } from './commands/validate.js';
 import { runVerb, runVerbList } from './commands/verb.js';
-import { loadGuideIndex } from './content.js';
+import { loadDescribedPackages, loadGuideIndex } from './content.js';
 import { commandHelp, renderHelp } from './help.js';
+import { skewNote } from './installed.js';
 import { EXIT, printError } from './output.js';
 import { readPackageVersion } from './package-root.js';
 
@@ -50,8 +51,54 @@ async function helpPage(): Promise<string> {
   return renderHelp(slugs);
 }
 
+/**
+ * The commands that hand out library knowledge, `init` by writing it into the
+ * project. Not here: what is about the project itself (`context`, `validate`, the
+ * edit hook) and the verbs, which describe a way of working.
+ */
+const KNOWLEDGE_COMMANDS: ReadonlySet<string> = new Set([
+  'primer',
+  'find',
+  'get-component',
+  'pattern',
+  'recipe',
+  'icons',
+  'css-reference',
+  'principles',
+  'guide',
+  'init'
+]);
+
+/** Say on stderr when the installed library is another version than this CLI. */
+async function noteVersionSkew(): Promise<void> {
+  try {
+    const cliVersion = await readPackageVersion();
+    if (cliVersion === 'unknown') return;
+    const note = skewNote(await loadDescribedPackages(), cliVersion);
+    if (note) console.error(note);
+  } catch {
+    // No readable bundle: the command itself reports that.
+  }
+}
+
 async function main(argv: string[]): Promise<number> {
   const { command, positionals: rawPositionals, flags } = parseArgs(argv);
+
+  // `urbicon --bogus` and `urbicon version blocks` would otherwise print the help
+  // page or a version and exit 0, as if that had been the question.
+  if (command === undefined || command === 'help' || command === 'version') {
+    const flag = Object.keys(flags).find((name) => !GLOBAL_FLAGS.includes(name));
+    if (command === undefined && flag !== undefined) {
+      printError(`--${flag} without a command — \`urbicon help\` lists the commands.`);
+      return EXIT.USAGE;
+    }
+    const strayFlag = checkFlags(command ?? 'help', flags, rawPositionals);
+    const stray = strayFlag.ok ? checkPositionals(command ?? 'help', rawPositionals) : strayFlag;
+    if (!stray.ok) {
+      printError(stray.message);
+      return EXIT.USAGE;
+    }
+  }
 
   if (flags.version === true || command === 'version') {
     console.log(await readPackageVersion());
@@ -110,6 +157,8 @@ async function main(argv: string[]): Promise<number> {
     printError(arity.message);
     return EXIT.USAGE;
   }
+
+  if (KNOWLEDGE_COMMANDS.has(command)) await noteVersionSkew();
 
   switch (command) {
     case 'init':

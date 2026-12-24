@@ -37,6 +37,54 @@ interface ScoredIcon {
  */
 const keywordPositionBonus = (index: number): number => Math.max(0, 1.5 - index * 0.25);
 
+function queryWords(query: string): string[] {
+  return query
+    .toLowerCase()
+    .split(/[\s,\-_]+/)
+    .filter((w) => w.length > 1);
+}
+
+/** `arrowLeft` → `arrow`, `left`; `building2` → `building`. */
+function nameWords(name: string): string[] {
+  return name.split(/(?=[A-Z])|\d+/).map((w) => w.toLowerCase());
+}
+
+/**
+ * The icons a query *names*, for a surface that searches something else and should
+ * say so: every word has to land whole on one icon — its name, a word of its name
+ * or a keyword. Narrower than `matchIcons`, which scores any one word and fragments
+ * of it: there `date picker` has hits, although it names no icon.
+ *
+ * The word "icon" is dropped, glued to a name (`PencilIcon`) or on its own, so
+ * `query` is what to hand `matchIcons` instead. It is empty when nothing else was
+ * asked for (`icons`), and then `icons` is empty too.
+ */
+export function nameIcons(
+  icons: IconEntry[],
+  query: string
+): { query: string; icons: IconEntry[] } | null {
+  const asked = queryWords(query);
+  const words = asked.map((w) => w.replace(/icons?$/, '')).filter((w) => w.length > 1);
+  if (words.length === 0) return asked.length > 0 ? { query: '', icons: [] } : null;
+
+  const named = icons.filter((icon) => {
+    const own = new Set([
+      icon.name.toLowerCase(),
+      ...nameWords(icon.name),
+      ...icon.keywords.map((k) => k.toLowerCase())
+    ]);
+    return own.has(words.join(' ')) || words.every((w) => own.has(w));
+  });
+  if (named.length === 0) {
+    // `InfoCircleIcon` is the icon `info`: its component name is one of its own.
+    const component = asked.join('');
+    const exact = icons.filter((icon) => icon.componentName.toLowerCase() === component);
+    return exact.length > 0 ? { query: component, icons: exact } : null;
+  }
+  const text = words.join(' ');
+  return { query: text, icons: matchIcons(named, text) };
+}
+
 /**
  * Rank icons against a free-text query. Each query word scores on a name hit, a
  * keyword hit (exact ahead of partial), a label hit, and a category hit. Returns
@@ -58,10 +106,7 @@ const keywordPositionBonus = (index: number): number => Math.max(0, 1.5 - index 
  *   an icon happened to be added.
  */
 export function matchIcons(icons: IconEntry[], query: string, limit = 20): IconEntry[] {
-  const keywords = query
-    .toLowerCase()
-    .split(/[\s,\-_]+/)
-    .filter((w) => w.length > 1);
+  const keywords = queryWords(query);
 
   const scored: ScoredIcon[] = icons.map((entry) => {
     let score = 0;

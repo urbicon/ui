@@ -38,6 +38,7 @@ export interface SegmentGroupContext {
  * Compact mode/view switcher with smooth animation.
  *
  * @tag navigation
+ * @synonym segmented control
  * @related ButtonGroup
  * @related RadioGroup
  * @related Tab

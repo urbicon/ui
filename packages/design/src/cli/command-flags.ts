@@ -127,8 +127,8 @@ export interface PositionalSpec {
  * manifest. Same failure as an unknown flag — neither honoured nor rejected — so
  * it gets the same treatment, declared in one table rather than a dozen `if`s.
  *
- * `help` and `version` are listed for completeness; `index.ts` answers both before
- * the check runs (`urbicon help <command>` prints that command's block).
+ * `index.ts` runs the check on `help` and `version` ahead of the others, since it
+ * answers both before the rest (`urbicon help <command>` prints that command's block).
  */
 export const COMMAND_POSITIONALS: Readonly<Record<string, PositionalSpec>> = {
   init: {
@@ -166,8 +166,8 @@ export const COMMAND_POSITIONALS: Readonly<Record<string, PositionalSpec>> = {
   i18n: { max: Number.POSITIVE_INFINITY },
   verbs: { max: 0, hint: 'To print one, run `urbicon verb <name>`; `verbs` only lists them.' },
   verb: { max: 1, hint: 'One verb per call — list them with `urbicon verbs`.' },
-  help: { max: 1 },
-  version: { max: 0 }
+  help: { max: 1, hint: 'One command per call.' },
+  version: { max: 0, hint: "It prints this CLI's version, no package's." }
 };
 
 /**
@@ -220,13 +220,14 @@ function nearest(unknown: string, candidates: readonly string[]): string | undef
 export type FlagCheck = { ok: true; positionals: string[] } | { ok: false; message: string };
 
 /**
- * A value flag given as bare `--key`. `stringFlag` returns undefined for a
- * boolean, so every such call quietly used its default — `urbicon icons --limit`
- * printed 20 results as if no flag had been passed. Same silent-answer failure as
- * an unknown flag, so it gets the same treatment.
+ * A value flag given as bare `--key`, or with an empty value — what `--src "$DIR"`
+ * passes when the variable is unset. Either way there is no value, and the command
+ * would run on its default (or, for a path, on the working directory) as if no flag
+ * had been passed.
  */
 function missingValue(command: string, name: string, value: string | boolean): string | undefined {
-  if (value !== true || BOOLEAN_FLAGS.has(name)) return undefined;
+  if (BOOLEAN_FLAGS.has(name)) return undefined;
+  if (typeof value === 'string' && value.trim() !== '') return undefined;
   return `--${name} needs a value, e.g. \`urbicon ${command} --${name} <value>\`.`;
 }
 
@@ -301,12 +302,19 @@ export function checkFlags(
 }
 
 /**
- * Reject positionals the command does not read (see {@link COMMAND_POSITIONALS}).
- * Run after {@link checkFlags}, on the positionals it returns, so a folded
+ * Reject positionals the command does not read (see {@link COMMAND_POSITIONALS}),
+ * and empty ones: a command cannot tell `find "$QUERY"` with the variable unset from
+ * a bare `find`, and lists everything. Run after {@link checkFlags}, on the positionals it returns, so a folded
  * `--query` is counted as the argument it stands for.
  */
 export function checkPositionals(command: string, positionals: string[]): FlagCheck {
   const spec = COMMAND_POSITIONALS[command];
+  if (spec !== undefined && positionals.some((p) => p.trim() === '')) {
+    return {
+      ok: false,
+      message: `\`${command}\` got an empty argument — an unset shell variable? Leave it out or fill it in.`
+    };
+  }
   if (spec === undefined || positionals.length <= spec.max) return { ok: true, positionals };
 
   const takes =

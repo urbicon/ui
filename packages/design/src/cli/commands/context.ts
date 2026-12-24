@@ -1,6 +1,7 @@
 /**
  * `urbicon context` — print the project's design.manifest.md (paradigm / theme /
- * density, pattern usages, recorded ADRs). Read-only; always exits 0.
+ * density, pattern usages, recorded ADRs). Read-only. A project without a manifest
+ * is an answer (exit 0); a `--manifest` that cannot be read is a usage error.
  *
  * Also the staleness check for the `urbicon init` context block: context is step 1
  * of the design loop, so an appended "the block no longer matches the installed
@@ -21,7 +22,7 @@ import {
 } from '../agents-block.js';
 import { boolFlag, type Flags, stringFlag } from '../args.js';
 import { readHistory, resolveManifestPath } from '../manifest-io.js';
-import { EXIT } from '../output.js';
+import { EXIT, printError } from '../output.js';
 import { readPackageVersion } from '../package-root.js';
 
 interface ContextBlockState {
@@ -66,12 +67,17 @@ function staleNote(block: ContextBlockState): string {
 }
 
 export async function runContext(_positionals: string[], flags: Flags): Promise<number> {
-  const path = resolveManifestPath(stringFlag(flags, 'manifest'));
+  const named = stringFlag(flags, 'manifest');
+  const path = resolveManifestPath(named);
 
   let manifest: DesignManifest;
   try {
     manifest = parseManifest(await readFile(path, 'utf-8'));
-  } catch {
+  } catch (err) {
+    if (named !== undefined) {
+      printError(`cannot read --manifest "${named}": ${(err as Error).message}`);
+      return EXIT.USAGE;
+    }
     manifest = emptyManifest();
   }
   const history = await readHistory(path);

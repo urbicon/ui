@@ -11,6 +11,7 @@ import type { DialogSlots, DialogVariants } from './dialog.variants';
  * consumer's form or table would hijack that content's contrast ratios.
  *
  * @tag overlay
+ * @synonym modal
  * @related Drawer
  *
  * @example Simple (content-only)

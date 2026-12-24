@@ -144,7 +144,13 @@ describe('urbicon manifest commands', () => {
   });
 
   it('context reports a missing manifest gracefully (exit 0)', async () => {
-    expect(await runContext([], { manifest: join(dir, 'none.md') })).toBe(0);
+    const cwd = process.cwd();
+    process.chdir(dir);
+    try {
+      expect(await runContext([], {})).toBe(0);
+    } finally {
+      process.chdir(cwd);
+    }
   });
 
   it('context reads back a recorded decision as JSON', async () => {
@@ -194,5 +200,43 @@ describe('urbicon manifest commands', () => {
     const content = await readFile(manifest, 'utf-8');
     expect(content).toContain('dashboard');
     expect(content).toContain('src/+page.svelte');
+  });
+
+  it.each(['a directory that does not exist', 'a file'])(
+    'sync-manifest --src rejects %s and keeps the recorded index (exit 2)',
+    async (kind) => {
+      const src = join(dir, 'src');
+      const page = join(src, '+page.svelte');
+      const manifest = join(dir, 'design.manifest.md');
+      await mkdir(src, { recursive: true });
+      await writeFile(page, '<div data-design-pattern="dashboard">x</div>');
+      await runSyncManifest([], { src, manifest });
+      const before = await readFile(manifest, 'utf-8');
+
+      const wrong = kind === 'a file' ? page : join(dir, 'scr');
+      expect(await runSyncManifest([], { src: wrong, manifest })).toBe(2);
+      expect(await readFile(manifest, 'utf-8')).toBe(before);
+    }
+  );
+
+  it.each(['2026-13-45', '2026-02-30', '2026-00-10', '2025-02-29'])(
+    'record-decision rejects --date %s, which is no day (exit 2, no write)',
+    async (date) => {
+      const manifest = join(dir, 'design.manifest.md');
+      expect(await runRecordDecision([], { title: 'T', decision: 'D', date, manifest })).toBe(2);
+      await expect(readFile(manifest, 'utf-8')).rejects.toThrow();
+    }
+  );
+
+  it('record-decision takes a leap day', async () => {
+    const manifest = join(dir, 'design.manifest.md');
+    const flags = { title: 'T', decision: 'D', date: '2028-02-29', manifest };
+    expect(await runRecordDecision([], flags)).toBe(0);
+  });
+
+  it('context rejects a --manifest it cannot read (exit 2, nothing on stdout)', async () => {
+    expect(await runContext([], { manifest: join(dir, 'nope.md') })).toBe(2);
+    expect(await runContext([], { manifest: dir })).toBe(2);
+    expect(log).not.toHaveBeenCalled();
   });
 });

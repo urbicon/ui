@@ -105,15 +105,19 @@ Commands — knowledge (what to build with):
                         intents, shadows). Run it first. Patterns, recipes and
                         component APIs stay on demand — they are task-dependent.
   find [query]          Discover components by fuzzy search over the version-pinned
-                        catalog (names, tags, descriptions, summaries, prop docs,
-                        variant values). No query lists all. A hit needs a whole,
+                        catalog (names, what other libraries call them, tags,
+                        descriptions, summaries, prop docs, variant values). No
+                        query lists all. A query that names an icon is pointed at
+                        "icons", and one only a recipe answers at "recipe" (on
+                        stderr with --json). A hit needs a whole,
                         distinctive query word, or two ordinary ones meeting on one
                         component — so a query built only from generic words can
                         still land, widely. When none lands, find says no components
                         match;
                         near misses are named whenever they scored — including
                         beside the matches, when one of them outranks the lot.
-                        --tag <t>          Filter by category tag (form, action, …).
+                        --tag <t>          Only components with this category tag
+                                           (form, action, …), with or without a query.
                         --limit <n>        Max results (default 10; also caps a full list).
                         --json             Machine-readable catalog entries (prop docs
                                            omitted — get-component has them). When
@@ -124,10 +128,11 @@ Commands — knowledge (what to build with):
   get-component <slug…> Print a component's API (its llm.txt) from the bundle.
                         Takes several slugs — one call for a whole screen's worth.
                         --section <s>      overview | examples | variants | api | slots |
-                                           full (default: full). Applies to every slug.
+                                           full (default: full). Applies to every slug;
+                                           not every component has examples or slots.
   pattern [name]        Composition patterns (settings-page, dashboard, …). No name
                         lists all; a name prints the full pattern.
-                        --json             Machine-readable pattern list.
+                        --json             Machine-readable pattern (or list).
   recipe [id]           Complete Svelte 5 code recipes from the catalog. No id lists
                         all; an id prints the full recipe (incl. code).
                         --json             Machine-readable recipe (or list).
@@ -148,7 +153,7 @@ Commands — knowledge (what to build with):
   guide [slug]          Package guides from the version-pinned bundle. No slug lists
                         all (title, slug, one line each); a slug prints the guide.
                         Guides: ${guideSlugList(guideSlugs)}
-                        --json             Machine-readable guide list.
+                        --json             Machine-readable guide (or list).
 
 Commands — judgment (is what you built right):
   validate [paths...]   Lint .svelte markup against the Urbicon UI design rules.
@@ -211,7 +216,8 @@ Commands — memory (what this project already decided):
   context               Print the project's design.manifest.md summary. Warns when
                         the init context block no longer matches the installed
                         CLI's template.
-                        --manifest <path>  Manifest file (default ./design.manifest.md).
+                        --manifest <path>  Manifest file (default ./design.manifest.md,
+                                           which may be missing; a named one may not).
                         --json             Emit the parsed manifest as JSON (incl.
                                            contextBlock staleness).
   record-decision       Append an ADR to the manifest.
@@ -226,7 +232,8 @@ Commands — memory (what this project already decided):
                                            is ordered by date).
                         --manifest <path>  Manifest file (default ./design.manifest.md).
   sync-manifest         Re-index data-design-pattern markers into the manifest.
-                        --src <dir>        Source tree to scan (default ./src).
+                        --src <dir>        Source tree to scan (default ./src). Has to
+                                           exist: the scan replaces the recorded index.
                         --manifest <path>  Manifest file (default ./design.manifest.md).
                         --json             Emit the scan result as JSON.
 

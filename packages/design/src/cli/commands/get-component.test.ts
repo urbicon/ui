@@ -122,4 +122,15 @@ describe('runGetComponent', () => {
     expect(await runGetComponent(['NotAComponent'], {})).toBe(1);
     expect(stderr()).toContain('not found');
   });
+
+  it('offers only the sections the entry has', async () => {
+    expect(await runGetComponent(['card'], { section: 'api' })).toBe(0);
+    expect(await runGetComponent(['card'], { section: 'slots' })).toBe(1);
+    expect(stderr()).toContain('It has: overview, examples, api —');
+  });
+
+  it('reports an argument without a letter as not found', async () => {
+    expect(await runGetComponent(['...'], {})).toBe(1);
+    expect(stderr()).toContain('"..." not found');
+  });
 });

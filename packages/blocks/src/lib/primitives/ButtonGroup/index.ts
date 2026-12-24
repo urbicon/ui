@@ -24,6 +24,8 @@ export type ButtonGroupValue = string | string[] | undefined;
  * Pass `variant="filled"` explicitly for a row of equally weighted actions.
  *
  * @tag action
+ * @synonym toggle group
+ * @synonym toggle button
  * @related Button
  * @related Toolbar
  *
