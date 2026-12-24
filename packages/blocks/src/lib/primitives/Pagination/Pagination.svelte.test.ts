@@ -485,6 +485,42 @@ describe('Pagination (the button that was pressed)', () => {
     expect(document.activeElement).toBe(find('Next'));
   });
 
+  // The focus is elsewhere when a filter or a poll changes the pages, or on the
+  // very button.
+  it.each([
+    ['Last', { currentPage: 1, totalPages: 3 }],
+    ['Last', { currentPage: 1, totalPages: 1 }],
+    ['Last', { currentPage: 19, totalPages: 19 }],
+    ['First', { currentPage: 1, totalPages: 3 }],
+    ['First', { currentPage: 2, totalPages: 20 }]
+  ])(
+    '%s goes when the pages change from outside to %o, unless it has the focus',
+    async (name, to) => {
+      const user = userEvent.setup();
+      for (const focused of [false, true]) {
+        const { props } = renderPaged(10);
+        await user.click(find(name));
+        if (!focused) find(name).blur();
+        flushSync();
+        expect(find(name).isConnected).toBe(true);
+
+        Object.assign(props, to);
+        flushSync();
+        const stays = screen.queryByRole('button', { name });
+        expect(stays !== null, `focused: ${focused}`).toBe(focused);
+        expect(document.activeElement).toBe(stays ?? document.body);
+
+        // A mouse takes the focus away with its press, and the click has to land
+        // where that was.
+        stays?.blur();
+        flushSync();
+        expect(stays?.isConnected ?? true).toBe(true);
+        dispose?.();
+        dispose = undefined;
+      }
+    }
+  );
+
   it('Last stays until another page is asked for', async () => {
     const user = userEvent.setup();
     renderPaged(10);

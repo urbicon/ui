@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 
 /**
@@ -15,9 +16,12 @@ export function ownFocus() {
 
   const follow: Attachment<HTMLElement> = (node) => {
     const root = node.getRootNode() as Document | ShadowRoot;
-    const update = () => {
-      focused = root.activeElement === node;
-    };
+    // Chromium sends the `blur` of an element that is being removed in the middle
+    // of the update that removes it, and a write in there throws unless untracked.
+    const update = () =>
+      untrack(() => {
+        focused = root.activeElement === node;
+      });
     update();
     node.addEventListener('focus', update);
     node.addEventListener('blur', update);

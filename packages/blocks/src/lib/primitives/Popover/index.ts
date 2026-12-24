@@ -51,7 +51,7 @@ export interface PopoverProps
   /**
    * External trigger element ref. Use instead of the `trigger` snippet when the
    * trigger lives outside the Popover tree. The panel is named by it, unless you
-   * give the Popover an `aria-label`, and lends it an `id` for that if it has
+   * give the Popover an `aria-label`, and gets an `id` for that if it has
    * none. Supports `bind:triggerElement`.
    */
   triggerElement?: HTMLElement;

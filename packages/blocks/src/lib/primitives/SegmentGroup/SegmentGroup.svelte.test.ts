@@ -285,6 +285,18 @@ describe('SegmentGroup (restProps-first contract)', () => {
 });
 
 describe('SegmentGroup (document order)', () => {
+  it('without a value, the Tab stop is the first segment on screen', () => {
+    const itemsOf = (values: string[]) => values.map((value) => ({ value, label: value }));
+    const props = $state({ items: itemsOf(['a', 'c']) });
+    const instance = mount(SegmentHarness, { target: document.body, props });
+    dispose = () => unmount(instance);
+    flushSync();
+    expect(tabIndex('a')).toBe('0');
+    props.items = itemsOf(['b', 'a', 'c']);
+    flushSync();
+    expect(['b', 'a', 'c'].map(tabIndex)).toEqual(['0', '-1', '-1']);
+  });
+
   it.each([
     ['an insert', ['a', 'b', 'c']],
     ['a reorder', ['c', 'a']]

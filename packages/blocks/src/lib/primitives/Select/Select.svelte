@@ -1,12 +1,13 @@
 <script lang="ts" generics="T extends string | number | boolean = string">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
+  import { untrack } from 'svelte';
   import { mintAttachment, useBlocksI18n } from '#lib';
   import CheckIconDefault from '#lib/icons/CheckIcon.svelte';
   import ChevronDownIconDefault from '#lib/icons/ChevronDownIcon.svelte';
   import CloseIconDefault from '#lib/icons/CloseIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
   import { borrowControl, controlAt } from '#lib/internal/borrowed-control.svelte.js';
-  import { isComposing } from '#lib/internal/composition.js';
+  import { asksToClose } from '#lib/internal/composition.js';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { eachKeys } from '#lib/internal/each-keys.js';
   import { isField, keepFocus, onceFocusLeft, pointerMoved } from '#lib/internal/list-focus.js';
@@ -603,9 +604,7 @@
   // draws. That field keeps its keys but Escape, which would otherwise close the
   // surface around the Select, and the list does not outlast the focus.
   function handleListKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && !event.defaultPrevented && !isComposing(event)) {
-      dismissByEscape(event);
-    }
+    if (asksToClose(event)) dismissByEscape(event);
   }
 
   function handleListFocusOut(event: FocusEvent) {
@@ -670,17 +669,20 @@
         // A button is named by its text, a combobox is not.
         'aria-label': named ? undefined : ariaLabel || text() || undefined,
         'aria-disabled': disabled || undefined,
+        // `aria-disabled` does not keep the focus away, so a disabled control
+        // goes without.
+        autofocus: (autofocus && !disabled) || undefined,
         // Not a state of a combobox. A Button that is `active` sets it.
         'aria-pressed': null,
         tabindex: isWrapper && !disabled ? 0 : undefined
       };
     },
     (element) => {
-      const first = !customControl;
+      const takesFocus = untrack(() => !customControl && autofocus && !disabled);
       customControl = element;
-      if (!first || !autofocus) return;
-      // What Svelte does for an `autofocus` in the markup, once the control
-      // carries its attributes. In a dialog the browser does it.
+      if (!takesFocus) return;
+      // What Svelte does for an `autofocus` in the markup. As a Dialog or a
+      // Popover opens, the browser does it.
       queueMicrotask(() => {
         if (document.activeElement === document.body) element.focus();
       });

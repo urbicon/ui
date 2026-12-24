@@ -43,6 +43,9 @@ opener of the first dialog. If you put focus back yourself in `onClosed`, that s
 not need it any more. You do where nothing is behind the opener: after a dialog that deletes the row its
 button was in, focus is on `<body>` as before.
 
+**An Escape that an input method uses, to close its list of candidates, no longer closes the Dialog or
+Drawer**, nor a Popover or the mobile Sidebar.
+
 ```sh
 rg -n "autofocus|onClosed|hideCloseButton" --glob '*.svelte' .
 rg -n "press\(['\"](Shift\+)?Tab|keyboard\(['\"]\{(Shift>\}\{)?Tab" .
@@ -219,19 +222,19 @@ menu still opens on its first item, Tab still closes it, and a press on such a c
 - **The menu has the name of its trigger, and no `role="dialog"` is around it.** Find an open menu with
   `getByRole('menu', { name })`. An `aria-label` on the Menu names the menu and the default trigger; it
   used to sit on the `<div>` around both and name neither. A context menu needs one.
-- The exported type `MenuContext` has `focusInto` and `takesKey` in place of `focusNextItem`,
-  `focusPrevItem`, `focusFirstItem` and `focusLastItem`.
+- The exported type `MenuContext` has `focusInto`, `focusOutOf`, `submenuRemoved` and `takesKey` in place
+  of `focusNextItem`, `focusPrevItem`, `focusFirstItem` and `focusLastItem`.
 
 ```sh
 rg -n "customHeader|customFooter|contextTrigger" --glob '*.svelte' .
-rg -n "ByRole\(['\"](menu|dialog)|role=\\?['\"]?menu\\?['\"]?\]|Arrow(Right|Left)" .
+rg -n "ByRole\(['\"](menu|dialog)|role=\\?['\"]?menu\\?['\"]?\]|['\"]Arrow(Right|Left)['\"]" .
 ```
 
 ### Popover: the panel reads as its trigger
 
 A Popover without an `aria-label` or `aria-labelledby` was an unnamed dialog. It has the name of its
 trigger now, and `getByLabelText` with that name finds the panel as well. An external `triggerElement`
-without an `id` is given one while the Popover is mounted. With a `role` of your own nothing changes. The
+without an `id` is given one, and keeps it. With a `role` of your own nothing changes. The
 calendar of `DatePicker` and `DateRangePicker` is called "Open calendar", as the button that opens it.
 
 ```sh
@@ -243,7 +246,7 @@ rg -nU "<Popover[^>]*>" --glob '*.svelte' .
 - **Pagination:** going to the first or last page, or to any page with `loading`, used to disable or remove
   the button under the focus, and the next Tab started at the top of the page. That button is now
   `aria-disabled` instead of `disabled` for as long as it has the focus, and does nothing. "First" and
-  "Last" stay after a press, disabled, until another page is chosen.
+  "Last" stay after a press, disabled, until the page changes again.
 - **Stepper:** the step you press stays a focusable `role="button"` with `aria-disabled` until the focus
   moves on.
 - A test that presses such a button and then expects `toBeDisabled()` or its absence has to move the focus

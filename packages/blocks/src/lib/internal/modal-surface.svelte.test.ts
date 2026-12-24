@@ -259,6 +259,28 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(surface().getAttribute('data-state')).toBe('open');
     });
 
+    it.each([
+      ['during a composition', { isComposing: true }],
+      ['that ends one in Safari', { keyCode: 229 }]
+    ])('leaves an Escape %s to the input method, on both paths', async (_, init) => {
+      const onClose = vi.fn();
+      render({ open: true, onClose });
+      await settleFocus();
+      const composing = () =>
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...init });
+      for (const target of [document.activeElement, document.body]) {
+        const key = composing();
+        target?.dispatchEvent(key);
+        flushSync();
+        expect(key.defaultPrevented).toBe(false);
+      }
+      expect(onClose).not.toHaveBeenCalled();
+      expect(surface().getAttribute('data-state')).toBe('open');
+
+      document.activeElement?.dispatchEvent(escapeKeydown());
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
     it('closes only the top surface of a stack, one per Escape', async () => {
       const onCloseLower = vi.fn();
       const onCloseUpper = vi.fn();

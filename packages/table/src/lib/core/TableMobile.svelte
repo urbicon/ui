@@ -129,7 +129,7 @@
     to be rendered here anyway; that was the odd one out, not the rule.
   -->
   <!-- Loading text only while there is nothing to show yet: on a later fetch
-       the cards stay put and the shared pager goes inert — unlike the desktop
+       the cards stay put and the shared pager goes dead — unlike the desktop
        rows, which still blank during every fetch; the cards are the better
        half here. Unmounting every card on each page turn made the list jump. -->
   {#if tableState.loading && filteredItems.length === 0}

@@ -1,10 +1,28 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 
 // Keys and focus of the widgets that hold several controls behind one Tab stop
 // or replace the control that was pressed. What a browser does with the focus
 // of an element that is disabled or removed, with `autofocus`, and with a press
 // of the right button is its own, and jsdom has none of it.
+
+// Chromium sends `blur` in the middle of the update that removes the focused
+// element, where a handler that writes state throws. The page looks right all
+// the same, so every case here asks.
+const test = base.extend<{ noPageErrors: undefined }>({
+  noPageErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on('pageerror', ({ message }) => {
+        // A notice, not an exception, which only WebKit reports this way.
+        if (!message.startsWith('ResizeObserver loop')) errors.push(message);
+      });
+      await use(undefined);
+      expect(errors, 'uncaught errors on the page').toEqual([]);
+    },
+    { auto: true }
+  ]
+});
 
 const open = async (page: Page, name: string) => {
   await page.goto(`/test-fixtures/composite-keyboard?case=${name}`, { waitUntil: 'load' });
@@ -121,6 +139,91 @@ test.describe('Menu', () => {
     await press(page, 'Escape', 'Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(button(page, 'Actions')).toBeFocused();
+  });
+
+  test('leaves a submenu whose row is disabled or removed', async ({ page }) => {
+    await open(page, 'menu-changes');
+    for (const back of ['ArrowLeft', 'Escape']) {
+      if (back === 'Escape') await open(page, 'menu-changes');
+      await button(page, 'Changing').focus();
+      await press(page, 'Enter', 'ArrowDown', 'ArrowRight', 'Enter');
+      await expect(page.getByRole('menuitem', { name: 'Share', exact: true })).toBeDisabled();
+      await press(page, back);
+      await expect(item(page, 'Lock')).toHaveCount(0);
+      await expect(item(page, 'Edit')).toBeFocused();
+      await press(page, 'ArrowDown');
+      await expect(item(page, 'Delete')).toBeFocused();
+      await press(page, 'Escape');
+      await expect(button(page, 'Changing')).toBeFocused();
+    }
+
+    await open(page, 'menu-changes');
+    await button(page, 'Changing').focus();
+    await press(page, 'Enter', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'Enter');
+    await expect(item(page, 'Unshare')).toHaveCount(0);
+    await expect(page.getByRole('menu')).toBeFocused();
+    await press(page, 'ArrowDown');
+    await expect(item(page, 'Edit')).toBeFocused();
+    await press(page, 'Escape');
+    await expect(button(page, 'Changing')).toBeFocused();
+  });
+
+  test('closed through `open` from inside, gives the focus back, and leaves it where the page has put it', async ({
+    page
+  }) => {
+    await open(page, 'menu-changes');
+    for (const by of ['key', 'mouse']) {
+      const done = button(page, 'Done');
+      await button(page, 'Owned').click();
+      if (by === 'mouse') await done.click();
+      else await done.press('Enter');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await expect(button(page, 'Owned')).toBeFocused();
+    }
+    await button(page, 'Owned').click();
+    await button(page, 'Move on').press('Enter');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(page.getByTestId('after')).toBeFocused();
+
+    await button(page, 'Owned').click();
+    await page.mouse.click(600, 600);
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(page.locator(':focus')).toHaveCount(0);
+  });
+
+  for (const around of ['dialog', 'drawer', 'opener']) {
+    test(`pressed in a box that takes the focus (${around}), gives it back to the trigger`, async ({
+      page
+    }) => {
+      await open(page, around);
+      if (around !== 'opener') await button(page, 'Edit').click();
+      for (const again of [false, true]) {
+        await button(page, 'Actions').click();
+        await expect(page.getByRole('menu').locator('..').locator(':focus')).toHaveCount(1);
+        await press(page, 'Escape');
+        await expect(button(page, 'Actions'), `again: ${again}`).toBeFocused();
+      }
+    });
+  }
+
+  test('opened from a box around it, by key or as a context menu, gives the focus back to the box', async ({
+    page
+  }) => {
+    await open(page, 'opener');
+    const row = page.getByTestId('row');
+    await row.focus();
+    await press(page, 'm');
+    await expect(item(page, 'Edit')).toBeFocused();
+    await press(page, 'Escape');
+    await expect(row).toBeFocused();
+
+    const area = page.getByTestId('area');
+    await page.getByText('Press here').click();
+    await expect(area).toBeFocused();
+    await page.getByText('Press here').click({ button: 'right' });
+    await expect(page.getByRole('menu', { name: 'Area' })).toBeVisible();
+    await press(page, 'Escape');
+    await expect(area).toBeFocused();
   });
 
   test('inside a Popover, Escape closes one layer at a time', async ({ page }) => {
@@ -270,6 +373,22 @@ test('Stepper keeps the focus on the step that was pressed', async ({ page, brow
   await expect(focused).toContainText('Payment');
 });
 
+test('a control of Pagination or Stepper that its press removes goes without an error', async ({
+  page
+}) => {
+  await open(page, 'gone');
+  const swapped = page.getByRole('navigation', { name: 'Swapped' });
+  await swapped.getByRole('button', { name: 'Next' }).press('Enter');
+  await expect(swapped).toHaveCount(0);
+  const shrinking = page.getByRole('navigation', { name: 'Shrinking' });
+  await shrinking.getByRole('button', { name: '5' }).press('Enter');
+  await expect(shrinking.getByRole('button', { name: '5' })).toHaveCount(0);
+  for (const name of ['Two', 'Address']) {
+    await button(page, name).press('Enter');
+    await expect(page.getByText(name)).toHaveCount(0);
+  }
+});
+
 test('SplitPane moves with the primary button only', async ({ page }) => {
   await open(page, 'split');
   const divider = page.getByRole('separator');
@@ -308,5 +427,25 @@ for (const kind of ['combobox', 'select', 'custom']) {
     await expect(dialog.getByRole('option')).toHaveCount(2);
     await press(page, 'Escape');
     await expect(dialog).toBeVisible();
+    await press(page, 'Escape');
+    await expect(dialog).toBeHidden();
+
+    await button(page, 'Filters').click();
+    const popover = page.getByRole('dialog', { name: 'Filters' });
+    await expect(popover.getByRole('combobox', { name: 'Fruit' })).toBeFocused();
+    await expect(page.getByRole('option')).toHaveCount(0);
   });
 }
+
+test('autofocus on a disabled Select with a customTrigger focuses nothing', async ({ page }) => {
+  await open(page, 'autofocus-disabled');
+  await page.getByTestId('mount').click();
+  const field = page.getByRole('combobox', { name: 'Fruit' });
+  await expect(field).toHaveCount(1);
+  await expect(page.locator(':focus')).toHaveCount(0);
+
+  await button(page, 'Edit').click();
+  const dialog = page.getByRole('dialog', { name: 'Edit' });
+  await expect(dialog.locator(':focus')).toHaveCount(1);
+  await expect(dialog.getByRole('combobox', { name: 'Fruit' })).not.toBeFocused();
+});

@@ -395,25 +395,27 @@
            function because the inline version was unreadable and untestable,
            and #159 was one of its clauses being wrong. -->
       {#if tableContext.pageInfo.showPager || tableContext.pageInfo.pagerScope === 'mobile-only'}
-        <!-- inert while loading, never unmounted: with a managed source every
+        <!-- Dead while loading, never unmounted: with a managed source every
              view change fetches and every fetch reports loading, so removing
              the nav made the content jump ~300 ms after each "next" click and
-             the second click landed on nothing. inert keeps geometry and
-             focus order; the controls just go dead until the page arrives.
+             the second click landed on nothing. `inert` does that for a
+             `pagination` snippet, whatever it holds, and drops the focus. Our
+             own Pagination knows `loading` and keeps the focus on the button
+             that was pressed.
 
              'mobile-only' is client-side virtualization: the desktop scroll
              container holds the whole list, but the cards have no window
              renderer and keep paging — so the pager renders, scoped to the
              mobile layout by the same CSS that owns the layout switch. -->
         <div
-          inert={tableState.loading || undefined}
+          inert={(pagination && tableState.loading) || undefined}
           class={resolveSlotClass(
             tableStyles.containedChrome,
             undefined,
             unstyled,
             [
               'transition-opacity',
-              tableState.loading && 'opacity-50',
+              pagination && tableState.loading && 'opacity-50',
               tableContext.pageInfo.pagerScope === 'mobile-only' && tableStyles.mobileOnly()
             ]
               .filter(Boolean)
@@ -436,6 +438,7 @@
               currentPage={tableContext.effectivePage}
               totalPages={tableContext.totalPages}
               onPageChange={tableContext.goToPage}
+              loading={tableState.loading}
               layout="table"
               size="md"
               variant="ghost"

@@ -12,6 +12,19 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.50.0
+
+### The pager keeps the focus while a page loads
+
+With a server source, the built-in pager was `inert` while a page loaded, and the button you had pressed
+lost the focus every time. Its buttons are `disabled` during that time now, and the one with the focus is
+`aria-disabled`. Presses do nothing until the page is there, as before. A test that waits for `inert` to
+go has to wait for the button. A `pagination` snippet of your own is still `inert` while a page loads.
+
+```sh
+rg -n "\binert\b" --glob '*.{test,spec}.*' .
+```
+
 ## 8.49.0
 
 ### A row without an `id` is `'__index:3'`, not `3`

@@ -224,8 +224,13 @@ describe('Sidebar (Escape on mobile)', () => {
       render: () => `<nav><div popover="${popover}"><button>In</button></div></nav>`
     }));
 
-  function pressEscape() {
-    const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  function pressEscape(init: KeyboardEventInit = {}) {
+    const key = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      ...init
+    });
     document.body.dispatchEvent(key);
     flushSync();
     return key.defaultPrevented;
@@ -264,6 +269,13 @@ describe('Sidebar (Escape on mobile)', () => {
     expect(panel.getAttribute('data-state')).toBe('closed');
     entry.leave();
     around.replaceWith(panel);
+  });
+
+  it('leaves the key to an input method that is composing', () => {
+    stubViewport(true);
+    renderSidebar({ open: true });
+    expect(pressEscape({ isComposing: true })).toBe(false);
+    expect(document.querySelector('aside')?.getAttribute('data-state')).toBe('open');
   });
 
   it('closes over a manual popover, which the browser never closes on Escape', () => {

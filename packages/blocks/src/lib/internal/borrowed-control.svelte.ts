@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 
 const CONTROLS =
@@ -127,7 +128,9 @@ export function borrowControl(
       characterData: true
     });
 
-    $effect(() => {
+    // The first control gets its attributes here and now, not in an effect that
+    // runs later: a Popover that opens around it goes to `autofocus` in between.
+    $effect.pre(() => {
       const element = control;
       const written = new Map<string, { own: string | null; value: string | null }>();
       // An attribute that no longer reads as written is one the consumer has
@@ -154,7 +157,7 @@ export function borrowControl(
       };
 
       onControl(element);
-      $effect(() => {
+      const lend = () => {
         void changes;
         const { 'aria-describedby': describedBy, ...wanted } = attributes({
           element,
@@ -172,7 +175,9 @@ export function borrowControl(
           write(element, name, value);
         }
         describe(idsIn(describedBy));
-      });
+      };
+      untrack(lend);
+      $effect(lend);
       // Last, when a wrapper that stands in has its `tabindex`.
       $effect(() => {
         if (handOver) element.focus();

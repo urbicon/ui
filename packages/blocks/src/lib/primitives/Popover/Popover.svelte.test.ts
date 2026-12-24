@@ -145,6 +145,20 @@ describe('Popover (manual-mode dismiss matrix)', () => {
     expect(document.activeElement).toBe(trigger());
   });
 
+  it('leaves an Escape to an input method that is composing, from everywhere', async () => {
+    const user = userEvent.setup();
+    renderPopover({ closeOnClickOutside: false });
+    await user.click(trigger());
+    for (const target of [screen.getByTestId('inner-btn'), trigger(), document.body]) {
+      const init = { key: 'Escape', isComposing: true, bubbles: true, cancelable: true };
+      const key = new KeyboardEvent('keydown', init);
+      target.dispatchEvent(key);
+      flushSync();
+      expect(key.defaultPrevented).toBe(false);
+      expect(isOpen()).toBe(true);
+    }
+  });
+
   // Escape on the panel or the trigger is claimed there, before it bubbles to
   // an ancestor — a modal Dialog or Drawer acts on Escape from such an ancestor.
   // The document listener still takes an Escape that starts elsewhere. The
@@ -734,7 +748,7 @@ describe('Popover (accessible name)', () => {
     expect(dialog(name)).toBe(panel());
   });
 
-  it('reads as an external trigger, which keeps its own id or is lent one', () => {
+  it('reads as an external trigger, which keeps its own id or is given one', () => {
     for (const id of [undefined, 'own']) {
       const button = external(id);
       renderPopover({ open: true, trigger: undefined, triggerElement: button, autoTrigger: false });
@@ -742,9 +756,34 @@ describe('Popover (accessible name)', () => {
       if (id) expect(button.id).toBe(id);
       dispose?.();
       dispose = undefined;
-      expect(button.getAttribute('id')).toBe(id ?? null);
       button.remove();
     }
+  });
+
+  it('shares an external trigger with another one, whether that one moves on or is removed', () => {
+    const [first, second] = [external(), external()];
+    second.textContent = 'Second';
+    const props = $state({ open: true, triggerElement: first, children: content() });
+    const other = mount(Popover, { target: document.body, props });
+    flushSync();
+    renderPopover({ open: true, triggerElement: first, trigger: undefined });
+    expect(screen.getAllByRole('dialog', { name: 'Outside' })).toHaveLength(2);
+
+    props.triggerElement = second;
+    flushSync();
+    expect(screen.getAllByRole('dialog', { name: 'Outside' })).toHaveLength(1);
+    expect(screen.getAllByRole('dialog', { name: 'Second' })).toHaveLength(1);
+
+    props.triggerElement = first;
+    flushSync();
+    unmount(other);
+    expect(screen.getAllByRole('dialog', { name: 'Outside' })).toHaveLength(1);
+  });
+
+  it('gives no id to a trigger that names nothing', () => {
+    const button = external();
+    renderPopover({ open: true, triggerElement: button, role: 'group' });
+    expect(button.hasAttribute('id')).toBe(false);
   });
 
   it('is named by the consumer first', () => {

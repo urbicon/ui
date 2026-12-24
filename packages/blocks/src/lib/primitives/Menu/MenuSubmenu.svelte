@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { mintAttachment } from '#lib';
   import CheckIconDefault from '#lib/icons/CheckIcon.svelte';
   import ChevronRightIconDefault from '#lib/icons/ChevronRightIcon.svelte';
@@ -72,16 +72,20 @@
     if (submenuRef) ctx.focusInto(submenuRef);
   }
 
-  // Back to the row, one level up. The focus moves before the rows go, which
-  // would drop it on `<body>`.
+  // Back to the row, one level up, also when it has been disabled since. The
+  // focus moves before the rows go, which would drop it on `<body>`.
   function onSubmenuKeydown(e: KeyboardEvent) {
     if (!ctx.takesKey(e)) return;
     if (e.key !== 'Escape' && (e.key !== 'ArrowLeft' || isField(e.target))) return;
     e.preventDefault();
     e.stopPropagation();
-    rowRef?.focus();
-    toggleOpen();
+    if (submenuRef && rowRef) ctx.focusOutOf(submenuRef, rowRef);
+    ctx.toggleSubMenu(propsId);
   }
+
+  onDestroy(() => {
+    if (ctx.isSubMenuOpen(propsId)) ctx.submenuRemoved();
+  });
 
   // Field access runs through the context's mapper-honoring resolvers — the
   // same pipeline as Menu's top level. Reading the object fields directly

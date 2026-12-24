@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/dom';
+import { fireEvent, screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -782,6 +782,32 @@ describe('Menu (controls beside the rows)', () => {
     expect(focused()).toBe(item('Edit'));
   });
 
+  it('leaves a key alone in a layer opened from the panel, and in an open native select', async () => {
+    const user = await openWith(
+      '<div popover="manual"><input aria-label="Layer"></div><select aria-label="Sort"><option>A</option></select>'
+    );
+    document.querySelector<HTMLElement>('[data-menu-panel] [popover]')?.showPopover();
+    const layered = screen.getByRole('textbox', { name: 'Layer' });
+    layered.focus();
+    expect(focused()).toBe(layered);
+    await user.keyboard('{ArrowDown}');
+    expect(focused(), 'a layer').toBe(layered);
+
+    // jsdom does not know `:open`, so the answer is given here.
+    const select = screen.getByRole('combobox');
+    const matches = select.matches.bind(select);
+    let listOpen = true;
+    vi.spyOn(select, 'matches').mockImplementation((selector: string) =>
+      selector === 'select:open' ? listOpen : matches(selector)
+    );
+    select.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(focused(), 'an open list').toBe(select);
+    listOpen = false;
+    await user.keyboard('{ArrowDown}');
+    expect(focused()).toBe(item('Edit'));
+  });
+
   it('keeps the controls out of role="menu", which has no role without rows', async () => {
     await openWith('<input aria-label="Search">');
     expect(screen.getByRole('menu').querySelector('input, button:not([role])')).toBeNull();
@@ -822,6 +848,71 @@ describe('Menu (submenu keys)', () => {
     expect(onOpenChange).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves ArrowLeft to a field in it, and takes Escape', async () => {
+    const user = userEvent.setup();
+    renderMenu({ placeholder: 'Actions', items });
+    trigger().focus();
+    await user.keyboard('{Enter}{ArrowDown}{ArrowRight}');
+    const field = document.createElement('input');
+    screen.getByRole('menu', { name: 'Share' }).append(field);
+    field.focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(field);
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(item('Share'));
+  });
+
+  describe('when its row changes while it is open', () => {
+    const names = () => screen.getAllByRole('menuitem').map((row) => row.textContent?.trim());
+
+    async function openShare(others: MenuItemType[] = ['First', 'Edit']) {
+      const user = userEvent.setup();
+      const share = { label: 'Share', children: [{ label: 'Mail' }, { label: 'Link' }] };
+      const props = $state<MenuProps>({
+        placeholder: 'Actions',
+        items: [...others, share, { label: 'Delete' }]
+      });
+      renderMenu(props);
+      trigger().focus();
+      await user.keyboard('{Enter}');
+      item('Share').focus();
+      await user.keyboard('{ArrowRight}{ArrowDown}');
+      expect(document.activeElement).toBe(item('Link'));
+      const change = (rows: MenuItemType[]) => {
+        props.items = [...others, ...rows, { label: 'Delete' }];
+        flushSync();
+      };
+      return { user, share, change };
+    }
+
+    it.each(['ArrowLeft', 'Escape'])('%s goes next to a disabled row', async (key) => {
+      const { user, share, change } = await openShare();
+      change([{ ...share, disabled: true }]);
+      await user.keyboard(`{${key}}`);
+      expect(names()).toEqual(['First', 'Edit', 'Share', 'Delete']);
+      expect(document.activeElement).toBe(item('Edit'));
+      await user.keyboard('{Escape}');
+      expect(expanded()).toBe('false');
+      expect(document.activeElement).toBe(trigger());
+    });
+
+    it('goes past it when nothing stands before', async () => {
+      const { user, share, change } = await openShare([]);
+      change([{ ...share, disabled: true }]);
+      await user.keyboard('{Escape}');
+      expect(document.activeElement).toBe(item('Delete'));
+    });
+
+    it('keeps the keys working when the row is removed', async () => {
+      const { user, change } = await openShare();
+      change([]);
+      await Promise.resolve();
+      expect(document.activeElement).toBe(screen.getByRole('menu'));
+      await user.keyboard('{ArrowDown}');
+      expect(document.activeElement).toBe(item('First'));
+    });
+  });
+
   it('stays on the row when nothing in the submenu takes the focus', async () => {
     const user = userEvent.setup();
     renderMenu({ placeholder: 'Actions', items });
@@ -829,6 +920,160 @@ describe('Menu (submenu keys)', () => {
     await user.keyboard('{Enter}{End}{ArrowRight}');
     expect(document.activeElement).toBe(item('Locked'));
     expect(item('Locked').getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
+describe('Menu (where the focus goes on close)', () => {
+  async function openOwned() {
+    const user = userEvent.setup();
+    const props = $state<MenuProps>({
+      placeholder: 'Actions',
+      items: ['Edit'],
+      open: false,
+      customFooter: createRawSnippet(() => ({ render: () => '<button>Done</button>' }))
+    });
+    renderMenu(props);
+    await user.click(trigger());
+    const done = screen.getByRole('button', { name: 'Done' });
+    const close = () => {
+      props.open = false;
+    };
+    return { user, done, close };
+  }
+
+  it('back to the trigger when the consumer closes it from inside', async () => {
+    const { user, done, close } = await openOwned();
+    done.addEventListener('click', close);
+    await user.click(done);
+    flushSync();
+    expect(expanded()).toBe('false');
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('nowhere when it has left the panel, by the consumer or by a press outside', async () => {
+    const { user, done, close } = await openOwned();
+    const outside = document.body.appendChild(document.createElement('input'));
+    done.addEventListener('click', () => {
+      close();
+      outside.focus();
+    });
+    await user.click(done);
+    flushSync();
+    expect(expanded()).toBe('false');
+    expect(document.activeElement).toBe(outside);
+
+    await user.click(trigger());
+    const onFocus = vi.fn();
+    trigger().addEventListener('focus', onFocus);
+    fireEvent.pointerDown(document.body);
+    flushSync();
+    expect(expanded()).toBe('false');
+    // Not even until the press moves it: that scrolls to a trigger out of sight.
+    expect(onFocus).not.toHaveBeenCalled();
+  });
+
+  it('nowhere when it was on nothing, or when something else takes it in the same update', async () => {
+    const { user, done, close } = await openOwned();
+    (document.activeElement as HTMLElement).blur();
+    await Promise.resolve();
+    close();
+    flushSync();
+    expect(document.activeElement).toBe(document.body);
+
+    await user.click(trigger());
+    done.focus();
+    const field = document.body.appendChild(document.createElement('input'));
+    // Moves it while the panel closes, as another panel that opens does.
+    const panel = document.querySelector('[popover]') as HTMLElement;
+    const hide = panel.hidePopover.bind(panel);
+    panel.hidePopover = () => {
+      hide();
+      field.focus();
+    };
+    close();
+    flushSync();
+    expect(document.activeElement).toBe(field);
+  });
+
+  // Firefox takes the next Tab stop by the styles as of the last `focus()`, and
+  // the panel stands right behind the trigger. Which way Tab then goes is
+  // asserted in e2e/composite-keyboard.spec.ts, and only Firefox can fail there.
+  it('on Tab to the trigger, once the panel is inert', async () => {
+    const { done } = await openOwned();
+    const panel = document.querySelector('[popover]') as HTMLElement;
+    done.focus();
+    const inert: boolean[] = [];
+    trigger().addEventListener('focus', () => inert.push(panel.hasAttribute('inert')));
+    done.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(inert).toEqual([true]);
+  });
+
+  // `click()` moves no focus, as a press in Safari does not to a button. There
+  // the box around the button gets it.
+  function renderInBox(props: MenuProps) {
+    const box = document.createElement('div');
+    box.tabIndex = 0;
+    document.body.append(box);
+    const instance = mount(Menu, { target: box, props });
+    dispose = () => unmount(instance);
+    flushSync();
+    box.focus();
+    return box;
+  }
+
+  it('to the trigger that was pressed, not to the box around it', async () => {
+    const user = userEvent.setup();
+    renderInBox({ placeholder: 'Actions', items: ['Edit'] });
+    trigger().click();
+    flushSync();
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('to the box when a key on it or a context menu in it opened the menu', async () => {
+    const user = userEvent.setup();
+    const props = $state<MenuProps>({ placeholder: 'Actions', items: ['Edit'], open: false });
+    const row = renderInBox(props);
+    await user.keyboard('m');
+    props.open = true;
+    flushSync();
+    await user.keyboard('{Escape}');
+    expect(expanded()).toBe('false');
+    expect(document.activeElement).toBe(row);
+    dispose?.();
+
+    const area = renderInBox({
+      items: ['Edit'],
+      contextTrigger: createRawSnippet(() => ({ render: () => '<p>Here</p>' }))
+    });
+    // The press that opens it has focused the box.
+    const matches = area.matches.bind(area);
+    vi.spyOn(area, 'matches').mockImplementation(
+      (selector: string) => selector !== ':focus-visible' && matches(selector)
+    );
+    screen.getByText('Here').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+    flushSync();
+    expect(item('Edit')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    expect(document.activeElement).toBe(area);
+  });
+
+  it('to the trigger, not to what opened it the time before', async () => {
+    const user = userEvent.setup();
+    const props = $state<MenuProps>({ placeholder: 'Actions', items: ['Edit'], open: false });
+    renderMenu(props);
+    const field = document.body.appendChild(document.createElement('input'));
+    field.focus();
+    props.open = true;
+    flushSync();
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(field);
+    field.blur();
+    trigger().click();
+    flushSync();
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(trigger());
   });
 });
 

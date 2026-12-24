@@ -27,6 +27,7 @@
  */
 
 import { onDestroy, tick, untrack } from 'svelte';
+import { asksToClose } from '#lib/internal/composition.js';
 import { enterModalHosts, type ModalHostEntry } from '#lib/internal/modal-hosts.js';
 import {
   closeDialogModal,
@@ -114,7 +115,6 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   }
 
   function handleKeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape') return;
     // Honour an inner widget that already consumed this Escape — the same
     // rule `handleWindowKeydown` below applies, and it has to hold here too
     // or the two paths disagree about who owns the key. Select, Combobox and
@@ -122,7 +122,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     // with focus on its trigger or in its panel; without this guard the event
     // goes on to close the whole surface, so dismissing an open dropdown
     // tears down the surface it is sitting on.
-    if (event.defaultPrevented) return;
+    if (!asksToClose(event)) return;
     // An open surface below the top of the overlay stack leaves the key to
     // the layer above it. A Popover open inside this surface is such a layer
     // (it registers while anchored in a modal dialog) and takes Escape in a
@@ -187,8 +187,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   // five consecutive ESC, dialog stays open). The `isTop` guard makes sure
   // stacked overlays close one-at-a-time.
   function handleWindowKeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape') return;
-    if (!options.open() || event.defaultPrevented) return;
+    if (!options.open() || !asksToClose(event)) return;
     if (!overlayStack.isTop(overlayId)) return;
     event.preventDefault();
     if (options.closeOnEscape()) requestClose();

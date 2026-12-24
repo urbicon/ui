@@ -67,6 +67,10 @@ export type MenuContext = {
 
   /** Moves focus to the first row or control inside `container` that takes it. */
   focusInto: (container: HTMLElement) => void;
+  /** Moves focus from a submenu back to its row, or next to it if the row takes none. */
+  focusOutOf: (submenu: HTMLElement, row: HTMLElement) => void;
+  /** Called by an open submenu that is removed, with or without the focus in it. */
+  submenuRemoved: () => void;
   /**
    * Whether a key pressed inside the panel is for the menu to act on: nothing
    * nearer has used it, and it was not typed into an input method, a layer

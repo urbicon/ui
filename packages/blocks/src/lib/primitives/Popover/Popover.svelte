@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { isComposing } from '#lib/internal/composition.js';
+  import { asksToClose } from '#lib/internal/composition.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import {
@@ -12,7 +12,7 @@
   import { overlayStack } from '#lib/utils/overlay-stack.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { PopoverProps } from './index';
-  import { popoverTriggerId } from './popover.ids';
+  import { idOf, popoverTriggerId } from './popover.ids';
   import { popoverVariants } from './popover.variants';
 
   const theme = useThemeProps('Popover', () => preset);
@@ -215,26 +215,16 @@
   // itself. So unless the consumer names the panel, it reads as its trigger
   // does. For the snippet that is the wrapper, whose content is the trigger
   // whatever it is made of; an external trigger is the control itself, which
-  // gets an id for as long as it has none of its own. Any other role is the
-  // consumer's, and so is its name.
+  // gets an id if it has none. Any other role is the consumer's, and so is its
+  // name.
   const triggerId = $derived(popoverTriggerId(id ?? overlayId));
+  const readsAsTrigger = $derived(role === 'dialog' && !ariaLabel && ariaLabelledby == null);
   let externalTriggerId = $state<string>();
   $effect(() => {
-    const el = triggerElement;
-    if (!el) return;
-    const lent = el.id ? undefined : triggerId;
-    if (lent) el.id = lent;
-    externalTriggerId = el.id;
-    return () => {
-      externalTriggerId = undefined;
-      if (lent && el.id === lent) el.removeAttribute('id');
-    };
+    externalTriggerId = readsAsTrigger && triggerElement ? idOf(triggerElement) : undefined;
   });
   const nameId = $derived(
-    ariaLabelledby ??
-      (role !== 'dialog' || ariaLabel
-        ? undefined
-        : (externalTriggerId ?? (trigger ? triggerId : undefined)))
+    readsAsTrigger ? (externalTriggerId ?? (trigger ? triggerId : undefined)) : ariaLabelledby
   );
 
   const popoverClasses = $derived(
@@ -386,7 +376,7 @@
   // phase, so once one of them has closed the Popover it finds
   // `defaultPrevented` set and `open` false.
   function dismissOnEscape(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || e.defaultPrevented || isComposing(e)) return;
+    if (!asksToClose(e)) return;
     // Re-check `open` (like the auto-mode toggle handler does): the
     // listener teardown is deferred to the next effect flush, so a
     // consumer handler earlier in this same dispatch may already have

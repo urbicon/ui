@@ -559,6 +559,36 @@ test.describe('Table core flows', () => {
     );
     await expect(firstCell).toHaveText('Item 0030');
   });
+
+  test('the pager keeps the focus through the loading of each page, and asks for one at a time', async ({
+    page
+  }) => {
+    await setupPage(page);
+    const remote = page.getByTestId('table-remote');
+    const firstCell = remote.locator('tr[data-row-index]').first().locator('td').first();
+    const requestCount = page.getByTestId('remote-request-count');
+    await expect(firstCell).toHaveText('Item 0000');
+    const before = Number(await requestCount.textContent());
+
+    const pager = remote.getByRole('navigation');
+    const next = pager.getByRole('button').last();
+    await next.focus();
+    for (const [step, first] of ['Item 0010', 'Item 0020', 'Item 0030'].entries()) {
+      await page.keyboard.press('Enter');
+      await expect(next).toHaveAttribute('aria-disabled', 'true');
+      await expect(requestCount).toHaveText(String(before + step + 1));
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Space');
+      await expect(firstCell).toHaveText(first);
+      await expect(next).toBeFocused();
+    }
+    // The last page: a press does nothing, and going back works.
+    await page.keyboard.press('Enter');
+    await pager.getByRole('button').first().press('Enter');
+    await expect(firstCell).toHaveText('Item 0020');
+    await expect(pager.getByRole('button').first()).toBeFocused();
+    await expect(requestCount).toHaveText(String(before + 4));
+  });
 });
 
 test.describe('Virtualized keyboard flow', () => {

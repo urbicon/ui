@@ -91,6 +91,7 @@
   const tierCtx = getTierContext();
   const effectiveTier = $derived(tier ?? tierCtx?.tier ?? theme.tier ?? 'commit');
 
+  let rootRef = $state<HTMLElement>();
   // The element that had focus when the menu opened, normally the trigger.
   let opener: HTMLElement | null = null;
   let panelRef = $state<HTMLElement>();
@@ -284,17 +285,22 @@
     onOpenChange?.(next);
   }
 
+  // What a trigger calls, so a menu it opens was opened from there.
   function toggle() {
     if (disabled || loading) return;
+    byTrigger = !open;
     setOpen(!open);
   }
 
   // Safari focuses no button on click, so there may be no opener: the trigger
-  // is what the Popover around the panel would go back to. Read while the panel
-  // is still there.
+  // is what the Popover would go back to.
   function returnPath() {
-    return [...(opener ? [opener] : []), ...enclosingReturnPath(panelRef ?? null)];
+    const root = rootRef?.getRootNode() as Document | ShadowRoot | undefined;
+    const popover = root?.getElementById(popoverId) ?? null;
+    return [...(opener ? [opener] : []), ...enclosingReturnPath(popover)];
   }
+
+  const isNowhere = (active: Element | null) => !active || active === document.body;
 
   function dismiss() {
     const path = returnPath();
@@ -405,6 +411,26 @@
     returnFocus(navStops().filter((el) => container.contains(el)));
   }
 
+  // The row itself, or if it is disabled by now the stop before it, and with
+  // none there the one after its submenu.
+  function focusOutOf(submenu: HTMLElement, row: HTMLElement) {
+    const outside = navStops().filter((el) => !submenu.contains(el));
+    const next = outside.findIndex(
+      (el) => row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    const split = next < 0 ? outside.length : next;
+    const path = [row, ...outside.slice(0, split).reverse(), ...outside.slice(split)];
+    returnFocus(rowsRef ? [...path, rowsRef] : path);
+  }
+
+  // A row that goes while its submenu has the focus takes it along, and with the
+  // focus nowhere no key would reach the panel any more.
+  function submenuRemoved() {
+    queueMicrotask(() => {
+      if (open && isNowhere(document.activeElement)) rowsRef?.focus({ preventScroll: true });
+    });
+  }
+
   function showsNativeList(target: Element) {
     try {
       return target.matches('select:open');
@@ -432,32 +458,69 @@
   // such an opening edge, so the menu still reopens fully collapsed.
   //
   // The opener is read here too, before the panel is shown: the browser moves
-  // focus to an `autofocus` field as part of showing it.
+  // focus to an `autofocus` field as part of showing it. Safari gives the focus
+  // of a pressed button to the nearest box around it that takes focus, such as
+  // the panel of a Dialog or a table row. That box is the opener only if a key
+  // on it opened the menu, or a press on it a context menu.
   let prevOpen = false;
   let openedViaKeyboard = false;
   let keyOnTrigger = false;
+  let byTrigger = false;
   $effect.pre(() => {
     if (open === prevOpen) return;
     prevOpen = open;
     if (!open) return;
     openSubMenus = new Set();
     const active = document.activeElement as HTMLElement | null;
-    if (active && active !== document.body) opener = active;
     openedViaKeyboard = keyOnTrigger || (active?.matches(':focus-visible') ?? false);
+    const around = !contextTrigger && active?.contains(rootRef ?? null);
+    const pressed = around && (byTrigger || !openedViaKeyboard);
+    opener = isNowhere(active) || pressed ? null : active;
     keyOnTrigger = false;
+    byTrigger = false;
   });
 
   // Opening moves focus into the panel, or its keydown handler would never
   // receive a key. Opened by key, it goes to a row. Opened by pointer it goes
   // to the element around the rows, which shows no ring: a row with one would
   // look selected after a tap. The arrows work from there as well.
+  //
+  // Closing gives back the focus that a consumer's `open = false` leaves in the
+  // panel. Only here, where the panel is inert: Firefox goes by the styles as of
+  // the last `focus()`, and the panel stands right behind the trigger, so Tab
+  // would lead back into it.
   $effect(() => {
-    if (!open) return;
+    if (!open) {
+      if (focusInside) untrack(giveFocusBack);
+      focusInside = false;
+      return;
+    }
     queueMicrotask(() => {
       if (openedViaKeyboard || autofocused().length > 0) focusStart();
       else (hasRows ? rowsRef : panelRef)?.focus({ preventScroll: true });
     });
   });
+
+  function giveFocusBack() {
+    const active = document.activeElement;
+    if (isNowhere(active) || panelRef?.contains(active)) returnFocus(returnPath());
+  }
+
+  // Kept as the focus moves, not read on close: without an exit motion the rows
+  // are gone by the time an effect runs. Chromium says `focusout` for them too.
+  let focusInside = false;
+  function onPanelFocusOut(event: FocusEvent) {
+    const left = event.target as Element;
+    queueMicrotask(() => {
+      if (left.isConnected && !panelRef?.contains(document.activeElement)) focusInside = false;
+    });
+  }
+
+  // A press outside puts the focus where it lands. Given back in between, it
+  // would scroll the page to a trigger out of sight, away from under the press.
+  function onPressOutside() {
+    focusInside = false;
+  }
 
   function itemSizeForDepth(_depth: number): 'sm' | 'md' | 'lg' {
     if (itemSizeProp) return itemSizeProp;
@@ -524,6 +587,8 @@
     },
     onItemActivated,
     focusInto,
+    focusOutOf,
+    submenuRemoved,
     takesKey,
     isSubMenuOpen,
     toggleSubMenu,
@@ -594,14 +659,9 @@
       case 'Tab': {
         // W3C menu pattern: Tab moves focus OUT of the menu — close and let
         // the browser take the next tab stop. Deliberately NOT consumed:
-        // the browser needs the un-stopped, un-prevented event to move focus.
-        //
-        // The panel stands right behind the trigger in the document, and
-        // Firefox goes by the styles as of the last `focus()`. So the panel is
-        // inert before the trigger gets the focus, or Tab would lead back in.
-        const path = returnPath();
+        // the browser needs the un-stopped, un-prevented event to move focus,
+        // and by then the trigger has it.
         flushSync(() => setOpen(false));
-        returnFocus(path);
         return;
       }
       default:
@@ -621,6 +681,7 @@
 </script>
 
 <div
+  bind:this={rootRef}
   data-menu-root
   data-menu-open={open || undefined}
   class={unstyled
@@ -715,6 +776,7 @@
     role="none"
     bind:open
     onOpenChange={(o) => onOpenChange?.(o)}
+    onClickOutside={onPressOutside}
     placement={placement as import('#lib/utils/floating.js').Placement}
     {usePortal}
     autoTrigger={false}
@@ -737,6 +799,8 @@
       data-menu-panel
       tabindex="-1"
       onkeydown={handlePanelKeydown}
+      onfocusin={() => (focusInside = true)}
+      onfocusout={onPanelFocusOut}
       class={[
         unstyled ? (slotClasses?.content ?? '') : styles.content({ class: slotClasses?.content }),
         'focus:outline-none'
