@@ -211,8 +211,8 @@ The families in the table below sort the primitives and the conversation compone
 
 - `Menu` vs `Select` — Menu for one-off actions (Action), Select for value pickers (Form). Different ARIA, different border family.
 - `ButtonGroup` vs `SegmentGroup` — ButtonGroup dispatches actions, SegmentGroup holds a value. If you `bind:value` on a ButtonGroup, switch to SegmentGroup.
-- `Sidebar` vs `Drawer` — Sidebar for persistent layout (`<aside>`, no backdrop by default), Drawer for transient modal (`<dialog>`, always backdrop + focus-trap).
-- `Popover` vs `Tooltip` — Popover hosts a focus-trapped panel for click-interactions, Tooltip is non-focusable for hover-descriptions.
+- `Sidebar` vs `Drawer` — Sidebar for persistent layout (`<aside>`, no backdrop by default), Drawer for transient modal (`<dialog>`, always a backdrop, the page behind is inert).
+- `Popover` vs `Tooltip` — Popover hosts controls and opens on click, Tooltip is a non-focusable description on hover and focus.
 - `Alert` vs `Toast` — Alert is in-page and announces at the urgency its `intent` implies (`role="alert"` for `danger`/`warning`, `role="status"` otherwise), Toast is system-level + stacking.
 
 ### Tier-aware components (read the tier context)

@@ -207,8 +207,8 @@
   // 1023px is Tailwind's `lg` step minus one, the same pairing Sidebar
   // mode="responsive" uses: the `lg:` classes below own the layout, and this
   // only decides whether the detail additionally gets a drawer. An open drawer
-  // locks page scroll and traps focus, so it has to be closed rather than
-  // hidden — a CSS class cannot do that.
+  // locks page scroll and makes the page inert, so it has to be closed rather
+  // than hidden — a CSS class cannot do that.
   const narrow = new MediaQuery('(max-width: 1023px)');
 
   function openOrder(order: Order) {
@@ -278,8 +278,8 @@
 
   // 1023px is Tailwind's lg step minus one: the lg: classes below own the
   // layout, and this only decides whether the detail additionally gets a
-  // drawer. An open drawer locks page scroll and traps focus, so it has to be
-  // closed rather than hidden — a CSS class cannot do that.
+  // drawer. An open drawer locks page scroll and makes the page inert, so it has
+  // to be closed rather than hidden — a CSS class cannot do that.
   const narrow = new MediaQuery('(max-width: 1023px)');
 
   function openOrder(order: Order) {

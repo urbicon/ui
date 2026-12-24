@@ -17,14 +17,14 @@
 
 <SeoMeta
   title="ConfirmDialog Component"
-  description="Pre-configured dialog for confirming a single, often destructive action: a styleable, focus-trapped replacement for window.confirm()."
+  description="Pre-configured dialog for confirming a single, often destructive action: a styleable, modal replacement for window.confirm()."
 />
 
 <DocsPageLayout
   maxWidth="2xl"
   showToc={true}
   title="ConfirmDialog"
-  description="Pre-configured dialog for confirming a single, often destructive action: a styleable, focus-trapped replacement for window.confirm()."
+  description="Pre-configured dialog for confirming a single, often destructive action: a styleable, modal replacement for window.confirm()."
   breadcrumbs={[
     { label: 'Blocks', href: resolve('/blocks') },
     { label: 'Primitives', href: resolve('/blocks/primitives') }

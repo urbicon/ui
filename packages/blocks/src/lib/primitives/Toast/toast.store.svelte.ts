@@ -87,6 +87,18 @@ class ToastStore {
     this.timers.delete(id);
   }
 
+  /**
+   * Milliseconds until the toast dismisses itself, or `undefined` for one that
+   * stays. `<Toaster>` puts the countdown bar back to this when it moves.
+   * @internal
+   */
+  remaining(id: string): number | undefined {
+    const entry = this.timers.get(id);
+    if (!entry) return undefined;
+    if (entry.handle === undefined) return entry.remaining;
+    return Math.max(0, entry.remaining - (Date.now() - entry.startedAt));
+  }
+
   /** Create a toast with full control over all options. Returns the toast ID for programmatic dismissal. */
   add(input: ToastInput): string {
     if (

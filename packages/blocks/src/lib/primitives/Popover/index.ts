@@ -173,13 +173,17 @@ export interface PopoverProps
   /**
    * Fires after an outside click closes the popover. Use for analytics
    * or to clear ephemeral state on dismiss. Does NOT control whether the
-   * popover closes — that is governed by `closeOnClickOutside`.
+   * popover closes — that is governed by `closeOnClickOutside`. Focus stays
+   * on the control that was clicked. A click on something that takes none
+   * gives it back to the trigger, unless `closeOnEscape` or `autoTrigger` is
+   * `false`.
    */
   onClickOutside?: () => void;
   /**
    * Fires after Escape closes the popover. Use for analytics or to clear
    * ephemeral state on dismiss. Does NOT control whether the popover
-   * closes — that is governed by `closeOnEscape`.
+   * closes — that is governed by `closeOnEscape`. Focus goes back to the
+   * trigger.
    */
   onEscape?: () => void;
 

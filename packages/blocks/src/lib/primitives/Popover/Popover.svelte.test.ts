@@ -595,6 +595,69 @@ describe('Popover (auto-mode native dismiss)', () => {
     expect(onEscape).not.toHaveBeenCalled();
   });
 
+  it('forgets an Escape that closed something else once the user presses the pointer', async () => {
+    const user = userEvent.setup();
+    const onEscape = vi.fn();
+    const onClickOutside = vi.fn();
+    renderPopover({ onEscape, onClickOutside });
+
+    await user.click(trigger());
+    // A Popover inside this one took it: this panel sees the key, but no dismiss.
+    await user.keyboard('{Escape}');
+    fireEvent.pointerDown(document.body);
+    dispatchNativeDismiss();
+
+    expect(onClickOutside).toHaveBeenCalledOnce();
+    expect(onEscape).not.toHaveBeenCalled();
+  });
+
+  it('does not take an Escape for its own that a control in the panel has claimed', async () => {
+    const user = userEvent.setup();
+    const onEscape = vi.fn();
+    renderPopover({ onEscape });
+
+    await user.click(trigger());
+    const inner = screen.getByTestId('inner-btn');
+    inner.addEventListener('keydown', (e) => e.preventDefault());
+    inner.focus();
+    await user.keyboard('{Escape}');
+    dispatchNativeDismiss();
+
+    expect(onEscape).not.toHaveBeenCalled();
+  });
+
+  it('leaves focus on the control outside that was pressed', async () => {
+    const user = userEvent.setup();
+    renderPopover();
+    const field = document.body.appendChild(document.createElement('input'));
+
+    await user.click(trigger());
+    screen.getByTestId('inner-btn').focus();
+    field.focus();
+    dispatchNativeDismiss();
+
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(field);
+  });
+
+  for (const [where, move] of [
+    ['on <body>', () => (document.activeElement as HTMLElement).blur()],
+    ['in the panel', () => screen.getByTestId('inner-btn').focus()]
+  ] as const) {
+    it(`picks focus up ${where} after a press outside, without scrolling to the trigger`, async () => {
+      const user = userEvent.setup();
+      renderPopover();
+
+      await user.click(trigger());
+      move();
+      const focus = vi.spyOn(trigger(), 'focus');
+      dispatchNativeDismiss();
+
+      expect(document.activeElement).toBe(trigger());
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    });
+  }
+
   it('an aborted trigger click does not swallow the next open (dismissedByTrigger un-arm)', async () => {
     // Regression (debt log): pointerdown on the open trigger arms the "this
     // pointerdown already light-dismissed it" guard; if the pointer is

@@ -1,54 +1,6 @@
-import { tick } from 'svelte';
+import { isScrollStop } from '#lib/internal/scroll-stop.js';
 
 const isBrowser = typeof document !== 'undefined';
-
-export const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-  '[contenteditable="true"]'
-].join(', ');
-
-export function getFocusableElements(container: HTMLElement | undefined): HTMLElement[] {
-  if (!container) return [];
-  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => el.tabIndex >= 0 && !el.closest('[inert]')
-  );
-}
-
-export function trapFocus(event: KeyboardEvent, container: HTMLElement | undefined): void {
-  if (!isBrowser) return;
-  const focusable = getFocusableElements(container);
-  if (focusable.length === 0) {
-    // Nothing tabbable inside the overlay (untitled Dialog with static
-    // children, Drawer with hideCloseButton): park focus on the container —
-    // the panel that focusFirstElement's fallback focused via tabindex="-1" —
-    // instead of letting Tab walk out of the modal. Browsers with a real top
-    // layer get this from `showModal()` inertness; the guard keeps the trap's
-    // contract honest everywhere else. `contains` includes the container
-    // itself, so focus already parked there stays put.
-    if (container?.contains(document.activeElement)) event.preventDefault();
-    return;
-  }
-
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-
-  if (event.shiftKey) {
-    if (document.activeElement === first || !container?.contains(document.activeElement)) {
-      event.preventDefault();
-      last.focus();
-    }
-  } else {
-    if (document.activeElement === last || !container?.contains(document.activeElement)) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-}
 
 let bodyScrollLockCount = 0;
 let savedBodyOverflow: string | undefined;
@@ -84,32 +36,113 @@ export function lockBodyScroll(): () => void {
   };
 }
 
-export function focusFirstElement(container: HTMLElement | undefined): void {
-  if (!isBrowser) return;
-  tick().then(() => {
-    // The consumer may have already moved focus inside the overlay — the
-    // focus-the-heading a11y pattern focuses a `tabindex="-1"` element, which
-    // getFocusableElements deliberately excludes, so without this guard the
-    // fallback below would steal exactly that focus a tick later. Mirrors the
-    // contains-guard trapFocus applies to the same case; `contains` includes
-    // the container itself, so a pre-focused panel also stays put.
-    if (container?.contains(document.activeElement)) return;
-    const focusable = getFocusableElements(container);
-    if (focusable.length > 0) {
-      focusable[0].focus();
-      return;
+/** How far each scrolling box in `panel` is scrolled. */
+function scrollPositions(panel: HTMLElement | undefined): Map<Element, number> {
+  const boxes = [...(panel?.querySelectorAll('*') ?? [])].filter(isScrollStop);
+  return new Map(boxes.map((box) => [box, box.scrollTop]));
+}
+
+/**
+ * The initial focus of a modal surface: its first control, as a plain
+ * `<dialog>` does it. Runs right after `showModal()`, whose own focusing steps
+ * have already honoured `autofocus`, and in Firefox found the first control.
+ * Chromium and WebKit stop at the panel instead: its `tabindex="-1"` makes it
+ * the first focusable thing in the dialog.
+ *
+ * Which element is a control is the browser's answer, not a selector's:
+ * `tabIndex` is 0 for everything that is a Tab stop by default, and `focus()`
+ * does nothing on what is disabled, hidden or inert. An editing host is the
+ * exception, it reports -1. A control inside a shadow root is not found.
+ *
+ * The scrolling part of the panel takes focus itself when there is no control,
+ * so the arrow keys work at once, and when the first one is out of its sight:
+ * going there would open the surface at the end of its text. `positions` is how
+ * far things were scrolled before a browser went there on its own. Only
+ * `autofocus` scrolls. A panel without either takes focus itself.
+ */
+export function focusFirstControl(
+  panel: HTMLElement | undefined,
+  positions = scrollPositions(panel)
+): void {
+  if (!isBrowser || !panel) return;
+  const active = document.activeElement;
+  let control: Element | undefined;
+  let fallback = panel;
+  if (active && active !== panel && panel.contains(active) && !isScrollStop(active)) {
+    if (active.closest('[autofocus]')) return;
+    control = active;
+  } else {
+    for (const el of panel.querySelectorAll<HTMLElement>('*')) {
+      if (isScrollStop(el)) {
+        if (fallback === panel) fallback = el;
+        continue;
+      }
+      if (el.tabIndex < 0 && !el.matches('[contenteditable]:not([contenteditable="false"])')) {
+        continue;
+      }
+      el.focus();
+      if (document.activeElement !== el) continue;
+      control = el;
+      break;
     }
-    // No focusable descendant — e.g. an untitled Dialog whose children are
-    // static text (no header, so no close button), or a Drawer with
-    // hideCloseButton. Fall back to the container itself, which the overlay
-    // panels make programmatically focusable via tabindex="-1" (excluded from
-    // getFocusableElements, so it never joins the Tab cycle). Without this,
-    // focus stays on <body>: the overlay's element-level keydown never fires,
-    // leaving ESC to the window fallback and the Tab trap inert until the
-    // user clicks in — a WCAG 2.1.2 problem. Mirrors the native <dialog>
-    // focusing steps, which likewise fall back to the dialog element.
-    container?.focus();
-  });
+  }
+  if (!control) {
+    fallback.focus();
+    return;
+  }
+
+  let box = control.parentElement;
+  while (box && box !== panel && !isScrollStop(box)) box = box.parentElement;
+  if (!box || box === panel) return;
+  const revealed = box.scrollTop;
+  box.scrollTop = positions.get(box) ?? 0;
+  const { top, bottom } = control.getBoundingClientRect();
+  const view = box.getBoundingClientRect();
+  if (top < view.bottom && bottom > view.top) box.scrollTop = revealed;
+  else box.focus({ preventScroll: true });
+}
+
+/** For the root element of a layer: where focus goes once that layer has closed. */
+const returnPaths = new WeakMap<Element, () => HTMLElement[]>();
+
+/** Names the return path of a layer, for the layers opened from inside it. */
+export function setFocusReturnPath(layer: Element, path: () => HTMLElement[]): void {
+  returnPaths.set(layer, path);
+}
+
+/** The return path of the innermost layer around `el`, `el` included. */
+export function enclosingReturnPath(el: Element | null): HTMLElement[] {
+  for (let node = el; node; node = node.parentElement) {
+    const path = returnPaths.get(node);
+    if (path) return path();
+  }
+  return [];
+}
+
+/**
+ * Where focus goes when a layer that opens now closes again, best target
+ * first: the element focused now, then the return path of the layer that one
+ * sits in, and so on outwards. The opener is often gone by then: a modal
+ * dialog closes the Popover its button was in, and one dialog can replace
+ * another.
+ *
+ * Safari focuses no button on click, so there focus may be on `<body>`
+ * although the click was inside a Popover. An open `auto` one is taken for the
+ * opener's layer then: a press anywhere else would have closed it.
+ */
+export function focusReturnPath(): HTMLElement[] {
+  const active = document.activeElement as HTMLElement | null;
+  if (active && active !== document.body) return [active, ...enclosingReturnPath(active)];
+  const popovers = document.querySelectorAll('[popover="auto"]:popover-open');
+  return enclosingReturnPath(popovers[popovers.length - 1] ?? null);
+}
+
+/** Focuses the first element of `path` that can take focus. */
+export function returnFocus(path: readonly HTMLElement[]): void {
+  for (const el of path) {
+    el.focus();
+    if (document.activeElement === el) return;
+  }
 }
 
 /**
@@ -121,9 +154,8 @@ export function focusFirstElement(container: HTMLElement | undefined): void {
  * Deferring inside this function cannot stand in for that: the ref is captured
  * by value, so an as-yet-unbound `dialogEl` stays `undefined` through any
  * `tick()` here, and `undefined?.showModal()` is a silent no-op that leaves the
- * overlay never actually modal. Sequencing is the caller's job; the top-layer
- * promotion here is synchronous (only the focus move inside
- * `focusFirstElement` defers by a tick).
+ * overlay never actually modal. Sequencing is the caller's job; everything here
+ * is synchronous.
  *
  * Acquires a body-scroll lock and returns its release function — the caller
  * owns the lock and must call the release on every teardown path (outro end
@@ -150,20 +182,37 @@ export function showDialogModal(
     return () => {};
   }
   const releaseScrollLock = lockBodyScroll();
+  const positions = scrollPositions(panelEl);
   dialogEl.showModal();
-  focusFirstElement(panelEl);
+  focusFirstControl(panelEl, positions);
   return releaseScrollLock;
 }
 
+/**
+ * Take a `<dialog>` out of the top layer and give focus back along
+ * `returnPath` (see {@link focusReturnPath}).
+ *
+ * `release` runs first: what lives in the dialog as a guest (the toasts) leaves
+ * it there, and a guest that had focus keeps it. The dialog is still modal at
+ * that moment and the page around it inert, so focus follows after `close()`.
+ */
 export function closeDialogModal(
   dialogEl: HTMLDialogElement | undefined,
-  previouslyFocused: HTMLElement | null,
-  releaseScrollLock?: () => void
+  returnPath: readonly HTMLElement[],
+  release?: () => void
 ): void {
   if (!isBrowser) return;
+  const focused = document.activeElement as HTMLElement | null;
+  const wasInside = !!focused && !!dialogEl?.contains(focused);
+  release?.();
+  // A dialog inside this one goes with it, and would keep the page inert until
+  // it is destroyed.
+  for (const inner of dialogEl?.querySelectorAll<HTMLDialogElement>('dialog[open]') ?? []) {
+    inner.close();
+  }
   if (dialogEl?.open) dialogEl.close();
-  releaseScrollLock?.();
-  previouslyFocused?.focus();
+  const leftWithGuest = wasInside && !dialogEl?.contains(focused);
+  returnFocus(leftWithGuest ? [focused, ...returnPath] : returnPath);
 }
 
 /**

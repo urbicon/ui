@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { Snippet } from 'svelte';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { enterModalHosts } from '../../internal/modal-hosts';
 import { lockBodyScroll } from '../../utils/overlay';
 import type { SidebarProps } from './index';
 import Sidebar from './Sidebar.svelte';
@@ -214,6 +215,64 @@ describe('Sidebar (hidden panel is inert, per mode)', () => {
     props.open = true;
     flushSync();
     expect(document.querySelector('aside')).toBe(first);
+  });
+});
+
+describe('Sidebar (Escape on mobile)', () => {
+  const nav = (popover: string): Snippet =>
+    createRawSnippet(() => ({
+      render: () => `<nav><div popover="${popover}"><button>In</button></div></nav>`
+    }));
+
+  function pressEscape() {
+    const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(key);
+    flushSync();
+    return key.defaultPrevented;
+  }
+
+  it('leaves the key to an auto popover open in the panel, then takes the next one', () => {
+    stubViewport(true);
+    renderSidebar({ open: true, children: nav('auto') });
+    const popover = document.querySelector('[popover]') as HTMLElement;
+    const state = () => document.querySelector('aside')?.getAttribute('data-state');
+    popover.showPopover();
+
+    // Not claimed either: the browser closes the popover on an unclaimed key.
+    expect(pressEscape()).toBe(false);
+    expect(state()).toBe('open');
+
+    popover.hidePopover();
+    expect(pressEscape()).toBe(true);
+    expect(state()).toBe('closed');
+  });
+
+  it('leaves the key to a modal dialog over it, not to one it is in', () => {
+    stubViewport(true);
+    renderSidebar({ open: true });
+    const panel = document.querySelector('aside') as HTMLElement;
+    const above = enterModalHosts(document.createElement('dialog'));
+    expect(pressEscape()).toBe(false);
+    expect(panel.getAttribute('data-state')).toBe('open');
+    above.leave();
+
+    const around = document.createElement('dialog');
+    panel.replaceWith(around);
+    around.append(panel);
+    const entry = enterModalHosts(around);
+    expect(pressEscape()).toBe(true);
+    expect(panel.getAttribute('data-state')).toBe('closed');
+    entry.leave();
+    around.replaceWith(panel);
+  });
+
+  it('closes over a manual popover, which the browser never closes on Escape', () => {
+    stubViewport(true);
+    renderSidebar({ open: true, children: nav('manual') });
+    (document.querySelector('[popover]') as HTMLElement).showPopover();
+
+    expect(pressEscape()).toBe(true);
+    expect(document.querySelector('aside')?.getAttribute('data-state')).toBe('closed');
   });
 });
 

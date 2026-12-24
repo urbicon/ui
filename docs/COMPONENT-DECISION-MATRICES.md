@@ -8,7 +8,7 @@
 
 ## Overlay & Layout Surfaces
 
-Four components occupy overlapping territory: **Sidebar** (primitive, semantic landmark), **Drawer** (primitive, modal sheet), **Popover** (primitive, anchored floating panel), and **SidebarLayout** (component, full app-shell). Picking the right one is mostly about persistence (transient vs. always-present), modality (focus-trapped vs. inline), and the consumer's need to handle the page-shell themselves.
+Four components occupy overlapping territory: **Sidebar** (primitive, semantic landmark), **Drawer** (primitive, modal sheet), **Popover** (primitive, anchored floating panel), and **SidebarLayout** (component, full app-shell). Picking the right one is mostly about persistence (transient vs. always-present), modality (an inert page behind it vs. inline), and the consumer's need to handle the page-shell themselves.
 
 ### Decision matrix
 
@@ -16,7 +16,7 @@ Four components occupy overlapping territory: **Sidebar** (primitive, semantic l
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App-shell with persistent left nav (responsive overlay on mobile) | **`SidebarLayout`**                                                               | App-shell concern. Wires Sidebar + main + mobile hamburger; consumer only supplies items.                                                                                                                 |
 | App-shell with custom grid (header bar, multi-region content)     | **`Sidebar`**                                                                     | Use the primitive directly so you own the surrounding layout.                                                                                                                                             |
-| Transient detail panel (click → slide-in → close after action)    | **`Drawer`** with `placement="right"`                                             | Modal semantics, focus trap, backdrop — all the things a sidebar should not do for a transient panel.                                                                                                     |
+| Transient detail panel (click → slide-in → close after action)    | **`Drawer`** with `placement="right"`                                             | Modal semantics, inert page, backdrop — all the things a sidebar should not do for a transient panel.                                                                                                     |
 | Mobile bottom sheet                                               | **`Drawer`** with `placement="bottom"`                                            | Drawer supports all four edges; Sidebar is left/right only.                                                                                                                                               |
 | Filter panel (persistent on desktop, overlay on mobile)           | **`Sidebar`** with `mode="responsive"`                                            | Hybrid lifecycle is exactly Sidebar's purpose.                                                                                                                                                            |
 | Collapsible side panel (toggleable on desktop too)                | **`Sidebar`** with `mode="collapsible"` or **`SidebarLayout`** with the same mode | Width-animation behaviour, no backdrop on desktop.                                                                                                                                                        |
@@ -27,7 +27,7 @@ Four components occupy overlapping territory: **Sidebar** (primitive, semantic l
 ### Sidebar vs. Drawer — semantic difference
 
 - **Sidebar** is `<aside>`. It can be persistent on desktop, slide-in on mobile (`mode="responsive"`), and the desktop variant has no backdrop. Use it when the panel is part of the page shell.
-- **Drawer** is `<dialog>`. It is always modal — backdrop and focus-trap are non-optional. Use it when the panel is transient and should pull attention.
+- **Drawer** is `<dialog>`. It is always modal — the backdrop and the inert page behind it are non-optional. Use it when the panel is transient and should pull attention.
 
 If you find yourself disabling Drawer's backdrop and Escape-key handling, you probably want a Sidebar. If you find yourself adding Escape/backdrop logic to a Sidebar, you probably want a Drawer.
 

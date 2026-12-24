@@ -1,6 +1,6 @@
 <!-- urbicon-ignore raw-tailwind-color — the Customization demo restyles the dialog panel into a
-     terminal with `slotClasses`: it keeps the panel's radius tier, centering, focus trap and
-     scroll lock, and only the fill, border and neon glow are raw — a terminal green the token
+     terminal with `slotClasses`: it keeps the panel's radius tier, centering and scroll
+     lock, and only the fill, border and neon glow are raw — a terminal green the token
      palette has no equivalent for. Every other section on this page stays under the rule. -->
 <script lang="ts">
   import { Button, Dialog, Input, Kbd, SearchIcon, TrashIcon } from '@urbicon-ui/blocks';
@@ -193,7 +193,7 @@
   <div class="space-y-8">
     <CodeExample
       title="Neon terminal"
-      description="Restyle the panel with slotClasses. It keeps the dialog's radius tier, centering, focus trap and scroll lock. Only the fill, border and neon glow are raw (a terminal green the token palette has no equivalent for)."
+      description="Restyle the panel with slotClasses. It keeps the dialog's radius tier, centering and scroll lock. Only the fill, border and neon glow are raw (a terminal green the token palette has no equivalent for)."
       code={`<Dialog
   bind:open
   slotClasses={{
@@ -265,11 +265,15 @@
         <code class="text-text-primary">aria-labelledby</code>.
       </p>
     </Note>
-    <Note title="Focus Trap">
+    <Note title="Focus">
       <p>
-        On open, focus moves to the first interactive element inside the panel. While open, focus is
-        trapped: <Kbd keys="Tab" /> cycles the interactive elements and never leaves. On close, focus
-        returns to the element that opened the dialog.
+        On open, focus moves to the first control in the panel, which is the close button when there
+        is a title. Put <code class="text-text-primary">autofocus</code> on another control to start
+        there.
+        <Kbd keys="Tab" /> walks the dialog and then the browser's own controls, never the page behind.
+        On close, focus returns to the element that opened the dialog. If that one is gone, because it
+        sat in a Popover or in a dialog that has closed as well, the trigger of the Popover or the opener
+        of that dialog gets it.
       </p>
     </Note>
     <Note title="Dismissal">
@@ -282,11 +286,15 @@
         <code class="text-text-primary">true</code> inside it to keep the dialog open.
         <code class="text-text-primary">onClosed</code> fires once the close has finished and focus is
         back on the opener: reset a form there, so nobody watches it empty on its way out, or move focus
-        on. When stacked surfaces close together, focus can end on the page body instead.
+        on.
       </p>
     </Note>
     <Note title="Scroll Lock">
-      <p>While open, body scroll is locked. Long dialog content scrolls within the panel itself.</p>
+      <p>
+        While open, body scroll is locked. Long dialog content scrolls within the panel itself. The
+        scrolling part is a <Kbd keys="Tab" /> stop for as long as its content overflows, so the arrow
+        keys, <Kbd keys="Page Down" /> and <Kbd keys="End" /> reach the rest of it.
+      </p>
     </Note>
   </NoteList>
 </Section>

@@ -13,12 +13,11 @@ export const drawerVariants = tv({
     panel: [
       'relative flex flex-col bg-surface-overlay',
       'border border-border-hairline',
-      // Same construction as Dialog's panel and the same Safari artefact (#195):
-      // `focusFirstElement` (utils/overlay.ts, shared by both) focuses this
-      // `tabindex="-1"` panel when the drawer has no focusable child, and Safari
-      // paints its default outline for a programmatic focus where Chrome and
-      // Firefox gate on `:focus-visible` and skip it. Hence the un-gated
-      // `focus:` form; focusable children keep their `focus-visible:` rings.
+      // `focusFirstControl` (utils/overlay.ts) focuses this `tabindex="-1"` panel
+      // when the drawer holds text only, and Safari paints its default outline
+      // for a focus from script where Chrome and Firefox gate on `:focus-visible`
+      // and skip it (#195). Hence the un-gated `focus:` form; focusable children
+      // keep their `focus-visible:` rings.
       'focus:outline-none',
       'overflow-hidden z-[var(--z-modal)]',
       'shadow-[var(--blocks-shadow-lg)]'
@@ -60,7 +59,9 @@ export const drawerVariants = tv({
     ],
     body: [
       'px-5 py-4 flex-1 overflow-y-auto overscroll-contain',
-      'text-sm leading-relaxed text-text-secondary'
+      'text-sm leading-relaxed text-text-secondary',
+      // A Tab stop while it overflows (`scrollStop`). Inset: the panel clips.
+      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary'
     ],
     footer: [
       'flex items-center justify-end gap-3 px-5 py-3',

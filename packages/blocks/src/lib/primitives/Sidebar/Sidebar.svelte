@@ -2,6 +2,7 @@
   import { quintOut } from 'svelte/easing';
   import { MediaQuery } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';
+  import { topModalHost } from '#lib/internal/modal-hosts.js';
   import { getBlocksConfig, resolveSlotClasses } from '#lib/provider/index.js';
   import { overlayStack } from '#lib/utils/index.js';
   import { lockBodyScroll } from '#lib/utils/overlay.js';
@@ -102,11 +103,19 @@
     return overlayStack.register(overlayId, requestClose);
   });
 
+  // An `auto` popover open in the panel is the layer above it. The browser
+  // closes that one after this handler, unless the key is claimed here. A
+  // `manual` popover takes Escape itself, before it gets here, or never. A
+  // Dialog or Drawer opened over the Sidebar listens on `window` as well, but
+  // was mounted in either order, so the key is left to it.
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && closeOnEscape && open && isMobile && !e.defaultPrevented) {
-      e.preventDefault();
-      requestClose();
-    }
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (!closeOnEscape || !open || !isMobile) return;
+    const modal = topModalHost();
+    if (modal && !modal.contains(panel)) return;
+    if (panel?.querySelector(':popover-open:not([popover="manual"])')) return;
+    e.preventDefault();
+    requestClose();
   }
 
   // The panel is out of sight in exactly two situations, and they use different

@@ -73,7 +73,7 @@
           <td class="py-3 pr-4 align-top"
             >A blocking, modal flow: confirmation, form, edge sheet.</td
           >
-          <td class="py-3 align-top">Focus trapped.</td>
+          <td class="py-3 align-top">The page behind is inert.</td>
         </tr>
       </tbody>
     </table>
@@ -265,7 +265,11 @@
     </Note>
     <Note title="Focus & dismissal">
       <p>
-        Clicking outside dismisses the popover automatically. Set
+        Clicking outside dismisses the popover automatically. Focus stays on the control that was
+        clicked; when the click was on something that takes no focus, the trigger gets it back, and
+        the page does not scroll. With <code class="text-text-primary">closeOnEscape</code> or
+        <code class="text-text-primary">autoTrigger</code> set to
+        <code class="text-text-primary">false</code>, focus is left on the page then. Set
         <code class="text-text-primary">closeOnClickOutside</code> to
         <code class="text-text-primary">false</code> to pin it open until you toggle
         <code class="text-text-primary">open</code> yourself. For a flow that must hold focus until
