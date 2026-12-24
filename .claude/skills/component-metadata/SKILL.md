@@ -12,7 +12,7 @@ Every `*Props` interface in `index.ts` MUST have JSDoc tags — this is the sing
 - `@tag` (one or more) — category tags: `form`, `action`, `overlay`, `feedback`, `layout`, `navigation`, `display`, `data`, `documentation` (docs-site building blocks like `InlineCode`, `NoteList`), `ai` (the chat/agent family: conversation surfaces, streaming markdown, agent parts)
 - `@related` (zero or more) — related component names
 - `@stability` (optional, default `stable`) — `experimental | beta | stable | deprecated`; drives the Editorial stability badge in the doc-page header. Level semantics + the beta→stable promotion criteria: `docs/COMPONENT-API-CONVENTIONS.md` § Stability
-- `@standalone` (optional, multi-component `index.ts` only) — opt-in: this export gets its own catalog entry + `llm.txt` (e.g. the eight Guide surfaces). Without it, additional exports count as compound subcomponents (TabItem, MenuItem) and stay folded into the directory component's entry. Requires a matching `export { default as X } from './X.svelte'` in the same file.
+- `@standalone` (optional, multi-component `index.ts` only) — opt-in: this export gets its own catalog entry + `llm.txt` (e.g. the eight Guide surfaces). Without it, an additional export is a part (TabItem, MenuItem): its props are listed under **Subcomponents** in the directory component's entry, provided the package exports a `<Name>Props` type for it, and `urbicon get-component tab-item` answers with that entry. Requires a matching `export { default as X } from './X.svelte'` in the same file.
 
 The two description tags are **not** interchangeable: a long form in `@summary` is truncated mid-clause on the landing page, and a one-liner in `@description` gives agents no more than the headline.
 
@@ -46,14 +46,24 @@ The same split, one level down. A prop's own JSDoc is the contract; an optional 
 
 - **Optional by design.** Most props say all they need in one sentence and get no summary; `extractPlaygroundDocs` reads `summary ?? description`, so leaving it out changes nothing. A required second field would mean hundreds of copies of the first.
 - **Required past 120 characters when the prop is a playground knob** — gated by `bun run playgrounds:lint`, which reports the component, the knob and the character count. Past that a hint is a wall beside a switch.
-- **Only _direct_ props carry a hint.** A tv() axis gets the "V" badge and no hint line at all, so its generated description ("Determines the component's visual treatment. Available options: …") never reaches a reader and needs no summary.
+- **Only _direct_ props carry a hint.** A tv() axis gets the "V" badge and no hint line at all, so it needs no summary.
 - The API table on the docs page keeps showing the **description** — that is where the contract belongs.
 
-## A prop's `@default` is copied, never checked
+## The type decides which props there are, the JSDoc what they mean
 
-docs-gen takes a direct prop's default from its `@default` tag alone (`PropsExtractor.ts`), never from the `$props()` destructuring; only a component's own tv() axis reads its default from code (`defaultVariants`). A wrong `@default` travels unchecked into `api.ts`, the component's `llm.txt` and everything serving it (`llms-full.txt`, the `urbicon` CLI) — no gate compares it with the code. Change the tag in the same edit as the destructuring default.
+docs-gen asks the TypeScript checker for the resolved `*Props` type. Which props exist, whether each is required and what type it has is read there, over every arm of a union; a prop only some arms take carries the condition ("Only with `purpose="dot"`"). So what must not be documented must not be in the type:
+
+- **An axis the component sets for itself** (`buttonGroupConnected`, `messageType`) is `Omit`ted from the variants type the props extend. A tv() axis nobody can pass is not listed, and one that is in the type is.
+- **A type the checker cannot resolve ends the run.** A `type XProps` exported from the module script of `X.svelte` resolves to nothing; declare it in a `.ts` file.
+- **The name in the import line** is the package's own export. A documented component the package does not export ends the run.
+
+## The default is read from the code
+
+A default written as a literal in the `$props()` destructuring (`size = 'md'`, `open = $bindable(false)`) wins over the `@default` tag, and `$bindable` is read there too. A tv() axis of the component's own config falls back to its `defaultVariants`. The tag speaks for the rest, such as a default the component computes. No gate compares a tag with the code it repeats, and the editor still shows it, so change it in the same edit.
 
 A wrapper that takes another component's props through `Omit` / `Pick` (NumberInput over `InputProps`, CopyButton over `ButtonProps`) inherits that component's tv() axes with no JSDoc and no `@default` — and the base's `defaultVariants` is not the wrapper's default wherever the wrapper sets its own (CopyButton's `variant` is `ghost`, Button's `filled`). Redeclare each forwarded axis on the wrapper's interface, typed by reference (`size?: InputProps['size']`), with its JSDoc and `@default`; `docs:gen` fails naming every axis that is not, unless the wrapper's own tv() config declares an axis of that name.
+
+A prop without JSDoc ships without a description. Write one where the sentence says something the name and the type do not; an axis whose values explain themselves needs none.
 
 ## A variant value's description lives in `*.variants.ts`
 
@@ -92,7 +102,7 @@ structure, not a single JSDoc block) apply in JSDoc unchanged. What belongs wher
 
 Every `svelte` code block in a `*Props` JSDoc of a package in `PACKAGES` (`packages/docs-gen/scripts/examples-lint.ts`) is written out as a real `.svelte` file and type-checked by `bun run examples:lint` — CI's `gates` job; slow, and it needs the workspace built. PascalCase tags are imported from `#lib` and free identifiers get an `any` slot, so a fragment may leave its state undeclared; what fails is a wrong prop name or enum value, a missing required prop, a component the library does not export. A consumer-context component in an example (`<SettingsForm>`) needs a `PLACEHOLDERS` entry with its reason in the same file, and a stale entry is an error.
 
-The same run compiles every `svelte` fence of `design-system/patterns/*.md` as a whole component, with nothing exempt — `urbicon pattern` serves those verbatim. A pattern takes consumer context as `{@render children()}`, a named snippet or an `<!-- your … -->` marker, never an import of a component that does not exist.
+The same run compiles every `svelte` fence of `design-system/patterns/*.md` and every recipe with its files as whole components, with nothing exempt — `urbicon pattern` and `urbicon recipe` serve those verbatim. A pattern takes consumer context as `{@render children()}`, a named snippet or an `<!-- your … -->` marker, never an import of a component that does not exist.
 
 ## Regeneration is two-step — run `docs:gen:all`, not `docs:gen:<target>`
 
