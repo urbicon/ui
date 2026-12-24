@@ -152,8 +152,8 @@ jobs:
       # Type-checks every @example block in every *Props JSDoc. Those snippets
       # are served in llm.txt, llms-full.txt and the docs site at once, so a
       # wrong one is wrong in three places. The same run compiles the svelte
-      # fences of design-system/patterns/*.md, which `urbicon pattern` serves
-      # verbatim and nothing else compiles.
+      # fences of design-system/patterns/*.md and the recipes, which `urbicon
+      # pattern` and `urbicon recipe` serve verbatim and nothing else compiles.
       - run: bun run examples:lint
       # Compiles the opted-in `ts` fences of the shipped Markdown docs (package
       # READMEs and packages/*/docs/*.md) with tsc, resolved through the published
@@ -161,7 +161,7 @@ jobs:
       # above produced, or src/ where the map points there — the way a consumer
       # sees them. Nothing else compiles those blocks.
       - run: bun run docs:fences:lint
-      # End-to-end control for the pattern corpus of `examples:lint` above:
+      # End-to-end control for the pattern and recipe corpus of `examples:lint` above:
       # drives the real script over a fixture corpus and expects the red case
       # back at its document line. Every way that corpus can go missing — never
       # reaching the host package, a svelte-check that dies before reading it —

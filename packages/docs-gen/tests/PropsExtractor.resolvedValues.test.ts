@@ -55,7 +55,8 @@ describe('PropsExtractor — values the written type does not list (program-back
   it('resolves a tv() axis read by key, in config order', async () => {
     const { scale } = await propsOf('Resolvy');
     expect(scale?.values).toEqual(['sm', 'md', 'lg']);
-    expect(scale?.type).toBe("ScaleVariants['scale']");
+    // No name a reader could look up, so the type is what the look arrives at.
+    expect(scale?.type).toBe("'sm' | 'md' | 'lg'");
   });
 
   it('resolves a member of another interface read by key, in written order', async () => {
@@ -116,20 +117,16 @@ describe('PropsExtractor — values the written type does not list (program-back
   it('orders a picked member by its declaration, and a redeclared tv() axis by its config', async () => {
     const extracted = await propsOf('PickScale');
     expect(extracted.layout?.values).toEqual(['stacked', 'inline']);
-    expect(extracted.layout?.source).toEqual({
-      type: 'inherited',
-      name: "Pick<ResolvyBaseProps, 'scale' | 'layout'>"
-    });
+    expect(extracted.layout?.source).toEqual({ type: 'inherited', name: 'ResolvyBaseProps' });
     expect(extracted.scale?.values).toEqual(['sm', 'md', 'lg']);
   });
 });
 
-describe('PropsExtractor — values the written type does not list (single-file mode)', () => {
-  it('records no values without a program to ask', async () => {
-    // The documented boundary: without a checker only written literals count.
+describe('PropsExtractor — values the written type does not list (without a tsconfig)', () => {
+  it('resolves them from the file and what it imports', async () => {
     const props = await propsOf('Resolvy', {});
-    expect(props.tone?.values).toBeUndefined();
-    expect(props.scale?.values).toBeUndefined();
+    expect(props.tone?.values).toEqual(['calm', 'loud', 'quiet']);
+    expect(props.scale?.values).toEqual(['sm', 'md', 'lg']);
     expect(props.height?.values).toEqual(['auto']);
   });
 });

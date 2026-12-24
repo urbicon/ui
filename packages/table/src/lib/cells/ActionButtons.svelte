@@ -6,89 +6,17 @@
     resolveIcon,
     TrashIcon as TrashIconDefault
   } from '@urbicon-ui/blocks';
-  import type { Component } from 'svelte';
 
   const EditIcon = resolveIcon('edit', EditIconDefault);
   const TrashIcon = resolveIcon('trash', TrashIconDefault);
   const EyeIcon = resolveIcon('eye', EyeIconDefault);
 
   import { getNestedValue, toText } from '#lib/utils/index.js';
-  import { type ActionCellVariantProps, actionCellVariants } from '#lib/variants/index.js';
+  import { actionCellVariants } from '#lib/variants/index.js';
   import { useTableI18n } from '../i18n';
+  import type { ActionButtonsProps, ExtraAction } from './cells.types';
 
   const tt = useTableI18n();
-
-  /**
-   * Extra action descriptor for `ActionButtons`. Renders an additional ghost
-   * Button next to the built-in view/edit/delete trio so callers don't have to
-   * fall back to a custom cell snippet for one extra action.
-   */
-  export type ExtraAction<Item> = {
-    /** Icon component (e.g. the imported `ActivityIcon`). */
-    icon: Component<{ class?: string; [key: string]: unknown }>;
-    /** Accessible label and tooltip — used for `aria-label`. */
-    label: string;
-    /** Click handler. Receives the row item. */
-    onClick: (item: Item) => void;
-    /** Button intent. @default 'secondary' */
-    intent?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'neutral';
-    /** Predicate that disables this action for a given item. @default () => false */
-    disabled?: (item: Item) => boolean;
-    /** Predicate that hides this action for a given item entirely. @default () => true */
-    show?: (item: Item) => boolean;
-    /** Optional `data-testid` suffix; defaults to a slugified label. */
-    testIdSuffix?: string;
-  };
-
-  export type ActionButtonsProps<Item> = {
-    onEdit?: (item: Item) => void;
-    onDelete?: (item: Item) => void;
-    onView?: (item: Item) => void;
-    canEdit?: (item: Item) => boolean;
-    canDelete?: (item: Item) => boolean;
-    /**
-     * Whether to render the button. Unset, each one follows its handler: pass
-     * `onEdit` and the edit button appears, leave it out and it does not. Set
-     * it explicitly only to render a button you handle elsewhere, or to hide
-     * one you do handle.
-     */
-    showEdit?: boolean;
-    /** See {@link ActionButtonsProps.showEdit} — follows `onDelete` when unset. */
-    showDelete?: boolean;
-    /** See {@link ActionButtonsProps.showEdit} — follows `onView` when unset. */
-    showView?: boolean;
-    /**
-     * Extra actions rendered before the built-in view/edit/delete buttons.
-     * Use this for app-specific actions (e.g. "Show readings", "Duplicate")
-     * instead of writing a custom cell snippet.
-     */
-    extraActions?: ExtraAction<Item>[];
-    item: Item;
-    idProperty?: keyof Item;
-    size?: ActionCellVariantProps['size'];
-    variant?: ActionCellVariantProps['variant'];
-    className?: string;
-    testId?: string;
-    /**
-     * **Currently without effect.** The buttons are right-aligned in every
-     * case: this prop drives a `justify-*` on a box whose only child fills it,
-     * and `actionCellVariants` pins `justify-end` underneath that. Left here
-     * rather than removed because the fix is a layout change to the cell, not
-     * a value.
-     */
-    align?: 'left' | 'center' | 'right';
-    /**
-     * Optional cap on the button row's width, as a CSS length.
-     *
-     * Unset (the default) the row fills its cell, so the buttons sit on the
-     * same reading edge as every other column. It used to default to
-     * `7rem` **and** set `width` as well as `max-width` — a second width
-     * declaration beside the column's own, which the two only ever agreed on
-     * by hand and which overflowed any column narrower than it (#256). Pass a
-     * value to cap the row anyway; the column's `width` remains what sizes it.
-     */
-    maxWidth?: string;
-  };
 
   let {
     item,

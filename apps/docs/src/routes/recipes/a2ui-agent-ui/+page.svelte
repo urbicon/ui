@@ -3,6 +3,8 @@
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
   import RecipeShell from '../RecipeShell.svelte';
+  import { BOOKING_SCHEMA } from './booking-schema';
+  import schemaCode from './booking-schema.ts?raw';
   import { recipeMeta } from './meta';
 
   // The seam between demo and code: the chat client below reads its envelopes
@@ -101,6 +103,7 @@
   a2uiSystemPrompt,
   urbiconA2uiCatalogSpec
 } from '@urbicon-ui/blocks';
+import { BOOKING_SCHEMA } from '../../chat/booking-schema';
 
 // The catalog contract, the data-model contract and the wire format all come
 // from the library, so the prompt can never describe UI the renderer rejects.
@@ -132,6 +135,7 @@ const system = [
     type ChatMessagePart
   } from '@urbicon-ui/blocks';
   import { SvelteSet } from 'svelte/reactivity';
+  import { BOOKING_SCHEMA } from './booking-schema';
 
   // Raw, not deep: A2UIView appends only while it is handed the envelopes it
   // already applied, and a deep $state would wrap every snapshot in new proxies.
@@ -266,7 +270,12 @@ const system = [
       headingLevel={2}
     >
       <div class="w-full max-w-xl space-y-4">
-        <A2UIView {payload} catalogs={[urbiconA2uiCatalog]} onAction={handleAction} />
+        <A2UIView
+          {payload}
+          catalogs={[urbiconA2uiCatalog]}
+          dataSchema={BOOKING_SCHEMA}
+          onAction={handleAction}
+        />
         <div class="border-border-hairline flex items-center gap-3 border-t pt-3">
           <Button size="sm" variant="outlined" intent="neutral" onclick={reset} disabled={!patched}>
             Reset
@@ -290,6 +299,14 @@ const system = [
       preview={false}
       language="typescript"
       code={serverCode}
+      headingLevel={2}
+    />
+    <CodeExample
+      title="src/routes/chat/booking-schema.ts"
+      description="The contract both sides read: the prompt lists the fields, and `A2UIView` reports a write that does not fit them back to the agent."
+      preview={false}
+      language="typescript"
+      code={schemaCode}
       headingLevel={2}
     />
   </Section>

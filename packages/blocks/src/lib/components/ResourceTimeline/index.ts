@@ -273,6 +273,12 @@ export interface ResourceTimelineProps<T = unknown>
   preset?: string;
 }
 
+/**
+ * The bar ResourceTimeline shows without a `header` snippet: previous, title, today,
+ * next. It reads the timeline around it, so it can stand inside that snippet as well.
+ */
+export type ResourceTimelineHeaderProps = Record<string, never>;
+
 export { default as ResourceTimeline } from './ResourceTimeline.svelte';
 export { default as ResourceTimelineHeader } from './ResourceTimelineHeader.svelte';
 export {

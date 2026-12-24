@@ -55,7 +55,7 @@ export interface CompositionItem {
  * ```
  */
 export interface CompositionBarProps
-  extends Omit<CompositionBarVariants, 'isHovered'>,
+  extends Omit<CompositionBarVariants, 'isHovered' | 'fill' | 'dimmed'>,
     Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   /** Composition shares in the order they should appear in the bar. */
   items: CompositionItem[];

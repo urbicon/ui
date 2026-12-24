@@ -51,27 +51,38 @@
  * named snippet, or leaves an `<!-- your ... -->` marker in the markup — never a
  * fake import of a component that does not exist, which is exactly the finding.
  *
+ * Third corpus: the recipes, as the component catalog ships them (`urbicon recipe`).
+ * Each is written into a directory of its own, together with the files it says it
+ * consists of, and like a pattern fence it has to compile as it stands: what is
+ * missing here is missing for whoever copies it. A recipe that lists several files of
+ * a project under `// 1. src/…` headers is not one component; the report names those as
+ * not compiled.
+ *
  * What the compiler structurally does not see: an interactive element nested in
  * a component's children (`<a>` inside a `TabItem`) — a component boundary is
  * opaque to it — and a `?? 0` on a never-nullish `findIndex`. Of svelte-check's
  * warnings only Svelte's deprecations count — every code with `deprecated` as
  * one of its words, `const_tag_deprecated` as well as
- * `options_deprecated_immutable` — in both corpora: a snippet that teaches
+ * `options_deprecated_immutable` — in all three corpora: a snippet that teaches
  * `{@const}` or `class:` is wrong even though it compiles; a11y warnings do
  * not count.
  *
  * The corpus is only checked if it reaches the host package, so the run counts
  * the fences it WROTE there and fails when that number is not the number it
  * parsed, or is zero — parsing alone is satisfied by a fence nothing compiles.
- * `EXAMPLES_LINT_PATTERNS_DIR` points the corpus at a fixture; the end-to-end
- * control in `examples-lint.test.ts` uses it.
+ * The recipes are counted the same way.
+ * `EXAMPLES_LINT_PATTERNS_DIR` and `EXAMPLES_LINT_CATALOG` point the two at a fixture;
+ * the end-to-end control in `examples-lint.test.ts` uses them.
  *
- * Run: `bun run examples:lint` (needs the workspace deps built).
+ * Run: `bun run examples:lint` (needs the workspace deps built and the catalog generated:
+ * `bun run docs:gen:all`).
  */
 
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isRecipeListing } from '../src/generators/catalog/CatalogAssembler';
+import type { ComponentCatalog } from '../src/generators/catalog/CatalogGenerator';
 import { collectPatternFences, documentLine, fenceSpan } from './pattern-fences';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -95,6 +106,13 @@ const PATTERNS_DIR = process.env.EXAMPLES_LINT_PATTERNS_DIR ?? join(REPO, 'desig
  * answer for.
  */
 const PATTERNS_HOST: (typeof PACKAGES)[number] = 'blocks';
+
+/** The catalog the CLI reads its recipes from. */
+const CATALOG =
+  process.env.EXAMPLES_LINT_CATALOG ??
+  join(REPO, 'packages/design-content/content/component-catalog.json');
+/** Whose svelte-check judges the recipes: the package that resolves blocks, table and i18n. */
+const RECIPES_HOST: (typeof PACKAGES)[number] = 'docs';
 
 /**
  * Components an example references as *consumer* context — they are not library
@@ -135,6 +153,8 @@ interface Example {
    * diagnostic lines mapped back onto the document from this opening-fence line.
    */
   pattern?: { openLine: number };
+  /** Set for a file of a recipe: verbatim like a pattern fence, its lines its own. */
+  recipe?: true;
 }
 
 function walkIndexFiles(dir: string, out: string[] = []): string[] {
@@ -186,8 +206,14 @@ if (PATTERNS.unclosed.length) {
   process.exit(1);
 }
 
+const { recipes: ALL_RECIPES } = JSON.parse(readFileSync(CATALOG, 'utf8')) as ComponentCatalog;
+const RECIPES = ALL_RECIPES.filter((r) => !isRecipeListing(r.code));
+const LISTINGS = ALL_RECIPES.filter((r) => isRecipeListing(r.code));
+
 /** Pattern fences actually written into the host package's harness directory. */
 let patternsWritten = 0;
+/** Recipes that reached theirs. */
+let recipesWritten = 0;
 
 function generate(pkg: string, extraDecls: Record<string, string[]>): Example[] {
   const pkgDir = join(REPO, 'packages', pkg);
@@ -277,7 +303,29 @@ function generate(pkg: string, extraDecls: Record<string, string[]>): Example[] 
         pattern: { openLine: fence.openLine }
       });
     }
+
+  if (pkg === RECIPES_HOST)
+    for (const recipe of RECIPES) {
+      const dir = `Recipe_${recipe.id}`;
+      const source = join(REPO, 'apps/docs/src/routes/recipes', recipe.id, '+page.svelte');
+      mkdirSync(join(outDir, dir));
+      const main = { name: 'Recipe.svelte', code: recipe.code };
+      for (const file of [main, ...(recipe.files ?? [])]) {
+        writeFileSync(join(outDir, dir, file.name), file.code);
+        examples.push({
+          file: `${dir}/${file.name}`,
+          source: file === main ? source : join(dirname(source), file.name),
+          label: `recipe ${recipe.id}`,
+          recipe: true
+        });
+      }
+    }
   return examples;
+}
+
+/** The name of a harness file: its path below the harness directory, `.svelte` dropped. */
+function exampleName(filename: string): string {
+  return (filename.split('__examples-lint__/').pop() ?? '').replace(/\.svelte$/, '');
 }
 
 interface Diagnostic {
@@ -364,7 +412,7 @@ for (const pkg of PACKAGES) {
 
   const decls: Record<string, string[]> = {};
   for (const d of first) {
-    const name = d.filename.split('/').pop()?.replace('.svelte', '') ?? '';
+    const name = exampleName(d.filename);
     const missing =
       d.message.match(/^Cannot find name '(\w+)'/)?.[1] ??
       d.message.match(/^No value exists in scope for the shorthand property '(\w+)'/)?.[1];
@@ -376,7 +424,7 @@ for (const pkg of PACKAGES) {
   // ── pass 2: judge the examples with those slots filled in ────────────────
   const examples = generate(pkg, decls);
   const second = await runCheck(pkg);
-  checked += examples.filter((e) => !e.pattern).length;
+  checked += examples.filter((e) => !e.pattern && !e.recipe).length;
   // What the host held on disk while svelte-check read it. A directory listing,
   // not the loop's own bookkeeping: bookkeeping agrees with itself by
   // construction, and the write is the step that can silently not happen.
@@ -384,20 +432,25 @@ for (const pkg of PACKAGES) {
     patternsWritten = readdirSync(join(REPO, 'packages', pkg, 'src/lib/__examples-lint__')).filter(
       (f) => f.startsWith('Pattern_')
     ).length;
+  if (pkg === RECIPES_HOST)
+    recipesWritten = readdirSync(join(REPO, 'packages', pkg, 'src/lib/__examples-lint__')).filter(
+      (f) => f.startsWith('Recipe_')
+    ).length;
 
-  const byName = new Map(examples.map((e) => [e.file.replace('.svelte', ''), e]));
+  const byName = new Map(examples.map((e) => [exampleName(e.file), e]));
 
   for (const d of second) {
-    const name = d.filename.split('/').pop()?.replace('.svelte', '') ?? '';
-    const example = byName.get(name);
+    const example = byName.get(exampleName(d.filename));
     if (!example) continue;
 
-    if (example.pattern) {
-      // a whole component, not a fragment: every error counts, at its document line
+    if (example.pattern || example.recipe) {
+      // a whole component, not a fragment: every error counts, a fence's at its document line
       const code = d.source === 'svelte' ? String(d.code) : `TS${d.code}`;
       findings.push({
         example,
-        line: documentLine(example.pattern.openLine, d.start.line),
+        line: example.pattern
+          ? documentLine(example.pattern.openLine, d.start.line)
+          : d.start.line + 1,
         message: `${code}: ${d.message.split('\n')[0]}`
       });
       continue;
@@ -445,6 +498,13 @@ if (patternsWritten !== PATTERNS.fences.length || patternsWritten === 0) {
   cleanHarness(PATTERNS_HOST);
   process.exit(1);
 }
+if (recipesWritten !== RECIPES.length || recipesWritten === 0) {
+  console.error(
+    `${RECIPES.length} recipe(s) in ${relative(REPO, CATALOG)}, ${recipesWritten} written into packages/${RECIPES_HOST} — a run that checks nothing is not green`
+  );
+  cleanHarness(RECIPES_HOST);
+  process.exit(1);
+}
 
 // ── report ──────────────────────────────────────────────────────────────────
 const staleplaceholders = PLACEHOLDERS.filter(([n]) => !placeholdersSeen.has(n));
@@ -458,6 +518,12 @@ for (const f of PATTERNS.fences) {
     `  ${relative(REPO, f.source)} svelte fence #${f.index} (line ${span.from}–${span.to})`
   );
 }
+console.log(
+  `and ${RECIPES.length} recipe(s) of ${relative(REPO, CATALOG)}` +
+    (LISTINGS.length > 0
+      ? `; not compiled, because they list several files: ${LISTINGS.map((r) => r.id).join(', ')}`
+      : '')
+);
 console.log('');
 
 if (findings.length) {
@@ -471,7 +537,7 @@ if (findings.length) {
     console.error(`${file}`);
     for (const f of list)
       console.error(
-        `  ${f.example.label}${f.example.pattern ? ` line ${f.line}` : ''}: ${f.message}`
+        `  ${f.example.label}${f.example.pattern || f.example.recipe ? ` line ${f.line}` : ''}: ${f.message}`
       );
   }
   console.error('');
@@ -490,4 +556,4 @@ if (findings.length || staleplaceholders.length) {
   process.exit(1);
 }
 
-console.log('✔ every @example and every pattern fence type-checks');
+console.log('✔ every @example, every pattern fence and every recipe type-checks');

@@ -51,7 +51,7 @@ export interface AccordionContext {
  * ```
  */
 export interface AccordionProps
-  extends AccordionVariants,
+  extends Omit<AccordionVariants, 'expanded'>,
     Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   /** Allow single or multiple items open at once @default 'single' */
   type?: 'single' | 'multiple';

@@ -235,7 +235,7 @@ export interface MenuSpecificProps<TItem extends MenuItemType = MenuItemType> {
  * @related Popover
  */
 export interface MenuProps<TItem extends MenuItemType = MenuItemType>
-  extends MenuVariants,
+  extends Omit<MenuVariants, 'chevronAnimation'>,
     Omit<MenuSpecificProps<TItem>, keyof MenuVariants>,
     MenuCustomSlots<TItem>,
     AnimationProps,
@@ -389,7 +389,7 @@ export interface MenuCustomSlots<TItem extends MenuItemType = MenuItemType> {
    *
    * @example
    * ```svelte
-   * <Menu {items} contextTrigger>
+   * <Menu {items}>
    *   {#snippet contextTrigger()}
    *     <div class="rounded-modify border border-border-subtle p-8">Right-click me</div>
    *   {/snippet}
@@ -421,6 +421,92 @@ export interface MenuCustomSlots<TItem extends MenuItemType = MenuItemType> {
    */
   customFooter?: Snippet;
 }
+
+// The parts of a declarative menu
+
+/** One row of a declarative `Menu`: an action, or a setting once it has `checked`. */
+export interface MenuItemProps {
+  /** Carried into the row's DOM id. Generated when omitted. */
+  id?: string;
+  /** Display label. Falls back to the slot's text content. */
+  label?: string;
+  /** @default false */
+  disabled?: boolean;
+  /** Optional leading icon component. */
+  icon?: unknown;
+  /**
+   * Marks the item as a selectable setting: `true` / `false` renders
+   * `role="menuitemradio"` with `aria-checked` and a checkmark indicator
+   * (empty gutter when unchecked); `undefined` keeps the plain
+   * `role="menuitem"`. The state is consumer-owned — Menu only displays it.
+   */
+  checked?: boolean;
+  /** Right-aligned secondary text on the row (current value, shortcut hint). */
+  detail?: string;
+  /**
+   * Reserve the checkmark gutter even without own `checked` state, so verb
+   * rows align with radio rows in the same scope. Menu passes this per
+   * section group / top level in array mode; when omitted, the row falls
+   * back to the menu-wide `ctx.showCheckGutter` signal.
+   */
+  checkGutter?: boolean;
+  /** Invoked when the item is activated (click / Enter / Space). */
+  onSelect?: () => void;
+  /**
+   * Keep the menu open after activation. Useful for repeated actions like
+   * "Add tag" where the user picks several entries in a row.
+   * @default false
+   */
+  keepOpen?: boolean;
+  children?: Snippet;
+  class?: string;
+}
+
+/** A group of rows under a heading. */
+export interface MenuSectionProps {
+  /** The heading, which names the group for a screen reader. */
+  label: string;
+  /** The rows. Required, because a heading without a group names nothing. */
+  children: Snippet;
+}
+
+/** A row that opens a nested menu. */
+export interface MenuSubmenuProps {
+  /** Carried into the parent row's DOM id. Generated when omitted. */
+  id?: string;
+  /** Visible label on the parent menu row. */
+  label?: string;
+  /** @default false */
+  disabled?: boolean;
+  /** Optional leading icon component. */
+  icon?: unknown;
+  /**
+   * Right-aligned secondary text on the parent row — typically the current
+   * value among the sub-menu's entries ("Average"), visible while collapsed.
+   */
+  detail?: string;
+  /**
+   * Reserve the checkmark gutter on the parent row (always empty — a
+   * disclosure is never checked), so it aligns with radio rows in the same
+   * scope. Falls back to the menu-wide signal when omitted.
+   */
+  checkGutter?: boolean;
+  /**
+   * Array-shape children — used when Menu's parent `items` array contains a
+   * `MenuObjectOption` with `children: MenuItemType[]`. Mutually exclusive
+   * with the `children` snippet.
+   */
+  items?: MenuItemType[];
+  /**
+   * Declarative-shape children — used inside `<MenuSubmenu><MenuItem …/></MenuSubmenu>`.
+   */
+  children?: Snippet;
+  /** Extra classes merged onto the parent row, after `slotClasses.item`. */
+  class?: string;
+}
+
+/** A line between groups of rows. */
+export type MenuDividerProps = Record<string, never>;
 
 export { default as Menu } from './Menu.svelte';
 export { default as MenuDivider } from './MenuDivider.svelte';

@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import type { MenuSectionProps } from './index';
   import { getMenuContext } from './menu.context';
 
   // `children` is required rather than optional: a section that renders only a
   // heading has no group for `aria-labelledby` to name, and that shape is what
   // made the same `section` slot announce differently per call form. Requiring
   // the snippet moves the mistake from runtime to `svelte-check`.
-  let { label, children }: { label: string; children: Snippet } = $props();
+  let { label, children }: MenuSectionProps = $props();
   const ctx = getMenuContext();
   if (!ctx) {
     throw new Error('MenuSection must be used inside Menu');

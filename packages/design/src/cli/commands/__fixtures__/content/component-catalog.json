@@ -22,6 +22,7 @@
       "description": "Click to trigger an action.\nSecond paragraph that the find list should truncate away.",
       "tags": ["action"],
       "import": "import { Button } from '@urbicon-ui/blocks';",
+      "exports": ["Button", "ButtonLabel", "Badge"],
       "llmTxtPath": "",
       "variants": [
         { "name": "intent", "values": ["primary", "danger"], "default": "primary" },
@@ -41,6 +42,7 @@
       "description": "Small status descriptor.",
       "tags": ["display"],
       "import": "import { Badge } from '@urbicon-ui/blocks';",
+      "exports": ["Badge", "BadgeLabel"],
       "llmTxtPath": "",
       "variants": [],
       "keyProps": [],

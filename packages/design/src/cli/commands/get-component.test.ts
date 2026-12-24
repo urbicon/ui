@@ -99,6 +99,25 @@ describe('runGetComponent', () => {
     expect(stderr()).toContain('is the `button` component');
   });
 
+  it('resolves a part to the entry that documents it, under both spellings', async () => {
+    for (const name of ['ButtonLabel', 'button-label']) {
+      expect(await runGetComponent([name], {})).toBe(0);
+      expect(stdout()).toContain('# Button');
+      expect(stderr()).toContain(`"${name}" is documented in the \`button\` entry`);
+    }
+  });
+
+  it('prints one entry once, whichever of its names asked for it', async () => {
+    await runGetComponent(['button', 'ButtonLabel', 'Button'], { section: 'api' });
+    expect(stdout().match(/### API/g)).toHaveLength(1);
+  });
+
+  it('prefers the component of that name over a part of another', async () => {
+    // The fixture's Button also exports a `Badge`; the catalog has a Badge of its own.
+    await runGetComponent(['Badge'], {});
+    expect(stdout()).not.toContain('# Button');
+  });
+
   it('still fails for a name that is in no catalog entry', async () => {
     expect(await runGetComponent(['NotAComponent'], {})).toBe(1);
     expect(stderr()).toContain('not found');

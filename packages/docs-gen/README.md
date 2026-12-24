@@ -58,8 +58,13 @@ Discovery yields one component per `index.ts` (named after its directory). A
 multi-component `index.ts` can opt additional exports into their own catalog
 entries via an `@standalone` JSDoc tag on the export's `<Name>Props` interface
 (plus a matching `export { default as Name } from './Name.svelte'`) — used by
-the Guide surfaces. Exports without the tag are treated as compound
-subcomponents and stay folded into the directory component's entry.
+the Guide surfaces. Exports without the tag are parts
+(`TabItem`): their props are listed under Subcomponents in the directory component's entry.
+
+What a component's props are is the checker's answer for its resolved `*Props` type. The syntax
+adds what a type does not carry: JSDoc from the declarations, defaults and `$bindable` from the
+`$props()` pattern, values and `defaultVariants` from the `tv()` config. Import lines name what the
+package exports.
 
 ### Key modules
 
@@ -68,6 +73,9 @@ subcomponents and stay folded into the directory component's entry.
 | `src/core/pipeline/PipelineOrchestrator.ts`       | Main pipeline coordinator    |
 | `src/core/discovery/ComponentFinder.ts`           | Component discovery          |
 | `src/core/extraction/ExtractionCoordinator.ts`    | Orchestrates extractors      |
+| `src/extractors/typescript/PropsExtractor.ts`     | Props from the resolved type |
+| `src/extractors/typescript/ComponentSurface.ts`   | Package exports and parts    |
+| `src/extractors/svelte/props-pattern.ts`          | Defaults and `$bindable`     |
 | `src/core/enrichment/APIDataGenerator.ts`         | API data generation          |
 | `src/core/generation/GenerationCoordinator.ts`    | Output coordination          |
 | `src/generators/api/APIFileGenerator.ts`          | Per-component `api.ts` files |

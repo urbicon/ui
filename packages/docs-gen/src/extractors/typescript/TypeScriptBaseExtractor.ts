@@ -5,7 +5,7 @@ import { BaseExtractor } from '../BaseExtractor';
 import { getProgramBundle } from './ProgramCache';
 
 /**
- * One member of a heritage clause resolved through the type checker.
+ * One property of a type, resolved through the type checker.
  *
  * `declaration` is set only when the member traces back to a real
  * `PropertySignature` or `MethodSignature` — then the caller can read its JSDoc
@@ -14,7 +14,7 @@ import { getProgramBundle } from './ProgramCache';
  * `button.variants.ts`, which carries no prop documentation. For those,
  * `type` and `values` are everything that is knowable.
  */
-export interface ResolvedHeritageMember {
+export interface ResolvedMember {
   name: string;
   declaration: ts.PropertySignature | ts.MethodSignature | null;
   /**
@@ -26,6 +26,10 @@ export interface ResolvedHeritageMember {
   tvAxis: boolean;
   /** Declared with a `?` (or otherwise optional through the mapped type). */
   optional: boolean;
+  /** The member's type is `never`, or `undefined` alone: the type rules the prop out. */
+  forbidden: boolean;
+  /** The unit values the type consists of, booleans included; `[]` when it is wider than that. */
+  units: UnitValue[];
   /** Literal union members, `[]` when the type is not a literal union. */
   values: string[];
   /** Rendered type, in the same spelling the rest of the pipeline emits. */
@@ -47,14 +51,10 @@ export interface ResolvedHeritageMember {
   writtenTypeHolds: boolean;
 }
 
-/**
- * The description a prop gets when its declaration carries no JSDoc at all. One
- * definition, so a surface that must recognise the stand-in (the catalog's
- * `propDocs` leaves it out — a name restated says nothing the name does not)
- * cannot drift from the two extractors that emit it.
- */
-export function noJsDocDescription(propName: string): string {
-  return `${propName} property`;
+/** One value a literal type stands for. */
+export interface UnitValue {
+  type: 'string' | 'number' | 'boolean';
+  value: string;
 }
 
 /**
@@ -74,6 +74,8 @@ export abstract class TypeScriptBaseExtractor<
   protected compilerOptions: ts.CompilerOptions;
   /** Package root (tsconfig directory) when program-backed, else null. */
   protected packageRoot: string | null = null;
+  /** The program comes from a tsconfig, not from a single ad-hoc file. */
+  private programIsConfigured = false;
   /**
    * Names reachable from the package's public entry points, or null when the
    * surface is unknown (single-file mode, or a package root with no typed
@@ -112,6 +114,26 @@ export abstract class TypeScriptBaseExtractor<
     }
 
     return sourceFile;
+  }
+
+  /**
+   * The source file as the program knows it, so that the checker answers for its
+   * nodes. Without a configured tsconfig the file becomes a program of its own; with
+   * one, a file the tsconfig does not include is an error — the checker would
+   * resolve every name in it to `any`.
+   */
+  protected bindSourceFile(filePath: string): ts.SourceFile {
+    const absolute = path.resolve(filePath);
+    const known = this.program.getSourceFile(absolute);
+    if (known) return known;
+    if (this.programIsConfigured) {
+      throw new Error(`${absolute} is not part of the tsconfig program at ${this.packageRoot}`);
+    }
+    this.updateProgram([absolute]);
+    this.packageRoot = path.dirname(absolute);
+    const own = this.program.getSourceFile(absolute);
+    if (!own) throw new Error(`Could not load source file: ${filePath}`);
+    return own;
   }
 
   /**
@@ -243,7 +265,12 @@ export abstract class TypeScriptBaseExtractor<
       return typeName;
     }
 
-    return typeNode.getText();
+    // One line, and no `import('…')`: the path is this repository's, not a consumer's.
+    return typeNode
+      .getText()
+      .replace(/import\((['"])[^'"]+\1\)\./g, '')
+      .replace(/\s+/g, ' ')
+      .replace(/\( | \)/g, (bracket) => bracket.trim());
   }
 
   /**
@@ -381,24 +408,21 @@ export abstract class TypeScriptBaseExtractor<
       // single-file mode (that's how cross-file types vanish unnoticed).
       const bundle = getProgramBundle(config.configPath);
       this.packageRoot = bundle.packageRoot;
+      this.programIsConfigured = true;
       this.publicExportNames = bundle.publicExportNames;
       return bundle.program;
     }
 
-    // No configPath: documented single-file fallback (tests, ad-hoc usage).
-    const defaultOptions: ts.CompilerOptions = {
-      target: ts.ScriptTarget.Latest,
+    // No configPath (tests, ad-hoc usage): an empty program. `bindSourceFile` fills
+    // it with the one file an extractor that needs a checker is asked about.
+    return ts.createProgram([], {
+      target: ts.ScriptTarget.ESNext,
       module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Node10,
-      allowJs: true,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
       skipLibCheck: true,
-      esModuleInterop: true,
-      allowSyntheticDefaultImports: true,
-      strict: false, // More lenient for documentation extraction
+      strict: true,
       noEmit: true
-    };
-
-    return ts.createProgram([], defaultOptions);
+    });
   }
 
   // ==========================================
@@ -456,21 +480,6 @@ export abstract class TypeScriptBaseExtractor<
   }
 
   /**
-   * Resolve the base type of an `Omit<Base, Keys>` heritage clause across
-   * files: `Base` is the first type argument; when it is a plain type
-   * reference, follow it through the shared program to its interface
-   * declaration inside the package sources. Null in single-file mode or for
-   * non-reference bases (intersections, literals, externals).
-   */
-  protected resolveOmitBaseInterface(
-    heritageType: ts.ExpressionWithTypeArguments
-  ): ts.InterfaceDeclaration | null {
-    const baseArg = heritageType.typeArguments?.[0];
-    if (!baseArg || !ts.isTypeReferenceNode(baseArg)) return null;
-    return this.resolveCrossFileInterface(baseArg.typeName);
-  }
-
-  /**
    * The base type argument of a generic heritage clause (`Pick<Base, K>`,
    * `Omit<Base, K>`) as written, or null when the clause takes no arguments.
    * Reading `typeArguments[0]` instead of regexing `getText()` is what keeps
@@ -498,41 +507,6 @@ export abstract class TypeScriptBaseExtractor<
   }
 
   /**
-   * The key argument of a key-filtering heritage clause (`Pick<B, K>` /
-   * `Omit<B, K>`) as written — `'a' | 'b'`, `keyof XVariants`, …
-   */
-  protected heritageKeyArgText(heritageType: ts.ExpressionWithTypeArguments): string {
-    return heritageType.typeArguments?.[1]?.getText().trim() ?? '';
-  }
-
-  /**
-   * The keys a key-filtering heritage clause (`Omit<B, K>` / `Pick<B, K>`)
-   * names, as the checker resolves `K`.
-   *
-   * Only *some* spellings of `K` list their members at the use site. `keyof U`,
-   * a union alias and an `Exclude<…>` each name them somewhere else, so reading
-   * quoted words out of the written argument finds nothing and the clause reads
-   * as filtering nothing — which is how `Omit<PlannerVariants, 'view' | keyof
-   * PlannerCellState>` published four props `svelte-check` rejects. Asking the
-   * checker for `K` is one question that covers every spelling, including the
-   * ones nobody has written yet.
-   *
-   * Null, never an empty set, when there is no answer to delegate to: the
-   * checker has none for this node (`resolveTypeNodeLiterals`), or `K` is not a
-   * union of literals (an unresolved reference widens to `keyof any`). The
-   * caller then reads the written text instead — which recovers the literal
-   * keys, and only those: for `keyof U` the fallback does report a clause that
-   * filters nothing, and the `Omit<Interface, keyof *Variants>` branch keeps
-   * its own net for that.
-   */
-  protected resolveHeritageKeyLiterals(
-    heritageType: ts.ExpressionWithTypeArguments
-  ): Set<string> | null {
-    const keys = this.resolveTypeNodeLiterals(heritageType.typeArguments?.[1]);
-    return keys.length > 0 ? new Set(keys) : null;
-  }
-
-  /**
    * TypeScript's built-in type transformers. Named individually rather than
    * detected structurally because the point is narrow: a heritage clause whose
    * *expression* is one of these describes its base, never itself, so no
@@ -555,84 +529,107 @@ export abstract class TypeScriptBaseExtractor<
   }
 
   /**
-   * Expand a key-filtering heritage clause — `Pick<X, K>`, or `Omit<X, K>` over
-   * an interface — into its members, via the shared program's checker.
+   * Every property of a type, each with the declaration that documents it.
    *
-   * This is the only route that sees through a tv() variant alias: the five
-   * members of `Pick<ButtonProps, 'variant' | 'intent' | 'size' | 'tier' |
-   * 'disabled'>` live in three different places (four `PropertyAssignment`s in
-   * `button.variants.ts`, one `PropertySignature` in `Button/index.ts`), and
-   * only the checker joins them. Purely syntactic resolution of the same clause
-   * finds `disabled` and silently loses the other four.
-   *
-   * Returns null in single-file mode (no real program), for clauses the checker
-   * cannot resolve, and for anything that resolves to zero properties — the
-   * caller then falls back to its syntactic path rather than reporting an empty
-   * heritage.
+   * Asking the checker for the resolved type is the only route that joins what a
+   * props type is assembled from — an interface, `Omit` / `Pick` over another, a
+   * tv() variants alias, an instantiated generic — without reading each of those
+   * shapes separately. `location` is where the type is used; a member's type is
+   * the one it has there.
    */
-  protected resolveHeritageMembersViaChecker(
-    heritageType: ts.ExpressionWithTypeArguments
-  ): ResolvedHeritageMember[] | null {
-    if (!this.packageRoot) return null; // single-file mode: no program, no checker
-    try {
-      const type = this.checker.getTypeAtLocation(heritageType);
-      if (!type) return null;
-      const members: ResolvedHeritageMember[] = [];
-      for (const symbol of this.checker.getPropertiesOfType(type)) {
-        const declarations = symbol.declarations ?? [];
-        const declaration =
-          declarations.find(
-            (d): d is ts.PropertySignature | ts.MethodSignature =>
-              ts.isPropertySignature(d) || ts.isMethodSignature(d)
-          ) ?? null;
-        const propertyType = this.checker.getTypeOfSymbolAtLocation(symbol, heritageType);
-        // Type identity, not structural equality: the checker interns a type
-        // once, so the same type reached through an unchanged mapping is the same
-        // object, and an instantiation or a changed mapping is a different one.
-        const declaredSymbol =
-          declaration && ts.isPropertySignature(declaration)
-            ? this.checker.getSymbolAtLocation(declaration.name)
-            : undefined;
-        const writtenTypeHolds =
-          declaredSymbol !== undefined &&
-          this.checker.getTypeOfSymbol(declaredSymbol) === propertyType;
-        const literals = TypeScriptBaseExtractor.orderLiterals(
-          TypeScriptBaseExtractor.literalMembersOfType(propertyType),
-          this.declaredLiteralOrder(symbol, 0)
-        );
-        members.push({
-          name: symbol.name,
-          declaration,
-          tvAxis:
-            declaration === null &&
-            declarations.some(
-              (d) => ts.isPropertyAssignment(d) || ts.isShorthandPropertyAssignment(d)
-            ),
-          optional: (symbol.flags & ts.SymbolFlags.Optional) !== 0,
-          values: literals.map((l) => l.value),
-          // Same spelling the variants pass emits (`'sm' | 'md' | 'lg'`), so a
-          // picked tv() axis and the same axis taken from the tv() config read
-          // identically in the API table.
-          type:
-            literals.length > 0
-              ? literals.map((l) => (l.quoted ? `'${l.value}'` : l.value)).join(' | ')
-              : TypeScriptBaseExtractor.unwrapEnclosingParens(
-                  this.checker
-                    .typeToString(propertyType)
-                    .replace(/\s*\|\s*undefined$/, '')
-                    .trim()
-                ),
-          outsidePackage:
-            declarations.length > 0 &&
-            declarations.every((d) => !this.isInPackageSources(d.getSourceFile())),
-          writtenTypeHolds
-        });
-      }
-      return members.length > 0 ? members : null;
-    } catch {
-      // Node not part of this program, or an unresolvable type reference.
-      return null;
+  protected resolveMembers(type: ts.Type, location: ts.Node): ResolvedMember[] {
+    const members: ResolvedMember[] = [];
+    for (const symbol of this.checker.getPropertiesOfType(type)) {
+      const declarations = symbol.declarations ?? [];
+      const declaration =
+        declarations.find(
+          (d): d is ts.PropertySignature | ts.MethodSignature =>
+            ts.isPropertySignature(d) || ts.isMethodSignature(d)
+        ) ?? null;
+      const propertyType = this.checker.getTypeOfSymbolAtLocation(symbol, location);
+      // Type identity, not structural equality: the checker interns a type
+      // once, so the same type reached through an unchanged mapping is the same
+      // object, and an instantiation or a changed mapping is a different one.
+      const declaredSymbol =
+        declaration && ts.isPropertySignature(declaration)
+          ? this.checker.getSymbolAtLocation(declaration.name)
+          : undefined;
+      const writtenTypeHolds =
+        declaredSymbol !== undefined &&
+        !TypeScriptBaseExtractor.pointsElsewhere(declaration, propertyType) &&
+        this.checker.getTypeOfSymbol(declaredSymbol) === propertyType;
+      const literals = TypeScriptBaseExtractor.orderLiterals(
+        TypeScriptBaseExtractor.literalMembersOfType(propertyType),
+        this.declaredLiteralOrder(symbol, 0)
+      );
+      const forbidden = (propertyType.flags & (ts.TypeFlags.Never | ts.TypeFlags.Undefined)) !== 0;
+      members.push({
+        name: symbol.name,
+        declaration,
+        tvAxis:
+          declaration === null &&
+          declarations.some(
+            (d) => ts.isPropertyAssignment(d) || ts.isShorthandPropertyAssignment(d)
+          ),
+        optional: (symbol.flags & ts.SymbolFlags.Optional) !== 0,
+        forbidden,
+        units: forbidden ? [] : TypeScriptBaseExtractor.unitValuesOfType(propertyType),
+        values: literals.map((l) => l.value),
+        // Spelled the way a written union is (`'sm' | 'md' | 'lg'`).
+        type:
+          literals.length > 0
+            ? literals.map((l) => (l.quoted ? `'${l.value}'` : l.value)).join(' | ')
+            : TypeScriptBaseExtractor.unwrapEnclosingParens(
+                this.checker
+                  .typeToString(propertyType, undefined, ts.TypeFormatFlags.NoTruncation)
+                  .replace(/\s*\|\s*undefined$/, '')
+                  .trim()
+              ),
+        outsidePackage:
+          declarations.length > 0 &&
+          declarations.every((d) => !this.isInPackageSources(d.getSourceFile())),
+        writtenTypeHolds
+      });
     }
+    return members;
+  }
+
+  /**
+   * Whether a prop is written as a look into another type (`DrawerVariants['size']`,
+   * `Exclude<BadgeProps['variant'], 'dot'>`). That is no name a caller could look up,
+   * so such a prop shows the type the look arrives at.
+   */
+  private static pointsElsewhere(declaration: ts.TypeElement | null, resolved: ts.Type): boolean {
+    const written =
+      declaration && ts.isPropertySignature(declaration) ? declaration.type : undefined;
+    if (!written) return false;
+    if (ts.isIndexedAccessTypeNode(written)) return true;
+    return (
+      ts.isTypeReferenceNode(written) &&
+      Boolean(written.typeArguments?.some(ts.isIndexedAccessTypeNode)) &&
+      TypeScriptBaseExtractor.literalMembersOfType(resolved).length > 0
+    );
+  }
+
+  /**
+   * The unit values a type consists of, `undefined` set aside — what tells one arm
+   * of a union from another. Unlike `literalMembersOfType` this counts booleans,
+   * and `[]` means the type is wider than its literals.
+   */
+  private static unitValuesOfType(type: ts.Type): UnitValue[] {
+    const units: UnitValue[] = [];
+    for (const part of type.isUnion() ? type.types : [type]) {
+      if (part.flags & ts.TypeFlags.Undefined) continue;
+      if (part.isStringLiteral()) units.push({ type: 'string', value: part.value });
+      else if (part.isNumberLiteral()) units.push({ type: 'number', value: String(part.value) });
+      else if (part.flags & ts.TypeFlags.BooleanLiteral) {
+        units.push({
+          type: 'boolean',
+          value: (part as ts.Type & { intrinsicName?: string }).intrinsicName ?? 'true'
+        });
+      } else return [];
+    }
+    return units;
   }
 
   /**
@@ -650,6 +647,28 @@ export abstract class TypeScriptBaseExtractor<
       if (depth === 0) return text;
     }
     return text.slice(1, -1);
+  }
+
+  /** The members of a written union at its top level: `'a' | Box<'b' | 'c'>` has two. */
+  protected static splitUnion(type: string): string[] {
+    const members: string[] = [];
+    let depth = 0;
+    let quote = '';
+    let start = 0;
+    for (let i = 0; i < type.length; i++) {
+      const char = type[i] ?? '';
+      if (quote) {
+        if (char === quote) quote = '';
+      } else if (`'"\``.includes(char)) quote = char;
+      else if ('(<[{'.includes(char)) depth++;
+      else if (')>]}'.includes(char) && type[i - 1] !== '=') depth--;
+      else if (char === '|' && depth === 0) {
+        members.push(type.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    members.push(type.slice(start).trim());
+    return members.filter(Boolean);
   }
 
   /**

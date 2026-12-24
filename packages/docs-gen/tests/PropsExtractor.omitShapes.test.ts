@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { PropsExtractor } from '../src/extractors/typescript/PropsExtractor';
 
 /**
- * Every shape an `Omit` base can take, program-backed. A clause the extractor
- * cannot resolve must not vanish: it either yields its members or fails the
- * extraction, and a member nothing documents fails it too.
+ * Every shape an `Omit` base can take, program-backed. A clause must not vanish
+ * from the entry: it yields its members, or fails the extraction where its base does
+ * not resolve. A member nothing documents fails it too.
  */
 
 const PKG = path.join(import.meta.dirname, 'fixtures', 'omit-shapes-pkg');
@@ -127,28 +127,25 @@ describe('PropsExtractor — a name two clauses bring', () => {
   });
 });
 
-describe('PropsExtractor — a clause that contributes nothing fails the extraction', () => {
-  it('an Omit whose members are all declared outside the package', async () => {
-    expect(await failure('ForeignOmit')).toMatch(
-      /Omit<Partial<ARIAMixin>, 'role'>: every member it resolves to is declared outside the package/
-    );
+describe('PropsExtractor — a clause that adds no member of its own', () => {
+  it('is one row where the platform declares its members, filtered or whole', async () => {
+    expect(await rows('ForeignOmit')).toEqual(['...ARIAMixin: HTMLAttributes', 'own: string']);
+    expect(await rows('ForeignPlain')).toEqual(['...ARIAMixin: HTMLAttributes', 'own: string']);
+    const spread = async (name: string) =>
+      (await extract(name)).data?.find((p) => p.name.startsWith('...'))?.description;
+    expect(await spread('ForeignOmit')).toBe('All of them except `role`.');
+    expect(await spread('ForeignPicked')).toBe('');
+    // Each name once, and only those the platform type has.
+    expect(await spread('ForeignTwice')).toBe('All of them except `role`, `ariaLabel`.');
   });
 
-  it('an Omit that resolves to no member', async () => {
-    expect(await failure('NothingOmit')).toMatch(
-      /Omit<Record<never, string>, 'x'>: it resolves to no members/
-    );
+  it('leaves nothing where the type has no members', async () => {
+    expect(await rows('NothingOmit')).toEqual(['own: string']);
+    expect(await rows('NothingPick')).toEqual(['own: string']);
   });
 
-  it('a Pick that resolves to no member', async () => {
-    expect(await failure('NothingPick')).toMatch(
-      /Pick<Record<never, string>, never>: it resolves to no members/
-    );
-  });
-
-  it('names the spelling that leaves a row, which the same base extended whole does', async () => {
-    expect(await failure('ForeignOmit')).toContain('Extend the base without Omit/Pick');
-    expect(await rows('ForeignPlain')).toEqual(['...ARIAMixin: inherited', 'own: string']);
+  it('fails the extraction where its base does not resolve', async () => {
+    expect(await failure('UnresolvedOmit')).toMatch(/^NowhereDeclared in .* does not resolve/);
   });
 });
 
@@ -170,15 +167,15 @@ describe('PropsExtractor — a tv() axis inherited through a props interface', (
   it('fails the extraction until the interface redeclares it', async () => {
     const message = await failure('BareAxis');
     expect(message).toContain(
-      "BareAxisProps: no declaration documents 'density' (Omit<WidgetProps, 'label'>)"
+      "BareAxisProps: no declaration documents 'density', an axis of another component's tv() config"
     );
     expect(message).toContain('Redeclare each on BareAxisProps');
     expect(await failure('BarePickAxis')).toContain(
-      "BarePickAxisProps: no declaration documents 'density' (Pick<WidgetProps, 'density' | 'label'>)"
+      "BarePickAxisProps: no declaration documents 'density'"
     );
     // However the config writes the axis' values: here a shared object by name.
     expect(await failure('BareNamedAxis')).toContain(
-      "BareNamedAxisProps: no declaration documents 'spacing' (Omit<PanelProps, 'label'>)"
+      "BareNamedAxisProps: no declaration documents 'spacing'"
     );
   });
 
@@ -192,9 +189,12 @@ describe('PropsExtractor — a tv() axis inherited through a props interface', (
     expect(density?.values).toEqual(['roomy', 'compact']);
   });
 
-  it("stands aside for the component's own axis of that name", async () => {
-    // The variants pass documents it, from the component's own config.
-    const names = (await rows('BareAxis', ['density'])).map((r) => r.split(':')[0]);
-    expect(names).toEqual(['own']);
+  it("needs none where it is the component's own axis", async () => {
+    // The tv() config is the component's own, and says what the axis defaults to.
+    const density = (await extract('BareAxis', ['density'])).data?.find(
+      (p) => p.name === 'density'
+    );
+    expect(density?.source).toEqual({ type: 'variant', name: 'BareAxisVariants' });
+    expect(density?.values).toEqual(['roomy', 'compact']);
   });
 });

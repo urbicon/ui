@@ -121,6 +121,13 @@ export interface NothingPickProps extends Pick<Record<never, string>, never> {
   own?: string;
 }
 
+/** Omit over a name nothing declares. */
+// @ts-expect-error the point of the fixture
+export interface UnresolvedOmitProps extends Omit<NowhereDeclared, 'x'> {
+  /** Own. */
+  own?: string;
+}
+
 /** A tv() axis through Omit of a props interface, not redeclared. */
 export interface BareAxisProps extends Omit<WidgetProps, 'label'> {
   /** Own. */
@@ -162,4 +169,15 @@ export interface WrapFieldProps extends Omit<FieldProps, 'label'> {
    * @default 'md'
    */
   size?: FieldProps['size'];
+}
+
+/** The bag as a whole, and one of its members named besides. */
+export interface ForeignPickedProps extends Partial<ARIAMixin>, Pick<Partial<ARIAMixin>, 'role'> {
+  own: string;
+}
+
+type Dropped = 'role' | 'ariaLabel' | 'own';
+/** Dropped at two levels, by name and through a union; `own` is no member of the bag. */
+export interface ForeignTwiceProps extends Omit<Omit<Partial<ARIAMixin>, 'role'>, Dropped> {
+  own: string;
 }

@@ -7,7 +7,7 @@
   steht hier nur, was sich nicht ableiten lässt.
 -->
 <script lang="ts">
-  import { Button, Toaster, toaster } from '@urbicon-ui/blocks';
+  import { Button, TOAST_INTENTS, Toaster, toaster } from '@urbicon-ui/blocks';
   import {
     defaultValuesOf,
     deriveControls,
@@ -21,28 +21,35 @@
 
   const { propDocs, variantKeys } = extractPlaygroundDocs(componentData?.props ?? []);
 
-  function intentMethod(intent: string) {
-    if (intent === 'primary') return 'info';
-    return intent;
-  }
+  // The intents with a method of their own; `primary` and `neutral` go through `add()`.
+  const SHORTHANDS = ['info', 'success', 'warning', 'danger'];
 
   function generateCode(v: Record<string, unknown>) {
-    const method = intentMethod(String(v.intent));
+    const intent = String(v.intent);
     const opts: string[] = [];
     if (v.description) opts.push(`description: '${v.description}'`);
     if (v.duration !== 5000) opts.push(`duration: ${v.duration}`);
     if (!v.dismissible) opts.push('dismissible: false');
     if (!v.showProgress) opts.push('showProgress: false');
+    if (!SHORTHANDS.includes(intent)) {
+      return `toaster.add({ ${[`intent: '${intent}'`, `title: '${v.title}'`, ...opts].join(', ')} });`;
+    }
     const optsStr = opts.length ? `, { ${opts.join(', ')} }` : '';
-    return `toaster.${method}('${v.title}'${optsStr});`;
+    return `toaster.${intent}('${v.title}'${optsStr});`;
   }
 
   const controls = deriveControls(componentData, {
-    pick: ['placement', 'intent'],
-    overrides: {
-      intent: { defaultValue: 'success' }
-    },
+    pick: ['placement'],
     extra: [
+      // Set per toast, so it is a field of `toaster.add()` and no prop of Toaster.
+      {
+        type: 'dropdown',
+        key: 'intent',
+        label: 'Intent',
+        items: TOAST_INTENTS.map((intent) => ({ label: intent, value: intent })),
+        defaultValue: 'success',
+        group: 'Toast Options'
+      },
       {
         type: 'text',
         key: 'title',

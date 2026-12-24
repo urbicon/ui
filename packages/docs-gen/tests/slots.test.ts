@@ -36,49 +36,11 @@ function slotClassesProp(type: string): PropInfo {
 // ---------------------------------------------------------------------------
 
 describe('resolveSlotNames', () => {
-  it('prefers ComponentAPIData.slots (the tv() slots: keys), in order', () => {
+  it('takes ComponentAPIData.slots, in order', () => {
     const slots = resolveSlotNames(
       compApi({ name: 'Card', slots: ['base', 'header', 'content', 'footer'] })
     );
     expect(slots).toEqual(['base', 'header', 'content', 'footer']);
-  });
-
-  it('ignores the legacy slotClasses regex when tv() slots are present', () => {
-    const slots = resolveSlotNames(
-      compApi({
-        name: 'Card',
-        slots: ['base', 'header'],
-        props: [slotClassesProp("Partial<Record<'ignored', string>>")]
-      })
-    );
-    expect(slots).toEqual(['base', 'header']);
-  });
-
-  it('falls back to an inline Record<..> slotClasses type when no tv() slots parsed', () => {
-    const slots = resolveSlotNames(
-      compApi({
-        name: 'Legacy',
-        props: [slotClassesProp("Partial<Record<'trigger' | 'panel', string>>")]
-      })
-    );
-    expect(slots).toEqual(['trigger', 'panel']);
-  });
-
-  it('falls back to a variant literally named "slots"', () => {
-    const slots = resolveSlotNames(
-      compApi({ name: 'Legacy2', variants: [{ name: 'slots', values: ['a', 'b'] }] })
-    );
-    expect(slots).toEqual(['a', 'b']);
-  });
-
-  it('does NOT treat the derived-alias slotClasses type as a slot (the original bug)', () => {
-    // `Partial<Record<CardSlots, string>>` — no inline quoted union, so the
-    // regex must not match. Without ComponentAPIData.slots this is empty; that
-    // emptiness is exactly why the alias needed AST extraction.
-    const slots = resolveSlotNames(
-      compApi({ name: 'Card', props: [slotClassesProp('Partial<Record<CardSlots, string>>')] })
-    );
-    expect(slots).toEqual([]);
   });
 
   it('returns [] when there is no slot source at all', () => {
@@ -110,7 +72,12 @@ function enriched(name: string): EnrichedComponentInfo {
 function apiWithCardSlots(): APIData {
   return {
     components: {
-      Card: compApi({ name: 'Card', group: 'primitives', slots: CARD_SLOTS })
+      Card: compApi({
+        name: 'Card',
+        group: 'primitives',
+        slots: CARD_SLOTS,
+        props: [slotClassesProp('Partial<Record<CardSlots, string>>')]
+      })
     },
     types: [],
     metadata: {
@@ -152,9 +119,8 @@ describe('slot names reach both catalog surfaces', () => {
       'utf-8'
     );
     expect(cardLlm).toContain('### Slots (slotClasses keys)');
-    for (const slot of CARD_SLOTS) {
-      expect(cardLlm).toContain(`\`${slot}\``);
-    }
+    // With the name the cell of `slotClasses` has for them.
+    expect(cardLlm).toContain('`CardSlots`: `base`, `header`, `content`, `footer`');
   });
 
   it('writes the real slot names into the _catalog.json entry', async () => {

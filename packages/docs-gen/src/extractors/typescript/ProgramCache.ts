@@ -33,6 +33,8 @@ export interface ProgramBundle {
    * than "not exported". See `resolvePublicExportNames`.
    */
   publicExportNames: ReadonlySet<string> | null;
+  /** The symbols behind those names. */
+  publicExports: ReadonlyMap<string, ts.Symbol> | null;
   /**
    * Why the surface above is `null` even though the manifest *declared* typed
    * entries — a broken `dist/*.d.ts` → `src/lib/*` mapping, or an unreadable
@@ -166,12 +168,14 @@ export function getProgramBundle(configPath: string): ProgramBundle {
     compilerOptions,
     packageRoot,
     publicExportNames: null,
+    publicExports: null,
     publicExportFailure: null
   };
   bundles.set(resolved, bundle);
 
   const surface = resolvePublicExportNames(program, checker, packageRoot);
-  bundle.publicExportNames = surface.names;
+  bundle.publicExports = surface.symbols;
+  bundle.publicExportNames = surface.symbols ? new Set(surface.symbols.keys()) : null;
   bundle.publicExportFailure = surface.failure;
   return bundle;
 }
@@ -242,12 +246,12 @@ function resolvePublicExportNames(
   program: ts.Program,
   checker: ts.TypeChecker,
   packageRoot: string
-): { names: ReadonlySet<string> | null; failure: string | null } {
+): { symbols: ReadonlyMap<string, ts.Symbol> | null; failure: string | null } {
   const candidates = publicEntrySourceCandidates(packageRoot);
-  if (candidates.failure) return { names: null, failure: candidates.failure };
-  if (candidates.paths.length === 0) return { names: null, failure: null };
+  if (candidates.failure) return { symbols: null, failure: candidates.failure };
+  if (candidates.paths.length === 0) return { symbols: null, failure: null };
 
-  const names = new Set<string>();
+  const symbols = new Map<string, ts.Symbol>();
   let resolved = 0;
   for (const candidate of candidates.paths) {
     const sourceFile = program.getSourceFile(candidate);
@@ -255,12 +259,14 @@ function resolvePublicExportNames(
     const moduleSymbol = checker.getSymbolAtLocation(sourceFile);
     if (!moduleSymbol) continue;
     resolved++;
-    for (const symbol of checker.getExportsOfModule(moduleSymbol)) names.add(symbol.getName());
+    for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
+      if (!symbols.has(symbol.getName())) symbols.set(symbol.getName(), symbol);
+    }
   }
 
   if (resolved === 0) {
     return {
-      names: null,
+      symbols: null,
       failure:
         `docs-gen: ${path.join(packageRoot, 'package.json')} declares typed entry points, but none of ` +
         `them resolves to a source file in the program:\n` +
@@ -268,7 +274,7 @@ function resolvePublicExportNames(
         `\nWithout an entry the exported/not-exported flag on every type would be uniformly wrong.`
     };
   }
-  return { names, failure: null };
+  return { symbols, failure: null };
 }
 
 /** Test hook: drop all cached programs. */

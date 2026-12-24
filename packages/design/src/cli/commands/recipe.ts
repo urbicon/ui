@@ -12,13 +12,15 @@ import { EXIT, printError } from '../output.js';
 /**
  * The `get-component` slugs of a recipe's components, read from the catalog entries
  * rather than re-derived from the names: docs-gen owns the slug rule (`QRCode` →
- * `qr-code`), and a second copy here is one that can disagree with it. A name with no
- * catalog entry (a sub-part such as `StepperStep`) gets no hint — `get-component`
- * could not answer it.
+ * `qr-code`), and a second copy here is one that can disagree with it. A part
+ * (`StepperStep`) is documented in the entry that exports it.
  */
 function componentSlugs(recipe: RecipeEntry, catalog: ComponentCatalog): string[] {
-  const slugByName = new Map(catalog.components.map((c) => [c.name, c.slug]));
-  return recipe.components.flatMap((name) => slugByName.get(name) ?? []);
+  const slugByName = new Map([
+    ...catalog.components.flatMap((c) => (c.exports ?? []).map((e) => [e, c.slug] as const)),
+    ...catalog.components.map((c) => [c.name, c.slug] as const)
+  ]);
+  return [...new Set(recipe.components.flatMap((name) => slugByName.get(name) ?? []))];
 }
 
 function formatRecipe(recipe: RecipeEntry, catalog: ComponentCatalog): string {
@@ -37,6 +39,11 @@ function formatRecipe(recipe: RecipeEntry, catalog: ComponentCatalog): string {
   }
   if (recipe.code) {
     md += `\`\`\`svelte\n${recipe.code}\n\`\`\`\n`;
+  }
+  for (const file of recipe.files ?? []) {
+    const language = file.name.endsWith('.svelte') ? 'svelte' : 'ts';
+    md += `\n**\`${file.name}\`**, beside the component above:\n\n`;
+    md += `\`\`\`${language}\n${file.code.trimEnd()}\n\`\`\`\n`;
   }
 
   md += '\n→ Next:';

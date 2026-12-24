@@ -190,7 +190,8 @@ export class APIFileGenerator {
     lines.push(
       "  source?: { type: 'direct' | 'inherited' | 'variant'; name?: string; package?: string; url?: string };"
     );
-    lines.push('  conditionalOn?: { propName: string; values: string[] };');
+    lines.push('  bindable?: boolean;');
+    lines.push('  condition?: string;');
     lines.push('}');
     lines.push('');
     lines.push('export interface VariantInfo {');
@@ -261,7 +262,10 @@ export class APIFileGenerator {
     lines.push('  types?: TypeDefinitionInfo[];');
     lines.push('}');
     lines.push('');
-    const dataStr = JSON.stringify(componentData, null, 2);
+    // What only the agent-facing generators read stays out: this file is in the page's
+    // bundle.
+    const { subcomponents: _parts, exportName: _export, ...pageData } = componentData;
+    const dataStr = JSON.stringify(pageData, null, 2);
     lines.push(`export const componentData: ComponentAPIInfo = ${dataStr} as const;`);
     lines.push('');
     return lines.join('\n');

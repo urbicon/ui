@@ -45,7 +45,7 @@ graph TD
     SKU[sveltekit-utils]
     MCP[mcp-app<br/><i>MCP-App views</i>]
     DOCS[docs<br/><i>doc-site UI kit</i>]
-    DG[docs-gen<br/><i>AST doc generator</i>]
+    DG[docs-gen<br/><i>docs from the Props types</i>]
     DE[design-engine<br/><i>linter, manifest, rubric</i>]
     DC[design-content<br/><i>knowledge bundle</i>]
     DES[design<br/><i>urbicon CLI</i>]
@@ -88,7 +88,7 @@ graph TD
 | `sveltekit-utils` | SvelteKit helpers (`createCronRunner`, URL-state runes). No arrow in the map: nothing peer-depends on it, and its table-view types are a deliberate mirror guarded by a parity test rather than an import                                          | `src/lib/index.ts`                    |
 | `mcp-app`         | MCP-App views: the view's bridge to its host, the server's dispatcher, its `ui://` catalog, the SDK wire check, a test host after the spec, the views' single-file build. No arrow in the map: it depends on no package here, none on it           | `src/view/index.ts`                   |
 | `docs`            | Reusable documentation UI components                                                                                                                                                                                                               | `src/lib/index.ts`                    |
-| `docs-gen`        | AST-based documentation generator (CLI)                                                                                                                                                                                                            | `src/cli/index.ts`                    |
+| `docs-gen`        | Documentation generator over the types (CLI)                                                                                                                                                                                                       | `src/cli/index.ts`                    |
 | `design-engine`   | Zero-dep design linter, manifest parser, rubric                                                                                                                                                                                                    | `src/linter/index.ts`                 |
 | `design-content`  | Versioned design-knowledge bundle (`content/` is a build artifact)                                                                                                                                                                                 | `src/content-loader.ts`               |
 | `design`          | The `urbicon` CLI — the consumer-facing surface                                                                                                                                                                                                    | `src/cli/index.ts`                    |
@@ -972,14 +972,15 @@ versioned knowledge bundle the CLI reads.
 
 ### The docs-gen pipeline
 
-AST-based extraction of component metadata into every documentation channel. The `*Props`
-JSDoc in each `index.ts` is the single source of truth.
+Extraction of component metadata into every documentation channel. The `*Props` type in each
+`index.ts` is the single source of truth: the resolved type says which props there are, its JSDoc
+what they mean, and the component's `$props()` pattern which defaults apply.
 
 ```mermaid
 graph LR
     SRC["index.ts<br/><i>*Props JSDoc</i>"] --> DISC[Discovery]
     VAR["*.variants.ts<br/><i>tv() config</i>"] --> DISC
-    DISC --> EXT[Extraction<br/><i>TS AST</i>]
+    DISC --> EXT[Extraction<br/><i>TS checker</i>]
     EXT --> ENR[Enrichment<br/><i>cross-refs, stats</i>]
     ENR --> GEN[Generation]
     GEN --> A["api.ts<br/>per component"]
@@ -993,7 +994,8 @@ graph LR
 bases (`extends Omit<InputProps, …>`), type-only imports and their transitive references
 from the **sources** — never `dist/`, never `node_modules`. A set-but-broken `configPath`
 aborts the run (fail-loud; run `svelte-kit sync` first in a fresh tree); an unset one is the
-documented single-file fallback for tests.
+documented single-file fallback for tests. The same program names what a package exports, which
+decides the import lines and the parts (`TabItem`) an entry documents beside its component.
 
 **The `:all` trap.** Run `bun run docs:gen:all`, **not** a per-target `docs:gen:<target>` —
 only the `:all` run performs the final assembly that rebuilds `llms-full.txt` and the
@@ -1035,7 +1037,7 @@ failure it catches was silent:
 | `refsections:lint`                | A component page that does not render `<ReferenceSections {componentData} />` — presence only                                                                                                                                                                                                                                                                                                                                                                                                |
 | `examples:budget`                 | A component page outside the 2–4 `<CodeExample>` budget of [DocsPageGuide.md](DocsPageGuide.md)                                                                                                                                                                                                                                                                                                                                                                                              |
 | `urbicon validate`                | The design linter the library ships, over the repo's own markup (`packages/docs` components, `apps/docs/src`): correctness errors, and craft scores below the floor `ci.yml` sets                                                                                                                                                                                                                                                                                                            |
-| `examples:lint`                   | Every `@example` block type-checked as a real `.svelte` file; every `svelte` fence of `design-system/patterns/*.md` compiled as a whole component                                                                                                                                                                                                                                                                                                                                            |
+| `examples:lint`                   | Every `@example` block type-checked as a real `.svelte` file; every `svelte` fence of `design-system/patterns/*.md`, and every recipe with its files, compiled as a whole component                                                                                                                                                                                                                                                                                                          |
 | `docs:fences:lint`                | An opted-in `ts` fence of a package README or of a doc in a package's `docs/` that does not compile through the published exports map                                                                                                                                                                                                                                                                                                                                                        |
 | `test:host`, `test:host:controls` | The published `mcp-app` (built, imported by name) failing its test host against the package's own fixture server and view: the URI report, the card at two widths, a redraw from history. The controls run one sabotaged fixture per `SABOTAGES` entry, which must fail at exactly the checks it names                                                                                                                                                                                       |
 | `test:conformance`                | The published `mcp-app` dispatcher, behind the package's own fixture server, failing a scenario of the MCP conformance suite at 2026-07-28 (`@modelcontextprotocol/conformance`): the envelope, the status codes, the standard headers, the cache hints, every message against the revision's schema. A check excused in `fixture/conformance-baseline.yml` that passes fails the run as well                                                                                                |

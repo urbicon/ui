@@ -108,7 +108,10 @@ export type CalendarSlotName = CalendarSlots;
  * ```
  */
 export interface CalendarProps
-  extends Omit<CalendarVariants, 'dayState' | 'hasEvents'>,
+  extends Omit<
+      CalendarVariants,
+      'dayState' | 'hasEvents' | 'stacksOnNarrow' | 'showToday' | 'navPlacement'
+    >,
     Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   // === Data ===
   /** Array of events to display on the calendar. @default [] */

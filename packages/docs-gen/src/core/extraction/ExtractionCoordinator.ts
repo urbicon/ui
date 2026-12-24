@@ -6,6 +6,7 @@ import type {
   VariantInfo
 } from '@urbicon-ui/shared-types';
 import { ExtractorFactory } from '../../extractors/ExtractorFactory';
+import { ComponentSurface } from '../../extractors/typescript/ComponentSurface';
 import {
   assertResolvablePublicExports,
   assertUsableTsConfig
@@ -29,6 +30,9 @@ import { type ErrorHandler, withErrorHandling } from '..';
 export class ExtractionCoordinator {
   private extractorFactory: ExtractorFactory;
   private config: ProcessingConfig;
+  private configPath: string | undefined;
+  /** What the package exports; null without a tsconfig, where nothing says so. */
+  private surface: ComponentSurface | null = null;
 
   constructor(
     config: ProcessingConfig,
@@ -36,9 +40,9 @@ export class ExtractionCoordinator {
     inputTypeScript?: TypeScriptConfig
   ) {
     this.config = config;
-    this.extractorFactory = ExtractorFactory.getInstance(
-      ExtractionCoordinator.resolveTsExtractionConfig(config, inputTypeScript)
-    );
+    const tsConfig = ExtractionCoordinator.resolveTsExtractionConfig(config, inputTypeScript);
+    this.configPath = tsConfig?.configPath;
+    this.extractorFactory = ExtractorFactory.getInstance(tsConfig);
   }
 
   /**
@@ -96,6 +100,19 @@ export class ExtractionCoordinator {
     console.log(`🔍 Extracting data for ${manifests.length} components...`);
 
     const richComponents: ComponentInfo[] = [];
+    // Needs the whole list: a part belongs to the documented component beside it.
+    // Throws when a documented component has no export, which fails the run.
+    this.surface = this.configPath
+      ? new ComponentSurface(
+          this.configPath,
+          manifests.map((m) => m.component)
+        )
+      : null;
+    if (this.surface && this.surface.undocumented.length > 0) {
+      console.log(
+        `ℹ️  Exported without a props type, so in no entry: ${this.surface.undocumented.join(', ')}`
+      );
+    }
 
     // Parallel extraction with error isolation
     if (this.config.parallel?.enabled) {
@@ -127,34 +144,61 @@ export class ExtractionCoordinator {
       async () => {
         console.log(`  🔍 Extracting: ${componentName}`);
 
-        // Run all extractions in parallel (documentation loader removed).
-        // Slot names come from the tv() `slots:` keys — a distinct pass from
-        // the variant list, carried alongside it onto the rich component.
-        const [variantsResult, inheritanceResult, examplesResult, slotNames] = await Promise.all([
-          this.extractVariants(manifest),
-          this.extractInheritance(manifest),
-          this.extractExamples(manifest),
-          this.extractSlotNames(manifest)
+        const context = {
+          filePath: manifest.component.filePath,
+          componentName
+        };
+        const variantsContext = {
+          componentPath: manifest.component.filePath,
+          componentName,
+          // Left out where absent: the extractor then looks for the file itself.
+          ...(manifest.files?.variants ? { variantsFilePath: manifest.files.variants } : {})
+        };
+        const variantsExtractor =
+          (await this.extractorFactory.createVariantsExtractor()) as VariantsExtractor;
+        const inheritanceExtractor = await this.extractorFactory.createInheritanceExtractor();
+        const examplesExtractor = await this.extractorFactory.createExamplesExtractor();
+        const propsExtractor =
+          (await this.extractorFactory.createPropsExtractor()) as PropsExtractor;
+
+        // The slot names are the keys of tv()'s `slots:`, in order. Which of them
+        // `slotClasses` takes is for its type to say (`ComponentSurface.slotNamesOf`).
+        const [variants, inheritance, interfaceExamples, slotNames] = await Promise.all([
+          this.extracted<VariantInfo>('Variants', componentName, () =>
+            variantsExtractor.extract(variantsContext)
+          ),
+          this.extracted<InheritanceInfo>('Inheritance', componentName, () =>
+            inheritanceExtractor.extract(context)
+          ),
+          this.extracted<string>('Examples', componentName, () =>
+            examplesExtractor.extract(context)
+          ),
+          this.named('Slots', componentName, () =>
+            variantsExtractor.extractSlotNames(variantsContext)
+          )
         ]);
 
-        // Extract props with knowledge of variant keys (for Omit filtering)
-        const variantKeys = ((variantsResult.data || []) as VariantInfo[]).map((v) => v.name);
-        const propsResult = await this.extractProps(manifest, variantKeys);
-        // A failed extraction carries no props; publishing the component anyway
-        // would ship it with an empty API table and nothing to say why.
-        if (!propsResult.success) {
-          const reasons = propsResult.errors.map((e) => e.message).join('; ');
-          throw new Error(`Props extraction failed for ${componentName}: ${reasons}`);
-        }
+        // An axis of the component's own tv() config needs no JSDoc and no `@default`.
+        const variantKeys = variants.map((variant) => variant.name);
+        const exported = this.surface?.exportOf(manifest.component) ?? null;
+        const pattern = exported ? this.surface?.patternOf(exported.file)?.props : undefined;
+        const props = await this.extracted<PropInfo>('Props', componentName, () =>
+          propsExtractor.extract({ ...context, variantKeys, ...(pattern ? { pattern } : {}) })
+        );
 
-        // Extract JSDoc metadata from *Props interface
-        const [description, summary, tags, relatedComponents, stability] = await Promise.all([
-          this.extractDescription(manifest),
-          this.extractSummary(manifest),
-          this.extractTags(manifest),
-          this.extractRelated(manifest),
-          this.extractStability(manifest)
-        ]);
+        // The JSDoc of the *Props interface.
+        const [description, summary, tags, relatedComponents, stability] = await this.named(
+          'JSDoc',
+          componentName,
+          () =>
+            Promise.all([
+              propsExtractor.extractDescription(context),
+              propsExtractor.extractSummary(context),
+              propsExtractor.extractTags(context),
+              propsExtractor.extractRelated(context),
+              propsExtractor.extractStability(context)
+            ])
+        );
 
         if (!description) {
           console.warn(
@@ -162,8 +206,22 @@ export class ExtractionCoordinator {
           );
         }
 
+        const subcomponents = this.surface?.partsOf(manifest.component, propsExtractor) ?? [];
+
         // Local types (type/interface definitions) from index.ts
-        const localTypes = await this.extractLocalTypes(manifest);
+        const typesExtractor = await this.extractorFactory.createLocalTypesExtractor();
+        const localTypes = await this.extracted<TypeDefinition>('Types', componentName, () =>
+          typesExtractor.extract({
+            ...context,
+            packageName: manifest.component.packageName,
+            propsTypes: [componentName, ...subcomponents.map((part) => part.name)].flatMap(
+              (name) => this.surface?.propsDeclaration(name) ?? []
+            ),
+            cells: [...props, ...subcomponents.flatMap((part) => part.props)].map(
+              (prop) => prop.type
+            )
+          })
+        );
 
         // Build rich component info
         const richComponent = {
@@ -173,12 +231,14 @@ export class ExtractionCoordinator {
           ...(tags.length > 0 ? { tags } : {}),
           ...(relatedComponents.length > 0 ? { relatedComponents } : {}),
           ...(stability ? { stability } : {}),
-          props: (propsResult.data || []) as PropInfo[],
-          variants: (variantsResult.data || []) as VariantInfo[],
-          inheritance: (inheritanceResult.data || []) as InheritanceInfo[],
-          localTypes: (localTypes.data || []) as TypeDefinition[],
-          interfaceExamples: (examplesResult.data || []) as string[],
-          slots: slotNames
+          ...(exported && exported.name !== componentName ? { exportName: exported.name } : {}),
+          ...(subcomponents.length > 0 ? { subcomponents } : {}),
+          props,
+          variants,
+          inheritance,
+          localTypes,
+          interfaceExamples,
+          slots: this.surface?.slotNamesOf(componentName, slotNames) ?? slotNames
         } as ComponentInfo & {
           localTypes?: TypeDefinition[];
           interfaceExamples?: string[];
@@ -261,255 +321,36 @@ export class ExtractionCoordinator {
    */
   updateConfig(newConfig: ProcessingConfig, inputTypeScript?: TypeScriptConfig): void {
     this.config = newConfig;
-    this.extractorFactory.updateTsConfig(
-      ExtractionCoordinator.resolveTsExtractionConfig(newConfig, inputTypeScript)
-    );
-  }
-
-  private async extractProps(
-    manifest: ComponentManifest,
-    variantKeys?: string[]
-  ): Promise<ExtractionResult<PropInfo[]>> {
-    try {
-      const propsExtractor = await this.extractorFactory.createPropsExtractor();
-
-      return (await propsExtractor.extract({
-        filePath: manifest.component.filePath,
-        componentName: manifest.component.name,
-        variantKeys
-      })) as ExtractionResult<PropInfo[]>;
-    } catch (error) {
-      console.warn(`⚠️  Props extraction failed for ${manifest.component.name}:`, error);
-      return {
-        success: false,
-        data: [],
-        errors: [
-          {
-            type: 'props_extraction_failed',
-            message: error instanceof Error ? error.message : 'Unknown error'
-          }
-        ],
-        warnings: [],
-        metadata: {
-          duration: 0,
-          extractorVersion: '2.0.0',
-          sourceFile: manifest.component.filePath,
-          timestamp: new Date().toISOString()
-        }
-      };
-    }
-  }
-
-  // ==========================================
-  // PARALLEL EXTRACTION
-  // ==========================================
-
-  private async extractVariants(
-    manifest: ComponentManifest
-  ): Promise<ExtractionResult<VariantInfo[]>> {
-    try {
-      const variantsExtractor = await this.extractorFactory.createVariantsExtractor();
-
-      return (await variantsExtractor.extract({
-        componentPath: manifest.component.filePath,
-        componentName: manifest.component.name,
-        variantsFilePath: manifest.files?.variants
-      })) as ExtractionResult<VariantInfo[]>;
-    } catch (error) {
-      console.warn(`⚠️  Variants extraction failed for ${manifest.component.name}:`, error);
-      return {
-        success: false,
-        data: [],
-        errors: [
-          {
-            type: 'variants_extraction_failed',
-            message: error instanceof Error ? error.message : 'Unknown error'
-          }
-        ],
-        warnings: [],
-        metadata: {
-          duration: 0,
-          extractorVersion: '2.0.0',
-          sourceFile: manifest.component.filePath,
-          timestamp: new Date().toISOString()
-        }
-      };
-    }
+    const tsConfig = ExtractionCoordinator.resolveTsExtractionConfig(newConfig, inputTypeScript);
+    this.configPath = tsConfig?.configPath;
+    this.surface = null;
+    this.extractorFactory.updateTsConfig(tsConfig);
   }
 
   /**
-   * Extract the tv() `slots:` keys (the real `slotClasses` slot names).
-   * Reuses the cached VariantsExtractor instance; failure is non-fatal —
-   * a component simply reports no slots rather than aborting extraction.
+   * What an extractor found. A failure becomes an error of the run that names the
+   * component: published without the part, its entry would look complete.
    */
-  private async extractSlotNames(manifest: ComponentManifest): Promise<string[]> {
-    try {
-      const variantsExtractor =
-        (await this.extractorFactory.createVariantsExtractor()) as unknown as VariantsExtractor;
+  private async extracted<T>(
+    what: string,
+    componentName: string,
+    run: () => Promise<unknown>
+  ): Promise<T[]> {
+    return this.named(what, componentName, async () => {
+      const result = (await run()) as ExtractionResult<T[]>;
+      if (!result.success) throw new Error(result.errors.map((e) => e.message).join('; '));
+      return result.data ?? [];
+    });
+  }
 
-      return await variantsExtractor.extractSlotNames({
-        componentPath: manifest.component.filePath,
-        componentName: manifest.component.name,
-        // Omit the key entirely when absent (exactOptionalPropertyTypes) so the
-        // extractor falls back to its own variants-file discovery.
-        ...(manifest.files?.variants ? { variantsFilePath: manifest.files.variants } : {})
-      });
+  private async named<T>(what: string, componentName: string, run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
     } catch (error) {
-      console.warn(`⚠️  Slot extraction failed for ${manifest.component.name}:`, error);
-      return [];
-    }
-  }
-
-  private async extractInheritance(
-    manifest: ComponentManifest
-  ): Promise<ExtractionResult<InheritanceInfo[]>> {
-    try {
-      const inheritanceExtractor = await this.extractorFactory.createInheritanceExtractor();
-
-      return (await inheritanceExtractor.extract({
-        filePath: manifest.component.filePath,
-        componentName: manifest.component.name
-      })) as ExtractionResult<InheritanceInfo[]>;
-    } catch (error) {
-      console.warn(`⚠️  Inheritance extraction failed for ${manifest.component.name}:`, error);
-      return {
-        success: false,
-        data: [],
-        errors: [
-          {
-            type: 'inheritance_extraction_failed',
-            message: error instanceof Error ? error.message : 'Unknown error'
-          }
-        ],
-        warnings: [],
-        metadata: {
-          duration: 0,
-          extractorVersion: '2.0.0',
-          sourceFile: manifest.component.filePath,
-          timestamp: new Date().toISOString()
-        }
-      };
-    }
-  }
-
-  private async extractLocalTypes(
-    manifest: ComponentManifest
-  ): Promise<ExtractionResult<TypeDefinition[]>> {
-    try {
-      const localTypesExtractor = await this.extractorFactory.createLocalTypesExtractor();
-      return (await localTypesExtractor.extract({
-        filePath: manifest.component.filePath,
-        componentName: manifest.component.name,
-        packageName: manifest.component.packageName
-      })) as ExtractionResult<TypeDefinition[]>;
-    } catch (error) {
-      return {
-        success: false,
-        data: [],
-        errors: [
-          {
-            type: 'local_types_extraction_failed',
-            message: error instanceof Error ? error.message : 'Unknown error'
-          }
-        ],
-        warnings: [],
-        metadata: {
-          duration: 0,
-          extractorVersion: '2.0.0',
-          sourceFile: manifest.component.filePath,
-          timestamp: new Date().toISOString()
-        }
-      } as unknown as ExtractionResult<TypeDefinition[]>;
-    }
-  }
-
-  private async extractSummary(manifest: ComponentManifest): Promise<string | null> {
-    try {
-      const extractor = (await this.extractorFactory.createPropsExtractor()) as PropsExtractor;
-      return await extractor.extractSummary({
-        filePath: manifest.component.filePath,
-        componentName: manifest.component.name
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`${what} extraction failed for ${componentName}: ${reason}`, {
+        cause: error
       });
-    } catch {
-      return null;
-    }
-  }
-
-  private async extractDescription(manifest: ComponentManifest): Promise<string | null> {
-    try {
-      const extractor = (await this.extractorFactory.createPropsExtractor()) as PropsExtractor;
-      return await extractor.extractDescription({
-        filePath: manifest.component.filePath,
-        componentName: manifest.component.name
-      });
-    } catch {
-      return null;
-    }
-  }
-
-  private async extractTags(manifest: ComponentManifest): Promise<string[]> {
-    try {
-      const extractor = (await this.extractorFactory.createPropsExtractor()) as PropsExtractor;
-      return await extractor.extractTags({
-        filePath: manifest.component.filePath,
-        componentName: manifest.component.name
-      });
-    } catch {
-      return [];
-    }
-  }
-
-  private async extractRelated(manifest: ComponentManifest): Promise<string[]> {
-    try {
-      const extractor = (await this.extractorFactory.createPropsExtractor()) as PropsExtractor;
-      return await extractor.extractRelated({
-        filePath: manifest.component.filePath,
-        componentName: manifest.component.name
-      });
-    } catch {
-      return [];
-    }
-  }
-
-  private async extractStability(
-    manifest: ComponentManifest
-  ): Promise<'experimental' | 'beta' | 'stable' | 'deprecated' | null> {
-    try {
-      const extractor = (await this.extractorFactory.createPropsExtractor()) as PropsExtractor;
-      return await extractor.extractStability({
-        filePath: manifest.component.filePath,
-        componentName: manifest.component.name
-      });
-    } catch {
-      return null;
-    }
-  }
-
-  private async extractExamples(manifest: ComponentManifest): Promise<ExtractionResult<string[]>> {
-    try {
-      const examplesExtractor = await this.extractorFactory.createExamplesExtractor();
-      return (await examplesExtractor.extract({
-        filePath: manifest.component.filePath,
-        componentName: manifest.component.name
-      })) as ExtractionResult<string[]>;
-    } catch (error) {
-      return {
-        success: false,
-        data: [],
-        errors: [
-          {
-            type: 'examples_extraction_failed',
-            message: error instanceof Error ? error.message : 'Unknown error'
-          }
-        ],
-        warnings: [],
-        metadata: {
-          duration: 0,
-          extractorVersion: '2.0.0',
-          sourceFile: manifest.component.filePath,
-          timestamp: new Date().toISOString()
-        }
-      } as unknown as ExtractionResult<string[]>;
     }
   }
 

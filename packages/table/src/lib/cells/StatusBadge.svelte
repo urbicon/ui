@@ -1,31 +1,11 @@
 <script lang="ts" generics="Item">
-  import type { BadgeProps } from '@urbicon-ui/blocks';
   import { Badge } from '@urbicon-ui/blocks';
   import { useTableI18n } from '#lib/i18n/index.js';
   import { getNestedValue, toText } from '#lib/utils/index.js';
-  import { type CustomCellVariantProps, customCellVariants } from '#lib/variants/index.js';
+  import { customCellVariants } from '#lib/variants/index.js';
+  import type { StatusBadgeProps, StatusConfig } from './cells.types';
 
   const tt = useTableI18n();
-
-  export type StatusConfig = {
-    intent: BadgeProps['intent'];
-    text: string;
-    icon: boolean;
-  };
-
-  export type StatusBadgeProps<Item> = {
-    item: Item;
-    statusKey?: keyof Item;
-    statusMap?: Record<string, StatusConfig>;
-    size?: BadgeProps['size'];
-    /** Visual variant — restricted to label variants. The `dot` arm of Badge forbids children. */
-    variant?: Exclude<BadgeProps['variant'], 'dot'>;
-    onClick?: (item: Item, status: string) => void;
-    className?: string;
-    testId?: string;
-    align?: CustomCellVariantProps['align'];
-    interactive?: boolean;
-  };
 
   const defaultStatusMap: Record<string, StatusConfig> = $derived({
     active: { intent: 'success', text: tt('status.active'), icon: true },

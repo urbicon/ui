@@ -4,7 +4,6 @@ import type {
   ComponentCatalogEntry,
   ComponentCatalogPropDoc
 } from '@urbicon-ui/design-engine/search';
-import { noJsDocDescription } from '../../extractors/typescript/TypeScriptBaseExtractor';
 import type { APIData, ComponentAPIData, EnrichedComponentInfo } from '../../types';
 import { toSlug } from '../../utils/slug';
 import { resolveSlotNames } from '../shared/slots';
@@ -15,7 +14,8 @@ export type {
   ComponentCatalog,
   ComponentCatalogEntry,
   ComponentCatalogPropDoc,
-  RecipeEntry
+  RecipeEntry,
+  RecipeFile
 } from '@urbicon-ui/design-engine/search';
 
 /**
@@ -53,7 +53,11 @@ const ORIGIN_TAGS: Record<string, string> = {
  * JSDoc the same sentence on all of them, so per-component copies add bytes
  * and a uniform search hit but no information.
  */
-const STYLE_OVERRIDE_PROPS = new Set(['class', 'unstyled', 'slotClasses']);
+export const STYLE_OVERRIDE_PROPS: ReadonlySet<string> = new Set([
+  'class',
+  'unstyled',
+  'slotClasses'
+]);
 
 /**
  * Generates per-package catalog entries as JSON. The output is a partial
@@ -177,16 +181,14 @@ export class CatalogGenerator {
 
     // What each of the component's own props says — the hand-written JSDoc of
     // the direct props, description and (where a prop carries one) `@summary`.
-    // Variant-source props are left out: their description is generated
-    // boilerplate ("Controls the visual style…") that would match every
-    // component the same way. So are the spread placeholder, the style-override
-    // trio, and a prop with no JSDoc at all (the extractor's `<name> property`
-    // stand-in says nothing the name does not).
+    // Variant-source props are left out: the one sentence an axis can carry is
+    // shared by every component that has it and would match them all alike. So are
+    // the spread placeholder and the style-override trio.
     const propDocs: Record<string, ComponentCatalogPropDoc> = {};
     for (const p of directProps) {
       if (!searchable || p.source.type !== 'direct') continue;
       if (p.name.startsWith('...') || STYLE_OVERRIDE_PROPS.has(p.name)) continue;
-      const description = p.description === noJsDocDescription(p.name) ? '' : p.description;
+      const { description } = p;
       if (!description && !p.summary) continue;
       propDocs[p.name] = {
         ...(description ? { description } : {}),
@@ -195,6 +197,7 @@ export class CatalogGenerator {
     }
 
     const slots = resolveSlotNames(compApi);
+    const exportName = compApi.exportName ?? component.name;
 
     const relatedComponents = (component.relatedComponents || []).filter(
       (r) => r !== component.name
@@ -209,7 +212,8 @@ export class CatalogGenerator {
       ...(component.summary ? { summary: component.summary } : {}),
       ...(compApi.stability ? { stability: compApi.stability } : {}),
       tags,
-      import: `import { ${component.name} } from '${this.packageName}';`,
+      import: `import { ${exportName} } from '${this.packageName}';`,
+      exports: [exportName, ...(compApi.subcomponents ?? []).map((part) => part.name)],
       llmTxtPath,
       variants,
       keyProps,

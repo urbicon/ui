@@ -2,50 +2,8 @@
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { getNestedValue } from '#lib/utils/index.js';
   import { readDate, toDayNumber, toIntlTimeZone, toMoment } from '#lib/utils/values.js';
-  import { type DateCellVariantProps, dateCellVariants } from '#lib/variants/index.js';
-
-  export type DateCellProps<Item> = {
-    item: Item;
-    /**
-     * The field with the date: a `Date`, milliseconds or text. Text without a time
-     * (`'2026-03-15'`) is that day wherever the reader is; `showTime` and `timezone`
-     * have nothing to change about it.
-     */
-    dateKey?: keyof Item;
-    /**
-     * `'relative'` counts whole minutes and hours up to a day ("in 2 hours") and calendar
-     * days from there ("tomorrow"). A day without a time counts in days only ("today").
-     * From eight days on it is a date.
-     * @default 'medium'
-     */
-    format?: 'short' | 'medium' | 'long' | 'relative' | 'datetime';
-    /** Writes the date yourself. A day without a time arrives as local midnight. */
-    customFormat?: (date: Date) => string;
-    /**
-     * BCP 47 tag to format with, or `'auto'` (the default) to follow the active
-     * `<I18nProvider>` locale.
-     *
-     * Was `undefined` until 2026-08-02, which handed `Intl` the *runtime*
-     * locale: the Node/Bun process on the server, the user's browser after
-     * hydration. The same cell rendered `3/12/2026` in the prerendered HTML and
-     * `12.03.2026` in the client tree.
-     */
-    locale?: string;
-    showTime?: boolean;
-    /**
-     * The time zone to show the date in, and to read a time without an offset in: an IANA
-     * name, or `'local'` for that of the reader. `TableColumns.date()` hands it to the
-     * filter of the column as well; on a column you write yourself, set `timezone` there
-     * too, also to `'local'`.
-     * @default 'local'
-     */
-    timezone?: 'local' | (string & {});
-    fallback?: string;
-    onClick?: (item: Item, date: Date | null) => void;
-    className?: string;
-    testId?: string;
-    size?: DateCellVariantProps['size'];
-  };
+  import { dateCellVariants } from '#lib/variants/index.js';
+  import type { DateCellProps } from './cells.types';
 
   let {
     item,

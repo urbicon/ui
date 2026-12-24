@@ -1,35 +1,10 @@
 <script lang="ts" generics="Item">
-  import type { Component, Snippet } from 'svelte';
+  import type { Component } from 'svelte';
   import { useTableI18n } from '#lib/i18n/index.js';
-  import { type CustomCellVariantProps, customCellVariants } from '#lib/variants/index.js';
+  import { customCellVariants } from '#lib/variants/index.js';
+  import type { CustomCellProps } from './cells.types';
 
   const tt = useTableI18n();
-
-  export type CustomCellProps<Item> = {
-    item: Item;
-    /**
-     * The cell's text, computed per row. The string renders as text: markup in it shows as
-     * written and is never parsed as HTML. For rich content pass `component` (wins over
-     * `content`) or the `children` snippet; HTML you trust goes into your own snippet's
-     * `{@html}`. With neither `component`, `content` nor `children` the cell shows the row
-     * as JSON.
-     */
-    content?: (item: Item) => string;
-    component?: Component<Record<string, unknown>>;
-    componentProps?: Record<string, unknown>;
-    children?: Snippet<[item: Item]>;
-    class?: string;
-    style?: string;
-    align?: CustomCellVariantProps['align'];
-    wrap?: CustomCellVariantProps['wrap'];
-    truncate?: CustomCellVariantProps['truncate'];
-    interactive?: CustomCellVariantProps['interactive'];
-    size?: CustomCellVariantProps['size'];
-    onClick?: (item: Item) => void;
-    onDoubleClick?: (item: Item) => void;
-    title?: string | ((item: Item) => string);
-    testId?: string;
-  };
 
   let {
     item,

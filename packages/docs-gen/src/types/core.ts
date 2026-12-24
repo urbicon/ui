@@ -8,6 +8,7 @@ import type {
   PackageInfo,
   PropInfo,
   PropSource,
+  SubcomponentInfo,
   VariantInfo
 } from '@urbicon-ui/shared-types';
 import type { ValidationResult } from './validation';
@@ -132,17 +133,19 @@ export interface ComponentAPIData {
   variants: VariantInfo[];
   /** Inherited interfaces (heritage clauses) with their enumerated props. */
   inheritance: InheritanceInfo[];
+  /** The name the package exports it by, where that is not `name` (`Toaster` for `Toast`). */
+  exportName?: string;
+  /** The exported parts a consumer writes inside it, each with its props. */
+  subcomponents?: SubcomponentInfo[];
   /** Usage examples (`@example` blocks off the props interface). */
   examples: string[];
   /** Prop counts by source (direct/variant/inherited). */
   stats: ComponentStats;
   /**
-   * `slotClasses` slot names, lifted from the `slots:` keys of the
-   * component's tv() config by VariantsExtractor. Authoritative source for
-   * the slot list on both catalog surfaces (llm.txt + component catalog) — the
-   * public `XSlots` type is a `SlotNames<typeof xVariants>` alias the
-   * prop-type regex cannot resolve, so this is how real slots reach output.
-   * Omitted when the component declares no tv() `slots` block.
+   * The keys `slotClasses` takes (`ComponentSurface.slotNamesOf`). The source of
+   * the slot list on both catalog surfaces (llm.txt + component catalog): the cell
+   * of the prop names a type (`CardSlots`), not its members. Omitted when the
+   * component takes no `slotClasses`.
    */
   slots?: string[];
   /** Optional grouping for route placement, e.g., 'components' or 'primitives' */

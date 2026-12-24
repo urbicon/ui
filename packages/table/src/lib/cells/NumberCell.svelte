@@ -2,42 +2,12 @@
   import { useI18n } from '@urbicon-ui/i18n';
   import { useTableI18n } from '#lib/i18n/index.js';
   import { getNestedValue } from '#lib/utils/index.js';
-  import { type NumberCellVariantProps, numberCellVariants } from '#lib/variants/index.js';
+  import { numberCellVariants } from '#lib/variants/index.js';
+  import type { NumberCellProps } from './cells.types';
   import { formatNumber } from './number-format.js';
 
   const tt = useTableI18n();
   const i18n = useI18n();
-
-  export type NumberCellProps<Item> = {
-    item: Item;
-    valueKey?: keyof Item;
-    value?: number | ((item: Item) => number);
-    format?: 'integer' | 'decimal' | 'currency' | 'percentage' | 'custom';
-    currency?: string;
-    /**
-     * BCP 47 tag to format with, or `'auto'` (the default) to follow the active
-     * `<I18nProvider>` locale.
-     *
-     * Was the literal `'de-DE'` until 2026-08-02, so an English app rendered
-     * `1.234,56` unless every number cell was passed `locale` by hand — the
-     * same default the blocks date components dropped on 2026-07-31.
-     */
-    locale?: string;
-    decimals?: number;
-    customFormatter?: (value: number) => string;
-    prefix?: string;
-    suffix?: string;
-    fallback?: string;
-    colorMode?: 'none' | 'positive-negative' | 'threshold';
-    thresholds?: {
-      danger?: number;
-      warning?: number;
-      success?: number;
-    };
-    onClick?: (item: Item, value: number | null) => void;
-    className?: string;
-    testId?: string;
-  } & NumberCellVariantProps;
 
   // The defaults of the formatting options are in `formatNumber`.
   let {

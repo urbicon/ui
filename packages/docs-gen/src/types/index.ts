@@ -10,6 +10,7 @@ export type {
   PropExample,
   PropInfo,
   PropSource,
+  SubcomponentInfo,
   VariantExample,
   VariantInfo
 } from '@urbicon-ui/shared-types';

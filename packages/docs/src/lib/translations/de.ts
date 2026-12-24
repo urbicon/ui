@@ -22,6 +22,7 @@ export default {
   badgeVariant: 'Variante',
   badgeInherited: 'geerbt',
   badgeRequired: 'erforderlich',
+  badgeBindable: 'bindbar',
   badgeDeprecated: 'veraltet',
   badgeExperimental: 'experimentell',
   property: 'Prop',

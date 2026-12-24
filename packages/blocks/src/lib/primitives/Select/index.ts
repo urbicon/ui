@@ -373,11 +373,12 @@ interface SelectBaseProps<T extends SelectValue = string>
  */
 export interface SelectSingleProps<T extends SelectValue = string> extends SelectBaseProps<T> {
   /**
-   * Single-select mode (the default). Omit or set to `false` explicitly.
+   * Whether several options can be picked. By default it is one, and `value` is
+   * that one or `null`.
    */
   multiple?: false;
 
-  /** Currently selected value. Supports `bind:value`. */
+  /** Currently selected value. Supports `bind:value`. @default null */
   value?: T | null;
 
   /** Fires after the selected value changes. Receives the new value or `null` on clear. */
@@ -412,8 +413,9 @@ export interface SelectSingleProps<T extends SelectValue = string> extends Selec
 
   /**
    * Selection indicator rendered next to each option.
-   * - `'checkmark'` — trailing check icon (default)
+   * - `'checkmark'` — trailing check icon
    * - `'none'` — no indicator (typical when using `customItem`)
+   * @default 'checkmark'
    */
   selectionIndicator?: 'checkmark' | 'none';
 
@@ -422,13 +424,13 @@ export interface SelectSingleProps<T extends SelectValue = string> extends Selec
 }
 
 /**
- * Multi-select arm. `value` is `T[]`, `selectionIndicator` excludes
- * `'checkmark'` (a checkbox or no indicator), `multiPlaceholder` is
- * available, `nullOption` is *not* — clearing in multi mode empties the
- * array instead of binding a null sentinel.
+ * Multi-select arm. `value` is `T[]`, `selectionIndicator` also takes
+ * `'checkbox'` and defaults to it, `multiPlaceholder` is available,
+ * `nullOption` is *not* — clearing in multi mode empties the array instead
+ * of binding a null sentinel.
  */
 export interface SelectMultipleProps<T extends SelectValue = string> extends SelectBaseProps<T> {
-  /** Enable multi-select mode. */
+  /** Several options can be picked, and `value` is a list. */
   multiple: true;
 
   /** Currently selected values. Supports `bind:value`. @default [] */
@@ -460,9 +462,10 @@ export interface SelectMultipleProps<T extends SelectValue = string> extends Sel
 
   /**
    * Selection indicator rendered next to each option.
-   * - `'checkbox'` — leading checkbox box (default for multi-select)
+   * - `'checkbox'` — leading checkbox box
    * - `'checkmark'` — trailing check icon (quieter alternative)
    * - `'none'` — no indicator (typical when using `customItem`)
+   * @default 'checkbox'
    */
   selectionIndicator?: 'checkbox' | 'checkmark' | 'none';
 

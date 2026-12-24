@@ -1,37 +1,14 @@
 <script lang="ts" generics="Item">
   import { ExternalLinkIcon as ExternalLinkIconDefault, resolveIcon } from '@urbicon-ui/blocks';
   import { getNestedValue, toText } from '#lib/utils/index.js';
-  import { type LinkCellVariantProps, linkCellVariants } from '#lib/variants/index.js';
+  import { linkCellVariants } from '#lib/variants/index.js';
   import { useTableI18n } from '../i18n';
+  import type { LinkCellProps } from './cells.types';
   import { isLinkAddress } from './link-address';
 
   const tt = useTableI18n();
 
   const ExternalLinkIcon = resolveIcon('externalLink', ExternalLinkIconDefault);
-
-  export type LinkCellProps<Item> = {
-    item: Item;
-    /**
-     * The address, or a function that reads it off the row. An address that
-     * carries what it opens (`javascript:`, `vbscript:`, `data:`) is drawn as an
-     * invalid link, whichever of the two props it comes from.
-     */
-    href?: string | ((item: Item) => string);
-    /** The row's field that holds the address, when there is no `href`. */
-    urlKey?: keyof Item;
-    text?: string | ((item: Item) => string);
-    textKey?: keyof Item;
-    target?: '_blank' | '_self' | '_parent' | '_top';
-    external?: boolean;
-    download?: boolean | string;
-    rel?: string;
-    onClick?: (item: Item, event: MouseEvent) => void;
-    fallback?: string;
-    maxLength?: number;
-    showIcon?: boolean;
-    className?: string;
-    testId?: string;
-  } & LinkCellVariantProps;
 
   // Props with sensible defaults
   let {

@@ -52,7 +52,10 @@ export interface StepperContext {
  * ```
  */
 export interface StepperProps
-  extends Omit<StepperVariants, 'state' | 'clickable' | 'disabled' | 'separatorComplete'>,
+  extends Omit<
+      StepperVariants,
+      'state' | 'clickable' | 'disabled' | 'separatorComplete' | 'optionalNote'
+    >,
     Omit<HTMLAttributes<HTMLOListElement>, 'children'> {
   /** Current active step index (0-based). Supports bind:activeStep. @default 0 */
   activeStep?: number;

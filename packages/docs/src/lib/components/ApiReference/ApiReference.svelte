@@ -258,6 +258,9 @@
             {#if item.required}
               <Badge variant="soft" intent="danger" size="xs">{dt('badgeRequired')}</Badge>
             {/if}
+            {#if item.bindable}
+              <Badge variant="soft" intent="neutral" size="xs">{dt('badgeBindable')}</Badge>
+            {/if}
             {#if item.deprecated}
               <Badge variant="filled" intent="danger" size="xs">{dt('badgeDeprecated')}</Badge>
             {:else if item.experimental}
@@ -292,8 +295,11 @@
             <span class={[slot('description'), slot('descriptionClamped')]}>
               <InlineCode text={String(value)} />
             </span>
-          {:else}
+          {:else if !item.condition}
             <span class={slot('placeholder')}>—</span>
+          {/if}
+          {#if item.condition}
+            <span class={slot('condition')}><InlineCode text={item.condition} /></span>
           {/if}
         {:else if value}
           <span class={slot('description')}><InlineCode text={String(value)} /></span>
@@ -320,6 +326,10 @@
 
           {#if item.description}
             <p class={slot('description')}><InlineCode text={item.description} /></p>
+          {/if}
+
+          {#if item.condition}
+            <p class={slot('description')}><InlineCode text={item.condition} /></p>
           {/if}
 
           {#if (item.values?.length ?? 0) > INLINE_VALUES}

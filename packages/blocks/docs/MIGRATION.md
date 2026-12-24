@@ -200,6 +200,26 @@ before only when the items of one category do not stand next to each other in `i
 rg -nU "#snippet customItem\([^)]*,[^)]*,\s*\w+" .
 ```
 
+### Eight props that did nothing are out of the types
+
+The types of five components accepted props the component never read. A value there changed nothing but
+an attribute in the markup, and now the type checker reports it. Remove the prop:
+
+- `Accordion`: `expanded`. Which items are open is `value`, or `defaultValue`.
+- `Stepper`: `optionalNote`. A step draws its note when it has `optional`.
+- `Calendar`: `stacksOnNarrow`, `navPlacement` and `showToday`. The Today button is a prop of
+  `CalendarHeader`, which you render yourself in the `header` snippet.
+- `CompositionBar`: `fill` and `dimmed`. The colour comes from the `intent` or the `color` of an item.
+- `Button`: `buttonGroupConnected`. The `ButtonGroup` around it sets that, with `connected`.
+
+`svelte-check` reports every tag that has one of them, one prop per tag and run. It does not see a prop
+that arrives in a spread object. The search below works without a type check; it misses a tag with a bare
+`>` in an expression before the prop.
+
+```sh
+rg -nU "<(Accordion|Stepper|Calendar|CompositionBar|Button)\b(=>|[^>])*?\s\{?(expanded|optionalNote|stacksOnNarrow|navPlacement|showToday|fill|dimmed|buttonGroupConnected)\b" .
+```
+
 ### Calendar, ChatMessageList, JourneyTimeline: entries that share an `id` are all shown
 
 All three used to throw `each_key_duplicate` when two events, messages or nodes had one `id`, as merged

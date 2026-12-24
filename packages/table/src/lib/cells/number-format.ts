@@ -1,5 +1,5 @@
 import { resolveDateLocale } from '@urbicon-ui/i18n';
-import type { NumberCellProps } from './NumberCell.svelte';
+import type { NumberCellProps } from './cells.types';
 
 /** The options of `NumberCell` that decide how a number is written. */
 export type NumberFormatOptions = Pick<

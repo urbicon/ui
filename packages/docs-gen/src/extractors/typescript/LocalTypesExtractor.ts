@@ -8,6 +8,10 @@ interface LocalTypesExtractionInput {
   filePath: string;
   componentName: string;
   packageName: string;
+  /** The props types of the entry, the component's own and those of its parts. */
+  propsTypes?: ReadonlyArray<ts.InterfaceDeclaration | ts.TypeAliasDeclaration>;
+  /** The types of their props as listed: each package type named there is collected. */
+  cells?: readonly string[];
 }
 
 type SupportedTypeDeclaration =
@@ -64,7 +68,7 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
       }
 
       // cross-file: type-only imports resolved through the shared program
-      this.collectImportedTypes(sourceFile, typeDefs, input.packageName, input.componentName);
+      this.collectImportedTypes(sourceFile, typeDefs, input);
 
       return this.createSuccessResult(typeDefs, [], input.filePath, Date.now() - start);
     } catch (error) {
@@ -79,8 +83,7 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
   private collectImportedTypes(
     sourceFile: ts.SourceFile,
     out: TypeDefinition[],
-    packageName: string,
-    componentName: string
+    { packageName, componentName, propsTypes = [], cells = [] }: LocalTypesExtractionInput
   ): void {
     // Only meaningful with a real program; single-file mode has no imports
     // to follow (and its nodes carry no symbols).
@@ -89,7 +92,9 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
     const componentFile = path.resolve(sourceFile.fileName);
     const existing = new Set(out.map((t) => t.name));
     const visited = new Set<string>();
-    const queue: Array<{ decl: SupportedTypeDeclaration; depth: number }> = [];
+    const queue: Array<{ decl: SupportedTypeDeclaration; depth: number; name?: string }> = [];
+    // What the package calls a type that is declared under another name.
+    const publicNames = new Map<string, string>();
 
     for (const statement of sourceFile.statements) {
       if (!ts.isImportDeclaration(statement) || !statement.importClause) continue;
@@ -100,9 +105,13 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
         // documented as types — only `import type` / `{ type X }` bindings.
         if (!clause.isTypeOnly && !element.isTypeOnly) continue;
         const decl = this.resolveCrossFileDeclaration(element.name);
-        if (decl) queue.push({ decl, depth: 0 });
+        if (!decl) continue;
+        const name = element.name.text;
+        if (decl.name && decl.name.text !== name) publicNames.set(decl.name.text, name);
+        queue.push({ decl, depth: 0, name });
       }
     }
+    queue.push(...this.typesInCells(propsTypes, cells));
 
     while (queue.length > 0) {
       const entry = queue.shift();
@@ -110,29 +119,36 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
       const { decl, depth } = entry;
       const declSourceFile = decl.getSourceFile();
 
-      // Package sources only — svelte/elements etc. stay opaque references.
-      if (!this.isInPackageSources(declSourceFile)) continue;
-      // The component's own file (and its collected names) are the local
-      // pass's business — don't re-emit them as imported.
-      if (path.resolve(declSourceFile.fileName) === componentFile) continue;
+      // Package sources only — svelte/elements etc. stay opaque references. A cell may
+      // name a type of a sibling package, which a consumer has as well.
+      const sibling = this.isInPackageSources(declSourceFile)
+        ? null
+        : depth === 0
+          ? this.siblingPackageOf(declSourceFile.fileName)
+          : null;
+      if (!sibling && !this.isInPackageSources(declSourceFile)) continue;
+      // The component's own file is the local pass's business — don't re-emit it as
+      // imported. That pass takes what the file exports; a cell may name the rest.
+      if (depth > 0 && path.resolve(declSourceFile.fileName) === componentFile) continue;
 
-      const name = decl.name?.text;
-      if (!name) continue;
+      const declared = decl.name?.text;
+      if (!declared) continue;
+      const name = publicNames.get(declared) ?? entry.name ?? declared;
       const key = `${declSourceFile.fileName}#${name}`;
       if (visited.has(key)) continue;
       visited.add(key);
       if (existing.has(name)) continue;
 
-      if (out.length >= MAX_TYPES_PER_COMPONENT) {
+      if (depth > 0 && out.length >= MAX_TYPES_PER_COMPONENT) {
         console.warn(
           `⚠️  ${componentName}: imported-type collection capped at ${MAX_TYPES_PER_COMPONENT} definitions`
         );
         break;
       }
 
-      const typeDef = this.toTypeDefinition(decl, declSourceFile, packageName);
+      const typeDef = this.toTypeDefinition(decl, declSourceFile, sibling ?? packageName);
       if (typeDef) {
-        out.push(typeDef);
+        out.push({ ...typeDef, name, ...this.exportedFlag(name) });
         existing.add(name);
       }
 
@@ -142,6 +158,65 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
         }
       }
     }
+
+    if (publicNames.size === 0) return;
+    const renamed = new RegExp(`\\b(${[...publicNames.keys()].join('|')})\\b`, 'g');
+    for (const typeDef of out) {
+      typeDef.definition = typeDef.definition.replace(
+        renamed,
+        (name) => publicNames.get(name) ?? name
+      );
+    }
+  }
+
+  /**
+   * The types the props are declared with, where a cell still names them: those of an
+   * inherited prop or of a part are imported in another file than the component's.
+   */
+  private typesInCells(
+    propsTypes: NonNullable<LocalTypesExtractionInput['propsTypes']>,
+    cells: readonly string[]
+  ): Array<{ decl: SupportedTypeDeclaration; depth: number; name: string }> {
+    const named = new Set(cells.flatMap((cell) => cell.match(/\b[A-Z]\w*/g) ?? []));
+    const found = new Map<string, SupportedTypeDeclaration>();
+    const visit = (node: ts.Node): void => {
+      const reference = ts.isTypeReferenceNode(node)
+        ? node.typeName
+        : ts.isImportTypeNode(node)
+          ? node.qualifier
+          : undefined;
+      if (reference && ts.isIdentifier(reference)) {
+        const name = reference.text;
+        const decl =
+          named.has(name) && !found.has(name) ? this.resolveCrossFileDeclaration(reference) : null;
+        if (decl) found.set(name, decl);
+      }
+      // `SelectProps['mint']` is listed as the type `mint` has there.
+      if (ts.isIndexedAccessTypeNode(node)) {
+        const from = this.checker.getTypeFromTypeNode(node.objectType);
+        for (const key of this.resolveTypeNodeLiterals(node.indexType)) {
+          const member = this.checker.getPropertyOfType(from, key)?.declarations?.[0];
+          if (member && this.isInPackageSources(member.getSourceFile())) visit(member);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    for (const declaration of propsTypes) {
+      const type = this.checker.getTypeAtLocation(declaration.name);
+      for (const arm of type.isUnion() ? type.types : [type]) {
+        for (const member of this.resolveMembers(arm, declaration)) {
+          if (member.declaration && !member.outsidePackage) visit(member.declaration);
+        }
+      }
+    }
+    return [...found].map(([name, decl]) => ({ decl, depth: 0, name }));
+  }
+
+  /** The `@urbicon-ui/…` package beside this one that ships the file, if any. */
+  private siblingPackageOf(fileName: string): string | null {
+    const root = path.resolve(fileName).match(/^(.*\/packages\/[^/]+)\/(?:dist|src)\//)?.[1];
+    const manifest = root ? ts.sys.readFile(path.join(root, 'package.json')) : undefined;
+    return manifest ? ((JSON.parse(manifest) as { name?: string }).name ?? null) : null;
   }
 
   private toTypeDefinition(

@@ -43,7 +43,13 @@ const direct = (name: string, description: string, summary?: string): PropInfo =
 });
 
 const PROPS: PropInfo[] = [
-  direct('...ToggleVariants', 'spread placeholder'),
+  {
+    name: '...HTMLInputAttributes',
+    type: 'HTMLAttributes',
+    required: false,
+    description: 'All of them except `size`.',
+    source: { type: 'inherited', name: 'HTMLInputAttributes' }
+  },
   direct('checked', 'Current on/off state.'),
   direct(
     'variant',
@@ -53,13 +59,13 @@ const PROPS: PropInfo[] = [
   direct('class', 'Extra classes merged onto the wrapper.'),
   direct('unstyled', 'Strip all default variant classes.'),
   direct('slotClasses', 'Per-slot class overrides.'),
-  // No JSDoc on the declaration: the extractor's `<name> property` stand-in.
-  direct('bare', 'bare property'),
+  // No JSDoc on the declaration.
+  direct('bare', ''),
   {
     name: 'size',
     type: "'md' | 'sm'",
     required: false,
-    description: 'Controls the dimensions of the Toggle. Available options: md, sm.',
+    description: '',
     source: { type: 'variant', name: 'ToggleVariants' }
   },
   {
@@ -131,13 +137,13 @@ describe('CatalogGenerator — what the entry carries for discovery', () => {
     expect(entry.propDocs?.checked).toEqual({ description: 'Current on/off state.' });
   });
 
-  it('leaves out the spread placeholder, the style-override trio, a prop without JSDoc, variant boilerplate and inherited attributes', async () => {
+  it('leaves out the DOM attributes, the style-override trio and a prop without JSDoc', async () => {
     const entry = await generateEntry(apiFor(PROPS, []));
     expect(Object.keys(entry.propDocs ?? {}).sort()).toEqual(['checked', 'variant']);
   });
 
   it('omits propDocs entirely when no direct prop carries JSDoc', async () => {
-    const entry = await generateEntry(apiFor([direct('bare', 'bare property')], []));
+    const entry = await generateEntry(apiFor([direct('bare', '')], []));
     expect(entry).not.toHaveProperty('propDocs');
   });
 

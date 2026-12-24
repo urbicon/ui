@@ -20,5 +20,6 @@ export type {
   ComponentCatalogEntry,
   ComponentCatalogPropDoc,
   ComponentCatalogVariant,
-  RecipeEntry
+  RecipeEntry,
+  RecipeFile
 } from './types.js';

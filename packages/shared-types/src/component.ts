@@ -65,10 +65,23 @@ export interface ComponentInfo {
   inheritance: InheritanceInfo[];
   /** Component statistics */
   stats: ComponentStats;
+  /** The name the package exports it by, where that is not {@link ComponentInfo.name}. */
+  exportName?: string;
+  /** The exported parts a consumer writes inside it (`TabItem` in `Tab`). */
+  subcomponents?: SubcomponentInfo[];
 
   // === DOCUMENTATION ===
   /** Component documentation */
   documentation?: ComponentDocumentation;
+}
+
+/** A part of a compound component, documented in its parent's entry. */
+export interface SubcomponentInfo {
+  /** The exported name (`TabItem`). */
+  name: string;
+  /** One sentence. */
+  description: string;
+  props: PropInfo[];
 }
 
 /**
@@ -133,17 +146,13 @@ export interface PropInfo {
    * renderer never has to guess which of the two kinds it holds.
    */
   seeAlsoRefs?: string[];
+  /** The component declares the prop with `$bindable`, so `bind:<name>` writes back. */
+  bindable?: boolean;
   /**
-   * When the host type is a discriminated union (e.g.
-   * `type Foo = A | B`), this records the variants in which the prop
-   * actually exists. The `propName` points at the discriminator
-   * property; `values` lists the discriminator values for which this
-   * prop is applicable. Omit means the prop is unconditional.
+   * The props type is a union, and its arms treat this prop differently: when it can be
+   * passed, and what a condition makes of it. Markdown, "Only with `multiple`."
    */
-  conditionalOn?: {
-    propName: string;
-    values: string[];
-  };
+  condition?: string;
 }
 
 /**

@@ -53,6 +53,7 @@
     EyeIcon,
     EyeOffIcon,
     Input,
+    Link,
     LockIcon,
     Separator
   } from '@urbicon-ui/blocks';
