@@ -72,13 +72,28 @@ interface BaseColumn<T> {
    * `{ id: 'actions', title: '', menuTitle: 'Aktionen' }`.
    */
   menuTitle?: string;
-  /** Optional column width (CSS value) */
+  /**
+   * The column's width as a CSS length (`'20rem'`, `'min(20rem, 40vw)'`): longer text
+   * ends in an ellipsis there, while numbers, the header and what your own cell draws
+   * are never cut and widen the column.
+   *
+   * What is cut is text the table writes, and the text in `LinkCell`, `UserAvatar`
+   * and a `CustomCell` with `content`. The other built-in cells, the summary and a
+   * column with `dataType: 'number'` grow. If the table has room to spare, the
+   * column gets wider than its `width` and the text uses it.
+   *
+   * Without a `width`, or with a percentage (also inside `calc()` or `min()`),
+   * `auto` or `max-content`, a column grows to its longest text.
+   *
+   * With `virtualized` the columns are fixed and do not grow for anything.
+   */
   width?: string;
   /**
-   * Floor for `width` (CSS value), and only alongside it: the
-   * header, body and summary cells emit `min-width` inside the same
-   * `column.width ?` branch, so a `minWidth` on a column without a `width`
-   * reaches no element. Defaults to `4rem` when `width` is set without it.
+   * Floor for `width` (CSS value), and only alongside it: a `minWidth` on a
+   * column without a `width` does nothing. In a table narrower than its columns
+   * a column shrinks towards its content, and `minWidth` is where that stops. If
+   * it is larger than `width`, it is the width. Defaults to `4rem` when `width`
+   * is set without it. A `virtualized` table ignores it.
    */
   minWidth?: string;
   /**

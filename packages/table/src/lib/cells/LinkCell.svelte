@@ -171,7 +171,7 @@
 </script>
 
 {#if isValidLink()}
-  <div class={styles.container()}>
+  <div class={styles.container()} data-cell-truncate>
     <!-- `href` is consumer-provided at runtime; `resolve()` only applies to
          internal SvelteKit routes and would false-positive on any external
          (mailto:/tel:/http) link the consumer configures. -->
@@ -196,7 +196,7 @@
     </a>
   </div>
 {:else}
-  <div class={styles.container()}>
+  <div class={styles.container()} data-cell-truncate>
     <span
       class="{styles.link()} {className}"
       title={tt('table.link.invalid')}

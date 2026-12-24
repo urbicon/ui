@@ -12,6 +12,37 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.52.0
+
+### A column's `width` holds its text
+
+Text longer than the `width` of its column ends in an ellipsis now. Before, the column grew to the
+longest text on one line and pushed the ones after it out of view, except in a `virtualized` table. If
+the table has room to spare, the column still gets wider than its `width`, and the text uses the room.
+
+This is about text the table writes itself, and about `LinkCell`, `UserAvatar` and a `CustomCell` with
+`content`. The column grows as before for the header, the summary, `NumberCell`, `DateCell`,
+`StatusBadge`, `CopyButton`, `ActionButtons` and whatever your own `cell` or `component` draws.
+
+If you set `width` as a minimum and relied on the column growing, some text is cut now. What to do:
+
+- **The text should be whole:** leave `width` out, or set a larger one.
+- **It should wrap:** draw it in a `cell` of your own.
+- **The column holds numbers or amounts:** set `dataType: 'number'`, also when a `formatter` writes them,
+  and it grows as before. The menus then offer its totals too, unless you set `summable: false`.
+- **You used `width: '1px'` to fit a column to its content:** it is cut at `minWidth` now, `4rem` unless
+  you set it. `'1%'` still fits the content.
+
+Hovering a cut cell shows the raw value, not what a `formatter` made of it. A percentage, `auto` and
+`max-content` do not hold a column, as before.
+
+```sh
+rg -l0 '@urbicon-ui/table' --glob '*.{svelte,ts,js}' . | xargs -0 rg -n '\bwidth: '
+```
+
+In a `virtualized` table one thing changes: a `LinkCell` longer than its column was drawn over the next
+one, and ends in an ellipsis now.
+
 ## 8.50.0
 
 ### The pager keeps the focus while a page loads

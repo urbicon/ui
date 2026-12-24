@@ -52,6 +52,7 @@
 <!-- biome-ignore lint/a11y/noStaticElementInteractions: the role is an expression, which the rule reads as no role; it is set whenever the element needs it -->
 <div
   class={styles.container()}
+  data-cell-truncate
   onclick={handleClick}
   onkeydown={handleKeyDown}
   role={clickable ? 'button' : undefined}

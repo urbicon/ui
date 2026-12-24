@@ -86,6 +86,7 @@
   {style}
   title={computedTitle}
   data-testid={computedTestId}
+  data-cell-truncate={content && !component && truncate && !wrap ? '' : undefined}
   onclick={handleClick}
   ondblclick={handleDoubleClick}
   onkeydown={handleKeyDown}

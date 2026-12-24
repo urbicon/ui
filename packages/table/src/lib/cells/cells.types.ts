@@ -104,6 +104,10 @@ export type CustomCellProps<Item> = {
   style?: string;
   align?: CustomCellVariantProps['align'];
   wrap?: CustomCellVariantProps['wrap'];
+  /**
+   * Ends the `content` text in an ellipsis at the column's `width`. With `false`, or with
+   * `wrap`, the column grows for what does not fit.
+   */
   truncate?: CustomCellVariantProps['truncate'];
   interactive?: CustomCellVariantProps['interactive'];
   size?: CustomCellVariantProps['size'];

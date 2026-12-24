@@ -42,7 +42,12 @@ type BaseColumnProps = {
    */
   priority?: 1 | 2 | 3;
   align?: 'left' | 'center' | 'right';
+  /**
+   * Where text ends in an ellipsis. Numbers, dates, badges and buttons are never
+   * cut: the column grows for them. The contract is on `Column`'s `width`.
+   */
   width?: string;
+  /** Floor for `width`, and only alongside it. The contract is on `Column`'s `minWidth`. */
   minWidth?: string;
   flex?: boolean;
   /**
@@ -155,8 +160,8 @@ export const TableColumns = {
    * Creates an ActionButtons column (view/edit/delete). Synthetic — no data
    * accessor, structurally excluded from search/sort/group.
    *
-   * On the default width: under `table-layout: auto` a declared width is a
-   * floor, not a promise — the column silently grows to its min-content
+   * On the default width: under `table-layout: auto` the declared width of a
+   * column of buttons is a floor, not a promise — it silently grows to its min-content
    * whenever the declaration is short, so a default that is too small is a
    * disagreement nothing reports. The budget for the built-in trio, at the
    * widest size:
