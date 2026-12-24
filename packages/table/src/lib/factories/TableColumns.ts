@@ -1,13 +1,23 @@
 import type { Column, DataAccessor } from '#lib/types/tableTypes.js';
-import ActionButtons, { type ActionButtonsProps } from '../cells/ActionButtons.svelte';
-import CopyButton, { type CopyButtonProps } from '../cells/CopyButton.svelte';
-import CustomCell, { type CustomCellProps } from '../cells/CustomCell.svelte';
-import DateCell, { type DateCellProps } from '../cells/DateCell.svelte';
-import LinkCell, { type LinkCellProps } from '../cells/LinkCell.svelte';
-import NumberCell, { type NumberCellProps } from '../cells/NumberCell.svelte';
+import ActionButtons from '../cells/ActionButtons.svelte';
+import CopyButton from '../cells/CopyButton.svelte';
+import CustomCell from '../cells/CustomCell.svelte';
+import type {
+  ActionButtonsProps,
+  CopyButtonProps,
+  CustomCellProps,
+  DateCellProps,
+  LinkCellProps,
+  NumberCellProps,
+  StatusBadgeProps,
+  UserAvatarProps
+} from '../cells/cells.types';
+import DateCell from '../cells/DateCell.svelte';
+import LinkCell from '../cells/LinkCell.svelte';
+import NumberCell from '../cells/NumberCell.svelte';
 import { formatNumber } from '../cells/number-format.js';
-import StatusBadge, { type StatusBadgeProps } from '../cells/StatusBadge.svelte';
-import UserAvatar, { type UserAvatarProps } from '../cells/UserAvatar.svelte';
+import StatusBadge from '../cells/StatusBadge.svelte';
+import UserAvatar from '../cells/UserAvatar.svelte';
 
 // ===================================================================
 // Helper types for flat API structure

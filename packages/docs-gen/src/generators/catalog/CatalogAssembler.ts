@@ -5,13 +5,32 @@ import {
   type ComponentCatalog,
   type ComponentCatalogEntry,
   INTERNAL_PACKAGE,
-  type RecipeEntry
+  type RecipeEntry,
+  type RecipeFile
 } from './CatalogGenerator';
 
 /** Head of a `const recipeCode =` declaration — locates the live-preview code in a recipe page. */
 const RECIPE_CODE_START_RE = /const\s+recipeCode\s*=\s*\n?\s*/;
 /** Template-literal concatenation seam (`` ` `` + `` ` ``) inside a recipeCode block. */
 const RECIPE_CODE_CONCAT_RE = /`\s*\+\s*\n?\s*`/;
+
+/** An import or re-export of a file beside the importing one. */
+const RELATIVE_IMPORT_RE = /\b(?:from|import)\s+['"](\.{1,2}\/[^'"]+)['"]/g;
+
+/**
+ * Whether a recipe is a listing of several files under `// 1. src/…` headers and not one
+ * component. What a listing imports by a relative path is a file of the reader's project.
+ */
+export function isRecipeListing(code: string): boolean {
+  return code.trimStart().startsWith('//');
+}
+
+async function isFile(file: string): Promise<boolean> {
+  return fs.stat(file).then(
+    (stats) => stats.isFile(),
+    () => false
+  );
+}
 
 export interface CatalogAssemblerConfig {
   staticDirs: string[];
@@ -93,21 +112,14 @@ export class CatalogAssembler {
   private async extractRecipes(): Promise<RecipeEntry[]> {
     const recipes: RecipeEntry[] = [];
 
-    try {
-      const metaFiles = await glob(path.join(this.config.recipesDir, '*/meta.ts'), {
-        absolute: true
-      });
-
-      for (const metaPath of metaFiles) {
-        try {
-          const recipe = await this.extractRecipeFromMeta(metaPath);
-          if (recipe) recipes.push(recipe);
-        } catch {
-          console.warn(`⚠️  Could not extract recipe from ${metaPath}`);
-        }
-      }
-    } catch {
-      console.warn('⚠️  Could not read recipes directory');
+    // Nothing is caught here: a recipe that cannot be read is one that would be missing
+    // from the catalog, or served without a file it imports.
+    const metaFiles = await glob(path.join(this.config.recipesDir, '*/meta.ts'), {
+      absolute: true
+    });
+    for (const metaPath of metaFiles) {
+      const recipe = await this.extractRecipeFromMeta(metaPath);
+      if (recipe) recipes.push(recipe);
     }
 
     recipes.sort((a, b) => a.id.localeCompare(b.id));
@@ -143,7 +155,52 @@ export class CatalogAssembler {
     // (and thus from `urbicon recipe`, which reads catalog.recipes).
     if (!code) return null;
 
-    return { id, title, description, components, code, features, ...(pattern ? { pattern } : {}) };
+    const files = isRecipeListing(code) ? [] : await this.collectRecipeFiles(id, recipeDir, code);
+
+    return {
+      id,
+      title,
+      description,
+      components,
+      code,
+      ...(files.length > 0 ? { files } : {}),
+      features,
+      ...(pattern ? { pattern } : {})
+    };
+  }
+
+  /** The files the code imports from the recipe's own directory, and theirs in turn. */
+  private async collectRecipeFiles(
+    id: string,
+    recipeDir: string,
+    code: string
+  ): Promise<RecipeFile[]> {
+    const files = new Map<string, RecipeFile>();
+    const visit = async (source: string, from: string): Promise<void> => {
+      for (const [, specifier] of source.matchAll(RELATIVE_IMPORT_RE)) {
+        if (!specifier) continue;
+        const target = path.normalize(path.join(path.dirname(from), specifier));
+        let name: string | undefined;
+        for (const candidate of [target, `${target}.ts`, target.replace(/\.js$/, '.ts')]) {
+          if (!candidate.startsWith('..') && (await isFile(path.join(recipeDir, candidate)))) {
+            name = candidate;
+            break;
+          }
+        }
+        if (!name) {
+          throw new Error(
+            `Recipe ${id}: ${from} imports '${specifier}', and there is no such file in ` +
+              `${recipeDir}. Whoever copies the recipe would not have it either.`
+          );
+        }
+        if (files.has(name)) continue;
+        const text = await fs.readFile(path.join(recipeDir, name), 'utf-8');
+        files.set(name, { name, code: text });
+        await visit(text, name);
+      }
+    };
+    await visit(code, '+page.svelte');
+    return [...files.values()];
   }
 
   /**

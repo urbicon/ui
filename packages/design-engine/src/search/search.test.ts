@@ -622,6 +622,26 @@ describe('extractSection', () => {
     expect(slots).toContain('`base`, `label`');
   });
 
+  it('gives the parts of a compound component with its API, past what is between them', () => {
+    const tab = [
+      '# Tab',
+      '### Api',
+      '| value | string |',
+      '### Types',
+      'type TabValue = string',
+      '### Subcomponents',
+      '#### TabItem',
+      '| badge | string |',
+      '### Slots (slotClasses keys)',
+      '`base`'
+    ].join('\n');
+    const api = extractSection(tab, 'api');
+    expect(api).toContain('| value | string |');
+    expect(api).toContain('#### TabItem\n| badge | string |');
+    expect(api).not.toContain('TabValue');
+    expect(api).not.toContain('`base`');
+  });
+
   it('returns null for a section that is absent', () => {
     expect(extractSection(llm, 'variants')).toBe(null);
   });

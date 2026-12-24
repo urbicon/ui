@@ -6,6 +6,8 @@ import type {
   VariantInfo
 } from '@urbicon-ui/shared-types';
 import { ExtractorFactory } from '../../extractors/ExtractorFactory';
+import type { PatternProp } from '../../extractors/svelte/props-pattern';
+import { ComponentSurface } from '../../extractors/typescript/ComponentSurface';
 import {
   assertResolvablePublicExports,
   assertUsableTsConfig
@@ -29,6 +31,9 @@ import { type ErrorHandler, withErrorHandling } from '..';
 export class ExtractionCoordinator {
   private extractorFactory: ExtractorFactory;
   private config: ProcessingConfig;
+  private configPath: string | undefined;
+  /** What the package exports; null without a tsconfig, where nothing says so. */
+  private surface: ComponentSurface | null = null;
 
   constructor(
     config: ProcessingConfig,
@@ -36,9 +41,9 @@ export class ExtractionCoordinator {
     inputTypeScript?: TypeScriptConfig
   ) {
     this.config = config;
-    this.extractorFactory = ExtractorFactory.getInstance(
-      ExtractionCoordinator.resolveTsExtractionConfig(config, inputTypeScript)
-    );
+    const tsConfig = ExtractionCoordinator.resolveTsExtractionConfig(config, inputTypeScript);
+    this.configPath = tsConfig?.configPath;
+    this.extractorFactory = ExtractorFactory.getInstance(tsConfig);
   }
 
   /**
@@ -96,6 +101,14 @@ export class ExtractionCoordinator {
     console.log(`🔍 Extracting data for ${manifests.length} components...`);
 
     const richComponents: ComponentInfo[] = [];
+    // Needs the whole list: a part belongs to the documented component beside it.
+    // Throws when a documented component has no export, which fails the run.
+    this.surface = this.configPath
+      ? new ComponentSurface(
+          this.configPath,
+          manifests.map((m) => m.component)
+        )
+      : null;
 
     // Parallel extraction with error isolation
     if (this.config.parallel?.enabled) {
@@ -139,7 +152,9 @@ export class ExtractionCoordinator {
 
         // Extract props with knowledge of variant keys (for Omit filtering)
         const variantKeys = ((variantsResult.data || []) as VariantInfo[]).map((v) => v.name);
-        const propsResult = await this.extractProps(manifest, variantKeys);
+        const exported = this.surface?.exportOf(manifest.component) ?? null;
+        const pattern = exported ? this.surface?.patternOf(exported.file)?.props : undefined;
+        const propsResult = await this.extractProps(manifest, variantKeys, pattern);
         // A failed extraction carries no props; publishing the component anyway
         // would ship it with an empty API table and nothing to say why.
         if (!propsResult.success) {
@@ -162,6 +177,10 @@ export class ExtractionCoordinator {
           );
         }
 
+        const propsExtractor =
+          (await this.extractorFactory.createPropsExtractor()) as PropsExtractor;
+        const subcomponents = this.surface?.partsOf(manifest.component, propsExtractor) ?? [];
+
         // Local types (type/interface definitions) from index.ts
         const localTypes = await this.extractLocalTypes(manifest);
 
@@ -173,6 +192,8 @@ export class ExtractionCoordinator {
           ...(tags.length > 0 ? { tags } : {}),
           ...(relatedComponents.length > 0 ? { relatedComponents } : {}),
           ...(stability ? { stability } : {}),
+          ...(exported && exported.name !== componentName ? { exportName: exported.name } : {}),
+          ...(subcomponents.length > 0 ? { subcomponents } : {}),
           props: (propsResult.data || []) as PropInfo[],
           variants: (variantsResult.data || []) as VariantInfo[],
           inheritance: (inheritanceResult.data || []) as InheritanceInfo[],
@@ -261,14 +282,16 @@ export class ExtractionCoordinator {
    */
   updateConfig(newConfig: ProcessingConfig, inputTypeScript?: TypeScriptConfig): void {
     this.config = newConfig;
-    this.extractorFactory.updateTsConfig(
-      ExtractionCoordinator.resolveTsExtractionConfig(newConfig, inputTypeScript)
-    );
+    const tsConfig = ExtractionCoordinator.resolveTsExtractionConfig(newConfig, inputTypeScript);
+    this.configPath = tsConfig?.configPath;
+    this.surface = null;
+    this.extractorFactory.updateTsConfig(tsConfig);
   }
 
   private async extractProps(
     manifest: ComponentManifest,
-    variantKeys?: string[]
+    variantKeys: string[],
+    pattern: ReadonlyMap<string, PatternProp> | undefined
   ): Promise<ExtractionResult<PropInfo[]>> {
     try {
       const propsExtractor = await this.extractorFactory.createPropsExtractor();
@@ -276,7 +299,8 @@ export class ExtractionCoordinator {
       return (await propsExtractor.extract({
         filePath: manifest.component.filePath,
         componentName: manifest.component.name,
-        variantKeys
+        variantKeys,
+        ...(pattern ? { pattern } : {})
       })) as ExtractionResult<PropInfo[]>;
     } catch (error) {
       console.warn(`⚠️  Props extraction failed for ${manifest.component.name}:`, error);

@@ -6,7 +6,7 @@ import type {
   KnownInterfaceConfig,
   PropInfo
 } from '../../types';
-import { noJsDocDescription, TypeScriptBaseExtractor } from './TypeScriptBaseExtractor';
+import { TypeScriptBaseExtractor } from './TypeScriptBaseExtractor';
 
 interface InheritanceExtractionInput {
   filePath: string;
@@ -421,7 +421,7 @@ export class InheritanceExtractor extends TypeScriptBaseExtractor<
 
     const propType = this.getTypeString(member.type);
     const isRequired = this.isPropertyRequired(member);
-    const description = this.extractJSDocComment(member) || noJsDocDescription(propName);
+    const description = this.extractJSDocComment(member) ?? '';
 
     return {
       name: propName,

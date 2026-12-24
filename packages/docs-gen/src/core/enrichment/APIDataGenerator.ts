@@ -15,7 +15,7 @@ import type {
   TypeDefinition,
   TypeUsedByRef
 } from '../../types';
-import { typeSpellsValues } from '../../utils/prop-type';
+import { describeArms, typeSpellsValues } from '../../utils/prop-type';
 import { repoRelativePackageDir, repoRelativePackagePath } from '../../utils/repo-path';
 import { toSlug } from '../../utils/slug';
 
@@ -25,6 +25,27 @@ import { toSlug } from '../../utils/slug';
  * applies one.
  */
 const TV_ENGINE_TYPES: readonly string[] = ['VariantProps', 'SlotNames'];
+
+/**
+ * What an axis means wherever it appears, for the components that say nothing of
+ * their own. Only an axis whose name does not carry its meaning belongs here: `size`
+ * needs no sentence, and one made from the name would only repeat it.
+ */
+const SHARED_AXIS_DOCS: Readonly<Record<string, string>> = {
+  tier:
+    'Selects the semantic radius tier — the shape family the component belongs to ' +
+    '(`--radius-commit`/`-modify`/`-contain`/`-bridge`). Shape is retuned per family in your ' +
+    'theme, so this picks the family rather than a pixel value.'
+};
+
+/** Put what a union of props types makes of a prop into words, once for every surface. */
+function withCondition({ conditionalOn, arms, ...prop }: PropInfo): PropInfo {
+  const condition = describeArms({
+    ...(conditionalOn ? { conditionalOn } : {}),
+    ...(arms ? { arms } : {})
+  });
+  return condition ? { ...prop, condition } : prop;
+}
 
 /**
  * Generates structured API data from enriched component information
@@ -164,31 +185,25 @@ export class APIDataGenerator {
     // Process props with cross-references and categorization
     const processedProps = await this.processProps(component.props, component);
 
-    // Surface `Omit<XVariants, 'a' | 'b'>` decisions from PropsExtractor.
-    // Marker props with name `__OMIT_VARIANT__<key>` are extracted from
-    // the props list here and used to filter the variants pass below, so
-    // the keys never enter the public API surface (they're also stripped
-    // from the merged output).
-    const omittedVariantKeys = new Set<string>();
-    for (let i = processedProps.length - 1; i >= 0; i--) {
-      const prop = processedProps[i];
-      if (prop?.name.startsWith('__OMIT_VARIANT__')) {
-        omittedVariantKeys.add(prop.name.slice('__OMIT_VARIANT__'.length));
-        processedProps.splice(i, 1);
+    // The type decides which axes are props; the tv() config says what each accepts
+    // and falls back to. An axis the type does not have is the component's own
+    // business, and appears in neither list.
+    const axes = await this.processVariants(component.variants, component);
+    const propsByName = new Map(processedProps.map((p) => [p.name, p]));
+    const processedVariants: VariantInfo[] = [];
+    for (const axis of axes) {
+      const prop = propsByName.get(axis.name);
+      // A text prop shares its name with the axis it switches (`error?: string`):
+      // neither the axis's values nor its default are ones the prop takes.
+      if (
+        !prop ||
+        !(prop.type === 'boolean' || axis.values.some((v) => prop.values?.includes(v)))
+      ) {
+        continue;
       }
+      this.joinAxis(axis, prop);
+      processedVariants.push(axis);
     }
-
-    // Process variants with examples and categorization, then drop those
-    // explicitly omitted via `extends Omit<XVariants, '...' | '...'>`.
-    const allProcessedVariants = await this.processVariants(component.variants, component);
-    const processedVariants = allProcessedVariants.filter((v) => !omittedVariantKeys.has(v.name));
-
-    // Expose variants as API props (so API table shows available variant options)
-    // Deduplicate: only add variant props that don't already exist from TypeScript extraction
-    const variantPropsAsProps = this.createVariantPropsForAPI(processedVariants, component);
-    const existingPropNames = new Set(processedProps.map((p) => p.name));
-    const newVariantProps = variantPropsAsProps.filter((p) => !existingPropNames.has(p.name));
-    processedProps.push(...newVariantProps);
 
     // Process inheritance with resolution and flattening
     const processedInheritance = await this.processInheritance(component.inheritance, component);
@@ -274,6 +289,15 @@ export class APIDataGenerator {
       inheritance: processedInheritance,
       examples,
       stats,
+      ...(component.exportName ? { exportName: component.exportName } : {}),
+      ...(component.subcomponents
+        ? {
+            subcomponents: component.subcomponents.map((part) => ({
+              ...part,
+              props: part.props.map(withCondition)
+            }))
+          }
+        : {}),
       ...(group !== undefined ? { group } : {}),
       stability,
       ...(slots.length > 0 ? { slots } : {}),
@@ -355,7 +379,8 @@ export class APIDataGenerator {
       TV_ENGINE_TYPES.some((engineType) => defStr.includes(`${engineType}<`)) ||
       /Variants?$/.test(td.name) ||
       /Slots$/.test(td.name);
-    const looksLikeProps = td.type === 'interface' && /Props$/.test(td.name);
+    // A props type is printed as the rows it consists of, a union or an alias included.
+    const looksLikeProps = /Props$/.test(td.name) && !TV_ENGINE_TYPES.includes(td.name);
     return looksLikeProps ? 'props' : looksLikeVariant ? 'variant' : 'helper';
   }
 
@@ -426,24 +451,11 @@ export class APIDataGenerator {
   }
 
   private async processProp(prop: PropInfo, component: ComponentInfo): Promise<PropInfo> {
-    const processedProp: PropInfo = { ...prop };
+    const processedProp = withCondition(prop);
 
     // Ensure source.name is set (required by ApiReference)
     if (!processedProp.source.name) {
       processedProp.source.name = `${component.name}Props`;
-    }
-
-    // Only when the author wrote nothing. A length threshold conflates "no
-    // description" with "a short, exact one", and the substitute is worse than
-    // what it replaces: 71 props across the library carry a JSDoc under 20
-    // characters — `Sankey.links` "Link list.", `PinInput.length` "Number of
-    // cells.", `Calendar.selectionMode` "Selection behavior." one character
-    // short of the bar. For a name in the table above the substitute is not
-    // merely empty but wrong: `GuideHint.size` says "Icon size." and came out
-    // as "Size variant that controls dimensions and spacing of the Guide".
-    // These strings ship in llm.txt, llms-full.txt and the component catalog.
-    if (!processedProp.description) {
-      processedProp.description = this.enhancePropertyDescription(prop, component);
     }
 
     // Once, here, for every surface downstream — see `typeSpellsValues`.
@@ -460,16 +472,6 @@ export class APIDataGenerator {
       if (link) processedProp.seeAlso = link;
     }
 
-    // Link placeholder/inherited variant aggregates to the Variants section
-    if (
-      (processedProp.name?.startsWith('...') && processedProp.source?.type === 'variant') ||
-      processedProp.type === 'VariantProps'
-    ) {
-      const slug = this.componentSlugs.get(component.name) || toSlug(component.name);
-      const route = this.routeForComponent(component.name, slug);
-      if (route) processedProp.seeAlso = `${route}#variants`;
-    }
-
     // Add usage examples if missing
     const examples = this.generatePropExamples(prop, component);
     if (examples && examples.length > 0) {
@@ -477,24 +479,6 @@ export class APIDataGenerator {
     }
 
     return processedProp;
-  }
-
-  private enhancePropertyDescription(prop: PropInfo, component: ComponentInfo): string {
-    const descriptions: Record<string, string> = {
-      class: `Additional CSS classes to apply to the ${component.name} component`,
-      children: `Content to render inside the ${component.name} component`,
-      variant: `Visual style variant for the ${component.name} component`,
-      size: `Size variant that controls dimensions and spacing of the ${component.name}`,
-      intent: `Color and semantic meaning variant for the ${component.name}`,
-      disabled: `Whether the ${component.name} is disabled and non-interactive`,
-      loading: `Whether the ${component.name} is in a loading state`,
-      mint: `Micro-interaction configuration for enhanced user experience`
-    };
-
-    return (
-      descriptions[prop.name] ||
-      `${prop.name.charAt(0).toUpperCase() + prop.name.slice(1)} property for the ${component.name} component`
-    );
   }
 
   private resolveTypeLink(type: string, component: ComponentInfo): string | undefined {
@@ -771,33 +755,6 @@ export class APIDataGenerator {
     return processedVariant;
   }
 
-  private enhanceVariantDescription(variant: VariantInfo, component: ComponentInfo): string {
-    const descriptions: Record<string, string> = {
-      intent: `Controls the color theme and semantic meaning of the ${component.name}. Affects the overall appearance and user perception.`,
-      variant: `Controls the visual style and presentation of the ${component.name}. Determines the component's visual treatment.`,
-      size: `Controls the dimensions, padding, and text size of the ${component.name}. Affects the component's physical footprint.`,
-      placement: `Controls the positioning and alignment of the ${component.name} relative to its container or trigger element.`,
-      state: `Controls the visual state representation of the ${component.name} to communicate status to users.`,
-      // `tier` is the library's semantic radius axis, shared by the interactive
-      // families (`commit`/`modify`) and the container families (`contain`/`bridge`).
-      // Without this entry every tier-aware component — a dozen of them — described
-      // it as "controls the tier behavior", which names the prop back at the reader
-      // and says nothing about the one thing it does.
-      tier: `Selects the semantic radius tier of the ${component.name} — the shape family it belongs to (\`--radius-commit\`/\`-modify\`/\`-contain\`/\`-bridge\`). Shape is retuned per family in your theme, so this picks the family rather than a pixel value.`
-    };
-
-    const baseDescription =
-      descriptions[variant.name] ||
-      `Controls the ${variant.name} behavior and appearance of the ${component.name} component.`;
-
-    const valuesList =
-      variant.values.length <= 4
-        ? variant.values.join(', ')
-        : `${variant.values.slice(0, 3).join(', ')}, and ${variant.values.length - 3} more`;
-
-    return `${baseDescription} Available options: ${valuesList}.`;
-  }
-
   private generateVariantExamples(
     variant: VariantInfo,
     component: ComponentInfo
@@ -810,44 +767,21 @@ export class APIDataGenerator {
     }));
   }
 
-  // ==========================================
-  // VARIANTS AS API PROPS (FLATTENED VIEW)
-  // ==========================================
-
-  private createVariantPropsForAPI(variants: VariantInfo[], component: ComponentInfo): PropInfo[] {
-    const props: PropInfo[] = [];
-
-    for (const v of variants) {
-      // Build a union type from values
-      const unionType =
-        v.values && v.values.length > 0
-          ? v.values.map((val: string) => `'${val}'`).join(' | ')
-          : 'string';
-      const description = this.enhanceVariantDescription(v, component);
-
-      const prop: PropInfo = {
-        name: v.name,
-        type: unionType,
-        required: false,
-        description,
-        ...(v.defaultValue !== undefined && v.defaultValue !== ''
-          ? { defaultValue: v.defaultValue }
-          : {}),
-        // expose raw values for UI rendering (e.g., tooltip/second line)
-        ...(Array.isArray(v.values) && v.values.length > 0 ? { values: v.values } : {}),
-        source: {
-          type: 'variant',
-          name: `${component.name}Variants`
-        }
-      };
-
-      props.push(prop);
+  /**
+   * Join an axis with its prop. The prop's default is the one a caller gets, so both
+   * lists say that one; `defaultVariants` stands in only where the component names none.
+   */
+  private joinAxis(axis: VariantInfo, prop: PropInfo): void {
+    if (prop.defaultValue === undefined && axis.defaultValue !== undefined) {
+      const bare = prop.type === 'boolean' || !Number.isNaN(Number(axis.defaultValue));
+      prop.defaultValue = bare ? axis.defaultValue : `'${axis.defaultValue}'`;
     }
-
-    return props;
+    const spelled = prop.defaultValue?.replace(/^'(.*)'$/, '$1');
+    if (spelled !== undefined && (axis.values.includes(spelled) || prop.type === 'boolean')) {
+      axis.defaultValue = spelled;
+    }
+    if (!prop.description) prop.description = SHARED_AXIS_DOCS[axis.name] ?? '';
   }
-
-  // Removed heuristic default inference
 
   // ==========================================
   // INHERITANCE PROCESSING

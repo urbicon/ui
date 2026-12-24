@@ -200,7 +200,7 @@ describe('runRecipe', () => {
     expect(stdout()).toContain('urbicon get-component button');
   });
 
-  it('hints the catalog slug, not one re-derived from the name', async () => {
+  it('prints every file, and hints the catalog slug, not one re-derived from the name', async () => {
     // docs-gen keeps acronym runs whole; the hint must be the slug the catalog was keyed by.
     const dir = await mkdtemp(join(tmpdir(), 'urbicon-recipe-'));
     const catalog = {
@@ -209,15 +209,20 @@ describe('runRecipe', () => {
       tags: [],
       components: [
         { name: 'QRCode', slug: 'qr-code' },
-        { name: 'A2UIView', slug: 'a2-ui-view' }
+        { name: 'A2UIView', slug: 'a2-ui-view' },
+        { name: 'Stepper', slug: 'stepper', exports: ['Stepper', 'StepperStep'] }
       ],
       recipes: [
         {
           id: 'share',
           title: 'Share',
           description: '',
-          components: ['QRCode', 'StepperStep', 'A2UIView'],
-          code: '',
+          components: ['QRCode', 'Nowhere', 'StepperStep', 'A2UIView'],
+          code: '<script></script>',
+          files: [
+            { name: 'use-share.svelte.ts', code: 'export const share = 1;\n' },
+            { name: 'Tip.svelte', code: '<p>Tip</p>\n' }
+          ],
           features: []
         }
       ]
@@ -234,8 +239,16 @@ describe('runRecipe', () => {
     const next = stdout().slice(stdout().indexOf('→ Next:'));
     expect(next).toContain('`urbicon get-component qr-code`');
     expect(next).toContain('`urbicon get-component a2-ui-view`');
-    // No catalog entry, nothing `get-component` could answer — so no hint for it.
-    expect(next).not.toContain('stepper-step');
+    // A part is documented in the entry that exports it; for a name in no entry there is
+    // nothing `get-component` could answer.
+    expect(next).toContain('`urbicon get-component stepper`');
+    expect(next).not.toContain('nowhere');
+    expect(stdout()).toContain(
+      '**`use-share.svelte.ts`**, beside the component above:\n\n```ts\nexport const share = 1;\n```'
+    );
+    expect(stdout()).toContain(
+      '**`Tip.svelte`**, beside the component above:\n\n```svelte\n<p>Tip</p>'
+    );
   });
 
   it('fails clearly for an unknown recipe', async () => {

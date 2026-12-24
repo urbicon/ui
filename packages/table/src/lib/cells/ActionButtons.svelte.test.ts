@@ -2,7 +2,8 @@
 import { CopyIcon } from '@urbicon-ui/blocks';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import ActionButtons, { type ExtraAction } from './ActionButtons.svelte';
+import ActionButtons from './ActionButtons.svelte';
+import type { ExtraAction } from './cells.types';
 
 // `extraActions` is consumer config, and nothing makes a label or a
 // `testIdSuffix` unique across it.

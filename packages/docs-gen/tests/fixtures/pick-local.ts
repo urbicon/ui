@@ -1,11 +1,5 @@
 /**
- * `Pick<LocalInterface, …>` where the base sits in the same file — the one
- * `Pick` shape single-file mode (no tsconfig, no program, no checker) can still
- * resolve, by intersecting the base interface's own members with the picked
- * keys.
- *
- * The counterpart to `omit-variants.ts`, which covers the same question for
- * `Omit`.
+ * Utility types over an interface in the same file, without a tsconfig around it.
  */
 
 /** Base props declared next to the component. */
@@ -27,11 +21,7 @@ export interface PickLocalProps extends Pick<PickLocalBaseProps, 'label' | 'size
 }
 
 /**
- * A utility type nothing resolves — the fallback still may not name a prop
- * after the *transformer*. `...Partial` is exactly as useless as the `...Pick`
- * this whole fixture exists for.
- *
- * @description Unresolved-utility fixture.
+ * @description Partial-of-a-local-interface fixture.
  */
 export interface PartialFixtureProps extends Partial<PickLocalBaseProps> {
   /** Click handler. */

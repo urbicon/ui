@@ -66,11 +66,11 @@ describe('PropsExtractor — discriminated union', () => {
     const props = await extract('basic-union.ts', 'Basic');
     const counter = props.find((p) => p.name === 'counter');
     expect(counter).toBeDefined();
+    // The arm without it is the one with a value of its own: 'dot' is what to avoid.
     expect(counter!.conditionalOn).toEqual({
-      propName: 'variant',
-      values: expect.arrayContaining(['filled', 'outlined', 'soft'])
+      mode: 'not',
+      when: [{ propName: 'variant', type: 'string', values: ['dot'] }]
     });
-    expect(counter!.conditionalOn!.values).not.toContain('dot');
   });
 
   it('treats ?: never as absent in that arm (real-typed wins for type/description)', async () => {
@@ -104,30 +104,22 @@ describe('PropsExtractor — discriminated union', () => {
     const fullWidth = props.find((p) => p.name === 'fullWidth');
     expect(fullWidth).toBeDefined();
     expect(fullWidth!.conditionalOn).toEqual({
-      propName: 'orientation',
-      values: ['horizontal']
+      mode: 'not',
+      when: [{ propName: 'orientation', type: 'string', values: ['vertical'] }]
     });
     expect(fullWidth!.type).toBe('boolean');
   });
 });
 
 describe('PropsExtractor — Omit<XVariants, ...> pattern', () => {
-  it('emits __OMIT_VARIANT__ markers for each literal key in Omit<XVariants, ...>', async () => {
-    // OmitFixtureProps extends Omit<OmitFixtureVariants, 'secretInternal'>.
-    // We expect one marker prop named __OMIT_VARIANT__secretInternal so
-    // APIDataGenerator can strip the secretInternal variant from the
-    // public API surface.
-    const props = await extract('omit-variants.ts', 'OmitFixture');
-    const marker = props.find((p) => p.name === '__OMIT_VARIANT__secretInternal');
-    expect(marker).toBeDefined();
-    expect(marker!.type).toBe('omit-marker');
-    expect(marker!.source.name).toContain('Omit');
-  });
-
-  it('still emits the variant-inheritance placeholder alongside the markers', async () => {
-    const props = await extract('omit-variants.ts', 'OmitFixture');
-    const placeholder = props.find((p) => p.name === '...OmitFixtureVariants');
-    expect(placeholder).toBeDefined();
-    expect(placeholder!.source.type).toBe('variant');
+  it('lists the axes the type keeps, and not the omitted one', async () => {
+    const result = await extractor.extract({
+      filePath: path.join(FIXTURES, 'omit-variants.ts'),
+      componentName: 'OmitFixture'
+    });
+    const names = (result.data ?? []).map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(['variant', 'size', 'onclick']));
+    expect(names).not.toContain('secretInternal');
+    expect(names.filter((n) => n.startsWith('...') || n.startsWith('__'))).toEqual([]);
   });
 });

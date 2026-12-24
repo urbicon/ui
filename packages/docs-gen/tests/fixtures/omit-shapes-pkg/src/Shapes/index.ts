@@ -121,6 +121,13 @@ export interface NothingPickProps extends Pick<Record<never, string>, never> {
   own?: string;
 }
 
+/** Omit over a name nothing declares. */
+// @ts-expect-error the point of the fixture
+export interface UnresolvedOmitProps extends Omit<NowhereDeclared, 'x'> {
+  /** Own. */
+  own?: string;
+}
+
 /** A tv() axis through Omit of a props interface, not redeclared. */
 export interface BareAxisProps extends Omit<WidgetProps, 'label'> {
   /** Own. */

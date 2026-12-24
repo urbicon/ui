@@ -50,7 +50,7 @@ const SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)(<\/script(?:\s[^>]*)?>)/gi;
  * script source, while every reported position still maps 1:1 onto the original
  * .svelte file — so error messages point at the real line the author wrote.
  */
-function maskToScriptBodies(content: string): string {
+export function maskToScriptBodies(content: string): string {
   // Same length, same newlines, everything else whitespace.
   const masked = content.replace(/[^\n\r]/g, ' ').split('');
 

@@ -266,7 +266,10 @@ interface ComboboxBaseProps<T extends SelectValue = string>
  * listbox and mirrors the picked label back into the input.
  */
 export interface ComboboxSingleProps<T extends SelectValue = string> extends ComboboxBaseProps<T> {
-  /** Single-select mode (the default). Omit or set to `false` explicitly. */
+  /**
+   * Whether several options can be picked. By default it is one, and `value` is
+   * that one or `null`.
+   */
   multiple?: false;
   /** Currently selected value. Supports `bind:value` for two-way binding. */
   value?: T | null;
@@ -309,7 +312,7 @@ export interface ComboboxSingleProps<T extends SelectValue = string> extends Com
  */
 export interface ComboboxMultipleProps<T extends SelectValue = string>
   extends ComboboxBaseProps<T> {
-  /** Enable multi-select mode. */
+  /** Several options can be picked, and `value` is a list. */
   multiple: true;
   /** Currently selected values. Supports `bind:value`. @default [] */
   value?: T[];

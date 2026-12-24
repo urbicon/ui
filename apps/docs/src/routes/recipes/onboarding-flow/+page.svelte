@@ -92,6 +92,12 @@
   const guide = new GuideController();
   let hintOpen = $state(false);
 
+  // Stand-in for your analytics client; the demo pipes the same events into
+  // the log beside the workspace.
+  const analytics = {
+    track: (event: string, data?: Record<string, unknown>) => console.log(event, data)
+  };
+
   const onboardingTour: GuideTour = {
     id: 'onboarding',
     // once: false — here, on the beacon and on the hint — keeps the docs demo
@@ -117,8 +123,6 @@
         interactive: true
       }
     ],
-    // Stand-ins for your analytics calls — the demo pipes the same events into
-    // the log beside the workspace.
     onStep: (e) =>
       analytics.track('onboard_step', { step: e.index + 1, total: e.total, via: e.via }),
     onComplete: () => {

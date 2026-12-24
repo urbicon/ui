@@ -4,14 +4,9 @@ import { InheritanceExtractor } from '../src/extractors/typescript/InheritanceEx
 import { PropsExtractor } from '../src/extractors/typescript/PropsExtractor';
 
 /**
- * `interface XProps extends Pick<Base, 'a' | 'b'>`.
- *
- * `Omit` had a handler; `Pick` matched no branch at all and fell through to the
- * unknown-inheritance placeholder, so the whole clause reached the catalogue as
- * one prop literally named `...Pick` and its members never appeared. That name
- * is not cosmetic damage: `deriveControls` is fail-loud, so naming any of the
- * lost members in a playground's `pick` list threw at SSR and took the whole
- * doc page down with a 500 (CopyButton, 2026-07-28).
+ * `interface XProps extends Pick<Base, 'a' | 'b'>`: the entry lists the picked
+ * members, never the clause. `deriveControls` is fail-loud, so a playground that
+ * names a member the entry lost takes its doc page down.
  */
 
 const PKG = path.join(import.meta.dirname, 'fixtures', 'cross-file-pkg');
@@ -64,10 +59,7 @@ describe('PropsExtractor — Pick<ImportedProps, keys> (program-backed)', () => 
     expect(byName.size?.type).toBe("'sm' | 'md' | 'lg'");
     expect(byName.size?.values).toEqual(['sm', 'md', 'lg']);
     expect(byName.size?.defaultValue).toBe("'md'");
-    expect(byName.size?.source).toEqual({
-      type: 'inherited',
-      name: "Pick<BarProps, 'label' | 'size'>"
-    });
+    expect(byName.size?.source).toEqual({ type: 'inherited', name: 'BarProps' });
   });
 
   it('picks only what was named — unpicked members of the base stay out', async () => {
@@ -118,68 +110,44 @@ describe('PropsExtractor — Pick<ImportedProps, keys> (program-backed)', () => 
     expect(result.success).toBe(false);
     // `tone` has a property signature to read; only `density` is refused.
     expect(result.errors[0]?.message).toMatch(
-      /^ThroughVariantsProps: no declaration documents 'density' \(Pick<GadgetProps, [^)]*\)\. Redeclare/
+      /^ThroughVariantsProps: no declaration documents 'density', an axis of .* Redeclare each/
     );
   });
 
-  it("defers a picked key to the component's own tv() axis when it has one", async () => {
-    // CopyButton picks ButtonProps' `size` *and* declares a `size` axis of its
-    // own. Nothing dedupes props by name downstream, so the pass-through has to
-    // stand aside — the component's own axis owns the values and the default.
-    const names = (
-      await props('ThroughVariants', { configPath: CONFIG, variantKeys: ['density'] })
-    ).map((p) => p.name);
-
-    expect(names).not.toContain('density');
-    expect(names).toContain('tone');
-    expect(names).toContain('disabled');
+  it("lists a picked key once where the component's own config has the axis", async () => {
+    // CopyButton picks ButtonProps' `size` *and* declares a `size` axis of its own.
+    const extracted = await props('ThroughVariants', {
+      configPath: CONFIG,
+      variantKeys: ['density']
+    });
+    expect(extracted.map((p) => p.name).sort()).toEqual(['density', 'disabled', 'own', 'tone']);
+    expect(extracted.find((p) => p.name === 'density')?.source.type).toBe('variant');
   });
 });
 
 describe('PropsExtractor — Pick<XVariants, keys> (program-backed)', () => {
-  it('inverts the picked set into omit markers, mirroring Omit<XVariants, …>', async () => {
-    // Picking from a *Variants alias is a statement about which axes are
-    // public. `Omit` marks the named keys; `Pick` marks everything else.
+  it('lists the picked axis, and neither the others nor the alias', async () => {
     const extracted = await props('PickVariants', {
       configPath: CONFIG,
       variantKeys: ['tone', 'density']
     });
-    const names = extracted.map((p) => p.name);
-
-    expect(names).toContain('...ToneVariants');
-    expect(names).toContain('__OMIT_VARIANT__density');
-    expect(names).not.toContain('__OMIT_VARIANT__tone');
-    expect(names).not.toContain('...Pick');
-
-    const placeholder = extracted.find((p) => p.name === '...ToneVariants');
-    expect(placeholder?.source.type).toBe('variant');
-    const marker = extracted.find((p) => p.name === '__OMIT_VARIANT__density');
-    expect(marker?.type).toBe('omit-marker');
+    expect(extracted.map((p) => p.name).sort()).toEqual(['own', 'tone']);
   });
 });
 
-describe('PropsExtractor — Pick in single-file mode (no program)', () => {
-  it('intersects a local base interface with the picked keys', async () => {
+describe('PropsExtractor — utility types without a tsconfig', () => {
+  it('keeps the picked members of a local interface, and only those', async () => {
     const extracted = await props('PickLocal', { filePath: LOCAL });
-    const names = extracted.map((p) => p.name);
-
-    expect(names).toContain('label');
-    expect(names).toContain('size');
-    expect(names).not.toContain('hidden');
-    expect(names).not.toContain('...Pick');
+    expect(extracted.map((p) => p.name).sort()).toEqual(['label', 'onclick', 'size']);
 
     const size = extracted.find((p) => p.name === 'size');
     expect(size?.values).toEqual(['sm', 'md', 'lg']);
-    expect(size?.source).toEqual({
-      type: 'inherited',
-      name: "Pick<PickLocalBaseProps, 'label' | 'size'>"
-    });
+    expect(size?.source).toEqual({ type: 'inherited', name: 'PickLocalBaseProps' });
   });
 
-  it('names an unresolved utility-type placeholder after its base, never after the utility', async () => {
+  it('lists the members a Partial passes on, never the utility', async () => {
     const names = (await props('PartialFixture', { filePath: LOCAL })).map((p) => p.name);
-    expect(names).not.toContain('...Partial');
-    expect(names).toContain('...PickLocalBaseProps');
+    expect(names.sort()).toEqual(['hidden', 'label', 'onclick', 'size']);
   });
 });
 

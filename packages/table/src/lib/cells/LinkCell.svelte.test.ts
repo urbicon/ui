@@ -2,7 +2,8 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TableColumns } from '#lib/factories/index.js';
-import LinkCell, { type LinkCellProps } from './LinkCell.svelte';
+import type { LinkCellProps } from './cells.types';
+import LinkCell from './LinkCell.svelte';
 import { isLinkAddress } from './link-address';
 
 /**

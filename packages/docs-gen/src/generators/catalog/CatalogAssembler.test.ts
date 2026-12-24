@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CatalogAssembler } from './CatalogAssembler';
+import type { ComponentCatalog } from './CatalogGenerator';
 
 /**
  * `extractArray` reads the `components` / `features` lists a recipe's `meta.ts`
@@ -100,5 +104,77 @@ describe('CatalogAssembler.extractRecipeCode', () => {
   it('keeps a doubled backslash as one: a regex in the snippet survives cooking', () => {
     const code = CatalogAssembler.extractRecipeCode(page('const re = /^[^\\\\s@]+$/;'));
     expect(code).toBe('const re = /^[^\\s@]+$/;');
+  });
+});
+
+describe('CatalogAssembler.assemble — the files of a recipe', () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'recipes-'));
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  async function recipe(id: string, code: string, files: Record<string, string> = {}) {
+    const all = {
+      'meta.ts': "export const recipeMeta = { title: 'T', description: 'D', components: [] };",
+      '+page.svelte': `<script>\n  const recipeCode = \`${code}\`;\n</script>`,
+      ...files
+    };
+    await fs.mkdir(path.join(dir, 'recipes', id), { recursive: true });
+    for (const [name, text] of Object.entries(all)) {
+      await fs.writeFile(path.join(dir, 'recipes', id, name), text);
+    }
+  }
+
+  async function assemble(): Promise<ComponentCatalog['recipes']> {
+    const outputPath = path.join(dir, 'catalog.json');
+    await new CatalogAssembler({
+      staticDirs: [],
+      recipesDir: path.join(dir, 'recipes'),
+      outputPath,
+      version: '0.0.0-test'
+    }).assemble();
+    return (JSON.parse(await fs.readFile(outputPath, 'utf-8')) as ComponentCatalog).recipes;
+  }
+
+  it('ships what the code imports from beside it, and what that imports in turn', async () => {
+    await recipe(
+      'guard',
+      "<script lang=\"ts\">\n  import { useGuard } from './use-guard.svelte';\n  import Tip from './Tip.svelte';\n<\\/script>",
+      {
+        'use-guard.svelte.ts': 'export const useGuard = () => {};\n',
+        'Tip.svelte': "<script>\n  import { words } from './words';\n</script>\n",
+        'words.ts': 'export const words = {};\n',
+        'unrelated.ts': 'export {};\n'
+      }
+    );
+    const [guard] = await assemble();
+    expect(guard?.files).toEqual([
+      { name: 'use-guard.svelte.ts', code: 'export const useGuard = () => {};\n' },
+      { name: 'Tip.svelte', code: "<script>\n  import { words } from './words';\n</script>\n" },
+      { name: 'words.ts', code: 'export const words = {};\n' }
+    ]);
+  });
+
+  it('carries no file list for a recipe that is one component', async () => {
+    await recipe('plain', "<script>\n  import { Button } from '@urbicon-ui/blocks';\n<\\/script>");
+    const [plain] = await assemble();
+    expect(plain).not.toHaveProperty('files');
+  });
+
+  it('stops where the code imports a file that is not there', async () => {
+    await recipe('broken', "<script>\n  import x from './gone';\n<\\/script>");
+    await expect(assemble()).rejects.toThrow(/broken.*'\.\/gone'/);
+  });
+
+  it('leaves the imports of a listing alone: they name files of the reader', async () => {
+    await recipe('listing', "// 1. src/lib/server/auth.ts\nimport { prisma } from './prisma';");
+    const [listing] = await assemble();
+    expect(listing).not.toHaveProperty('files');
   });
 });

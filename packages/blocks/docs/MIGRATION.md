@@ -101,6 +101,22 @@ before only when the items of one category do not stand next to each other in `i
 rg -nU "#snippet customItem\([^)]*,[^)]*,\s*\w+" .
 ```
 
+### Eight props that did nothing are out of the types
+
+The types of five components accepted props the component never read. A value there changed nothing but
+an attribute in the markup, and now the type checker reports it. Remove the prop:
+
+- `Accordion`: `expanded`. Which items are open is `value`, or `defaultValue`.
+- `Stepper`: `optionalNote`. A step draws its note when it has `optional`.
+- `Calendar`: `stacksOnNarrow`, `navPlacement` and `showToday`. The Today button is a prop of
+  `CalendarHeader`, which you render yourself in the `header` snippet.
+- `CompositionBar`: `fill` and `dimmed`. The colour comes from the `intent` or the `color` of an item.
+- `Button`: `buttonGroupConnected`. The `ButtonGroup` around it sets that, with `connected`.
+
+```sh
+rg -nU "<(Accordion|Stepper|Calendar|CompositionBar|Button)\b[^>]*\b(expanded|optionalNote|stacksOnNarrow|navPlacement|showToday|fill|dimmed|buttonGroupConnected)\b" .
+```
+
 ## 8.49.0
 
 ### Calendar: a recurring event falls on the same days in every view

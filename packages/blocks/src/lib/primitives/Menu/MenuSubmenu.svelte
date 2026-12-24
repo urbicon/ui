@@ -1,11 +1,10 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import { mintAttachment } from '#lib';
   import CheckIconDefault from '#lib/icons/CheckIcon.svelte';
   import ChevronRightIconDefault from '#lib/icons/ChevronRightIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
-  import type { MenuItemType, MenuObjectOption } from './index';
+  import type { MenuItemType, MenuObjectOption, MenuSubmenuProps } from './index';
   import MenuDivider from './MenuDivider.svelte';
   import MenuItemComp from './MenuItem.svelte';
   import MenuSection from './MenuSection.svelte';
@@ -26,39 +25,7 @@
     items,
     children,
     class: className = ''
-  }: {
-    /** Carried into the parent row's DOM id. Generated when omitted. */
-    id?: string;
-    /** Visible label on the parent menu row. */
-    label?: string;
-    /** @default false */
-    disabled?: boolean;
-    /** Optional leading icon component. */
-    icon?: unknown;
-    /**
-     * Right-aligned secondary text on the parent row — typically the current
-     * value among the sub-menu's entries ("Average"), visible while collapsed.
-     */
-    detail?: string;
-    /**
-     * Reserve the checkmark gutter on the parent row (always empty — a
-     * disclosure is never checked), so it aligns with radio rows in the same
-     * scope. Falls back to the menu-wide signal when omitted.
-     */
-    checkGutter?: boolean;
-    /**
-     * Array-shape children — used when Menu's parent `items` array contains a
-     * `MenuObjectOption` with `children: MenuItemType[]`. Mutually exclusive
-     * with the `children` snippet.
-     */
-    items?: MenuItemType[];
-    /**
-     * Declarative-shape children — used inside `<MenuSubmenu><MenuItem …/></MenuSubmenu>`.
-     */
-    children?: Snippet;
-    /** Extra classes merged onto the parent row, after `slotClasses.item`. */
-    class?: string;
-  } = $props();
+  }: MenuSubmenuProps = $props();
 
   const ctx = getMenuContext();
   if (!ctx) throw new Error('MenuSubmenu must be used inside Menu');

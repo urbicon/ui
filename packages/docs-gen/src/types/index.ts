@@ -7,9 +7,12 @@ export type {
   CrossReference,
   InheritanceInfo,
   PackageInfo,
+  PropArm,
+  PropCondition,
   PropExample,
   PropInfo,
   PropSource,
+  SubcomponentInfo,
   VariantExample,
   VariantInfo
 } from '@urbicon-ui/shared-types';

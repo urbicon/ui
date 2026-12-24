@@ -5,15 +5,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * End-to-end control for the pattern corpus of `examples-lint`. The gate's
+ * End-to-end control for the pattern and the recipe corpus of `examples-lint`. The gate's
  * failure mode is silence: a corpus that never reaches the host package, a
  * svelte-check that dies before it reads anything, and a run that compiles
  * nothing all print "every pattern fence type-checks". So this drives the real
- * script over a fixture corpus (`EXAMPLES_LINT_PATTERNS_DIR`) and asserts both
- * directions — a fence naming a component the library does not export comes
+ * script over fixture corpora (`EXAMPLES_LINT_PATTERNS_DIR`,
+ * `EXAMPLES_LINT_CATALOG`) and asserts both directions — a fence naming a component the library does not export comes
  * back red at its DOCUMENT line, and so does the deprecation warning of its
  * `<svelte:options immutable />`, a code that does not end in `_deprecated`;
- * a fence that compiles comes back green with the corpus named in the report.
+ * a fence that compiles comes back green with the corpus named in the report. A
+ * recipe that uses a component it does not import, and one whose second file does not
+ * compile, come back red as well.
  *
  * It runs the whole gate, so it costs a full gate run per case — eight
  * svelte-check passes, 2.5 min for both cases on a 4-core box (`time bun test
@@ -30,7 +32,11 @@ function run(corpus: string) {
   const r = spawnSync('bun', ['scripts/examples-lint.ts'], {
     cwd: DOCS_GEN,
     encoding: 'utf8',
-    env: { ...process.env, EXAMPLES_LINT_PATTERNS_DIR: join(FIXTURES, corpus) }
+    env: {
+      ...process.env,
+      EXAMPLES_LINT_PATTERNS_DIR: join(FIXTURES, corpus),
+      EXAMPLES_LINT_CATALOG: join(FIXTURES, corpus, 'component-catalog.json')
+    }
   });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
@@ -43,8 +49,8 @@ function lineOf(corpus: string, file: string, needle: string): number {
   return i + 1;
 }
 
-describe('examples-lint pattern corpus', () => {
-  it('reports a fence importing a component the library does not export, and a deprecation', () => {
+describe('examples-lint pattern and recipe corpus', () => {
+  it('reports what does not compile in a fence, in a recipe and in a file of a recipe', () => {
     const { status, stdout, stderr } = run('red');
 
     expect(stdout).toContain('1 svelte fence(s)');
@@ -56,15 +62,19 @@ describe('examples-lint pattern corpus', () => {
     // a warning, and counted although its code does not end in `_deprecated`
     const optionsLine = lineOf('red', 'broken-pattern.md', '<svelte:options immutable');
     expect(stderr).toContain(`svelte fence #1 line ${optionsLine}: options_deprecated_immutable`);
+    expect(stderr).toContain("recipe missing-import line 6: TS2304: Cannot find name 'Link'");
+    expect(stderr).toMatch(/recipe broken-file line 1: TS2322/);
     expect(status).toBe(1);
   }, 180_000);
 
-  it('passes a fence that compiles, and names what it checked', () => {
+  it('passes what compiles, and names what it checked and what it did not', () => {
     const { status, stdout } = run('green');
 
     expect(stdout).toContain('1 svelte fence(s)');
     expect(stdout).toContain('good-pattern.md svelte fence #1');
-    expect(stdout).toContain('✔ every @example and every pattern fence type-checks');
+    expect(stdout).toContain('and 1 recipe(s) of');
+    expect(stdout).toContain('not compiled, because they list several files: listing');
+    expect(stdout).toContain('✔ every @example, every pattern fence and every recipe type-checks');
     expect(status).toBe(0);
   }, 180_000);
 });

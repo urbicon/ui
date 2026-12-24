@@ -41,6 +41,11 @@ export interface ComponentCatalogEntry {
   stability?: 'experimental' | 'beta' | 'stable' | 'deprecated';
   tags: string[];
   import: string;
+  /**
+   * The component names a consumer can import that this entry documents: the component
+   * itself — `Toaster` for `Toast` — and the parts written inside it (`TabItem`).
+   */
+  exports?: string[];
   llmTxtPath: string;
   variants: ComponentCatalogVariant[];
   /** The first eight direct props, by name — a display list, not the prop surface. */
@@ -75,12 +80,20 @@ export interface ComponentCatalogEntry {
   relatedComponents: string[];
 }
 
+/** A file a recipe's code imports from beside it. */
+export interface RecipeFile {
+  name: string;
+  code: string;
+}
+
 export interface RecipeEntry {
   id: string;
   title: string;
   description: string;
   components: string[];
   code: string;
+  /** The other files of the recipe. Absent where `code` is all of it. */
+  files?: RecipeFile[];
   features: string[];
   /** Layer-4 composition pattern this recipe is an instance of (e.g. "dashboard"). Cross-links to `urbicon pattern`. */
   pattern?: string;

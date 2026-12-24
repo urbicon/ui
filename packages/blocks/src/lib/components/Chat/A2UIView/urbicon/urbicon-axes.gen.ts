@@ -79,6 +79,7 @@ export const URBICON_AXES: Readonly<Record<string, Readonly<Record<string, Urbic
   Textarea: {
     intent: { values: ["danger", "default", "success", "warning"], default: "default" },
     size: { values: ["lg", "md", "sm", "xl", "xs"], default: "md" },
+    variant: { values: ["bare", "filled", "ghost", "outlined", "underline"], default: "outlined" },
   },
   TimeInput: {
     intent: { values: ["danger", "default", "success", "warning"], default: "default" },

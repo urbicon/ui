@@ -2,21 +2,9 @@
   // Use our own Avatar component instead of Flowbite
   import { Avatar } from '@urbicon-ui/blocks';
   import { getNestedValue, toText } from '#lib/utils/index.js';
-  import { type UserCellVariantProps, userCellVariants } from '#lib/variants/index.js';
+  import { userCellVariants } from '#lib/variants/index.js';
   import SearchHighlight from '../features/SearchHighlight.svelte';
-
-  export type UserAvatarProps<Item> = {
-    item: Item;
-    nameKey?: keyof Item;
-    emailKey?: keyof Item;
-    avatarKey?: keyof Item;
-    size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-    layout?: 'horizontal' | 'vertical' | 'compact';
-    showEmail?: boolean;
-    clickable?: boolean;
-    onClick?: (item: Item) => void;
-    mobile?: boolean;
-  } & UserCellVariantProps;
+  import type { UserAvatarProps } from './cells.types';
 
   let {
     item,

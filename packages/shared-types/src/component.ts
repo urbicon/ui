@@ -65,10 +65,23 @@ export interface ComponentInfo {
   inheritance: InheritanceInfo[];
   /** Component statistics */
   stats: ComponentStats;
+  /** The name the package exports it by, where that is not {@link ComponentInfo.name}. */
+  exportName?: string;
+  /** The exported parts a consumer writes inside it (`TabItem` in `Tab`). */
+  subcomponents?: SubcomponentInfo[];
 
   // === DOCUMENTATION ===
   /** Component documentation */
   documentation?: ComponentDocumentation;
+}
+
+/** A part of a compound component, documented in its parent's entry. */
+export interface SubcomponentInfo {
+  /** The exported name (`TabItem`). */
+  name: string;
+  /** One sentence. */
+  description: string;
+  props: PropInfo[];
 }
 
 /**
@@ -133,17 +146,42 @@ export interface PropInfo {
    * renderer never has to guess which of the two kinds it holds.
    */
   seeAlsoRefs?: string[];
+  /** The component declares the prop with `$bindable`, so `bind:<name>` writes back. */
+  bindable?: boolean;
   /**
-   * When the host type is a discriminated union (e.g.
-   * `type Foo = A | B`), this records the variants in which the prop
-   * actually exists. The `propName` points at the discriminator
-   * property; `values` lists the discriminator values for which this
-   * prop is applicable. Omit means the prop is unconditional.
+   * The host type is a union (`type Foo = A | B`) and this prop exists in some of
+   * its arms only: `only` when the conditions name the arms that have it, `not`
+   * when they name the arms that rule it out. Absent on a prop every arm has.
    */
-  conditionalOn?: {
-    propName: string;
-    values: string[];
-  };
+  conditionalOn?: { mode: 'only' | 'not'; when: PropCondition[] };
+  /**
+   * The arms of the host union give this prop different types or requirements.
+   * {@link PropInfo.type} joins them; these are the arms a condition selects. The
+   * arm without one is what {@link PropInfo.defaultValue} describes.
+   */
+  arms?: PropArm[];
+  /**
+   * `conditionalOn` and `arms` in words, as Markdown: "Only with `multiple`." What
+   * every renderer prints; the generator writes it once and drops the two fields.
+   */
+  condition?: string;
+}
+
+/** A discriminating prop and the values that select an arm: `multiple` is `true`. */
+export interface PropCondition {
+  propName: string;
+  /** The type of the values: `purpose="dot"` against `multiple={true}`. */
+  type: 'string' | 'number' | 'boolean';
+  values: string[];
+}
+
+/** What one arm of a props union makes of a prop. */
+export interface PropArm {
+  /** All of them hold in this arm. */
+  when: PropCondition[];
+  type: string;
+  required: boolean;
+  defaultValue?: string;
 }
 
 /**

@@ -373,7 +373,8 @@ interface SelectBaseProps<T extends SelectValue = string>
  */
 export interface SelectSingleProps<T extends SelectValue = string> extends SelectBaseProps<T> {
   /**
-   * Single-select mode (the default). Omit or set to `false` explicitly.
+   * Whether several options can be picked. By default it is one, and `value` is
+   * that one or `null`.
    */
   multiple?: false;
 
@@ -428,7 +429,7 @@ export interface SelectSingleProps<T extends SelectValue = string> extends Selec
  * array instead of binding a null sentinel.
  */
 export interface SelectMultipleProps<T extends SelectValue = string> extends SelectBaseProps<T> {
-  /** Enable multi-select mode. */
+  /** Several options can be picked, and `value` is a list. */
   multiple: true;
 
   /** Currently selected values. Supports `bind:value`. @default [] */

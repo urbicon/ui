@@ -1,0 +1,30 @@
+{
+  "generated": "",
+  "version": "0.0.0",
+  "components": [],
+  "recipes": [
+    {
+      "id": "two-files",
+      "title": "two-files",
+      "description": "",
+      "components": [],
+      "code": "<script lang=\"ts\">\n  import { Button } from '@urbicon-ui/blocks';\n  import { words } from './words';\n</script>\n\n<Button>{words.save}</Button>\n",
+      "files": [
+        {
+          "name": "words.ts",
+          "code": "export const words = { save: 'Save' };\n"
+        }
+      ],
+      "features": []
+    },
+    {
+      "id": "listing",
+      "title": "listing",
+      "description": "",
+      "components": [],
+      "code": "// 1. src/lib/server/auth.ts\nimport { prisma } from './prisma';\n",
+      "features": []
+    }
+  ],
+  "tags": []
+}

@@ -7,17 +7,18 @@ import type {
   APIData,
   ComponentAPIData,
   EnrichedComponentInfo,
+  PropInfo,
   TypeDefinition
 } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // llm.txt "### Types" section — per-type size cap.
 //
-// llm.txt is the token-efficiency surface: a helper type whose rendering
-// exceeds MAX_TYPE_DEFINITION_LINES (40) must collapse to a one-line summary
-// (member count + source path), never a truncated body. Small helpers keep
-// their full fenced definition. api.ts / TypesReference stay uncapped — the
-// docs page renders definitions collapsed behind its row expansion.
+// llm.txt is the token-efficiency surface: a helper type whose rendering exceeds
+// MAX_TYPE_DEFINITION_LINES (40) is shortened to one line a member where a caller
+// writes values of it, because a prop leads to it, and to one line in all where none
+// does. Small helpers keep their full fenced definition. api.ts / TypesReference stay
+// uncapped — the docs page renders definitions collapsed behind its row expansion.
 // ---------------------------------------------------------------------------
 
 const NO_STATS = { totalProps: 0, directProps: 0, variantProps: 0, inheritedProps: 0 };
@@ -66,10 +67,18 @@ const BIG_TYPE_NO_META: TypeDefinition = {
   package: '@urbicon-ui/blocks'
 };
 
-function apiFor(types: TypeDefinition[]): APIData {
+const prop = (type: string): PropInfo => ({
+  name: 'locale',
+  type,
+  required: false,
+  description: '',
+  source: { type: 'direct', name: 'CapedProps' }
+});
+
+function apiFor(types: TypeDefinition[], props: PropInfo[]): APIData {
   const component: ComponentAPIData = {
     name: 'Caped',
-    props: [],
+    props,
     variants: [],
     inheritance: [],
     examples: [],
@@ -107,13 +116,13 @@ describe('LLMDocumentationGenerator — per-type size cap in the Types section',
     await fs.rm(root, { recursive: true, force: true });
   });
 
-  async function generateAndRead(types: TypeDefinition[]): Promise<string> {
+  async function generateAndRead(types: TypeDefinition[], props: PropInfo[] = []): Promise<string> {
     const generator = new LLMDocumentationGenerator({
       enabled: true,
       outputPath: scopeDir,
       format: 'text'
     });
-    await generator.generate([enriched('Caped')], apiFor(types));
+    await generator.generate([enriched('Caped')], apiFor(types, props));
     return fs.readFile(path.join(scopeDir, 'primitives', 'caped', 'llm.txt'), 'utf-8');
   }
 
@@ -124,21 +133,42 @@ describe('LLMDocumentationGenerator — per-type size cap in the Types section',
     expect(content).toContain('target?: string;');
   });
 
-  it('collapses oversized types to a member-count summary with source path', async () => {
+  it('names an oversized type no prop leads to, with its size and where it ships', async () => {
     const content = await generateAndRead([SMALL_TYPE, BIG_TYPE]);
     expect(content).toContain(
-      '- `interface HugeLocale` — 60 members, definition omitted (62 lines; full definition: packages/blocks/src/lib/locales/huge.ts)'
+      '- `interface HugeLocale` — 60 members. In full: `node_modules/@urbicon-ui/blocks/dist/locales/huge.d.ts`'
     );
-    // No truncated body: none of the members leak into the file.
     expect(content).not.toContain('key0: string;');
-    expect(content).not.toContain('key59: string;');
   });
 
-  it('falls back to line count when an oversized type carries no size metadata', async () => {
+  it('counts the lines of one that carries no size metadata', async () => {
     const content = await generateAndRead([BIG_TYPE_NO_META]);
-    expect(content).toMatch(
-      /- `type HugeBare` — 60 lines, definition omitted \(60 lines; full definition in the package sources\)/
-    );
+    expect(content).toContain('- `type HugeBare` — 60 lines. In full in the package');
     expect(content).not.toContain("'variant-0'");
+  });
+
+  it('lists the members of one a prop leads to, directly or through another type', async () => {
+    const holder: TypeDefinition = {
+      name: 'Holder',
+      type: 'type',
+      definition: 'Record<string, HugeLocale>',
+      package: '@urbicon-ui/blocks'
+    };
+    const content = await generateAndRead([holder, BIG_TYPE], [prop('Holder')]);
+    expect(content).toContain('key0: string;');
+    expect(content).toContain('key59: string;');
+  });
+
+  it('says what a second type shares with the first by name', async () => {
+    const sibling: TypeDefinition = {
+      ...BIG_TYPE,
+      name: 'HugeSibling',
+      definition: `${BIG_TYPE.definition}\n  own: number;`
+    };
+    const content = await generateAndRead([BIG_TYPE, sibling], [prop('HugeLocale | HugeSibling')]);
+    expect(content.match(/key7: string;/g)).toHaveLength(1);
+    const second = content.slice(content.indexOf('interface HugeSibling {'));
+    expect(second).toContain('own: number;');
+    expect(second).toMatch(/\/\/ As in HugeLocale: key0, key1, .*key59/);
   });
 });

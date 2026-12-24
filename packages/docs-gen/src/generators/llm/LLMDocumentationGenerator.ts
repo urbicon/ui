@@ -14,9 +14,17 @@ import type {
   GeneratedOutput
 } from '../../types';
 import type { LLMGuideConfig, LLMOutputConfig } from '../../types/configuration';
+import { firstSentence } from '../../utils/first-sentence';
 import { formatPropType } from '../../utils/prop-type';
 import { toSlug } from '../../utils/slug';
+import { STYLE_OVERRIDE_PROPS } from '../catalog/CatalogGenerator';
 import { resolveSlotNames } from '../shared/slots';
+import {
+  outlineDeclaration,
+  renderOutline,
+  shippedDeclarationPath,
+  type TypeOutline
+} from './type-outline';
 
 /**
  * The props whose row states the override precedence — no prop JSDoc says what
@@ -26,6 +34,11 @@ import { resolveSlotNames } from '../shared/slots';
  * (`playgrounds:lint`), which the 106-character clause alone would nearly fill.
  */
 const PRECEDENCE_PROPS = new Set(['class', 'slotClasses']);
+
+const API_TABLE_HEAD = [
+  '| Prop | Type | Required | Default | Description |',
+  '| --- | --- | :---: | --- | --- |'
+];
 
 /**
  * One row of the `### Api` table. Every agent-facing output renders props through
@@ -41,16 +54,18 @@ const PRECEDENCE_PROPS = new Set(['class', 'slotClasses']);
  */
 function renderPropRow(prop: PropInfo, resolvesProvider: boolean): string {
   const required = prop.required ? 'yes' : 'no';
-  const def = prop.defaultValue ?? '';
+  // A `@default` tag may run over several lines; a table cell cannot.
+  const def = (prop.defaultValue ?? '').replace(/\s+/g, ' ');
   let desc = (prop.description || '').replace(/\n/g, ' ').trim();
   if (PRECEDENCE_PROPS.has(prop.name)) {
     const lead = desc === '' ? '' : desc.endsWith('.') ? `${desc} ` : `${desc}. `;
     const provider = resolvesProvider ? ` ${PROVIDER_BELOW_INSTANCE}` : '';
     desc = `${lead}${CLASS_OVER_SLOT_CLASSES}${provider}`;
   }
+  if (prop.condition) desc = `${desc} ${prop.condition}`.trim();
   // A named type carries its values: an agent reads this row instead of the
   // definition, and `ComponentIntent` alone does not say what the prop accepts.
-  const type = formatPropType(prop, (t) => `\`${t}\``);
+  const type = `${formatPropType(prop, (t) => `\`${t}\``)}${prop.bindable ? ' (bindable)' : ''}`;
   return `| ${prop.name} | ${type} | ${required} | ${def} | ${desc} |`;
 }
 
@@ -264,14 +279,14 @@ export class LLMDocumentationGenerator {
       sections.push({ id: 'api', type: 'api', content: this.renderApiMarkdown(componentApiData) });
     }
 
+    const variants = this.renderVariantsMarkdown(componentApiData);
     const variantsAllowed =
-      componentApiData.variants.length > 0 &&
-      this.shouldIncludeInLLM('variants', 'variants', docsConfig);
+      variants !== '' && this.shouldIncludeInLLM('variants', 'variants', docsConfig);
     if (variantsAllowed) {
       sections.push({
         id: 'variants',
         type: 'variants',
-        content: this.renderVariantsMarkdown(componentApiData)
+        content: variants
       });
     }
 
@@ -289,6 +304,11 @@ export class LLMDocumentationGenerator {
     // Supporting type definitions (helper types local to the component or
     // resolved from the package sources via the shared ts.Program) — the
     // props interface and variant aliases are already covered by Api/Variants.
+    const parts = this.renderSubcomponentsMarkdown(componentApiData, component.packageName);
+    if (parts && apiAllowed) {
+      sections.push({ id: 'subcomponents', type: 'api', content: parts });
+    }
+
     const typesContent = this.renderTypesMarkdown(componentApiData);
     if (typesContent && this.shouldIncludeInLLM('types', 'types', docsConfig)) {
       sections.push({ id: 'types', type: 'types', content: typesContent });
@@ -312,7 +332,8 @@ export class LLMDocumentationGenerator {
     const linkNote = linkRecipeNote(component.name);
     if (linkNote) lines.push(linkNote);
     lines.push('');
-    lines.push(`**Import:** \`import { ${component.name} } from '${component.packageName}';\``);
+    const exportName = componentApiData.exportName ?? component.name;
+    lines.push(`**Import:** \`import { ${exportName} } from '${component.packageName}';\``);
     lines.push('');
     for (const sec of ordered) {
       if (sec.id === 'overview') continue;
@@ -345,25 +366,53 @@ export class LLMDocumentationGenerator {
 
   private renderApiMarkdown(componentApiData: APIData['components'][string]): string {
     const lines: string[] = [];
-    lines.push('| Prop | Type | Required | Default | Description |');
-    lines.push('| --- | --- | :---: | --- | --- |');
+    lines.push(...API_TABLE_HEAD);
     const resolvesProvider = componentApiData.props.some((p) => p.name === 'preset');
     for (const prop of componentApiData.props) lines.push(renderPropRow(prop, resolvesProvider));
-    // Inheritance summary
-    if (componentApiData.inheritance.length > 0) {
-      lines.push('');
-      lines.push('Inherited from:');
-      for (const inh of componentApiData.inheritance) {
-        lines.push(`- ${inh.typeName}${inh.source ? ` (${inh.source})` : ''}`);
-      }
-    }
     return lines.join('\n');
+  }
+
+  /**
+   * The parts a consumer writes inside the component, in its own entry: `TabItem` is
+   * looked up while writing a `Tab`. Shorter than the Api table — one sentence a prop,
+   * no style-override trio — because the parent's rows carry the contract they share.
+   */
+  private renderSubcomponentsMarkdown(
+    componentApiData: APIData['components'][string],
+    packageName: string
+  ): string | null {
+    const parts = componentApiData.subcomponents ?? [];
+    if (parts.length === 0) return null;
+    const names = parts.map((part) => part.name).join(', ');
+    const tables = parts
+      .map((part) => {
+        const [style, rows] = [true, false].map((wanted) =>
+          part.props.filter((prop) => STYLE_OVERRIDE_PROPS.has(prop.name) === wanted)
+        ) as [PropInfo[], PropInfo[]];
+        const table = rows.map((prop) =>
+          renderPropRow({ ...prop, description: firstSentence(prop.description) }, false)
+        );
+        return [
+          `#### ${part.name}`,
+          ...(part.description ? [part.description] : []),
+          '',
+          ...(part.props.length === 0 ? ['Takes no props.'] : [...API_TABLE_HEAD, ...table]),
+          ...(style.length > 0
+            ? ['', `Also ${style.map((prop) => `\`${prop.name}\``).join(', ')}.`]
+            : [])
+        ].join('\n');
+      })
+      .join('\n\n');
+    return `**Import:** \`import { ${names} } from '${packageName}';\`\n\n${tables}`;
   }
 
   private renderVariantsMarkdown(componentApiData: APIData['components'][string]): string {
     const lines: string[] = [];
     for (const variant of componentApiData.variants) {
-      const values = variant.values.join(', ');
+      // An on/off axis has nothing to enumerate: its Api row says `boolean`.
+      const isFlag = variant.values.every((value) => value === 'true' || value === 'false');
+      if (isFlag && !variant.valueDescriptions) continue;
+      const values = isFlag ? 'boolean' : variant.values.join(', ');
       const def = variant.defaultValue ? ` (default: ${variant.defaultValue})` : '';
       lines.push(`- ${variant.name}: ${values}${def}`);
       for (const value of variant.values) {
@@ -375,11 +424,10 @@ export class LLMDocumentationGenerator {
   }
 
   /**
-   * A type definition rendering longer than this many lines is replaced by a
-   * one-line summary (member count + source path) — llm.txt is the
-   * token-efficiency surface; a 200-line locale-key tree is noise there. The
-   * docs page (TypesReference) still renders the full definition, collapsed
-   * behind its row expansion, and api.ts keeps the complete data.
+   * A type definition rendering longer than this many lines is reduced to one line a
+   * member (`outlineDeclaration`): the keys have to be here, because a type mistake
+   * in a derived value goes unreported, and the prose has a file to live in. The docs
+   * page renders the full definition behind its row, and api.ts keeps all of it.
    */
   private static readonly MAX_TYPE_DEFINITION_LINES = 40;
 
@@ -387,8 +435,8 @@ export class LLMDocumentationGenerator {
    * Render the component's supporting type definitions (category 'helper' —
    * business types like `GuideTour` or `MenuItemType`). Props interfaces and
    * variant aliases are excluded: the Api and Variants sections already carry
-   * that information. Oversized definitions collapse to an honest summary
-   * instead of a truncated body. Returns null when there is nothing worth
+   * that information. An oversized definition keeps its members and says where
+   * the full text is. Returns null when there is nothing worth
    * printing.
    */
   private renderTypesMarkdown(componentApiData: APIData['components'][string]): string | null {
@@ -398,6 +446,8 @@ export class LLMDocumentationGenerator {
     const helpers = typeDefs.filter((t) => (t.category ?? 'helper') === 'helper');
     if (helpers.length === 0) return null;
 
+    const reachable = this.typesReachableFromProps(componentApiData);
+    const outlines = new Map<string, TypeOutline>();
     const blocks: string[] = [];
     for (const t of helpers) {
       const code =
@@ -407,10 +457,16 @@ export class LLMDocumentationGenerator {
 
       const lineCount = code.split('\n').length;
       if (lineCount > LLMDocumentationGenerator.MAX_TYPE_DEFINITION_LINES) {
-        const shape = typeof t.members === 'number' ? `${t.members} members` : `${lineCount} lines`;
-        const source = t.sourcePath ? `: ${t.sourcePath}` : ' in the package sources';
+        // A type no prop leads to is not one a caller writes a value of.
+        const outline = reachable.has(t.name) ? outlineDeclaration(code) : null;
+        const text = outline ? renderOutline(outline, outlines) : '';
+        if (outline) outlines.set(t.name, outline);
+        const shipped = shippedDeclarationPath(t.package, t.sourcePath);
+        const where = shipped ? `: \`${shipped}\`` : ' in the package';
         blocks.push(
-          `- \`${t.type} ${t.name}\` — ${shape}, definition omitted (${lineCount} lines; full definition${source})`
+          outline
+            ? `\`${t.name}\`, shortened to one line a member. In full${where}\n\`\`\`ts\n${text}\n\`\`\``
+            : `- \`${t.type} ${t.name}\` — ${t.members ? `${t.members} members` : `${lineCount} lines`}. In full${where}`
         );
         continue;
       }
@@ -418,6 +474,28 @@ export class LLMDocumentationGenerator {
       blocks.push(['```ts', code, '```'].join('\n'));
     }
     return blocks.join('\n\n');
+  }
+
+  /** The listed types a value for some prop is made of, followed through each other. */
+  private typesReachableFromProps(componentApiData: APIData['components'][string]): Set<string> {
+    const definitions = new Map((componentApiData.types ?? []).map((t) => [t.name, t.definition]));
+    const props = [
+      ...componentApiData.props,
+      ...(componentApiData.subcomponents ?? []).flatMap((part) => part.props)
+    ];
+    const reached = new Set<string>();
+    const queue = props.map((prop) => prop.type);
+    for (let text = queue.pop(); text !== undefined; text = queue.pop()) {
+      // Comments name types too; only the code uses them.
+      for (const name of text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').match(/\b[A-Z]\w*/g) ??
+        []) {
+        const definition = definitions.get(name);
+        if (definition === undefined || reached.has(name)) continue;
+        reached.add(name);
+        queue.push(definition);
+      }
+    }
+    return reached;
   }
 
   private renderExamplesMarkdown(componentApiData: APIData['components'][string]): string {

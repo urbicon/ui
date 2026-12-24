@@ -42,6 +42,9 @@ export const apiReferenceVariants = tv({
     // tall — a grid you cannot scan any more. The full text is one disclosure
     // away, in `expandedPanel` below.
     descriptionClamped: ['line-clamp-2'],
+    // What the other props make of this one. Below the clamped description and not in
+    // it: whether the prop may be written at all is what a reader must not miss.
+    condition: ['mt-1 block text-xs leading-relaxed text-text-secondary'],
     // --- expanded row -------------------------------------------------------
     // Mirrors TypesReference's expanded panel: a declaration line first, then
     // the prose, then the references. Same order, same slots, so the two

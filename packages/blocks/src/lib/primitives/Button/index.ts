@@ -46,7 +46,9 @@ import type { ButtonSlots, ButtonVariants } from './button.variants';
  * </BlocksProvider>
  * ```
  */
-export interface ButtonProps extends ButtonVariants, Omit<HTMLButtonAttributes, 'children'> {
+export interface ButtonProps
+  extends Omit<ButtonVariants, 'buttonGroupConnected'>,
+    Omit<HTMLButtonAttributes, 'children'> {
   // === CORE PROPS ===
   /**
    * The content of the button

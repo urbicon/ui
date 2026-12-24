@@ -8,6 +8,7 @@ import type {
   PackageInfo,
   PropInfo,
   PropSource,
+  SubcomponentInfo,
   VariantInfo
 } from '@urbicon-ui/shared-types';
 import type { ValidationResult } from './validation';
@@ -132,6 +133,10 @@ export interface ComponentAPIData {
   variants: VariantInfo[];
   /** Inherited interfaces (heritage clauses) with their enumerated props. */
   inheritance: InheritanceInfo[];
+  /** The name the package exports it by, where that is not `name` (`Toaster` for `Toast`). */
+  exportName?: string;
+  /** The exported parts a consumer writes inside it, each with its props. */
+  subcomponents?: SubcomponentInfo[];
   /** Usage examples (`@example` blocks off the props interface). */
   examples: string[];
   /** Prop counts by source (direct/variant/inherited). */

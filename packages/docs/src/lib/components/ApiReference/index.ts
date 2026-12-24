@@ -30,6 +30,13 @@ export interface ApiProp {
    * what instead", so it renders in the expanded row as well.
    */
   deprecated?: { message: string; since?: string; alternative?: string };
+  /** The component writes the prop back, so `bind:` works on it. */
+  bindable?: boolean;
+  /**
+   * What the other props make of this one, as Markdown with inline code: "Only with
+   * `multiple`." Stands below the description, where the clamp does not reach it.
+   */
+  condition?: string;
   /** `@experimental` on the prop's JSDoc — the prop moves while its component holds still. */
   experimental?: boolean;
   source?: {

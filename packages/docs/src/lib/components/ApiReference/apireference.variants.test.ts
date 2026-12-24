@@ -7,6 +7,7 @@ describe('apiReferenceVariants', () => {
     const styles = apiReferenceVariants();
     const expectedSlots = [
       'base',
+      'condition',
       'stats',
       'requiredCount',
       'nameCell',

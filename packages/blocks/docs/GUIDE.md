@@ -198,7 +198,7 @@ Every `*Props` interface carries the mandatory JSDoc (`@description`, `@tag`, `@
 The eight surfaces additionally carry `@standalone`, which gives each its own catalog
 entry and `llm.txt` (`urbicon find guide` lists all nine; `urbicon get-component guide-panel`
 etc. work) despite the family sharing one `index.ts` and one docs page — unlike compound
-subcomponents (TabItem, MenuItem), which stay folded into their directory component's entry.
+subcomponents (TabItem, MenuItem), which are listed in their directory component's entry.
 
 **Family classification (D6):** Guide is a standalone **component family** (like `CommandPalette`,
 `DatePicker`) — deliberately **not** a row in the primitives taxonomy the monorepo's

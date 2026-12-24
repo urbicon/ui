@@ -29,13 +29,18 @@ function fold(value: string): string {
  * catalog can simply resolve. Best-effort: an unreadable catalog just means no
  * resolution, never a crash.
  */
-async function resolveSlug(input: string): Promise<string | undefined> {
+async function resolveSlug(input: string): Promise<{ slug: string; isPart: boolean } | undefined> {
   const wanted = fold(input);
   if (wanted === '') return undefined;
   try {
-    return (await loadCatalog()).components.find(
-      (c) => fold(c.name) === wanted || fold(c.slug) === wanted
-    )?.slug;
+    const { components } = await loadCatalog();
+    const named = components.find((c) => fold(c.name) === wanted || fold(c.slug) === wanted);
+    // A part (`TabItem`) and a component exported under another name (`Toaster`) have
+    // no entry of their own; the one that documents them lists them in `exports`. A
+    // name of its own wins: `CopyButton` is also a cell of the table.
+    if (named) return { slug: named.slug, isPart: false };
+    const owner = components.find((c) => c.exports?.some((e) => fold(e) === wanted));
+    return owner && { slug: owner.slug, isPart: true };
   } catch {
     return undefined;
   }
@@ -117,12 +122,12 @@ export async function runGetComponent(positionals: string[], flags: Flags): Prom
     return true;
   });
   let worst: number = EXIT.OK;
-  for (const [i, requested] of wanted.entries()) {
-    if (i > 0) console.log(`\n${'─'.repeat(60)}\n`);
+  const printed = new Set<string>();
+  for (const requested of wanted) {
     // Only in a batch, and on stdout because it *is* the content: a sliced
     // `--section api` prints just "### Api", so four of them in a row are
     // unattributable without this. A single call keeps its clean pipe.
-    const code = await printComponent(requested, section, wanted.length > 1);
+    const code = await printComponent(requested, section, wanted.length > 1, printed);
     if (code !== EXIT.OK) worst = code;
   }
   return worst;
@@ -131,7 +136,8 @@ export async function runGetComponent(positionals: string[], flags: Flags): Prom
 async function printComponent(
   requested: string,
   section: string | undefined,
-  withHeading: boolean
+  withHeading: boolean,
+  printed: Set<string>
 ): Promise<number> {
   const notFound = (): number => {
     printError(
@@ -155,8 +161,8 @@ async function printComponent(
   // resolve the name the caller actually has in their code.
   if (content === null) {
     const resolved = await resolveSlug(requested);
-    if (resolved === undefined || resolved === slug) return notFound();
-    slug = resolved;
+    if (resolved === undefined || resolved.slug === slug) return notFound();
+    slug = resolved.slug;
     try {
       content = await loadComponentLlm(slug);
     } catch (err) {
@@ -166,8 +172,17 @@ async function printComponent(
     if (content === null) return notFound();
     // Say which component it landed on — on stderr, so a pipe stays clean.
     // Answering silently would teach the wrong spelling for next time.
-    console.error(`· "${requested}" is the \`${slug}\` component`);
+    console.error(
+      resolved.isPart
+        ? `· "${requested}" is documented in the \`${slug}\` entry`
+        : `· "${requested}" is the \`${slug}\` component`
+    );
   }
+
+  // `tab tab-item` names one entry twice.
+  if (printed.has(slug)) return EXIT.OK;
+  if (printed.size > 0) console.log(`\n${'─'.repeat(60)}\n`);
+  printed.add(slug);
 
   await warnIfNotInstalled(slug);
   if (withHeading) console.log(`## ${slug}\n`);

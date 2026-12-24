@@ -10,19 +10,11 @@
   const CopyIcon = resolveIcon('copy', CopyIconDefault);
 
   import { getNestedValue, toText } from '#lib/utils/index.js';
-  import { type CopyButtonVariantProps, copyButtonVariants } from '#lib/variants/index.js';
+  import { copyButtonVariants } from '#lib/variants/index.js';
   import { useTableI18n } from '../i18n';
+  import type { CopyButtonProps } from './cells.types';
 
   const tt = useTableI18n();
-
-  export type CopyButtonProps<Item> = {
-    item: Item;
-    valueKey?: keyof Item;
-    label?: string;
-    size?: CopyButtonVariantProps['size'];
-    responsive?: CopyButtonVariantProps['responsive'];
-    className?: string;
-  };
 
   let {
     item,

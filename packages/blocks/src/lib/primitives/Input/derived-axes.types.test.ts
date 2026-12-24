@@ -1,14 +1,22 @@
+import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vitest';
+import type { CalendarProps } from '#lib/components/Calendar/index.js';
+import type { CompositionBarProps } from '#lib/components/CompositionBar/index.js';
 import type { CopyButtonProps } from '#lib/components/CopyButton/index.js';
 import type { CurrencyInputProps } from '#lib/components/CurrencyInput/index.js';
 import type { LocaleSwitcherProps } from '#lib/components/LocaleSwitcher/index.js';
 import type { NumberInputProps } from '#lib/components/NumberInput/index.js';
 import type { PinInputProps } from '#lib/components/PinInput/index.js';
 import type { TimeInputProps } from '#lib/components/TimeInput/index.js';
+import type { AccordionProps } from '#lib/primitives/Accordion/index.js';
+import type { ButtonProps } from '#lib/primitives/Button/index.js';
 import type { SelectProps } from '#lib/primitives/Select/index.js';
 import type { SliderProps } from '#lib/primitives/Slider/index.js';
+import type { StepperProps } from '#lib/primitives/Stepper/index.js';
 import type { TextareaProps } from '#lib/primitives/Textarea/index.js';
 import type { InputProps } from './index';
+
+const children = createRawSnippet(() => ({ render: () => '<div></div>' }));
 
 // Compile-time contract: an axis a field computes for itself is not a prop of
 // any props type built on it. The assertions live in the type positions; the
@@ -39,7 +47,23 @@ describe('derived tv() axes stay out of the props types', () => {
       // @ts-expect-error follows from `error`
       { messageType: 'error' } satisfies TimeInputProps,
       // @ts-expect-error follows from `error`
-      { messageType: 'error' } satisfies SliderProps
+      { messageType: 'error' } satisfies SliderProps,
+      // @ts-expect-error follows from which items are open
+      { children, expanded: true } satisfies AccordionProps,
+      // @ts-expect-error set where a step draws its "optional" note
+      { children, optionalNote: true } satisfies StepperProps,
+      // @ts-expect-error follows from the view switcher
+      { stacksOnNarrow: true } satisfies CalendarProps,
+      // @ts-expect-error a prop of CalendarHeader, not of Calendar
+      { showToday: false } satisfies CalendarProps,
+      // @ts-expect-error set per navigation button
+      { navPlacement: 'next' } satisfies CalendarProps,
+      // @ts-expect-error follows from each item's `intent`
+      { items: [], fill: 'primary' } satisfies CompositionBarProps,
+      // @ts-expect-error follows from the hovered segment
+      { items: [], dimmed: true } satisfies CompositionBarProps,
+      // @ts-expect-error follows from the ButtonGroup around it
+      { buttonGroupConnected: true } satisfies ButtonProps
     ];
 
     // The axes a wrapper forwards stay props, redeclared with their own default.

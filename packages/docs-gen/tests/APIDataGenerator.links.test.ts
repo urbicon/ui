@@ -51,21 +51,21 @@ describe('APIDataGenerator — group-aware doc-route links (Sub-Task 1)', () => 
   it('routes a primitive self-link under /blocks/primitives/<slug>', async () => {
     const comps = await linksFor([
       component('Sidebar', '/repo/packages/blocks/src/lib/primitives/Sidebar/index.ts', [
-        prop({ name: 'variantBag', type: 'VariantProps' })
+        prop({ name: 'nested', type: 'SidebarProps' })
       ])
     ]);
-    const p = comps.Sidebar?.props.find((x) => x.name === 'variantBag');
-    expect(p?.seeAlso).toBe('/blocks/primitives/sidebar#variants');
+    const p = comps.Sidebar?.props.find((x) => x.name === 'nested');
+    expect(p?.seeAlso).toBe('/blocks/primitives/sidebar#api');
   });
 
   it('routes a component self-link under /blocks/components/<slug>', async () => {
     const comps = await linksFor([
       component('Planner', '/repo/packages/blocks/src/lib/components/Planner/index.ts', [
-        prop({ name: 'variantBag', type: 'VariantProps' })
+        prop({ name: 'nested', type: 'PlannerProps' })
       ])
     ]);
-    const p = comps.Planner?.props.find((x) => x.name === 'variantBag');
-    expect(p?.seeAlso).toBe('/blocks/components/planner#variants');
+    const p = comps.Planner?.props.find((x) => x.name === 'nested');
+    expect(p?.seeAlso).toBe('/blocks/components/planner#api');
   });
 
   it('resolves a cross-group #api link using the TARGET component group, not the source', async () => {
@@ -85,10 +85,10 @@ describe('APIDataGenerator — group-aware doc-route links (Sub-Task 1)', () => 
   it('never emits the old flat /components/<slug> link', async () => {
     const comps = await linksFor([
       component('Planner', '/repo/components/Planner/index.ts', [
-        prop({ name: 'variantBag', type: 'VariantProps' })
+        prop({ name: 'nested', type: 'PlannerProps' })
       ])
     ]);
-    const p = comps.Planner?.props.find((x) => x.name === 'variantBag');
+    const p = comps.Planner?.props.find((x) => x.name === 'nested');
     expect(p?.seeAlso?.startsWith('/blocks/')).toBe(true);
     expect(p?.seeAlso).not.toMatch(/^\/components\//);
   });
@@ -98,13 +98,13 @@ describe('APIDataGenerator — group-aware doc-route links (Sub-Task 1)', () => 
     const comps = await linksFor(
       [
         component('Table', '/repo/packages/table/src/lib/core/table/index.ts', [
-          prop({ name: 'variantBag', type: 'VariantProps' })
+          prop({ name: 'nested', type: 'TableProps' })
         ])
       ],
       '/table'
     );
-    const p = comps.Table?.props.find((x) => x.name === 'variantBag');
-    expect(p?.seeAlso).toBe('/table/table#variants');
+    const p = comps.Table?.props.find((x) => x.name === 'nested');
+    expect(p?.seeAlso).toBe('/table/table#api');
   });
 });
 

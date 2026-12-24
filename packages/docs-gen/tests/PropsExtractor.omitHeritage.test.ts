@@ -34,6 +34,7 @@ describe('PropsExtractor — Omit<Derived, K> where Derived extends Base (progra
     // axis the base itself omits) are out, and nothing is listed twice.
     const names = (await props('Chainy')).map((p) => p.name).sort();
     expect(names).toEqual([
+      '...ARIAMixin',
       'density',
       'disabled',
       'fallback',
@@ -48,31 +49,29 @@ describe('PropsExtractor — Omit<Derived, K> where Derived extends Base (progra
     ]);
   });
 
-  it('keeps the DOM-attribute bag out — no member declared outside the package', async () => {
+  it('lists the DOM attributes as the one row, and none of them by name', async () => {
     const names = (await props('Chainy')).map((p) => p.name);
     expect(names).not.toContain('ariaLabel');
     expect(names).not.toContain('role');
     expect(names.filter((n) => n.startsWith('aria'))).toEqual([]);
   });
 
-  it("keeps each base member's own JSDoc and @default, labelled with the Omit clause", async () => {
+  it("keeps each base member's own JSDoc and @default, labelled with where it is declared", async () => {
     const { disabled, placeholder, indicator } = await byName('Chainy');
-    // One line, no comment: the clause as the printer spells it, not as written.
-    const source = { type: 'inherited', name: "Omit<FrameSingleProps<string>, 'value'>" };
 
     expect(disabled?.type).toBe('boolean');
     expect(disabled?.description).toBe('Whether the frame is disabled.');
     expect(disabled?.defaultValue).toBe('false');
     expect(disabled?.required).toBe(false);
-    expect(disabled?.source).toEqual(source);
+    expect(disabled?.source).toEqual({ type: 'inherited', name: 'FrameBaseProps' });
 
     expect(placeholder?.description).toBe('Text shown while nothing is chosen.');
-    expect(placeholder?.source).toEqual(source);
+    expect(placeholder?.source).toEqual({ type: 'inherited', name: 'FrameBaseProps' });
 
     // The target's own member keeps its written spelling and values.
     expect(indicator?.type).toBe("'check' | 'none'");
     expect(indicator?.values).toEqual(['check', 'none']);
-    expect(indicator?.source).toEqual(source);
+    expect(indicator?.source).toEqual({ type: 'inherited', name: 'FrameSingleProps' });
   });
 
   it('keeps the written spelling of a member whose type the clause leaves alone', async () => {
@@ -108,7 +107,7 @@ describe('PropsExtractor — Omit<Derived, K> where Derived extends Base (progra
     const result = await extractor.extract({ filePath: CHAINY, componentName: 'BareChain' });
     expect(result.success).toBe(false);
     expect(result.errors[0]?.message).toContain(
-      "BareChainProps: no declaration documents 'tone' (Omit<FrameSingleProps<string>, 'value'>)"
+      "BareChainProps: no declaration documents 'tone', an axis of another component's tv() config"
     );
   });
 
@@ -131,9 +130,9 @@ describe('PropsExtractor — Omit<Derived, K> where Derived extends Base (progra
     }
   });
 
-  it("defers an inherited axis to the component's own tv() axis of that name", async () => {
-    const names = (await props('BareChain', ['tone'])).map((p) => p.name);
-    expect(names).not.toContain('tone');
+  it("lists an inherited axis once where the component's own config has it", async () => {
+    const tone = (await props('BareChain', ['tone'])).filter((p) => p.name === 'tone');
+    expect(tone.map((p) => p.source)).toEqual([{ type: 'variant', name: 'BareChainVariants' }]);
   });
 });
 
@@ -141,10 +140,7 @@ describe('PropsExtractor — Pick<Derived, K> where Derived extends Base (progra
   it('reaches a picked member that lives on the base', async () => {
     const { placeholder, indicator, own } = await byName('PickChain');
     expect(placeholder?.description).toBe('Text shown while nothing is chosen.');
-    expect(placeholder?.source).toEqual({
-      type: 'inherited',
-      name: "Pick<FrameSingleProps<string>, 'placeholder' | 'indicator'>"
-    });
+    expect(placeholder?.source).toEqual({ type: 'inherited', name: 'FrameBaseProps' });
     expect(indicator?.values).toEqual(['check', 'none']);
     expect(own?.source).toEqual({ type: 'direct', name: 'PickChainProps' });
     expect(Object.keys(await byName('PickChain')).sort()).toEqual([
