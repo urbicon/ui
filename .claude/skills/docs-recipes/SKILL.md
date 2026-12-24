@@ -9,7 +9,9 @@ Recipe pages in `apps/docs/src/routes/recipes/*/` use structured `meta.ts` files
 
 **A shown import must resolve.** Vite's dependency scanner regex-finds import statements even inside the literal and loads `.svelte`-suffixed local paths for real — an import of a file that does not exist (`#lib/HelpTooltip.svelte` as pure display code) fails the ENTIRE dev-server dependency scan with ENOENT, which surfaces as a wall of on-demand-optimize errors on every cold start. So a second file the recipe shows is a real sibling of the page: the demo imports it (`./HelpTooltip.svelte`), the code panel renders its source via `?raw`, and the shown import in the literal is the same `./` path. That also makes the file single-source — panel and demo cannot drift.
 
-**The main literal MUST be named `recipeCode`.** `CatalogAssembler` extracts exactly one `const recipeCode` per page; any other name silently drops the recipe's code from `urbicon recipe`. Secondary literals (a hook file, a server route, extra variants) take other names and stay catalog-invisible — name their facts in `meta.features` so an agent knows they exist.
+**The main literal MUST be named `recipeCode`.** `CatalogAssembler` extracts exactly one `const recipeCode` per page; any other name silently drops the recipe's code from `urbicon recipe`. A sibling file the code imports (`./HelpTooltip.svelte`) ships with the recipe, and so does what that file imports; an import with no such file ends `docs:gen`. Secondary literals (a server route, extra variants) take other names and stay catalog-invisible — name their facts in `meta.features` so an agent knows they exist.
+
+**A recipe compiles as it stands.** `bun run examples:lint` type-checks each with its files, so consumer context (an analytics client, a schema) is defined in the code, as a stand-in if need be. A recipe whose code begins with a `// 1. src/…` header is a listing of several project files and is not compiled.
 
 ## Canonical page structure (`table-detail` is the model)
 
@@ -99,7 +101,7 @@ error too.
 `docs/DocsPageGuide.md`. A page with no `examples` section takes a `NO_EXAMPLES` entry with its
 reason, a section allowed past the ceiling an `OVERSIZE_OK` one; stale entries are errors. Which
 sections count: the head of `apps/docs/scripts/example-budget-lint.ts`. Not to be confused with
-`examples:lint`, which type-checks `@example` JSDoc (`component-metadata` skill).
+`examples:lint`, which type-checks `@example` JSDoc and recipes (`component-metadata` skill).
 
 ## The API and Types sections: one component, one binding
 
