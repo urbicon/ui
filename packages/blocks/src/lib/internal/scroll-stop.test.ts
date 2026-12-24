@@ -36,14 +36,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function box(content: number, height: number, overflow = 'auto') {
+function box(content: number, height: number, overflow = 'auto', labelledBy?: string) {
   const node = document.createElement('div');
+  node.setAttribute('role', 'group');
   node.style.overflowY = overflow;
   const size = { content, height };
   Object.defineProperty(node, 'scrollHeight', { get: () => size.content });
   Object.defineProperty(node, 'clientHeight', { get: () => size.height });
   document.body.append(node);
-  detach = scrollStop(node);
+  detach = scrollStop(node, labelledBy);
   return { node, size };
 }
 
@@ -57,6 +58,24 @@ describe('scrollStop', () => {
     resized();
     expect(node.hasAttribute('tabindex')).toBe(false);
     expect(isScrollStop(node)).toBe(false);
+  });
+
+  it('has a name while it is a stop, and leaves the role alone', () => {
+    const { node, size } = box(900, 300, 'auto', 'terms-title');
+    expect(node.getAttribute('aria-labelledby')).toBe('terms-title');
+
+    size.content = 300;
+    resized();
+    expect(node.getAttributeNames()).toEqual(['role', 'style']);
+  });
+
+  it('takes a new name while it is a stop, focus included', () => {
+    const { node } = box(900, 300, 'auto', 'old-title');
+    node.focus();
+    detach?.();
+    detach = scrollStop(node, 'new-title');
+    expect(node.getAttribute('aria-labelledby')).toBe('new-title');
+    expect(document.activeElement).toBe(node);
   });
 
   it('is none without overflow, or with overflow that nothing can scroll', () => {

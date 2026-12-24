@@ -56,6 +56,11 @@
   <Drawer bind:open={drawerOpen} title="Fixture drawer" data-testid="drawer-el">
     <p class="text-text-secondary mb-4 text-sm">Drawer body content.</p>
     <Button data-testid="drawer-inner-button">Drawer action</Button>
+    {#snippet footer()}
+      <Button variant="ghost" data-testid="drawer-close" onclick={() => (drawerOpen = false)}>
+        Close
+      </Button>
+    {/snippet}
   </Drawer>
 
   <output class="text-text-secondary mt-6 block text-sm" data-testid="confirm-count">

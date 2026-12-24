@@ -124,7 +124,7 @@
   let dragY = $state(0);
 
   // Attachment wiring the header as a drag handle. Kept off the markup as an
-  // `{@attach}` (not inline `onpointer*`) so the static `<header>` doesn't trip
+  // `{@attach}` (not inline `onpointer*`) so the static header doesn't trip
   // the a11y "non-interactive element with handlers needs a role" rule, and so
   // the listeners tear down cleanly when `draggable` flips off. Pointer capture
   // keeps the drag alive when the cursor outruns the header; header buttons
@@ -292,7 +292,7 @@
         onoutroend={modal.handleOutroEnd}
       >
         {#if structured}
-          <header
+          <div
             class={unstyled
               ? (slotClasses?.header ?? '')
               : styles.header({ class: slotClasses?.header })}
@@ -333,33 +333,36 @@
                 <CloseIcon class="h-4 w-4" />
               </CoreIconButton>
             {/if}
-          </header>
+          </div>
 
-          <main
+          <!-- biome-ignore lint/a11y/useSemanticElements: a fieldset would add its UA border, padding and min-inline-size for the same group role and name -->
+          <div
             class={unstyled ? (slotClasses?.body ?? '') : styles.body({ class: slotClasses?.body })}
             id={bodyId}
-            aria-labelledby={labelledBy}
-            {@attach scrollStop}
+            role="group"
+            {@attach (node) => scrollStop(node, labelledBy)}
           >
             {@render children()}
-          </main>
+          </div>
 
           {#if footer}
-            <footer
+            <div
               class={unstyled
                 ? (slotClasses?.footer ?? '')
                 : styles.footer({ class: slotClasses?.footer })}
             >
               {@render footer()}
-            </footer>
+            </div>
           {/if}
         {:else}
+          <!-- biome-ignore lint/a11y/useSemanticElements: a fieldset would add its UA border, padding and min-inline-size for the same group role and name -->
           <div
             class={unstyled
               ? (slotClasses?.content ?? '')
               : styles.content({ class: slotClasses?.content })}
             id={bodyId}
-            {@attach scrollStop}
+            role="group"
+            {@attach (node) => scrollStop(node, labelledBy)}
           >
             {@render children()}
           </div>

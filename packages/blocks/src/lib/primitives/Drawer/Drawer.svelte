@@ -168,7 +168,7 @@
         onoutroend={modal.handleOutroEnd}
       >
         {#if title || !hideCloseButton}
-          <header
+          <div
             class={unstyled
               ? (slotClasses?.header ?? '')
               : styles.header({ class: slotClasses?.header })}
@@ -196,26 +196,27 @@
                 <CloseIcon class="h-4 w-4" />
               </CoreIconButton>
             {/if}
-          </header>
+          </div>
         {/if}
 
-        <main
+        <!-- biome-ignore lint/a11y/useSemanticElements: a fieldset would add its UA border, padding and min-inline-size for the same group role and name -->
+        <div
           class={unstyled ? (slotClasses?.body ?? '') : styles.body({ class: slotClasses?.body })}
           id={bodyId}
-          aria-labelledby={labelledBy}
-          {@attach scrollStop}
+          role="group"
+          {@attach (node) => scrollStop(node, labelledBy)}
         >
           {@render children()}
-        </main>
+        </div>
 
         {#if footer}
-          <footer
+          <div
             class={unstyled
               ? (slotClasses?.footer ?? '')
               : styles.footer({ class: slotClasses?.footer })}
           >
             {@render footer()}
-          </footer>
+          </div>
         {/if}
       </div>
     {/if}

@@ -72,7 +72,7 @@ test.describe('inside a modal', () => {
     await page.getByTestId('reopen').press('Enter');
     await expect(blink).toHaveAttribute('data-state', 'closed');
     await expect(blink).toHaveAttribute('data-state', 'open');
-    await expect(blink.locator('header button')).toBeFocused();
+    await expect(blink.getByRole('button').first()).toBeFocused();
   });
 
   test('a dialog around it that closes takes it along, which is no cancel', async ({ page }) => {
@@ -110,7 +110,8 @@ test.describe('inside a modal', () => {
   ]) {
     test(`the keyboard scrolls overflowing text (${dialog})`, async ({ page }) => {
       const el = await openModal(page, opener, dialog);
-      const body = el.locator('main');
+      // The role and the name are what a screen reader announces at this stop.
+      const body = el.getByRole('group', { name: 'Terms' });
       await page.keyboard.press('Tab');
       await expect(body).toBeFocused();
       await page.keyboard.press('End');

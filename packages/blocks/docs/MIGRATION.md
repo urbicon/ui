@@ -13,6 +13,41 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.52.0
+
+### Dialog and Drawer: the header, body and footer are `<div>`s
+
+This applies to everything built on the two: `ConfirmDialog`, the table's tools sheet, the confirmation
+in `AccountSettings`.
+
+The body was a `<main>`, the header a `<header>`, the footer a `<footer>`. Those elements stand for
+parts of a page. An open dialog put a second `<main>` into the document, and to a screen reader its title
+bar and its row of buttons were the banner and the footer of the page: in Chromium always, in WebKit for
+a dialog rendered outside the page's `<main>`. All three are now plain `<div>`s with the same slots and
+classes. Nothing looks different, unless your CSS names the elements. What to check:
+
+- **Selectors into the surface.** `dialog main`, `dialog header button`, `dialog footer button` and
+  `getByRole('main')` no longer find anything there. Go by the role and name of the control,
+  `getByRole('dialog', { name: 'Edit' }).getByRole('button', { name: 'Save' })`, or put a `data-testid`
+  on what you render inside. A `getByRole('main')` or `locator('main')` that was ambiguous while a
+  dialog was open finds only the main region of the page now.
+- **CSS that names `main`, `header` or `footer`** no longer reaches the surface, neither a global rule nor
+  a class such as `[&>main]:p-0` on the panel. Style the `body`, `header` and `footer` slots.
+- **A `<header>` or `<footer>` you put into the body yourself** belonged to the `<main>` around it.
+  Directly in the body it now counts as the banner or the footer of the page, in Chromium always. Put it
+  into a `<section>` or an `<article>`, or make it a `<div>`.
+- **The body is a `group`.** While it overflows it is a Tab stop, as before, and has the `title` or your
+  `aria-labelledby` as its name. That stop used to be the main region, or, in a Dialog without a title,
+  had no role. A test that expects a single `group` in a dialog finds one more; give it a `name`.
+- **Firefox takes the body as the description of the surface**, all of it, ahead of an
+  `aria-describedby` of your own. Chromium did so before and cuts a long one short. Firefox takes none
+  from a `<main>`.
+
+```sh
+rg -n "(querySelector|locator|closest|matches|waitForSelector)[^(]*\(['\"\`](.*[ >])?(main|header|footer)\b|ByRole\(['\"](main|banner|contentinfo)" .
+rg -n "^\s*([^/*]*[ >(])?(main|header|footer)\)?\s*([.: >][^;]*)?[,{]|\[&[^\]]*[>_](main|header|footer)\b" --glob '*.css' --glob '*.svelte' .
+```
+
 ## 8.51.0
 
 ### The `urbicon` CLI: wrong input is exit 2, and `--tag` filters a query

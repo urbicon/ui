@@ -65,12 +65,12 @@
             </nav>
           {/snippet}
           {#snippet end()}
-            <main class="h-full overflow-auto p-4 font-mono text-sm">
+            <div class="h-full overflow-auto p-4 font-mono text-sm">
               <p class="text-text-tertiary">// main.ts</p>
               <p class="text-text-secondary">import App from './App.svelte';</p>
               <p class="text-text-secondary">import './styles.css';</p>
               <p class="text-text-secondary mt-2">export default new App(options);</p>
-            </main>
+            </div>
           {/snippet}
         </SplitPane>
       </div>
@@ -141,12 +141,12 @@
               </nav>
             {/snippet}
             {#snippet end()}
-              <main class="h-full overflow-auto p-4">
+              <div class="h-full overflow-auto p-4">
                 <p class="text-text-secondary text-sm leading-relaxed">
                   Main content. Collapse the sidebar to reclaim its width. Re-expand it by pressing
                   Enter on the divider, and the previous ratio is restored.
                 </p>
-              </main>
+              </div>
             {/snippet}
           </SplitPane>
         </div>
