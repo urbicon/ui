@@ -275,8 +275,8 @@ recorded ADRs — and, when a `*.history.ndjson` sidecar exists, the recent
 validation-drift trend. All commands default the manifest to
 `./design.manifest.md` and the scan root to `./src`; override with `--manifest`
 / `--src`. A project without a manifest is a normal answer for `context` (exit 0); a
-`--manifest` it cannot read or write (its directory has to exist), a source tree that does
-not exist and a `--date` that is no calendar day are usage errors (exit 2), and nothing is
+`--manifest` it cannot read or whose directory does not exist, a source tree that does not
+exist and a `--date` that is no calendar day are usage errors (exit 2), and nothing is
 written.
 
 The manifest is a plain Markdown file with these sections (`urbicon` creates a

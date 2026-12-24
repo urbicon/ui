@@ -183,7 +183,10 @@ describe.skipIf(!catalogAvailable)('names from other libraries', () => {
     ['modal window', 'Dialog'],
     ['divider line', 'Separator'],
     ['otp input', 'PinInput'],
-    ['one time password', 'PinInput']
+    ['one time password', 'PinInput'],
+    ['radio group toggle', 'RadioGroup'],
+    ['chart grid data', 'LineChart'],
+    ['reset password one time link', 'ResetPasswordPage']
   ])('%s', (query, expected) => {
     expect(names(query)[0]).toBe(expected);
   });

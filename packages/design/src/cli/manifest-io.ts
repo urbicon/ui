@@ -7,8 +7,8 @@
  * when they run `urbicon` or a hook fires). The CLI trusts its `--manifest`/`--src`
  * flags rather than containment-checking them: the agent running the local CLI is
  * the consumer's own (the trust model of the package-centric architecture). What
- * `writableManifestPath` refuses is a typo: a path that would clobber a code file, or
- * one nothing can be written to.
+ * `writableManifestPath` refuses is a typo: a path that would clobber a code file, that
+ * is a directory, or whose directory does not exist.
  */
 
 import { appendFile, readFile, stat, writeFile } from 'node:fs/promises';

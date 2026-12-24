@@ -725,12 +725,17 @@ describe('synonyms of several words, or of several components', () => {
   const first = (entries: ComponentCatalogEntry[], query: string) =>
     searchComponents(entries, query).matches[0]?.name;
 
-  it('are found in any word order, and next to other words', () => {
+  it('are found in any word order, and next to other words in their own', () => {
     expect(first([Input, Pin], 'input otp')).toBe('PinInput');
     expect(first([Input, Pin], 'otp input')).toBe('PinInput');
     const Time = makeEntry({ name: 'TimeInput', slug: 'time-input' });
     const Code = makeEntry({ name: 'Code', slug: 'code', synonyms: ['one time password'] });
     expect(first([Time, Code], 'one-time password field')).toBe('Code');
+    // Next to other words only as it is written: scattered, its words say something else.
+    const Zz = makeEntry({ name: 'Zz', slug: 'zz', synonyms: ['toggle group'] });
+    expect(first([Zz], 'group toggle')).toBe('Zz');
+    expect(first([Zz], 'small toggle group')).toBe('Zz');
+    expect(first([Zz], 'radio group toggle')).toBeUndefined();
     // All of the words or none: `otp` alone is not the name.
     expect(first([Pin], 'otp')).toBeUndefined();
     // Written as one word next to others.

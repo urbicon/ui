@@ -173,8 +173,8 @@ export function isBooleanAxis(values: string[]): boolean {
  * by name, ascending — never by catalog order.
  *
  * A synonym is what other libraries call the component (`@synonym modal` on Dialog),
- * and an entry is called by one when the query has all of its words, in any order
- * (`otp input` is `input otp`). The whole query being one is nearly as good as the
+ * and an entry is called by one when the query is its words, in any order (`otp input`
+ * is `input otp`), or has them side by side among others. The whole query being one is nearly as good as the
  * name, and 22 is where that sits: above the 21 a sibling stacks from one word, below
  * the 25 + 15 of a component's own name. Next to other words, each of its words weighs
  * what a slug word does, so `confirm modal` stays with ConfirmDialog. Either side may
@@ -469,8 +469,9 @@ function joined(synonym: string): string {
 
 /**
  * The words of a query that say `synonym`: all of them when they are it in one piece
- * (`snack bar`), else the one word that is (`datagrid`), else every word it is made
- * of, in any order. Empty when one of those is missing.
+ * (`snack bar`) or in another order (`otp input`), else the one word that is
+ * (`datagrid`), else the run of words that spells it. Empty when there is none: among
+ * other words, `group … toggle` is not a toggle group.
  */
 function wordsOfSynonym(synonym: string, keywords: string[]): string[] {
   const either = (a: string, b: string): boolean => isSameWord(a, b) || isSameWord(b, a);
@@ -479,8 +480,13 @@ function wordsOfSynonym(synonym: string, keywords: string[]): string[] {
   const glued = keywords.filter((kw) => either(whole, kw));
   if (glued.length > 0) return glued;
   const own = synonym.toLowerCase().split(/[\s-]+/);
-  if (!own.every((word) => keywords.some((kw) => either(word, kw)))) return [];
-  return keywords.filter((kw) => own.some((word) => either(word, kw)));
+  if (keywords.length === own.length) {
+    return own.every((word) => keywords.some((kw) => either(word, kw))) ? keywords : [];
+  }
+  const spells = (from: number): boolean =>
+    own.every((word, i) => either(word, keywords[from + i] ?? ''));
+  const start = keywords.findIndex((_, i) => spells(i));
+  return start === -1 ? [] : keywords.slice(start, start + own.length);
 }
 
 /**
