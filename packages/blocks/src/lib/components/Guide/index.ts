@@ -75,6 +75,8 @@ export interface GuideProviderProps {
  * a `GuideMention` highlight a UI element while the panel is open (D1). Visibility is driven by
  * the controller (`openPanel`/`closePanel`), not a local prop. Place `GuideArticle` children
  * inside: the panel shows a list of them, or the active article's content with a back button.
+ * While a Dialog or Drawer is open, the open panel sits in the topmost one, where it stays
+ * usable next to the form; a `<dialog>` you open with `showModal()` does not take it in.
  * @tag overlay
  * @tag navigation
  * @related GuideProvider
@@ -94,8 +96,9 @@ export interface GuideProviderProps {
  */
 export interface GuidePanelProps
   // `id` and `title` are modelled below; the rest of an element's attributes reach the
-  // `<aside>`. Its accessible name stays the visible heading (`aria-labelledby`), which
-  // an `aria-label` does not override. The panel's own Escape runs on the window, after
+  // `<aside>`, which is a `region` in a dialog unless a `role` is given. Its accessible name
+  // stays the visible heading (`aria-labelledby`), which an `aria-label` does not override.
+  // The panel's own Escape runs on the window, after
   // whatever inside it claims Escape in a listener (Select, Combobox, a manual-mode
   // Popover), and disregards a `preventDefault` that came from a consumer `onkeydown`: that
   // cannot keep the panel open. The consumer's handler still
@@ -120,7 +123,13 @@ export interface GuidePanelProps
    * @default false
    */
   searchable?: boolean;
-  /** Close the panel when Escape is pressed. @default true */
+  /**
+   * Close the panel when Escape is pressed while focus is in it. In a Dialog or Drawer the
+   * panel closes first while it is in front, and the next Escape closes the dialog; with this
+   * off, each Escape closes the dialog.
+   * @default true
+   * @summary Whether Escape closes the panel.
+   */
   closeOnEscape?: boolean;
   /** Optional footer content. */
   footer?: Snippet;
@@ -188,7 +197,8 @@ export interface GuideArticleProps
  * that sits on a UI element and opens the `GuidePanel` at the matching article. A real
  * `<button>` with `aria-controls`/`aria-expanded` — deliberately *not* a status `Badge`
  * (which is a non-interactive label, not a trigger). Renders inert without a `GuideProvider`,
- * or when the topic's direction excludes UI→Guide (`'to-ui'`).
+ * or when the topic's direction excludes UI→Guide (`'to-ui'`). Works in a Dialog or Drawer too:
+ * the panel opens inside it.
  * @tag action
  * @tag feedback
  * @related GuidePanel

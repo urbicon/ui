@@ -221,6 +221,18 @@ describe('closeDialogModal', () => {
     expect(document.activeElement).toBe(undo);
   });
 
+  it('does not scroll the guest to what has focus in it', () => {
+    const dialog = add<HTMLDialogElement>('<dialog></dialog>');
+    const guest = add('<div><button>undo</button></div>', dialog);
+    dialog.showModal();
+    const undo = guest.querySelector('button') as HTMLElement;
+    undo.focus();
+    const focus = vi.spyOn(undo, 'focus');
+
+    closeDialogModal(dialog, [], () => document.body.append(guest));
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+  });
+
   it('returns focus otherwise, also from a guest that had none', () => {
     const opener = add('<button>open</button>');
     const dialog = add<HTMLDialogElement>('<dialog><button id="in">in</button></dialog>');

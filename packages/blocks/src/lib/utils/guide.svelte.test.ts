@@ -702,6 +702,14 @@ describe('GuideController — panel state', () => {
     expect(ctrl.activeArticle).toBe('saving'); // article persists across close
   });
 
+  it('counts a request for a panel that is open at that article already', () => {
+    const { ctrl } = makeController();
+    ctrl.openPanel('saving');
+    const before = ctrl.panelRequests;
+    ctrl.openPanel('saving');
+    expect(ctrl.panelRequests).toBeGreaterThan(before);
+  });
+
   it('publishes and releases the panel id (aria-controls target)', () => {
     const { ctrl } = makeController();
     expect(ctrl.panelId).toBeNull();

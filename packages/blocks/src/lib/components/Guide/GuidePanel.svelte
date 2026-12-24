@@ -3,12 +3,14 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { useBlocksI18n } from '#lib/i18n/index.js';
   import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '#lib/icons/index.js';
+  import { isComposing } from '#lib/internal/composition.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import { getGuideContext } from './guide.context';
   import { type GuidePanelVariants, guidePanelVariants } from './guide.variants';
   import { filterArticles, groupArticles, hasNamedGroups } from './guide-panel.articles';
   import { setGuidePanelContext } from './guide-panel.context';
+  import { createPanelPlacement } from './guide-panel.placement.svelte';
   import type { GuidePanelProps } from './index';
 
   const bt = useBlocksI18n();
@@ -28,6 +30,7 @@
     class: className = '',
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
+    role,
     onkeydown: onkeydownProp,
     ...restProps
   }: GuidePanelProps = $props();
@@ -115,16 +118,12 @@
     open ? 'translateX(0)' : placement === 'left' ? 'translateX(-100%)' : 'translateX(100%)'
   );
 
-  // Non-modal → no focus trap. But closing the panel from *within* it (close button / Escape)
-  // makes it `inert`, which would strand focus on <body>. Capture whatever opened the panel
-  // (e.g. a GuideMarker) so `close()` can hand focus back — mirrors Dialog/Drawer/Popover.
-  // A programmatic `closePanel()` bypasses `close()`, leaving that focus to the consumer.
-  let opener: HTMLElement | null = null;
-  $effect(() => {
-    if (open)
-      opener = untrack(() =>
-        typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
-      );
+  const position = createPanelPlacement({
+    panel: () => panelEl,
+    open: () => open,
+    closeOnEscape: () => closeOnEscape,
+    close,
+    request: () => guide?.panelRequests
   });
 
   // A11y: switching articles — via a list item, the back button, or a GuideRef inside the body —
@@ -143,10 +142,11 @@
     let cancelled = false;
     tick().then(() => {
       if (cancelled || typeof document === 'undefined') return;
-      // Only the unmount-stranded case lands focus on <body>; anything else means the user or
-      // consumer is focused elsewhere (e.g. a still-focused GuideMarker) — leave it be.
-      if (document.activeElement !== document.body) return;
-      titleEl?.focus();
+      // Only the unmount-stranded case lands focus on <body>, or on the panel in Safari, where a
+      // click focuses no button; anything else means the user or consumer is focused elsewhere
+      // (e.g. a still-focused GuideMarker) — leave it be.
+      const active = document.activeElement;
+      if (active === document.body || active === panelEl) titleEl?.focus();
     });
     return () => {
       cancelled = true;
@@ -174,14 +174,14 @@
     };
   });
 
+  // Non-modal → no focus trap. But closing the panel from *within* it (close button / Escape)
+  // makes it `inert`, which would strand focus on <body>, so it goes back first: closePanel only
+  // flips state, the DOM update is batched. A programmatic `closePanel()` bypasses `close()`,
+  // leaving that focus to the consumer.
   function close() {
-    // Restore focus *before* the reactive `inert` lands (closePanel only flips state; the DOM
-    // update is batched), and only when focus is still inside the panel — i.e. a close from
-    // within (close button / Escape), the case where focus would otherwise be lost to <body>.
-    const returnTo = opener;
-    const fromInside = !!panelEl && panelEl.contains(document.activeElement);
+    const fromInside = !!panelEl?.contains(document.activeElement);
     guide?.closePanel();
-    if (fromInside && returnTo) returnTo.focus?.();
+    if (fromInside) position.returnFocus();
   }
 
   // Events whose `defaultPrevented` only the consumer's `onkeydown` set. That handler runs at
@@ -197,14 +197,13 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    // Non-modal: only claim Escape when focus is actually inside the panel, so an open
-    // Dialog/Combobox in the foreground keeps priority over the help panel.
+    // Non-modal: an Escape is the panel's only while focus is in it or while it is in front of
+    // the dialog it sits in, so whatever else is in the foreground keeps priority.
     if (
       e.key === 'Escape' &&
-      closeOnEscape &&
-      open &&
+      !isComposing(e) &&
       (!e.defaultPrevented || consumerPrevented.has(e)) &&
-      panelEl?.contains(document.activeElement)
+      position.takesEscape()
     ) {
       e.preventDefault();
       close();
@@ -213,11 +212,19 @@
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
+<svelte:document onpointerdowncapture={position.handlePress} onfocusin={position.handleFocusIn} />
 
 {#if guide}
+  <!-- In a dialog the role is `region`: `complementary` is a part of the page. With a role of
+       its own the <aside> no longer keeps a <header> and a <footer> in it from being the banner
+       and the footer of the page, hence the <div>s.
+       tabindex=-1: a click on the text of an article puts focus here, so that the next Escape is
+       the panel's and not that of the dialog it is in. Never a Tab stop. -->
   <aside
+    tabindex="-1"
     {...restProps}
     bind:this={panelEl}
+    role={role ?? (position.dialog ? 'region' : undefined)}
     id={panelId}
     class={unstyled
       ? resolveClassChain(slotClasses?.panel, className)
@@ -225,11 +232,12 @@
     style:--_guide-panel-transform={panelTransform}
     data-state={open ? 'open' : 'closed'}
     data-placement={placement}
+    data-in-dialog={position.dialog ? (position.inFront ? 'front' : 'back') : undefined}
     inert={!open || undefined}
     aria-labelledby={`${panelId}-title`}
     onkeydown={handleAsideKeydown}
   >
-    <header
+    <div
       class={unstyled ? (slotClasses?.header ?? '') : styles.header({ class: slotClasses?.header })}
     >
       {#if activeArticle}
@@ -262,7 +270,7 @@
       >
         <CloseIcon class="h-5 w-5" />
       </button>
-    </header>
+    </div>
 
     <div class={unstyled ? (slotClasses?.body ?? '') : styles.body({ class: slotClasses?.body })}>
       {#snippet articleListItem(article: { id: string; title: string })}
@@ -281,8 +289,11 @@
       {/snippet}
       {#if !activeArticle}
         {#if searchable}
+          <!-- `form=""`: in a dialog the panel can be inside a consumer's <form>, and Enter in
+               the filter must not send that. -->
           <input
             type="search"
+            form=""
             class={unstyled
               ? (slotClasses?.searchInput ?? '')
               : styles.searchInput({ class: slotClasses?.searchInput })}
@@ -343,13 +354,13 @@
     </div>
 
     {#if footer}
-      <footer
+      <div
         class={unstyled
           ? (slotClasses?.footer ?? '')
           : styles.footer({ class: slotClasses?.footer })}
       >
         {@render footer()}
-      </footer>
+      </div>
     {/if}
   </aside>
 {/if}

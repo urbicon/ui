@@ -285,6 +285,177 @@ test.describe('Guide — beacon & hint', () => {
   });
 });
 
+// ─── In a Dialog or Drawer ──────────────────────────────────────────────────
+
+test.describe('Guide — panel with a modal surface open', () => {
+  const panelOf = (page: Page) => page.locator('aside[data-placement]');
+  const closeButton = (page: Page) => panelOf(page).getByRole('button', { name: 'Close' });
+
+  /** Opens `surface` and its help, both by keyboard, so focus is where a click leaves it in Safari too. */
+  async function openHelpIn(page: Page, surface: 'dialog' | 'drawer') {
+    await page.getByTestId(`open-${surface}`).press('Enter');
+    await expect(page.getByTestId(`${surface}-field`)).toBeVisible();
+    await page.getByTestId(`${surface}-marker`).press('Enter');
+    await expect(panelOf(page)).toHaveAttribute('data-state', 'open');
+  }
+
+  for (const surface of ['dialog', 'drawer'] as const) {
+    test(`the article is usable next to the ${surface}, and so is the form`, async ({ page }) => {
+      await setup(page);
+      await openHelpIn(page, surface);
+      const panel = panelOf(page);
+
+      // A click is a hit test: what lies behind the backdrop does not take one.
+      await panel.getByRole('button', { name: 'Saving your work' }).click();
+      await expect(panel.getByRole('heading', { name: 'Saving your work' })).toBeFocused();
+      await page.getByTestId(`${surface}-field`).fill('123');
+      await expect(page.getByTestId(`${surface}-field`)).toHaveValue('123');
+
+      await panel.getByRole('heading', { name: 'Saving your work' }).focus();
+      await closeButton(page).click();
+      await expect(panel).toHaveAttribute('data-state', 'closed');
+      await expect(page.getByTestId(`${surface}-marker`)).toBeFocused();
+      // Out again once it has slid out.
+      await expect(page.getByTestId(surface).locator('aside')).toHaveCount(0);
+      await expect(page.getByTestId(surface)).toHaveJSProperty('open', true);
+    });
+  }
+
+  test('it slides in there as it does on the page', async ({ page }) => {
+    await setup(page);
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(window, { seen });
+      document.addEventListener('transitionend', (event) => {
+        const el = event.target as HTMLElement;
+        if (el.matches('aside[data-placement]')) seen.push(event.propertyName);
+      });
+    });
+    await openHelpIn(page, 'dialog');
+    const slides = () =>
+      page.evaluate(
+        () => (window as unknown as { seen: string[] }).seen.filter((p) => p === 'transform').length
+      );
+    await expect.poll(slides).toBe(1);
+    await closeButton(page).click();
+    await expect.poll(slides).toBe(2);
+  });
+
+  test('text can be selected past the edge without closing the dialog', async ({ page }) => {
+    await setup(page);
+    await openHelpIn(page, 'dialog');
+    const dialog = page.getByTestId('dialog');
+    const text = panelOf(page).getByText('Export from the toolbar.');
+    const field = await page.getByTestId('dialog-field').boundingBox();
+    if (!field) throw new Error('not laid out');
+    // The backdrop is at the corner of the window.
+    for (const end of [
+      { x: 5, y: 5 },
+      { x: field.x + 5, y: field.y + 5 }
+    ]) {
+      // A press on text that is selected already drags it.
+      await page.evaluate(() => getSelection()?.removeAllRanges());
+      // Waits until the panel has slid in.
+      await text.hover({ position: { x: 40, y: 8 } });
+      await page.mouse.down();
+      await page.mouse.move(end.x, end.y, { steps: 4 });
+      await page.mouse.up();
+      expect(await page.evaluate(() => getSelection()?.toString())).not.toBe('');
+      await expect(dialog).toHaveJSProperty('open', true);
+      await expect(dialog).toHaveAttribute('data-state', 'open');
+    }
+    // One that begins there still does.
+    await page.mouse.click(5, 5);
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test('Escape closes what is in front: the panel, then the dialog', async ({ page }) => {
+    await setup(page);
+    await openHelpIn(page, 'dialog');
+    // Focus by a click on the text, which no control takes.
+    await panelOf(page)
+      .getByText('Export from the toolbar.')
+      .click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('Escape');
+    await expect(panelOf(page)).toHaveAttribute('data-state', 'closed');
+    await expect(page.getByTestId('dialog')).toHaveJSProperty('open', true);
+    await expect(page.getByTestId('dialog-marker')).toBeFocused();
+
+    // Focus stays on the marker, and the panel is what the reader looks at.
+    await page.keyboard.press('Enter');
+    await expect(panelOf(page)).toHaveAttribute('data-state', 'open');
+    await page.keyboard.press('Escape');
+    await expect(panelOf(page)).toHaveAttribute('data-state', 'closed');
+    await expect(page.getByTestId('dialog')).toHaveJSProperty('open', true);
+
+    await page.keyboard.press('Enter');
+    await expect(panelOf(page)).toHaveAttribute('data-state', 'open');
+    await page.getByTestId('dialog-field').press('Escape');
+    await expect(page.getByTestId('dialog')).toHaveCount(0);
+    await expect(panelOf(page)).toHaveAttribute('data-state', 'open');
+    await expect(page.getByTestId('open-dialog')).toBeFocused();
+  });
+
+  test('a drawer that opens over the panel is in front of it until focus goes there', async ({
+    page
+  }) => {
+    await setup(page);
+    await page.locator('[data-guide-marker]').press('Enter');
+    await expect(panelOf(page)).toHaveAttribute('data-state', 'open');
+    // Both are on the right, one over the other.
+    await page.getByTestId('open-drawer').press('Enter');
+    await page.getByTestId('drawer-field').click();
+    await expect(page.getByTestId('drawer-field')).toBeFocused();
+
+    await panelOf(page).getByRole('button', { name: 'All topics' }).focus();
+    await closeButton(page).click();
+    // What opened the panel is on the page, which is inert.
+    await expect(page.getByTestId('drawer-field')).toBeFocused();
+  });
+
+  test('the reader keeps the place in the article when the dialog closes', async ({ page }) => {
+    await setup(page);
+    await page.addStyleTag({ content: 'aside[data-placement] article { min-height: 3000px }' });
+    await openHelpIn(page, 'dialog');
+    const text = panelOf(page).getByText('Export from the toolbar.');
+    await text.click({ position: { x: 5, y: 5 } });
+    const scroller = panelOf(page).locator('article').locator('..');
+    await scroller.evaluate((el) => el.scrollTo({ top: 400, behavior: 'instant' }));
+    await page.getByTestId('dialog').getByRole('button', { name: 'Close dialog' }).click();
+    await expect(page.getByTestId('dialog')).toHaveCount(0);
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(400);
+  });
+
+  test('Enter in the filter does not send the form around the dialog', async ({ page }) => {
+    await setup(page);
+    await openHelpIn(page, 'dialog');
+    await panelOf(page).getByRole('button', { name: 'All topics' }).click();
+    await panelOf(page).getByRole('searchbox').fill('sav');
+    await panelOf(page).getByRole('searchbox').press('Enter');
+    await expect(page.getByTestId('submit-count')).toHaveText('0');
+    await page.getByTestId('dialog-field').press('Enter');
+    await expect(page.getByTestId('submit-count')).toHaveText('1');
+  });
+
+  test('it is a named region there, and passes axe', async ({ page }) => {
+    await setup(page);
+    await openHelpIn(page, 'dialog');
+    const cdp = await page.context().newCDPSession(page);
+    const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+    const landmarks = nodes
+      .filter((node) => !node.ignored)
+      .map((node) => `${node.role?.value} ${node.name?.value ?? ''}`.trim())
+      .filter((node) => /^(banner|complementary|contentinfo|main|navigation|region)\b/.test(node));
+    expect(landmarks).toEqual(['region Exporting data']);
+
+    const { violations } = await new AxeBuilder({ page })
+      .include('[data-testid="dialog"]')
+      .withTags([...WCAG_TAGS, 'best-practice'])
+      .analyze();
+    expect(violations).toEqual([]);
+  });
+});
+
 // ─── axe (WCAG 2.1 AA) ──────────────────────────────────────────────────────
 
 test.describe('Guide — axe scan', () => {

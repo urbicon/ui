@@ -1,6 +1,7 @@
 /**
  * The library's open modal `<dialog>`s, for content that has to stay usable
- * while one is open: the toasts.
+ * while one is open: the toasts and an open GuidePanel. Such a guest is moved
+ * into the dialog and sits there next to the panel, not in it.
  *
  * Everything outside the topmost modal dialog is inert: it takes no click and
  * no focus and is missing from the accessibility tree. Neither a z-index nor
@@ -57,6 +58,29 @@ export function topModalHost(): HTMLDialogElement | null {
 /** The dialog that is on top once the closing ones are gone, or `null`. */
 export function nextModalHost(): HTMLDialogElement | null {
   return hosts.findLast((host) => !host.closing)?.dialog ?? null;
+}
+
+/** A guest that closes ahead of the dialog it is in. */
+export interface ClosableGuest {
+  /** Whether a request to close `dialog` is the guest's now. Asked at each request. */
+  isInFrontOf: (dialog: HTMLDialogElement) => boolean;
+  close: () => void;
+}
+
+const closableGuests = new Set<ClosableGuest>();
+
+/**
+ * While `guest` is in front, an Escape or another request to close the dialog
+ * closes the guest. Returns the unregister.
+ */
+export function registerClosableGuest(guest: ClosableGuest): () => void {
+  closableGuests.add(guest);
+  return () => closableGuests.delete(guest);
+}
+
+/** The guest in front of `dialog`, which closes first. */
+export function guestInFront(dialog: HTMLDialogElement | undefined): ClosableGuest | undefined {
+  return dialog && [...closableGuests].find((guest) => guest.isInFrontOf(dialog));
 }
 
 /** Calls `follow` synchronously on every change. Returns the unsubscribe. */
