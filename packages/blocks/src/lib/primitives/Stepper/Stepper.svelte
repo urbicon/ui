@@ -1,6 +1,7 @@
 <script lang="ts">
   import { SvelteSet } from 'svelte/reactivity';
   import { useBlocksI18n } from '#lib';
+  import { inDocumentOrder } from '#lib/internal/document-order.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext } from '#lib/utils/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
@@ -100,11 +101,7 @@
   // rendering is strictly in order, and attachments only run in the browser —
   // and each mounted step re-derives its index from its node's position here.
   const stepNodes = new SvelteSet<HTMLElement>();
-  const orderedStepNodes = $derived(
-    Array.from(stepNodes).sort((a, b) =>
-      a === b ? 0 : a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
-    )
-  );
+  const orderedStepNodes = $derived(inDocumentOrder(stepNodes, (node) => node));
 
   function goToStep(index: number) {
     if (disabled) return;

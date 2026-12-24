@@ -700,6 +700,168 @@ describe('Menu (repeated item ids)', () => {
 // target; contextmenu opens the menu at the cursor and suppresses the native
 // menu. No trigger button renders. jsdom has no layout, so these assert the
 // open/preventDefault/selection contract, not the cursor position.
+describe('Menu (controls beside the rows)', () => {
+  const html = (render: string) => createRawSnippet(() => ({ render: () => render }));
+  const focused = () => document.activeElement as HTMLElement;
+
+  async function openWith(header: string, props: MenuProps = {}) {
+    const user = userEvent.setup();
+    renderMenu({
+      placeholder: 'Actions',
+      items: [{ label: 'Edit' }, { label: 'Delete' }],
+      customHeader: html(`<div>${header}</div>`),
+      customFooter: html('<div><button disabled>Upgrade</button><button>Sign out</button></div>'),
+      ...props
+    });
+    trigger().focus();
+    await user.keyboard('{Enter}');
+    return user;
+  }
+
+  it('the arrows, Home and End reach what a header and a footer hold, in document order', async () => {
+    const user = await openWith('<a href="#profile">Profile</a>');
+    const names = [focused().textContent?.trim()];
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'Home', 'End']) {
+      await user.keyboard(`{${key}}`);
+      names.push(focused().textContent?.trim());
+    }
+    expect(names).toEqual([
+      'Edit',
+      'Delete',
+      'Sign out',
+      'Profile',
+      'Sign out',
+      'Profile',
+      'Sign out'
+    ]);
+  });
+
+  it('a textarea keeps Up and Down until its caret is at the end', async () => {
+    const user = await openWith('<textarea>one\ntwo</textarea>');
+    await user.keyboard('{ArrowUp}');
+    const field = focused() as HTMLTextAreaElement;
+    expect(field.tagName).toBe('TEXTAREA');
+
+    field.setSelectionRange(0, 0);
+    await user.keyboard('{ArrowDown}');
+    expect(focused(), 'a line to go to').toBe(field);
+    field.setSelectionRange(7, 7);
+    await user.keyboard('{ArrowDown}');
+    expect(focused()).toBe(item('Edit'));
+  });
+
+  it.each<[string, KeyboardEventInit]>([
+    ['selects text', { key: 'ArrowDown', shiftKey: true }],
+    ['goes to an end of the line', { key: 'Home' }],
+    ['walks the candidates of an input method', { key: 'ArrowDown', isComposing: true }],
+    ['closes the candidates of an input method', { key: 'Escape', isComposing: true }]
+  ])('leaves a field the key that %s', async (_, init) => {
+    const user = await openWith('<input aria-label="Search">');
+    await user.keyboard('{Home}');
+    const field = focused();
+    const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+    field.dispatchEvent(event);
+    flushSync();
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(focused()).toBe(field);
+    expect(expanded()).toBe('true');
+    // The same keys without the reason to leave them are the menu's.
+    await user.keyboard('{ArrowDown}');
+    expect(focused()).toBe(item('Edit'));
+  });
+
+  it('leaves a key alone that a widget in the header has used', async () => {
+    const user = await openWith('<input aria-label="Amount">');
+    await user.keyboard('{Home}');
+    const field = focused();
+    field.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    await user.keyboard('{ArrowDown}');
+    expect(focused()).toBe(field);
+    await user.keyboard('{ArrowDown}');
+    expect(focused()).toBe(item('Edit'));
+  });
+
+  it('keeps the controls out of role="menu", which has no role without rows', async () => {
+    await openWith('<input aria-label="Search">');
+    expect(screen.getByRole('menu').querySelector('input, button:not([role])')).toBeNull();
+    dispose?.();
+    await openWith('<input aria-label="Search">', { items: [] });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(focused().getAttribute('aria-label')).toBe('Search');
+  });
+});
+
+describe('Menu (submenu keys)', () => {
+  const items: MenuItemType[] = [
+    { label: 'Edit' },
+    { label: 'Share', children: [{ label: 'Mail' }, { label: 'Link' }] },
+    { label: 'Locked', children: [{ label: 'None', disabled: true }] }
+  ];
+
+  it.each(['ArrowRight', 'Enter', ' '])('%s on the row opens it and goes in', async (key) => {
+    const user = userEvent.setup();
+    renderMenu({ placeholder: 'Actions', items });
+    trigger().focus();
+    await user.keyboard('{Enter}{ArrowDown}');
+    await user.keyboard(`{${key}}`);
+    expect(document.activeElement).toBe(item('Mail'));
+    expect(screen.getByRole('menu', { name: 'Share' })).toBeTruthy();
+  });
+
+  it.each(['ArrowLeft', 'Escape'])('%s in it closes it and nothing else', async (key) => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    renderMenu({ placeholder: 'Actions', items, onOpenChange });
+    trigger().focus();
+    await user.keyboard('{Enter}{ArrowDown}{ArrowRight}{ArrowDown}');
+    expect(document.activeElement).toBe(item('Link'));
+    await user.keyboard(`{${key}}`);
+    expect(document.activeElement).toBe(item('Share'));
+    expect(item('Share').getAttribute('aria-expanded')).toBe('false');
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays on the row when nothing in the submenu takes the focus', async () => {
+    const user = userEvent.setup();
+    renderMenu({ placeholder: 'Actions', items });
+    trigger().focus();
+    await user.keyboard('{Enter}{End}{ArrowRight}');
+    expect(document.activeElement).toBe(item('Locked'));
+    expect(item('Locked').getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
+describe('Menu (accessible name)', () => {
+  it('reads as its trigger, and no dialog is around it', async () => {
+    const user = userEvent.setup();
+    renderMenu({ placeholder: 'Actions', items: ['Edit'] });
+    await user.click(trigger());
+    expect(screen.getByRole('menu', { name: 'Actions' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('takes the name from a customTrigger', async () => {
+    const user = userEvent.setup();
+    renderMenu({
+      items: ['Edit'],
+      customTrigger: createRawSnippet((toggle: () => () => void) => ({
+        render: () => '<button>Row actions</button>',
+        setup: (el) => el.addEventListener('click', () => toggle()())
+      }))
+    });
+    await user.click(screen.getByRole('button', { name: 'Row actions' }));
+    expect(screen.getByRole('menu', { name: 'Row actions' })).toBeTruthy();
+  });
+
+  it('aria-label names the default trigger and the menu', async () => {
+    const user = userEvent.setup();
+    renderMenu({ placeholder: '…', items: ['Edit'], 'aria-label': 'Row actions' });
+    await user.click(screen.getByRole('button', { name: 'Row actions' }));
+    expect(screen.getByRole('menu', { name: 'Row actions' })).toBeTruthy();
+  });
+});
+
 describe('Menu (context menu)', () => {
   const contextTrigger = createRawSnippet(() => ({
     render: () => '<div data-testid="ctx-target">Right-click me</div>'

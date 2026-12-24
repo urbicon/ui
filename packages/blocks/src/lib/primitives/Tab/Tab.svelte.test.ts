@@ -303,3 +303,30 @@ describe('Tab (component interaction)', () => {
     });
   });
 });
+
+describe('Tab (document order)', () => {
+  it.each([
+    ['an insert', ['a', 'b', 'c']],
+    ['a reorder', ['c', 'a']]
+  ])('the arrows follow the document after %s', async (_, order) => {
+    const user = userEvent.setup();
+    const itemsOf = (values: string[]) => values.map((value) => ({ value, label: value }));
+    const props = $state({ defaultValue: 'a', items: itemsOf(['a', 'c']) });
+    const instance = mount(TabHarness, { target: document.body, props });
+    dispose = () => unmount(instance);
+    flushSync();
+    props.items = itemsOf(order);
+    flushSync();
+
+    screen.getByRole('tab', { name: 'a' }).focus();
+    const start = order.indexOf('a');
+    for (let step = 1; step <= order.length; step++) {
+      await user.keyboard('{ArrowRight}');
+      expect(document.activeElement?.textContent?.trim()).toBe(
+        order[(start + step) % order.length]
+      );
+    }
+    await user.keyboard('{Home}');
+    expect(document.activeElement?.textContent?.trim()).toBe(order[0]);
+  });
+});

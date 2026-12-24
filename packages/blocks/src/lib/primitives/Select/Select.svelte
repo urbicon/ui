@@ -53,6 +53,7 @@
     variant = theme.variant ?? 'outlined',
     size = theme.size ?? 'md',
     disabled = false,
+    autofocus = false,
     required = false,
     name: nameProp,
     field,
@@ -656,7 +657,8 @@
     'aria-describedby': describedBy,
     'aria-invalid': ff.invalid ? 'true' : undefined,
     'aria-required': ff.required ? 'true' : undefined,
-    'aria-activedescendant': activeDescendant
+    'aria-activedescendant': activeDescendant,
+    autofocus: autofocus || undefined
   } as const);
 
   const customTriggerAria = borrowControl(
@@ -674,7 +676,14 @@
       };
     },
     (element) => {
+      const first = !customControl;
       customControl = element;
+      if (!first || !autofocus) return;
+      // What Svelte does for an `autofocus` in the markup, once the control
+      // carries its attributes. In a dialog the browser does it.
+      queueMicrotask(() => {
+        if (document.activeElement === document.body) element.focus();
+      });
     }
   );
 

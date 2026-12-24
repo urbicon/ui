@@ -1,4 +1,5 @@
 import { isScrollStop } from '#lib/internal/scroll-stop.js';
+import { isTabStop } from '#lib/internal/tab-stop.js';
 
 const isBrowser = typeof document !== 'undefined';
 
@@ -50,9 +51,8 @@ function scrollPositions(panel: HTMLElement | undefined): Map<Element, number> {
  * the first focusable thing in the dialog.
  *
  * Which element is a control is the browser's answer, not a selector's:
- * `tabIndex` is 0 for everything that is a Tab stop by default, and `focus()`
- * does nothing on what is disabled, hidden or inert. An editing host is the
- * exception, it reports -1. A control inside a shadow root is not found.
+ * `isTabStop` asks `tabIndex`, and `focus()` does nothing on what is disabled,
+ * hidden or inert. A control inside a shadow root is not found.
  *
  * The scrolling part of the panel takes focus itself when there is no control,
  * so the arrow keys work at once, and when the first one is out of its sight:
@@ -77,9 +77,7 @@ export function focusFirstControl(
         if (fallback === panel) fallback = el;
         continue;
       }
-      if (el.tabIndex < 0 && !el.matches('[contenteditable]:not([contenteditable="false"])')) {
-        continue;
-      }
+      if (!isTabStop(el)) continue;
       el.focus();
       if (document.activeElement !== el) continue;
       control = el;

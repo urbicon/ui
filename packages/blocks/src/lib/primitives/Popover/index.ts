@@ -48,7 +48,12 @@ export interface PopoverProps
   children: Snippet;
   /** Trigger element that anchors and toggles the popover. Receives click/keyboard handlers when `autoTrigger` is true. */
   trigger?: Snippet;
-  /** External trigger element ref. Use instead of the `trigger` snippet when the trigger lives outside the Popover tree. Supports `bind:triggerElement`. */
+  /**
+   * External trigger element ref. Use instead of the `trigger` snippet when the
+   * trigger lives outside the Popover tree. The panel is named by it, unless you
+   * give the Popover an `aria-label`, and lends it an `id` for that if it has
+   * none. Supports `bind:triggerElement`.
+   */
   triggerElement?: HTMLElement;
 
   // ── Positioning ──────────────────────────────────────

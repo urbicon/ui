@@ -185,6 +185,11 @@ interface ComboboxBaseProps<T extends SelectValue = string>
   clearable?: boolean;
   /** Disable the entire combobox. @default false */
   disabled?: boolean;
+  /**
+   * Focus the field as it mounts, and in a `Dialog` or `Drawer` as that opens.
+   * The list stays closed until a click or a key.
+   */
+  autofocus?: boolean;
   /** Shared `name` for a hidden input for native form submission. In multi-select mode one hidden input is emitted per selected value. */
   name?: string;
   /** Text displayed when the filter produces no matches. @default 'No results found' */

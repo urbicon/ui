@@ -65,11 +65,14 @@ export type MenuContext = {
    */
   onItemActivated: (keepOpen?: boolean) => void;
 
-  /** Move focus to the next / previous focusable menu item (roving tabindex). */
-  focusNextItem: (current: HTMLElement) => void;
-  focusPrevItem: (current: HTMLElement) => void;
-  focusFirstItem: () => void;
-  focusLastItem: () => void;
+  /** Moves focus to the first row or control inside `container` that takes it. */
+  focusInto: (container: HTMLElement) => void;
+  /**
+   * Whether a key pressed inside the panel is for the menu to act on: nothing
+   * nearer has used it, and it was not typed into an input method, a layer
+   * opened from inside the panel, or the open list of a native `<select>`.
+   */
+  takesKey: (event: KeyboardEvent) => boolean;
 
   /** Keyed per MenuSubmenu instance, not by its `id`, which may repeat. */
   isSubMenuOpen: (key: string) => boolean;

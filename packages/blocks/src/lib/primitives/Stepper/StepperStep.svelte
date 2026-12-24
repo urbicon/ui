@@ -4,6 +4,7 @@
   import CloseIconDefault from '#lib/icons/CloseIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
   import WarningTriangleIconDefault from '#lib/icons/WarningTriangleIcon.svelte';
+  import { ownFocus } from '#lib/internal/own-focus.svelte.js';
   import { getBlocksConfig, resolveSlotClasses } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { StepperStepProps } from './index';
@@ -74,6 +75,10 @@
       derivedState !== 'active' &&
       (!ctx.linear || stepIndex <= ctx.activeStep + 1)
   );
+  // The step that was pressed is the active one now, and no control any more. It
+  // stays a button until the focus moves on.
+  const focus = ownFocus();
+  const held = $derived(!isClickable && focus.current);
   const isSeparatorComplete = $derived(stepIndex < ctx.activeStep);
   const isActive = $derived(stepIndex === ctx.activeStep);
 
@@ -127,10 +132,10 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (!isClickable) return;
+    if (!isClickable && !held) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      ctx.goToStep(stepIndex);
+      handleClick();
     }
   }
 
@@ -177,10 +182,12 @@
     <!-- biome-ignore lint/a11y/noStaticElementInteractions: the role is an expression, which the rule reads as no role; it is set whenever the element needs it -->
     <div
       class={slot('step')}
-      role={isClickable ? 'button' : undefined}
-      tabindex={isClickable ? 0 : undefined}
+      role={isClickable || held ? 'button' : undefined}
+      tabindex={isClickable ? 0 : held ? -1 : undefined}
+      aria-disabled={held || undefined}
       onclick={handleClick}
       onkeydown={handleKeydown}
+      {@attach focus.follow}
     >
       <div class={slot('indicator')}>
         {@render indicatorContent()}
@@ -200,10 +207,12 @@
     <!-- biome-ignore lint/a11y/noStaticElementInteractions: the role is an expression, which the rule reads as no role; it is set whenever the element needs it -->
     <div
       class={slot('step')}
-      role={isClickable ? 'button' : undefined}
-      tabindex={isClickable ? 0 : undefined}
+      role={isClickable || held ? 'button' : undefined}
+      tabindex={isClickable ? 0 : held ? -1 : undefined}
+      aria-disabled={held || undefined}
       onclick={handleClick}
       onkeydown={handleKeydown}
+      {@attach focus.follow}
     >
       <div class={slot('indicator')}>
         {@render indicatorContent()}

@@ -2504,3 +2504,15 @@ describe('Combobox (input method editor)', () => {
     expect(onValueChange.mock.calls).toEqual([['apple']]);
   });
 });
+
+describe('Combobox (autofocus)', () => {
+  it('is on the field, where the browser and a Dialog look for it, and opens no list', async () => {
+    renderCombobox({ options: [{ label: 'Apple', value: 'a' }], label: 'Fruit', autofocus: true });
+    await tick();
+    const input = screen.getByRole('combobox');
+    expect(document.querySelectorAll('[autofocus]')).toHaveLength(1);
+    expect(input.matches('[autofocus]')).toBe(true);
+    expect(document.activeElement).toBe(input);
+    expect(expanded(input)).toBe('false');
+  });
+});

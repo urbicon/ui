@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { isComposing } from '#lib/internal/composition.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import {
@@ -11,6 +12,7 @@
   import { overlayStack } from '#lib/utils/overlay-stack.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { PopoverProps } from './index';
+  import { popoverTriggerId } from './popover.ids';
   import { popoverVariants } from './popover.variants';
 
   const theme = useThemeProps('Popover', () => preset);
@@ -56,6 +58,8 @@
 
     role = 'dialog',
     'aria-modal': ariaModal,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
     id,
     // Pulled out of restProps so the panel's own Escape handler composes with
     // it instead of replacing it (see docs/COMPONENT-API-CONVENTIONS.md).
@@ -204,6 +208,34 @@
       interactive.removeAttribute('aria-haspopup');
     };
   });
+
+  // ── Accessible name ────────────────────────────────────────
+  //
+  // A dialog needs a name, and `dialog` is a role this component sets by
+  // itself. So unless the consumer names the panel, it reads as its trigger
+  // does. For the snippet that is the wrapper, whose content is the trigger
+  // whatever it is made of; an external trigger is the control itself, which
+  // gets an id for as long as it has none of its own. Any other role is the
+  // consumer's, and so is its name.
+  const triggerId = $derived(popoverTriggerId(id ?? overlayId));
+  let externalTriggerId = $state<string>();
+  $effect(() => {
+    const el = triggerElement;
+    if (!el) return;
+    const lent = el.id ? undefined : triggerId;
+    if (lent) el.id = lent;
+    externalTriggerId = el.id;
+    return () => {
+      externalTriggerId = undefined;
+      if (lent && el.id === lent) el.removeAttribute('id');
+    };
+  });
+  const nameId = $derived(
+    ariaLabelledby ??
+      (role !== 'dialog' || ariaLabel
+        ? undefined
+        : (externalTriggerId ?? (trigger ? triggerId : undefined)))
+  );
 
   const popoverClasses = $derived(
     unstyled
@@ -354,7 +386,7 @@
   // phase, so once one of them has closed the Popover it finds
   // `defaultPrevented` set and `open` false.
   function dismissOnEscape(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || isComposing(e)) return;
     // Re-check `open` (like the auto-mode toggle handler does): the
     // listener teardown is deferred to the next effect flush, so a
     // consumer handler earlier in this same dispatch may already have
@@ -635,6 +667,7 @@
     this={inline ? 'span' : 'div'}
     bind:this={internalTriggerElement}
     class="inline-flex"
+    id={triggerId}
     onclick={autoTrigger ? handleTriggerClick : undefined}
     onkeydown={handleTriggerKeydown}
     onpointerdown={autoTrigger ? handleTriggerPointerDown : undefined}
@@ -702,6 +735,8 @@
     data-state={open ? 'open' : 'closed'}
     inert={!open || undefined}
     {role}
+    aria-label={ariaLabel}
+    aria-labelledby={nameId}
     aria-modal={ariaModal || undefined}
     {id}
   >

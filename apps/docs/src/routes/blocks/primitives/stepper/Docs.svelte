@@ -252,7 +252,7 @@
         <Kbd keys="Enter" />
         /
         <Kbd keys="Space" />
-        activates the focused step. Focus rings use
+        activates the focused step, which keeps the focus until you move on. Focus rings use
         <code class="text-text-primary">focus-visible:</code> for keyboard-only visibility.
       </p>
     </Note>

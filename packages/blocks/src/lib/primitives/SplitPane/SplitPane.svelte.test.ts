@@ -61,7 +61,7 @@ function mockRootRect(width: number, height: number): HTMLElement {
 
 function firePointer(el: HTMLElement, type: string, coords: Record<string, number> = {}) {
   const ev = new Event(type, { bubbles: true, cancelable: true });
-  Object.assign(ev, { pointerId: 1, ...coords });
+  Object.assign(ev, { pointerId: 1, button: 0, ...coords });
   el.dispatchEvent(ev);
   flushSync();
 }
@@ -273,6 +273,17 @@ describe('SplitPane (pointer drag)', () => {
 
     firePointer(sep, 'pointerup', { clientX: 300 });
     expect(sep.hasAttribute('data-dragging')).toBe(false);
+  });
+
+  it.each([1, 2])('leaves a press of button %i alone, focus included', (button) => {
+    render();
+    mockRootRect(1000, 500);
+    const sep = separator();
+    firePointer(sep, 'pointerdown', { button, clientX: 500 });
+    firePointer(sep, 'pointermove', { clientX: 300 });
+    expect(sep.getAttribute('aria-valuenow')).toBe('50');
+    expect(sep.hasAttribute('data-dragging')).toBe(false);
+    expect(document.activeElement).not.toBe(sep);
   });
 
   it('snaps collapsed when dragged below the collapse threshold', () => {

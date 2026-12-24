@@ -713,3 +713,51 @@ describe('Popover (overlay stack, outside a modal dialog)', () => {
     });
   }
 });
+
+// Asks the name computation rather than the attributes: which of them wins is
+// the point.
+describe('Popover (accessible name)', () => {
+  const dialog = (name: string) => screen.queryByRole('dialog', { name });
+
+  function external(id?: string) {
+    const button = document.createElement('button');
+    button.textContent = 'Outside';
+    if (id) button.id = id;
+    document.body.append(button);
+    return button;
+  }
+
+  it('reads as its trigger', () => {
+    renderPopover({ open: true });
+    const name = trigger().textContent?.trim() ?? '';
+    expect(name).not.toBe('');
+    expect(dialog(name)).toBe(panel());
+  });
+
+  it('reads as an external trigger, which keeps its own id or is lent one', () => {
+    for (const id of [undefined, 'own']) {
+      const button = external(id);
+      renderPopover({ open: true, trigger: undefined, triggerElement: button, autoTrigger: false });
+      expect(dialog('Outside'), `id ${id}`).toBe(panel());
+      if (id) expect(button.id).toBe(id);
+      dispose?.();
+      dispose = undefined;
+      expect(button.getAttribute('id')).toBe(id ?? null);
+      button.remove();
+    }
+  });
+
+  it('is named by the consumer first', () => {
+    renderPopover({ open: true, 'aria-label': 'Filters' });
+    expect(dialog('Filters')).toBe(panel());
+    dispose?.();
+    const heading = external('heading');
+    renderPopover({ open: true, 'aria-labelledby': heading.id });
+    expect(dialog('Outside')).toBe(panel());
+  });
+
+  it('names no role but its own', () => {
+    renderPopover({ open: true, role: 'group' });
+    expect(screen.getByRole('group').hasAttribute('aria-labelledby')).toBe(false);
+  });
+});

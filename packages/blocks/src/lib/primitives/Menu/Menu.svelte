@@ -1,16 +1,21 @@
 <script lang="ts" generics="TItem extends MenuItemType = MenuItemType">
-  import { tick, untrack } from 'svelte';
+  import { flushSync, tick, untrack } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import ChevronDownIconDefault from '#lib/icons/ChevronDownIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
+  import { isComposing } from '#lib/internal/composition.js';
+  import { isField } from '#lib/internal/list-focus.js';
+  import { isTabStop } from '#lib/internal/tab-stop.js';
   import { Button, type MenuVariants, menuVariants } from '#lib/primitives/index.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { enclosingReturnPath, returnFocus } from '#lib/utils/overlay.js';
   import { getTierContext } from '#lib/utils/tier-context.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
 
   const ChevronDownIcon = resolveIcon('chevronDown', ChevronDownIconDefault);
 
   import Popover from '../Popover/Popover.svelte';
+  import { popoverTriggerId } from '../Popover/popover.ids';
   import { popoverMotion } from '../Popover/popover.variants';
   import type {
     MenuDividerItem,
@@ -69,6 +74,8 @@
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
     children,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
     ...restProps
   }: MenuProps<TItem> = $props();
 
@@ -84,14 +91,19 @@
   const tierCtx = getTierContext();
   const effectiveTier = $derived(tier ?? tierCtx?.tier ?? theme.tier ?? 'commit');
 
-  // The element that had focus when the menu opened (normally the trigger
-  // button) — captured in the open effect below and refocused by `dismiss()`
-  // on Escape / selection. Not bound to Popover's `triggerElement`; Popover
-  // anchors + excludes via its own internal trigger-wrapper.
-  let triggerRef = $state<HTMLElement>();
+  // The element that had focus when the menu opened, normally the trigger.
+  let opener: HTMLElement | null = null;
   let panelRef = $state<HTMLElement>();
+  let rowsRef = $state<HTMLElement>();
   let openSubMenus = $state<Set<string>>(new Set());
   const childrenMode = $derived(!!children);
+  const hasRows = $derived(childrenMode || items.length > 0);
+
+  // The menu reads as its trigger does. A context menu has none.
+  const popoverId = $derived(`${rootId}-panel`);
+  const nameId = $derived(
+    ariaLabelledby ?? (ariaLabel || contextTrigger ? undefined : popoverTriggerId(popoverId))
+  );
 
   // ── Context-menu (right-click) anchoring ───────────────────────────────
   // A context menu has no trigger button — it opens at the cursor. Floating UI
@@ -277,9 +289,17 @@
     setOpen(!open);
   }
 
+  // Safari focuses no button on click, so there may be no opener: the trigger
+  // is what the Popover around the panel would go back to. Read while the panel
+  // is still there.
+  function returnPath() {
+    return [...(opener ? [opener] : []), ...enclosingReturnPath(panelRef ?? null)];
+  }
+
   function dismiss() {
+    const path = returnPath();
     setOpen(false);
-    triggerRef?.focus();
+    returnFocus(path);
   }
 
   function onItemActivated(keepOpen?: boolean) {
@@ -336,59 +356,70 @@
     registryBuffer.delete(id);
   }
 
-  // ── Roving tabindex / arrow-key navigation ────────────────────────────
+  // ── Arrow-key navigation ──────────────────────────────────────────────
   //
-  // W3C menu pattern: only one item is in the tab order at a time; arrow
-  // keys move focus between items; Tab moves focus OUT of the menu.
-  // We walk the rendered DOM (works for both array-mode and declarative
-  // children, and for nested sub-menus) instead of the registry, so the
-  // navigation always reflects what the user actually sees.
+  // The arrows walk every row and every other control of the panel in document
+  // order: what a header, a footer or declarative children draw next to the
+  // rows is out of reach otherwise, because Tab leaves the menu. Read from the
+  // DOM, so array rows, declarative ones and open sub-menus are one list.
   //
-  // The role set is ONE constant feeding both the DOM query below and the
-  // role comparison in handlePanelKeydown. A row rendered with a role this
-  // set misses drops out of arrow navigation silently — focus skips it and
-  // nothing errors — which is exactly what happened to `menuitemradio`
-  // before the set existed.
-  const NAV_ITEM_ROLES = ['menuitem', 'menuitemradio'] as const;
-  const NAV_ITEM_SELECTOR = NAV_ITEM_ROLES.map(
-    (role) => `[role="${role}"]:not([disabled]):not([aria-disabled="true"])`
-  ).join(', ');
+  // A row rendered with a role this list misses drops out of the walk silently.
+  const ROWS = ['menuitem', 'menuitemradio'].map((role) => `[role="${role}"]`).join(', ');
 
-  function isNavItem(el: HTMLElement | null): el is HTMLElement {
-    const role = el?.getAttribute('role');
-    return role != null && (NAV_ITEM_ROLES as readonly string[]).includes(role);
+  const rowOf = (el: Element) => el.closest<HTMLElement>(ROWS);
+
+  function navStops(): HTMLElement[] {
+    const all = Array.from(panelRef?.querySelectorAll<HTMLElement>('*') ?? []);
+    return all.filter((el) => {
+      const row = rowOf(el);
+      if (row) return row === el && !el.matches('[disabled], [aria-disabled="true"]');
+      return isTabStop(el);
+    });
   }
 
-  function getFocusableItems(): HTMLElement[] {
-    if (!panelRef) return [];
-    return Array.from(panelRef.querySelectorAll<HTMLElement>(NAV_ITEM_SELECTOR));
+  // `from` need not be a stop: it can be the panel, or a part of a widget that
+  // keeps its own Tab stop elsewhere. What cannot take focus is passed over,
+  // and only `focus()` knows what that is.
+  function moveFocus(from: Element, dir: 1 | -1) {
+    const stops = dir === 1 ? navStops() : navStops().reverse();
+    const ahead = dir === 1 ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
+    const next = stops.findIndex(
+      (el) => !el.contains(from) && from.compareDocumentPosition(el) & ahead
+    );
+    returnFocus(next > 0 ? [...stops.slice(next), ...stops.slice(0, next)] : stops);
   }
 
-  function focusNextItem(current: HTMLElement) {
-    const focusable = getFocusableItems();
-    if (focusable.length === 0) return;
-    const idx = focusable.indexOf(current);
-    const next = focusable[(idx + 1) % focusable.length] ?? focusable[0];
-    next.focus();
+  // Where the keyboard starts: the first row, not the first control. A menu is
+  // opened for its rows, and a header can hold a widget that keeps the arrows
+  // to itself. A field that should come first says so with `autofocus`.
+  function focusStart() {
+    const stops = navStops();
+    returnFocus([...autofocused(), ...stops.filter(rowOf), ...stops]);
   }
 
-  function focusPrevItem(current: HTMLElement) {
-    const focusable = getFocusableItems();
-    if (focusable.length === 0) return;
-    const idx = focusable.indexOf(current);
-    const prev =
-      focusable[(idx - 1 + focusable.length) % focusable.length] ?? focusable[focusable.length - 1];
-    prev.focus();
+  function autofocused(): HTMLElement[] {
+    return Array.from(panelRef?.querySelectorAll<HTMLElement>('[autofocus]') ?? []);
   }
 
-  function focusFirstItem() {
-    const focusable = getFocusableItems();
-    focusable[0]?.focus();
+  function focusInto(container: HTMLElement) {
+    returnFocus(navStops().filter((el) => container.contains(el)));
   }
 
-  function focusLastItem() {
-    const focusable = getFocusableItems();
-    focusable[focusable.length - 1]?.focus();
+  function showsNativeList(target: Element) {
+    try {
+      return target.matches('select:open');
+    } catch {
+      // An engine without `:open`.
+      return false;
+    }
+  }
+
+  function takesKey(event: KeyboardEvent): boolean {
+    if (event.defaultPrevented || isComposing(event)) return false;
+    const target = event.target;
+    if (!(target instanceof Element) || showsNativeList(target)) return false;
+    const layer = target.closest('[popover], dialog');
+    return !layer || !panelRef || layer.contains(panelRef);
   }
 
   // Sub-menu disclosure state resets on the OPENING edge, not on close:
@@ -399,37 +430,32 @@
   // flush that renders the reopened panel — every close path (dismiss,
   // outside click, consumer-driven `open = false`) is followed by exactly
   // such an opening edge, so the menu still reopens fully collapsed.
-  let prevOpen = untrack(() => open);
+  //
+  // The opener is read here too, before the panel is shown: the browser moves
+  // focus to an `autofocus` field as part of showing it.
+  let prevOpen = false;
+  let openedViaKeyboard = false;
+  let keyOnTrigger = false;
   $effect.pre(() => {
     if (open === prevOpen) return;
     prevOpen = open;
-    if (open) openSubMenus = new Set();
+    if (!open) return;
+    openSubMenus = new Set();
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body) opener = active;
+    openedViaKeyboard = keyOnTrigger || (active?.matches(':focus-visible') ?? false);
+    keyOnTrigger = false;
   });
 
-  // When the menu opens, move focus into it (W3C menu pattern) so arrow-key
-  // navigation works immediately — otherwise focus would stay on the trigger
-  // and the panel keydown handler would never receive keys.
-  //
-  // BUT focusing the first *item* paints a `:focus-visible` ring on it. That
-  // ring is desirable for keyboard users (they navigated here) and jarring
-  // for pointer users (a tap shouldn't pre-highlight an entry as if selected
-  // — the stray green ring report). So we branch on the opener's modality:
-  //   • keyboard-open (trigger matches `:focus-visible`) → focus first item
-  //   • pointer-open                                     → focus the ring-less
-  //     panel container; arrows still work (handlePanelKeydown falls back to
-  //     focusFirstItem / focusLastItem when no item is focused yet).
-  //
-  // We also capture the opener element here so `dismiss()` can restore focus
-  // to the trigger on Escape / selection (the previous `triggerRef` was never
-  // assigned, so that restore was a silent no-op).
+  // Opening moves focus into the panel, or its keydown handler would never
+  // receive a key. Opened by key, it goes to a row. Opened by pointer it goes
+  // to the element around the rows, which shows no ring: a row with one would
+  // look selected after a tap. The arrows work from there as well.
   $effect(() => {
     if (!open) return;
-    const opener = document.activeElement as HTMLElement | null;
-    if (opener && opener !== document.body) triggerRef = opener;
-    const openedViaKeyboard = opener?.matches?.(':focus-visible') ?? false;
     queueMicrotask(() => {
-      if (openedViaKeyboard) focusFirstItem();
-      else panelRef?.focus();
+      if (openedViaKeyboard || autofocused().length > 0) focusStart();
+      else (hasRows ? rowsRef : panelRef)?.focus({ preventScroll: true });
     });
   });
 
@@ -497,10 +523,8 @@
       return styles;
     },
     onItemActivated,
-    focusNextItem,
-    focusPrevItem,
-    focusFirstItem,
-    focusLastItem,
+    focusInto,
+    takesKey,
     isSubMenuOpen,
     toggleSubMenu,
     registerItem,
@@ -530,9 +554,8 @@
   };
   setMenuContext(ctx);
 
-  // Panel-level keyboard model. Handles arrow-key navigation, Home/End,
-  // and Escape — individual MenuItem buttons forward Enter/Space + arrow
-  // keys to here via their own onkeydown handler.
+  // Panel-level keyboard model: arrow keys, Home/End, Escape and Tab, wherever
+  // in the panel the focus is. Enter and Space are the row's own.
   //
   // Every handled key is CONSUMED (`stopPropagation` beside the
   // `preventDefault`): a menu owns its navigation, and because the panel
@@ -540,50 +563,60 @@
   // handled keys would otherwise bubble into whatever hosts the menu.
   // Unhandled keys keep bubbling on purpose. Popover's manual-mode Escape
   // listener explicitly yields to inner widgets that stop or prevent.
+  //
+  // A field in the panel keeps every key it edits with. Up and Down are the
+  // menu's there too, or the arrows would lead into it and not out again. A
+  // widget that uses them itself has prevented the event by now.
   function handlePanelKeydown(e: KeyboardEvent) {
-    const target = e.target as HTMLElement | null;
-    const active = document.activeElement as HTMLElement | null;
-    // Only treat a real menu item (any role in NAV_ITEM_ROLES) as the
-    // navigation anchor. When focus is on the panel container itself
-    // (pointer-open), `focusedItem` is null and ArrowDown/Up fall back to
-    // focusing the first/last item.
-    const focusedItem = isNavItem(target) ? target : isNavItem(active) ? active : null;
+    if (!takesKey(e)) return;
+    const target = e.target as HTMLElement;
+    const inField = isField(target);
 
     switch (e.key) {
       case 'ArrowDown':
-        e.preventDefault();
-        e.stopPropagation();
-        if (focusedItem) focusNextItem(focusedItem);
-        else focusFirstItem();
+      case 'ArrowUp': {
+        const dir = e.key === 'ArrowDown' ? 1 : -1;
+        if (inField && keepsVerticalArrow(target, e, dir)) return;
+        const from = panelRef?.contains(document.activeElement) ? document.activeElement : target;
+        if (dir === 1 && (from === panelRef || from === rowsRef)) focusStart();
+        else if (from === panelRef || from === rowsRef) returnFocus(navStops().reverse());
+        else if (from) moveFocus(from, dir);
         break;
-      case 'ArrowUp':
-        e.preventDefault();
-        e.stopPropagation();
-        if (focusedItem) focusPrevItem(focusedItem);
-        else focusLastItem();
-        break;
+      }
       case 'Home':
-        e.preventDefault();
-        e.stopPropagation();
-        focusFirstItem();
-        break;
       case 'End':
-        e.preventDefault();
-        e.stopPropagation();
-        focusLastItem();
+        if (inField) return;
+        returnFocus(e.key === 'Home' ? navStops() : navStops().reverse());
         break;
       case 'Escape':
-        e.preventDefault();
-        e.stopPropagation();
         dismiss();
         break;
-      case 'Tab':
+      case 'Tab': {
         // W3C menu pattern: Tab moves focus OUT of the menu — close and let
         // the browser take the next tab stop. Deliberately NOT consumed:
         // the browser needs the un-stopped, un-prevented event to move focus.
-        dismiss();
-        break;
+        //
+        // The panel stands right behind the trigger in the document, and
+        // Firefox goes by the styles as of the last `focus()`. So the panel is
+        // inert before the trigger gets the focus, or Tab would lead back in.
+        const path = returnPath();
+        flushSync(() => setOpen(false));
+        returnFocus(path);
+        return;
+      }
+      default:
+        return;
     }
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  // With a modifier the arrow selects text or opens a list, and in a textarea
+  // it goes to the next line until there is none.
+  function keepsVerticalArrow(field: HTMLElement, e: KeyboardEvent, dir: 1 | -1) {
+    if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return true;
+    if (!(field instanceof HTMLTextAreaElement)) return false;
+    return field.selectionEnd !== (dir === 1 ? field.value.length : 0);
   }
 </script>
 
@@ -629,12 +662,17 @@
         {disabled}
         {loading}
         {mint}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledby}
         aria-haspopup="menu"
         aria-expanded={open}
         onclick={toggle}
         onkeydown={(e: KeyboardEvent) => {
           if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
             e.preventDefault();
+            // Firefox does not count a trigger as `:focus-visible` that a script
+            // focused after a click, as closing the menu does.
+            keyOnTrigger = !open;
             toggle();
           }
         }}
@@ -673,6 +711,8 @@
     strips it again; consumers rebuild on the panel's `data-state`.
   -->
   <Popover
+    id={popoverId}
+    role="none"
     bind:open
     onOpenChange={(o) => onOpenChange?.(o)}
     placement={placement as import('#lib/utils/floating.js').Placement}
@@ -685,15 +725,20 @@
     trigger={contextTrigger ? undefined : triggerContent}
     triggerElement={contextTrigger ? cursorAnchor : undefined}
   >
+    <!-- The role is on the element around the rows: `role="menu"` may own
+         nothing but rows, groups and separators, and a header or footer holds
+         other controls. This one takes focus too, so that a press on the text
+         of a header leaves the keys working. Neither shows a ring, focus only
+         rests there after a press. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <!-- biome-ignore lint/a11y/noStaticElementInteractions: the keys of the rows and controls inside are handled here -->
     <div
       bind:this={panelRef}
-      role="menu"
-      tabindex={-1}
+      data-menu-panel
+      tabindex="-1"
       onkeydown={handlePanelKeydown}
       class={[
         unstyled ? (slotClasses?.content ?? '') : styles.content({ class: slotClasses?.content }),
-        // Panel is programmatically focused on pointer-open as the ring-less
-        // anchor for arrow-key nav — suppress any UA outline on the container.
         'focus:outline-none'
       ]}
     >
@@ -707,8 +752,17 @@
         </div>
       {/if}
 
+      <!-- biome-ignore lint/a11y/useAriaPropsSupportedByRole: the role is an expression, which the rule reads as no role; the names come only with it -->
       <div
-        class={unstyled ? (slotClasses?.items ?? '') : styles.items({ class: slotClasses?.items })}
+        bind:this={rowsRef}
+        role={hasRows ? 'menu' : undefined}
+        tabindex="-1"
+        aria-label={hasRows ? ariaLabel : undefined}
+        aria-labelledby={hasRows ? nameId : undefined}
+        class={[
+          unstyled ? (slotClasses?.items ?? '') : styles.items({ class: slotClasses?.items }),
+          'focus:outline-none'
+        ]}
       >
         {#snippet arrayEntry(entry: MenuGroupEntry<TItem>, checkGutter: boolean)}
           {#if entry.divider}

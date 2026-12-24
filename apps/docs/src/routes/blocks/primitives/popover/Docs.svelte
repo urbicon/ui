@@ -248,7 +248,10 @@
         The trigger's first interactive element receives
         <code class="text-text-primary">aria-haspopup="dialog"</code> and
         <code class="text-text-primary">aria-expanded</code> reflecting the open state. The floating
-        panel carries <code class="text-text-primary">role="dialog"</code> by default.
+        panel carries <code class="text-text-primary">role="dialog"</code> by default and reads as
+        the trigger does, unless you name it with
+        <code class="text-text-primary">aria-label</code> or
+        <code class="text-text-primary">aria-labelledby</code>.
         <code class="text-text-primary">aria-modal</code> is passed through as an attribute only.
         The popover never traps focus, so leave it unset and reach for
         <code class="text-text-primary">Dialog</code> when a flow is genuinely modal.

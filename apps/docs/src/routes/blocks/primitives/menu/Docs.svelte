@@ -158,7 +158,7 @@
   <NoteList>
     <Note title="Built-in ARIA">
       <p>
-        Uses <code class="text-text-primary">role="menu"</code> on the panel and
+        Uses <code class="text-text-primary">role="menu"</code> on the element around the rows and
         <code class="text-text-primary">role="menuitem"</code> on each item, with
         <code class="text-text-primary">aria-haspopup="menu"</code> +
         <code class="text-text-primary">aria-expanded</code> on the trigger. An item given
@@ -173,17 +173,26 @@
         is announced with the group it belongs to;
         <code class="text-text-primary">role="separator"</code> is reserved for the divider.
       </p>
+      <p>
+        The menu is named by its trigger, whatever a
+        <code class="text-text-primary">customTrigger</code> draws. An
+        <code class="text-text-primary">aria-label</code> on the Menu names it instead, and the default
+        trigger with it. A context menu has no trigger, so give it one.
+      </p>
     </Note>
     <Note title="Keyboard">
       <p>
         <Kbd keys="Enter" />
         /
         <Kbd keys="Space" />
-        on the trigger to open. Arrow keys move focus between items (roving tabindex),
+        on the trigger to open, with focus on the first item. <Kbd keys="ArrowUp" /> /
+        <Kbd keys="ArrowDown" /> move focus between items, and on to the controls in
+        <code class="text-text-primary">customHeader</code> and
+        <code class="text-text-primary">customFooter</code>, which stand before and after them;
         <Kbd keys="Home" />
         /
         <Kbd keys="End" />
-        jump to the first/last item, and
+        jump to the first and last of them all, and
         <Kbd keys="Tab" />
         moves focus out and closes the menu (W3C menu pattern).
         <Kbd keys="Enter" />
@@ -192,6 +201,22 @@
         activates an item.
         <Kbd keys="Escape" />
         closes the menu and restores focus to the trigger.
+      </p>
+      <p>
+        <Kbd keys="ArrowRight" />
+        opens a submenu and moves into it, as
+        <Kbd keys="Enter" />
+        does.
+        <Kbd keys="ArrowLeft" />
+        and
+        <Kbd keys="Escape" />
+        close it and go back to its row.
+      </p>
+      <p>
+        A text field in the header keeps the keys it edits with; <Kbd keys="ArrowUp" /> /
+        <Kbd keys="ArrowDown" /> lead out of it. Give it
+        <code class="text-text-primary">autofocus</code> and the menu opens there. A control with arrow
+        keys of its own, such as a Select, keeps those.
       </p>
     </Note>
     <Note title="Focus Management">

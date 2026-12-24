@@ -200,6 +200,82 @@ before only when the items of one category do not stand next to each other in `i
 rg -nU "#snippet customItem\([^)]*,[^)]*,\s*\w+" .
 ```
 
+### Menu: the arrow keys reach the header and the footer
+
+**Buttons, links and fields in `customHeader` and `customFooter` are part of the arrow order**, before the
+first item and after the last. No key reached them before. ArrowDown on the last item goes to the footer
+now and not back to the first item; Home and End go to the first and last control of the whole panel. A
+menu still opens on its first item, Tab still closes it, and a press on such a control does not close it.
+
+- **A text field in the header can be typed in**: Home, End, the arrows left and right and the keys of an
+  input method are its own. With `autofocus` the menu opens on it. Handlers that kept the menu away from
+  those keys can go.
+- **ArrowRight, Enter and Space on a row with a submenu open it and move into it.** The focus used to stay
+  on the row, and a second ArrowRight closed the submenu. ArrowLeft and Escape inside close the submenu
+  and go back to its row, so Escape takes two presses to close the menu from there.
+- **`role="menu"` is on the element around the items**, the `items` slot, and no longer on the panel.
+  Header and footer are outside it: `within(getByRole('menu'))` does not find them, and a CSS rule or a
+  `closest('[role="menu"]')` for the whole panel needs `[data-menu-panel]`.
+- **The menu has the name of its trigger, and no `role="dialog"` is around it.** Find an open menu with
+  `getByRole('menu', { name })`. An `aria-label` on the Menu names the menu and the default trigger; it
+  used to sit on the `<div>` around both and name neither. A context menu needs one.
+- The exported type `MenuContext` has `focusInto` and `takesKey` in place of `focusNextItem`,
+  `focusPrevItem`, `focusFirstItem` and `focusLastItem`.
+
+```sh
+rg -n "customHeader|customFooter|contextTrigger" --glob '*.svelte' .
+rg -n "ByRole\(['\"](menu|dialog)|role=\\?['\"]?menu\\?['\"]?\]|Arrow(Right|Left)" .
+```
+
+### Popover: the panel reads as its trigger
+
+A Popover without an `aria-label` or `aria-labelledby` was an unnamed dialog. It has the name of its
+trigger now, and `getByLabelText` with that name finds the panel as well. An external `triggerElement`
+without an `id` is given one while the Popover is mounted. With a `role` of your own nothing changes. The
+calendar of `DatePicker` and `DateRangePicker` is called "Open calendar", as the button that opens it.
+
+```sh
+rg -nU "<Popover[^>]*>" --glob '*.svelte' .
+```
+
+### Pagination and Stepper: the button that was pressed keeps the focus
+
+- **Pagination:** going to the first or last page, or to any page with `loading`, used to disable or remove
+  the button under the focus, and the next Tab started at the top of the page. That button is now
+  `aria-disabled` instead of `disabled` for as long as it has the focus, and does nothing. "First" and
+  "Last" stay after a press, disabled, until another page is chosen.
+- **Stepper:** the step you press stays a focusable `role="button"` with `aria-disabled` until the focus
+  moves on.
+- A test that presses such a button and then expects `toBeDisabled()` or its absence has to move the focus
+  first, or check `aria-disabled`. With `unstyled`, or a `class` that styles `disabled:`, add the same
+  under `aria-disabled:`.
+- A `renderItem` that draws its own `<button {disabled}>` loses the focus as before. `PaginationItem` in its
+  place does not.
+
+```sh
+rg -n "<Pagination|<Stepper|renderItem" --glob '*.svelte' .
+rg -n "toBeDisabled\(" .
+```
+
+### Combobox and Select: `autofocus` works
+
+It used to land on the element around the field and do nothing. Now it focuses the input or the trigger as
+the field mounts, and in a Dialog or Drawer as that opens. The list stays closed. An `autofocus` that has
+been there without effect takes the focus from the first control, or from another field on the page that
+has one.
+
+```sh
+rg -nU "<(Combobox|Select)\b(=>|[^>])*?\sautofocus" --glob '*.svelte' .
+```
+
+### Tab, SegmentGroup, SplitPane: arrows follow the document, and only the primary button drags
+
+- **Tab and SegmentGroup:** after an item is inserted between two others or the items are reordered, the
+  arrow keys, Home and End go by the order on screen. They used to go by the order in which the items
+  were mounted.
+- **SplitPane:** a press of the right or middle button on the divider no longer drags it. A test that
+  dispatches a bare `Event('pointerdown')` needs `button: 0`.
+
 ### Eight props that did nothing are out of the types
 
 The types of five components accepted props the component never read. A value there changed nothing but

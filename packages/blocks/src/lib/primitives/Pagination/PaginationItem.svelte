@@ -1,6 +1,7 @@
 <script lang="ts">
   // Direct import (not the barrel), as in Button: the scale factory ships
   // statically as the apply() fallback; every other mint name stays demand-loaded.
+  import { ownFocus } from '#lib/internal/own-focus.svelte.js';
   import { scaleMint } from '#lib/mint/engine.js';
   import { isMintOff, mintAttachment } from '#lib/mint/index.js';
   import { getBlocksConfig } from '#lib/provider/index.js';
@@ -9,7 +10,7 @@
   import Button from '../Button/Button.svelte';
   import { buttonVariants } from '../Button/button.variants';
   import type { PaginationItemProps } from '.';
-  import { paginationLinkVariants } from './pagination.variants';
+  import { paginationButtonVariants, paginationLinkVariants } from './pagination.variants';
 
   // `active`, NOT `pressed`: press is a *moment* (scale-[0.98], brightness-90,
   // shadow-xs) and cannot express "you are here" — on the transparent surface
@@ -43,6 +44,11 @@
     if (disabled || loading) return;
     onPageClick?.(page);
   }
+
+  // The button that was pressed keeps the focus when the press takes it to the
+  // last page, or while the page loads.
+  const focus = ownFocus();
+  const held = $derived(disabled && focus.current);
 
   // ── The link form ──────────────────────────────────────────────────────
   // With `href` the item IS the `<a>`: interactive content inside an anchor is
@@ -138,16 +144,18 @@
     {variant}
     {intent}
     {tier}
-    {disabled}
+    disabled={disabled && !held}
     {loading}
-    {mint}
+    mint={held ? 'none' : mint}
     {active}
     {preset}
     unstyled={unstyledProp}
     onclick={handleClick}
     aria-current={active ? 'page' : undefined}
-    class={className}
+    class={unstyledProp ? className : paginationButtonVariants({ class: className })}
     {...restProps}
+    aria-disabled={held ? true : restProps['aria-disabled']}
+    {@attach focus.follow}
   >
     {#if children}
       {@render children()}

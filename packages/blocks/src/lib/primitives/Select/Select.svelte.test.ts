@@ -1671,3 +1671,28 @@ describe('Select (customTrigger)', () => {
     });
   });
 });
+
+describe('Select (autofocus)', () => {
+  it.each([
+    ['its trigger', undefined],
+    [
+      'the control of a customTrigger',
+      createRawSnippet(() => ({ render: () => '<button>Pick</button>' }))
+    ]
+  ])(
+    'is on %s, where the browser and a Dialog look for it, and opens no list',
+    async (_, customTrigger) => {
+      renderSelect({
+        options: [{ label: 'Apple', value: 'a' }],
+        label: 'Fruit',
+        autofocus: true,
+        customTrigger
+      });
+      await tick();
+      expect(document.querySelectorAll('[autofocus]')).toHaveLength(1);
+      expect(trigger().matches('[autofocus]')).toBe(true);
+      expect(document.activeElement).toBe(trigger());
+      expect(expanded()).toBe('false');
+    }
+  );
+});

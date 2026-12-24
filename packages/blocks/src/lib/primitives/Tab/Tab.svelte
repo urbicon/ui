@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
+  import { inDocumentOrder } from '#lib/internal/document-order.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { edgeEnabledIndex, getTierContext, nextEnabledIndex } from '#lib/utils/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
@@ -59,9 +60,12 @@
   // registration time, and reading `element.disabled` is not tracked at all.
   const registeredTabs = new SvelteMap<string, RegisteredTab>();
 
-  /** First tab that can actually take focus, in registration (document) order. */
+  const orderedValues = () =>
+    inDocumentOrder(registeredTabs, ([, entry]) => entry.element).map(([tabValue]) => tabValue);
+
+  /** First tab that can actually take focus, in document order. */
   function firstEnabledTab(): string | undefined {
-    const tabValues = Array.from(registeredTabs.keys());
+    const tabValues = orderedValues();
     const index = edgeEnabledIndex(tabValues.length, 1, (i) => {
       const entry = registeredTabs.get(tabValues[i]);
       return !entry || entry.isDisabled();
@@ -233,7 +237,7 @@
   function handleKeyDown(event: KeyboardEvent) {
     if (disabled) return;
 
-    const tabValues = Array.from(registeredTabs.keys());
+    const tabValues = orderedValues();
     const currentIndex = tabValues.indexOf(activeValue);
     // Same source as `isTabStop`, not the DOM: one answer to "can this tab
     // take focus" keeps navigation and the tab stop from disagreeing.

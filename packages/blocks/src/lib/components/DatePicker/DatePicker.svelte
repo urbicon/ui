@@ -475,6 +475,7 @@
   <Popover
     {unstyled}
     id={popoverId}
+    aria-label={bt('datepicker.openCalendar')}
     triggerElement={triggerEl}
     bind:open
     autoTrigger={false}
