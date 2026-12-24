@@ -66,6 +66,14 @@ test('picking several options with the mouse leaves the keys working', async ({ 
   );
   await page.keyboard.press('Enter');
   await expect(option(page, 'Mango')).toHaveAttribute('aria-selected', 'true');
+
+  // A click takes the keys along to its row, on "Apple" still without a move.
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(option(page, 'Apple')).toHaveAttribute('aria-selected', 'false');
+  await page.keyboard.press('Enter');
+  await expect(option(page, 'Apple')).toHaveAttribute('aria-selected', 'true');
+  await expect(option(page, 'Mango')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('a dialog that closes hands the focus back to a Combobox without opening it', async ({

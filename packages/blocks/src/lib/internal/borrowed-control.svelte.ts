@@ -76,9 +76,11 @@ export function borrowControl(
     let control = $state.raw(find());
     let changes = $state(0);
 
-    // What in the wrapper has the focus, or had it when it was removed or
-    // hidden: by the time an observer hears of that, the focus may be on the
-    // body. A `focusout` for it comes from some engines only, and ahead of it.
+    // What has the focus, or had it when it was removed, hidden or, during an
+    // outro, made inert: by the time an observer hears of that, the focus may be
+    // on the body. A `focusout` for it comes from some engines only, and ahead of
+    // it. Followed on the document, so that a control the user has left for
+    // another field does not take the focus back.
     let focused = doc.activeElement;
     let handOver = false;
     const onFocusIn = (event: FocusEvent) => {
@@ -87,10 +89,11 @@ export function borrowControl(
     const onFocusOut = (event: FocusEvent) => {
       const left = event.target as Element;
       queueMicrotask(() => {
-        if (focused === left && left.isConnected && isShown(left) !== false) focused = null;
+        const gone = !left.isConnected || isShown(left) === false || left.closest('[inert]');
+        if (focused === left && !gone) focused = null;
       });
     };
-    wrapper.addEventListener('focusin', onFocusIn);
+    doc.addEventListener('focusin', onFocusIn);
     wrapper.addEventListener('focusout', onFocusOut);
 
     const update = () => {
@@ -184,7 +187,7 @@ export function borrowControl(
     return () => {
       observer.disconnect();
       resized?.disconnect();
-      wrapper.removeEventListener('focusin', onFocusIn);
+      doc.removeEventListener('focusin', onFocusIn);
       wrapper.removeEventListener('focusout', onFocusOut);
     };
   };

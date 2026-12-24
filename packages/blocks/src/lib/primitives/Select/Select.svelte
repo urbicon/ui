@@ -508,10 +508,17 @@
     activeIndex = to;
   }
 
-  function highlightHovered(event: MouseEvent, cursor: number) {
-    if (cursor < 0 || !pointerMoved(event)) return;
+  function highlightFromPointer(cursor: number) {
+    if (cursor < 0) return;
     cursorFromPointer = true;
     activeIndex = cursor;
+  }
+
+  // The keys go on from the row that was clicked, also when the pointer has
+  // rested on it all along, and with a finger.
+  function clickOption(option: SelectOption<T>, cursor: number) {
+    highlightFromPointer(cursor);
+    selectOption(option);
   }
 
   function searchByLetter(letter: string) {
@@ -903,8 +910,8 @@
                           slotClasses?.option
                         ]
                       })}
-                  onclick={() => selectOption(option)}
-                  onmousemove={(event) => highlightHovered(event, cursor)}
+                  onclick={() => clickOption(option, cursor)}
+                  onmousemove={(event) => pointerMoved(event) && highlightFromPointer(cursor)}
                 >
                   {@render optionBody(option, isSel)}
                 </div>
@@ -936,8 +943,8 @@
                       slotClasses?.option
                     ]
                   })}
-              onclick={() => selectOption(option)}
-              onmousemove={(event) => highlightHovered(event, cursor)}
+              onclick={() => clickOption(option, cursor)}
+              onmousemove={(event) => pointerMoved(event) && highlightFromPointer(cursor)}
             >
               {@render optionBody(option, isSel)}
             </div>

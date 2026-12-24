@@ -1220,6 +1220,21 @@ describe('Select (focus)', () => {
     expect(expanded()).toBe('false');
   });
 
+  it('goes on from a row that was clicked under a pointer that had not moved', async () => {
+    const user = userEvent.setup();
+    renderSelect({ options: OPTIONS, multiple: true });
+    trigger().focus();
+    await user.keyboard('s');
+    expect(activeOption()).toBe('Spain');
+    // `user.click()` would move the pointer first.
+    option('France').click();
+    flushSync();
+    expect(activeOption()).toBe('France');
+    expect(option('France').getAttribute('aria-selected')).toBe('true');
+    await user.keyboard('{Enter}');
+    expect(option('France').getAttribute('aria-selected')).toBe('false');
+  });
+
   /** Each row holds a text field, as a list with editable entries would. */
   const withField = createRawSnippet<[SelectOption<string | number | boolean>]>((row) => ({
     render: () => `<span>${row().label}<input aria-label="Note ${row().label}"></span>`
@@ -1623,6 +1638,34 @@ describe('Select (customTrigger)', () => {
       wide().blur();
       await tick();
       await turnNarrow(second.props);
+      expect(trigger()).toBe(narrow());
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('hands the focus on from a control that an outro has made inert', async () => {
+      const { props } = renderTrigger('two-widths');
+      wide().focus();
+      // jsdom moves the focus for neither, a browser does.
+      wide().setAttribute('inert', '');
+      wide().blur();
+      await tick();
+      await turnNarrow(props);
+      expect(document.activeElement).toBe(narrow());
+    });
+
+    it('leaves the focus alone once the user has been in another field', async () => {
+      const { props } = renderTrigger('two-widths');
+      const other = document.body.appendChild(document.createElement('input'));
+      wide().focus();
+      wide().setAttribute('hidden', '');
+      wide().blur();
+      await tick();
+      other.focus();
+      other.blur();
+      wide().removeAttribute('hidden');
+      await tick();
+      await turnNarrow(props);
+      other.remove();
       expect(trigger()).toBe(narrow());
       expect(document.activeElement).toBe(document.body);
     });

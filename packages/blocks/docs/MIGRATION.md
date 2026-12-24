@@ -83,7 +83,8 @@ rg -n "ByText\([^)]*(No results|Loading)" .
 - **`draggable="true"` in an option no longer starts a drag.** Chromium used to start one.
 - **The highlight follows the pointer only when it moves**, no longer when the list opens or scrolls
   under it. A test that dispatches `mouseenter` on a row needs `mousemove`; `user.hover()` works as
-  before.
+  before. The row of a Select has no `hover:` background any more, so one you gave its own through
+  `slotClasses.option` needs a `hover:` of yours.
 
 ```sh
 rg -n "onmousedown|draggable=" .
