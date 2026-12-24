@@ -452,7 +452,8 @@ export function createEventIndex(
   warnUnusableEnds(events);
   const keyed = new Map<CalendarEvent, string>();
   const sources = events.map((event, i) => {
-    keyed.set(event, keys[i]);
+    // The same object again keeps the first key, which is the one it had alone.
+    if (!keyed.has(event)) keyed.set(event, keys[i]);
     // `@`, because the keys passed in hold a colon behind their digits.
     const keyOccurrence = (occurrence: CalendarEvent, day: number) =>
       keyed.set(occurrence, `${day}@${keys[i]}`);

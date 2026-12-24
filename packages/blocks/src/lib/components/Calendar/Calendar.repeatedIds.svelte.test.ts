@@ -10,6 +10,7 @@
 import { fireEvent } from '@testing-library/dom';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import CalendarPopoverHarness from './__fixtures__/CalendarPopoverHarness.svelte';
 import Calendar from './Calendar.svelte';
 import type { CalendarEvent } from './calendar.types';
 
@@ -303,6 +304,14 @@ describe('events that nothing tells apart', () => {
     }
   });
 
+  it('the same object once more leaves the one on screen its element', () => {
+    const setEvents = render({ view: 'day', events: [event], onEventClick: () => {} });
+    const before = only('Alpha');
+    setEvents([event, event]);
+    expect(shown('Alpha')).toHaveLength(2);
+    expect(shown('Alpha')).toContain(before);
+  });
+
   it('an event whose id reads like an occurrence of a series', () => {
     const series: CalendarEvent = { ...event, recurrence: { frequency: 'daily' } };
     const single: CalendarEvent = { ...event, id: 'x-2026-06-10', title: 'Beta' };
@@ -310,6 +319,32 @@ describe('events that nothing tells apart', () => {
     expect([shown('Alpha').length, shown('Beta').length]).toEqual([1, 1]);
   });
 });
+
+it.each(IDS)(
+  'a popover composed by hand keeps its rows when the calendar reloads, with %s',
+  (_ids, ids) => {
+    const listed = three(ids, true);
+    let events = $state.raw(listed);
+    const instance = mount(CalendarPopoverHarness, {
+      target: document.body,
+      props: {
+        listed,
+        get events() {
+          return events;
+        }
+      }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+    const before = TITLES.map(only);
+    before[1].focus();
+    flushSync(() => {
+      events = listed.map((event) => ({ ...event }));
+    });
+    expect(TITLES.map(only)).toEqual(before);
+    expect(document.activeElement).toBe(before[1]);
+  }
+);
 
 describe('the warning', () => {
   const warnings = () =>

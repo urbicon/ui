@@ -200,6 +200,26 @@ before only when the items of one category do not stand next to each other in `i
 rg -nU "#snippet customItem\([^)]*,[^)]*,\s*\w+" .
 ```
 
+### Calendar, ChatMessageList, JourneyTimeline: entries that share an `id` are all shown
+
+All three used to throw `each_key_duplicate` when two events, messages or nodes had one `id`, as merged
+feeds can. Now every entry is shown and stands for itself: click, drag, resize, keys and focus reach the
+one that was used. Of the lists that 8.49.0 left needing unique ones, only the options of `Combobox`
+still do. With unique ids nothing changes, and with repeated ones there are three things to know:
+
+- **Calendar and ChatMessageList hand your callbacks the entry itself.** Its `id` finds the others too,
+  so `events.map((e) => (e.id === event.id ? moved : e))` turns all of them into the one that was
+  dragged. Compare the object instead: `e === event`.
+- **JourneyTimeline names a node by `id` only.** `onFocusChange` does not say which one of several was
+  opened, and `focusId` stands for the one last opened by hand, else for the first.
+- **All three warn in development** and name the ids.
+
+The exported type `MultiDayBarSegment` has the `event` itself in place of its `eventId`.
+
+```sh
+rg -n "MultiDayBarSegment|onEventMove|onEventResize" .
+```
+
 ## 8.49.0
 
 ### Calendar: a recurring event falls on the same days in every view

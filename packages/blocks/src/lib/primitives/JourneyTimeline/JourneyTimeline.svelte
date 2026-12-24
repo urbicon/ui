@@ -1,6 +1,6 @@
 <script lang="ts">
   import { useBlocksI18n } from '#lib';
-  import { createEachKeys } from '#lib/internal/each-keys.js';
+  import { keepEachKeys } from '#lib/internal/keep-each-keys.svelte.js';
   import { repeatedIds, warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
@@ -49,13 +49,13 @@
   // Several nodes can have one id. It only comes in through `focusId` and
   // `defaultFocusId` and goes out through `onFocusChange`; in between, a node is
   // known by its key.
-  const keysOf = createEachKeys<JourneyNode>(
+  const itemKeys = keepEachKeys<JourneyNode>(
+    () => items,
     (item) => item.id,
     (item) => `${item.title} ${item.meta}`
   );
-  const itemKeys = $derived(keysOf(items));
   const focusableNodes = $derived(
-    items.flatMap((item, i) => (item.focusable === false ? [] : [{ item, key: itemKeys[i] }]))
+    items.flatMap((item, i) => (item.focusable === false ? [] : [{ item, key: itemKeys()[i] }]))
   );
   const byKey = (key: string | undefined) => focusableNodes.find((it) => it.key === key);
   const byId = (id: string) => focusableNodes.find((it) => it.item.id === id);
@@ -346,7 +346,7 @@
 
 {#snippet trigger(item: JourneyNode, index: number, focused: boolean, styles: Styles | null)}
   {const interactive = $derived(item.focusable !== false)}
-  {const key = $derived(itemKeys[index])}
+  {const key = $derived(itemKeys()[index])}
   {#if interactive}
     <button
       type="button"
@@ -386,8 +386,8 @@
     aria-label={bt('journeyTimeline.label')}
     onkeydown={handleKeydown}
   >
-    {#each items as item, index (itemKeys[index])}
-      {const focused = $derived(itemKeys[index] === focusedKey)}
+    {#each items as item, index (itemKeys()[index])}
+      {const focused = $derived(itemKeys()[index] === focusedKey)}
       {const last = $derived(index === items.length - 1)}
       {const styles = $derived(nodeStyles(item, focused))}
       {#if orientation === 'horizontal'}

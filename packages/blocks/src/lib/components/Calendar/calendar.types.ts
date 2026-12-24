@@ -17,7 +17,11 @@ export type { DateCategory, DateRange };
 
 /** A single calendar event/appointment. */
 export interface CalendarEvent {
-  /** Unique identifier. */
+  /**
+   * What names the event. Events that share one, as merged feeds can hand them over, are
+   * all shown. The callbacks pass the event itself: where ids repeat, find it by
+   * `e === event`, because its `id` finds the others too.
+   */
   id: string;
   /** Event title. */
   title: string;

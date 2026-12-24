@@ -66,7 +66,7 @@ A message's `status` is the state machine; the consumer owns `ChatMessageData[]`
 ## Anti-Patterns
 
 - Do not render assistant output with `{@html}` or as an inline image — the whole point of `StreamingMarkdown` + the URL policy is to keep untrusted model output out of the DOM as markup.
-- Do not mutate a message object in place to append a token (`msg.parts[0].text += delta`). Replace the message by `id` so its identity changes and the render updates — `messages = messages.map(m => m.id === id ? { ...m, parts } : m)`.
+- Do not mutate a message object in place to append a token (`msg.parts[0].text += delta`). Give every message an `id` of its own and replace it by that, so its identity changes and the render updates — `messages = messages.map(m => m.id === id ? { ...m, parts } : m)`.
 - Do not use `EventSource` for the stream. You need to POST the message history, and `EventSource` is GET-only — read the response as a `ReadableStream` instead.
 - Do not force-scroll to the bottom on every token. That fights the reader who scrolled up; rely on the stick-to-bottom engine and its jump-back pill.
 - Do not put `Chat` inside a scrolling `min-h-auto` ancestor. One non-`min-h-0` link breaks the height chain and the log grows the page.

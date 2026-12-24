@@ -15,7 +15,7 @@
   import type { DateGridSelection, DateGridView } from '#lib/internal/date-grid/index.js';
   import { DateGridController } from '#lib/internal/date-grid/index.js';
   import { warnRemovedDisabledDates } from '#lib/internal/date-grid/removed-disabled-dates.js';
-  import { createEachKeys, eachKeys } from '#lib/internal/each-keys.js';
+  import { eachKeys } from '#lib/internal/each-keys.js';
   import { repeatedIds, warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
@@ -28,7 +28,7 @@
   import CalendarMiniMonth from './CalendarMiniMonth.svelte';
   import CalendarWeekGrid from './CalendarWeekGrid.svelte';
   import CalendarYearGrid from './CalendarYearGrid.svelte';
-  import { type CalendarContext, setCalendarContext } from './calendar.context';
+  import { type CalendarContext, keepEventKeys, setCalendarContext } from './calendar.context';
   import { createEventIndex, getEventDayInfo } from './calendar.engine';
   import type {
     CalendarEvent,
@@ -449,11 +449,8 @@
   // --- Derived: events by day ---
   // Not bound to `visibleRange`: the mini calendar, the event list and a composed
   // sub-component ask for days the active view does not cover.
-  const keysOf = createEachKeys<CalendarEvent>(
-    (event) => event.id,
-    (event) => `${+event.start} ${event.end && +event.end} ${event.title}`
-  );
-  const eventIndex = $derived(createEventIndex(events, keysOf(events)));
+  const eventKeys = keepEventKeys(() => events);
+  const eventIndex = $derived(createEventIndex(events, eventKeys()));
 
   warnSharedIds(
     () => repeatedIds(events.map((event) => event.id)),
@@ -495,9 +492,8 @@
   }
 
   function getEventKeys(list: readonly CalendarEvent[]): string[] {
-    // The same object can stand in `events` twice, and a composed
-    // `CalendarEventPopover` can list events that are not in there at all.
-    return eachKeys(list, (event) => eventIndex.keyOf(event) ?? `id:${event.id}`);
+    // `eachKeys`, because the same object can stand in `events` twice.
+    return eachKeys(list, (event) => eventIndex.keyOf(event) ?? event.id);
   }
 
   function getCategoryById(id: string): DateCategory | undefined {

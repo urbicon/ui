@@ -242,7 +242,11 @@ it('leaves the keys to a timeline inside a detail', () => {
       const nested = mount(JourneyTimeline, {
         target,
         props: {
-          items: ['Beta', 'Gamma'].map((title) => ({ id: title, title, status: 'complete' }))
+          items: ['Beta', 'Gamma'].map((title) => ({
+            id: title,
+            title,
+            status: 'complete' as const
+          }))
         }
       });
       return () => unmount(nested);

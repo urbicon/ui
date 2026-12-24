@@ -1,3 +1,4 @@
+import { keepEachKeys } from '#lib/internal/keep-each-keys.svelte.js';
 import { createOptionalContext } from '#lib/utils/optional-context.js';
 import { resolveClassChain } from '#lib/utils/variants.js';
 import type {
@@ -165,6 +166,15 @@ export function getCalendarContext(): CalendarContext {
     throw new Error('Calendar sub-components must be used inside a <Calendar> parent.');
   }
   return ctx;
+}
+
+/** The keys of a list of events, and what recognises one after a reload. */
+export function keepEventKeys(events: () => readonly CalendarEvent[]): () => string[] {
+  return keepEachKeys(
+    events,
+    (event) => event.id,
+    (event) => `${+event.start} ${event.end && +event.end} ${event.title}`
+  );
 }
 
 /**

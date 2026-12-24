@@ -2,7 +2,7 @@
   import ArrowDownIconDefault from '#lib/icons/ArrowDownIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
   import MessageSquareIconDefault from '#lib/icons/MessageSquareIcon.svelte';
-  import { createEachKeys } from '#lib/internal/each-keys.js';
+  import { keepEachKeys } from '#lib/internal/keep-each-keys.svelte.js';
   import { repeatedIds, warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { Badge } from '#lib/primitives/Badge/index.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
@@ -75,11 +75,11 @@
   // Everything below that follows a message from one list to the next goes by
   // its key: a backend can number a question and its answer alike, and history
   // loaded in front can repeat an id the list already holds.
-  const keysOf = createEachKeys<ChatMessageData>(
+  const messageKeys = keepEachKeys<ChatMessageData>(
+    () => messages,
     (msg) => msg.id,
     (msg) => `${msg.role} ${msg.createdAt} ${messageText(msg)}`
   );
-  const messageKeys = $derived(keysOf(messages));
 
   warnSharedIds(
     () => repeatedIds(messages.map((msg) => msg.id)),
@@ -176,10 +176,11 @@
     // Length and boundary keys rather than the array reference: an in-place
     // `messages.push(m)`, the idiomatic Svelte-5 stream append, changes the
     // length but not the reference.
+    const keys = messageKeys();
     const next: ListIdSnapshot = {
-      firstId: messageKeys[0],
-      lastId: messageKeys[messageKeys.length - 1],
-      length: messages.length
+      firstId: keys[0],
+      lastId: keys[keys.length - 1],
+      length: keys.length
     };
     const transition = classifyTransition(prevIds, next);
     const appended = transition === 'append' ? appendedCount(prevIds.length, next.length) : 0;
@@ -226,8 +227,9 @@
   $effect(() => {
     const seen = new Set<string>();
     const announceable = announceSyncDone;
+    const keys = messageKeys();
     for (const [i, msg] of messages.entries()) {
-      const key = messageKeys[i];
+      const key = keys[i];
       seen.add(key);
       if (msg.role !== 'assistant') continue;
       const prev = announcedStatus.get(key);
@@ -286,7 +288,7 @@
       </div>
     {:else}
       <div bind:this={contentRef} class={slot('content')} role="log" aria-live="off">
-        {#each messages as msg, i (messageKeys[i])}
+        {#each messages as msg, i (messageKeys()[i])}
           {const isLast = $derived(i === messages.length - 1)}
           {#if messageSnippet}
             {@render messageSnippet({ message: msg, index: i, isLast })}
