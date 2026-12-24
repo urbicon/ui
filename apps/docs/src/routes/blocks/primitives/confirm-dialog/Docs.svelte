@@ -91,7 +91,7 @@
   <div class="space-y-6">
     <CodeExample
       title="Accented panel"
-      description="slotClasses reaches through to the inner Dialog. Giving the panel slot an opaque surface token plus a primary border keeps the body text at full contrast, while the primary intent already tints the title and confirm button. The panel's radius tier, centering and focus trap stay intact."
+      description="slotClasses reaches through to the inner Dialog. Giving the panel slot an opaque surface token plus a primary border keeps the body text at full contrast, while the primary intent already tints the title and confirm button. The panel's radius tier and centering stay intact."
       code={`<ConfirmDialog
   bind:open
   title="Publish release?"
@@ -153,17 +153,17 @@
   <NoteList>
     <Note title="Inherited from Dialog">
       <p>
-        Focus trap, Escape-to-cancel and backdrop-click-to-cancel all come from the underlying
+        Focus handling, Escape-to-cancel and backdrop-click-to-cancel all come from the underlying
         <code class="text-text-primary">Dialog</code>. While an async
         <code class="text-text-primary">onConfirm</code> is pending, Escape and backdrop dismissal
         are disabled and the close button is hidden, so the user cannot dismiss the dialog
-        mid-action. The focus trap stays active throughout.
+        mid-action, and the page behind it stays inert.
         <code class="text-text-primary">onClosed</code>
-        fires once the dialog has closed and focus is back on the element that opened it (when stacked
-        surfaces close together, focus can end on the page body instead), after
+        fires once the dialog has closed and focus is back on the element that opened it, after
         <code class="text-text-primary">onConfirm</code> resolved or
         <code class="text-text-primary">onCancel</code> ran, and never while
-        <code class="text-text-primary">onConfirm</code> is still pending.
+        <code class="text-text-primary">onConfirm</code> is still pending. When the confirmed action has
+        removed that element, as deleting a table row does, focus is on the page body: set it there.
       </p>
     </Note>
     <Note title="Real buttons">

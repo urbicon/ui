@@ -626,8 +626,9 @@
           no focus-trap, nothing to dismiss. That is a
           <code class="text-text-primary">Sidebar</code>. A
           <code class="text-text-primary">Drawer</code> is a modal
-          <code class="text-text-primary">&lt;dialog&gt;</code>; its backdrop and focus-trap are
-          non-optional, which is wrong for a panel you want visible while you scan results.
+          <code class="text-text-primary">&lt;dialog&gt;</code>; its backdrop and the inert page
+          behind it are non-optional, which is wrong for a panel you want visible while you scan
+          results.
         </p>
       </Note>
       <Note title="One markup, two lifecycles">

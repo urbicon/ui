@@ -30,7 +30,7 @@ describe('dialogVariants', () => {
 
   it('resets the panel outline on plain :focus, not on :focus-visible (#195)', () => {
     // The panel is `tabindex="-1"` and takes focus programmatically when the
-    // dialog opens (focusFirstElement). Safari paints its default outline for
+    // dialog opens (focusFirstControl). Safari paints its default outline for
     // exactly that case, where Chrome/Firefox gate on :focus-visible and skip
     // it — so the reset has to be the un-gated `focus:` form. `focus-visible:`
     // here would leave the Safari ring untouched and read as a fix.

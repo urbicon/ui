@@ -99,6 +99,9 @@ export type ToastShorthandOpts = Omit<ToastInput, 'intent' | 'title'>;
  * @description Container that renders and manages toast notifications.
  * Place once in your root layout. Use the toaster store to trigger toasts from anywhere.
  *
+ * While a Dialog or Drawer is open the page is inert, so the toasts move into it and back out when
+ * it closes. They can be clicked and are read out there as well, once each.
+ *
  * @tag feedback
  * @related Alert
  *

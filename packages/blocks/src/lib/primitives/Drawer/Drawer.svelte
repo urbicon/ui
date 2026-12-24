@@ -6,6 +6,7 @@
   // internal core, not the public component — keeps the public-to-public import graph clean (see internal/core/)
   import CoreIconButton from '#lib/internal/core/CoreIconButton.svelte';
   import { createModalSurface } from '#lib/internal/modal-surface.svelte.js';
+  import { scrollStop } from '#lib/internal/scroll-stop.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { getOverlayMotion } from '#lib/utils/index.js';
@@ -152,10 +153,9 @@
           easing: motion.easing
         }}
       ></div>
-      <!-- tabindex=-1: focus target of last resort — focusFirstElement falls back
-           to the panel when children contain nothing focusable (untitled drawer
-           with hideCloseButton), keeping the element-level ESC handler + Tab trap
-           live. Negative, so it never joins the Tab cycle. -->
+      <!-- tabindex=-1: focus target of last resort (focusFirstControl) when the
+           drawer holds text only, and where a click on text lands, so the keys
+           still reach the handlers on the <dialog>. Never a Tab stop. -->
       <div
         bind:this={panelElement}
         class={unstyled
@@ -202,6 +202,8 @@
         <main
           class={unstyled ? (slotClasses?.body ?? '') : styles.body({ class: slotClasses?.body })}
           id={bodyId}
+          aria-labelledby={labelledBy}
+          {@attach scrollStop}
         >
           {@render children()}
         </main>

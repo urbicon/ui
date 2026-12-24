@@ -10,6 +10,7 @@
   import WarningTriangleIconDefault from '#lib/icons/WarningTriangleIcon.svelte';
   // internal core, not the public component — keeps the public-to-public import graph clean (see internal/core/)
   import CoreSpinner from '#lib/internal/core/CoreSpinner.svelte';
+  import { followModalHosts, nextModalHost, topModalHost } from '#lib/internal/modal-hosts.js';
   import { getBlocksConfig, resolveSlotClasses } from '#lib/provider/index.js';
   import { getOverlayMotion } from '#lib/utils/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
@@ -80,15 +81,24 @@
   let pointerInside = $state(false);
   let focusInside = $state(false);
 
+  // `pause` reads the store's flag. Tracked, that would make every Toaster on
+  // the page answer the one being hovered with its own "not me", without end.
+  // The teardown also covers an unmount with the pointer or focus still inside.
   $effect(() => {
-    if (pointerInside || focusInside) toaster.pause();
-    else toaster.resume();
+    if (!pointerInside && !focusInside) return;
+    untrack(() => toaster.pause());
+    return () => toaster.resume();
   });
 
-  // Safety net: if the Toaster unmounts while the stack is frozen (pointer/focus
-  // was still inside), un-freeze the singleton store so its timers aren't stranded.
+  // WebKit forgets what is under the pointer when that element is moved, and
+  // never sends the `pointerout` for it. The next element to be entered tells.
   $effect(() => {
-    return () => toaster.resume();
+    if (!pointerInside) return;
+    const enter = (event: PointerEvent) => {
+      if (!containerEl?.contains(event.target as Node)) pointerInside = false;
+    };
+    document.addEventListener('pointerover', enter, true);
+    return () => document.removeEventListener('pointerover', enter, true);
   });
 
   function leftRegion(event: PointerEvent | FocusEvent) {
@@ -132,6 +142,84 @@
       if (count < prevVisibleCount) reconcilePointerInside();
       prevVisibleCount = count;
     });
+  });
+
+  // ── Staying usable under a modal dialog ────────────────────
+  //
+  // While a Dialog or Drawer is open the rest of the page is inert, so toasts
+  // rendered there could be neither clicked nor read out. The region therefore
+  // moves into the topmost open dialog and back out. It is moved, not rendered
+  // again: the toasts keep their timers, their pause and a running fly.
+  //
+  // `homeEl` stays where the consumer put the Toaster, because Svelte finds the
+  // end of a component by walking the siblings of its root node.
+  let homeEl: HTMLElement | undefined;
+
+  // A screen reader announces an alert that appears, and a moved node appears
+  // again. So a toast that has been out long enough to be announced loses its
+  // role on the move. One that has not keeps it, and is announced where it
+  // arrives. `update()` makes a new object of a toast, which is then neither
+  // announced nor quiet: a promise toast that settles is read out again.
+  const ANNOUNCED_AFTER_MS = 150;
+  let announced: ToastData[] = [];
+  let quiet = $state.raw<readonly ToastData[]>([]);
+  /** Whether the region is somewhere a screen reader can reach it. */
+  let exposed = $state(true);
+
+  $effect(() => {
+    const shown = visibleToasts;
+    if (shown.length === 0) {
+      announced = [];
+      quiet = [];
+      return;
+    }
+    if (!exposed) return;
+    const timer = setTimeout(() => {
+      announced = shown;
+    }, ANNOUNCED_AFTER_MS);
+    return () => clearTimeout(timer);
+  });
+
+  function placeRegion() {
+    const region = containerEl;
+    if (!region || !homeEl) return;
+    const top = topModalHost();
+    const host = region.parentElement;
+    // A dialog that is closing stays modal until its exit has run. Toasts the
+    // user is reading stay on top of it that long. Anything newer (the usual
+    // "Saved" next to `open = false`) goes ahead to where it will be read.
+    const reading = host === top && visibleToasts.some((toast) => announced.includes(toast));
+    const next = reading ? top : (nextModalHost() ?? homeEl);
+    if (next && host !== next) {
+      next.append(region);
+      quiet = announced;
+      // Leaving the document ends focus without a `focusout`. `closeDialogModal`
+      // gives it back after this, and that arrives as a `focusin`.
+      focusInside = region.contains(document.activeElement);
+      // The browser starts a CSS animation over on a moved element.
+      for (const toast of visibleToasts) {
+        const left = toaster.remaining(toast.id);
+        if (left === undefined) continue;
+        const bar = region.querySelector(
+          `[data-toast-id="${toast.id}"] > .blocks-toast-progress-bar`
+        );
+        for (const animation of bar?.getAnimations?.() ?? []) {
+          if (animation instanceof CSSAnimation) animation.currentTime = toast.duration - left;
+        }
+      }
+    }
+    exposed = region.parentElement === (top ?? homeEl);
+  }
+
+  $effect(() => {
+    const region = containerEl;
+    const unfollow = followModalHosts(placeRegion);
+    untrack(placeRegion);
+    return () => {
+      unfollow();
+      // Svelte removes `homeEl` and what is in it.
+      if (region?.parentElement !== homeEl) region?.remove();
+    };
   });
 
   const styles = $derived(
@@ -196,115 +284,117 @@
   }
 </script>
 
-<div
-  bind:this={containerEl}
-  class={slot('container', undefined, className)}
-  aria-live="polite"
-  aria-relevant="additions removals"
-  onpointerover={(e) => {
-    pointerX = e.clientX;
-    pointerY = e.clientY;
-    pointerInside = true;
-  }}
-  onpointermove={(e) => {
-    pointerX = e.clientX;
-    pointerY = e.clientY;
-  }}
-  onpointerout={(e) => {
-    if (leftRegion(e)) pointerInside = false;
-  }}
-  onfocusin={() => (focusInside = true)}
-  onfocusout={(e) => {
-    if (leftRegion(e)) focusInside = false;
-  }}
-  {...restProps}
->
-  {#each visibleToasts as toast (toast.id)}
-    {const IntentIcon = $derived(INTENT_ICON_MAP[toast.intent] ?? INTENT_ICON_MAP.neutral)}
-    <div
-      class={slot('toast', toast.intent)}
-      role="alert"
-      aria-atomic="true"
-      data-toast-id={toast.id}
-      transition:fly={flyParams()}
-    >
-      {#if toast.loading}
-        <!--
-          CoreSpinner instead of the public Spinner (see internal/core/).
-          Deliberate a11y delta: the old embedded Spinner emitted role="status" +
-          aria-live + an sr-only "Loading..." label — a live region NESTED inside
-          the toast's own role="alert" region. The core emits no semantics; the
-          toast region owns the announcement. The spinner follows the toast intent
-          like every other status glyph: with no explicit colour it inherits
-          `text-current` from the intent-coloured `slot('icon', intent)` span
-          (success → text-success-text, neutral → text-text-secondary, …), so a
-          success/danger loading toast no longer shows a brand-primary spinner.
-        -->
-        <span class={slot('icon', toast.intent)}><CoreSpinner size="sm" /></span>
-      {:else}
-        <IntentIcon class={slot('icon', toast.intent)} />
-      {/if}
+<div bind:this={homeEl} style="display: contents">
+  <div
+    bind:this={containerEl}
+    class={slot('container', undefined, className)}
+    aria-live={quiet.length > 0 ? 'off' : 'polite'}
+    aria-relevant="additions removals"
+    onpointerover={(e) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      pointerInside = true;
+    }}
+    onpointermove={(e) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+    }}
+    onpointerout={(e) => {
+      if (leftRegion(e)) pointerInside = false;
+    }}
+    onfocusin={() => (focusInside = true)}
+    onfocusout={(e) => {
+      if (leftRegion(e)) focusInside = false;
+    }}
+    {...restProps}
+  >
+    {#each visibleToasts as toast (toast.id)}
+      {const IntentIcon = $derived(INTENT_ICON_MAP[toast.intent] ?? INTENT_ICON_MAP.neutral)}
+      <div
+        class={slot('toast', toast.intent)}
+        role={quiet.includes(toast) ? undefined : 'alert'}
+        aria-atomic="true"
+        data-toast-id={toast.id}
+        transition:fly={flyParams()}
+      >
+        {#if toast.loading}
+          <!--
+            CoreSpinner instead of the public Spinner (see internal/core/).
+            Deliberate a11y delta: the old embedded Spinner emitted role="status" +
+            aria-live + an sr-only "Loading..." label — a live region NESTED inside
+            the toast's own role="alert" region. The core emits no semantics; the
+            toast region owns the announcement. The spinner follows the toast intent
+            like every other status glyph: with no explicit colour it inherits
+            `text-current` from the intent-coloured `slot('icon', intent)` span
+            (success → text-success-text, neutral → text-text-secondary, …), so a
+            success/danger loading toast no longer shows a brand-primary spinner.
+          -->
+          <span class={slot('icon', toast.intent)}><CoreSpinner size="sm" /></span>
+        {:else}
+          <IntentIcon class={slot('icon', toast.intent)} />
+        {/if}
 
-      <div class={slot('content')}>
-        {#if toast.title}
-          <div class={slot('title')}>{toast.title}</div>
+        <div class={slot('content')}>
+          {#if toast.title}
+            <div class={slot('title')}>{toast.title}</div>
+          {/if}
+          {#if toast.description}
+            <div class={slot('description')}>{toast.description}</div>
+          {/if}
+          {#if toast.action || toast.cancel}
+            <div class={slot('actions')}>
+              {#if toast.action}
+                <button
+                  type="button"
+                  class={slot('actionButton')}
+                  onclick={() => runAction(toast, 'action')}
+                >
+                  {toast.action.label}
+                </button>
+              {/if}
+              {#if toast.cancel}
+                <button
+                  type="button"
+                  class={slot('cancelButton')}
+                  onclick={() => runAction(toast, 'cancel')}
+                >
+                  {toast.cancel.label}
+                </button>
+              {/if}
+            </div>
+          {/if}
+        </div>
+
+        {#if toast.dismissible}
+          <button
+            type="button"
+            class={slot('dismissButton')}
+            onclick={() => toaster.dismiss(toast.id)}
+            aria-label={bt('accessibility.dismiss')}
+          >
+            <CloseIcon class="h-4 w-4" />
+          </button>
         {/if}
-        {#if toast.description}
-          <div class={slot('description')}>{toast.description}</div>
-        {/if}
-        {#if toast.action || toast.cancel}
-          <div class={slot('actions')}>
-            {#if toast.action}
-              <button
-                type="button"
-                class={slot('actionButton')}
-                onclick={() => runAction(toast, 'action')}
-              >
-                {toast.action.label}
-              </button>
-            {/if}
-            {#if toast.cancel}
-              <button
-                type="button"
-                class={slot('cancelButton')}
-                onclick={() => runAction(toast, 'cancel')}
-              >
-                {toast.cancel.label}
-              </button>
-            {/if}
-          </div>
+
+        {#if toast.showProgress && Number.isFinite(toast.duration) && toast.duration > 0}
+          <!-- The countdown animation lives in the `<style>` rule below (not inline)
+               so `@media (prefers-reduced-motion: reduce)` can reach it — an inline
+               `animation` shorthand is invisible to media queries. Only the real
+               per-toast duration is passed inline, as a custom property.
+               `animation-play-state` (also inline, bound to the store's paused flag)
+               freezes the bar with the timer on hover/focus and resumes it in place;
+               inline wins over the rule's implicit `running`, and toggling only the
+               play-state never restarts the animation.-->
+          <div
+            class={[slot('progress', toast.intent), 'blocks-toast-progress-bar']}
+            style="--toast-progress-duration: {toast.duration}ms; animation-play-state: {toaster.paused
+              ? 'paused'
+              : 'running'};"
+          ></div>
         {/if}
       </div>
-
-      {#if toast.dismissible}
-        <button
-          type="button"
-          class={slot('dismissButton')}
-          onclick={() => toaster.dismiss(toast.id)}
-          aria-label={bt('accessibility.dismiss')}
-        >
-          <CloseIcon class="h-4 w-4" />
-        </button>
-      {/if}
-
-      {#if toast.showProgress && Number.isFinite(toast.duration) && toast.duration > 0}
-        <!-- The countdown animation lives in the `<style>` rule below (not inline)
-             so `@media (prefers-reduced-motion: reduce)` can reach it — an inline
-             `animation` shorthand is invisible to media queries. Only the real
-             per-toast duration is passed inline, as a custom property.
-             `animation-play-state` (also inline, bound to the store's paused flag)
-             freezes the bar with the timer on hover/focus and resumes it in place;
-             inline wins over the rule's implicit `running`, and toggling only the
-             play-state never restarts the animation. -->
-        <div
-          class={[slot('progress', toast.intent), 'blocks-toast-progress-bar']}
-          style="--toast-progress-duration: {toast.duration}ms; animation-play-state: {toaster.paused
-            ? 'paused'
-            : 'running'};"
-        ></div>
-      {/if}
-    </div>
-  {/each}
+    {/each}
+  </div>
 </div>
 
 <style>

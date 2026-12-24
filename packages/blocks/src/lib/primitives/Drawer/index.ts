@@ -5,7 +5,8 @@ import type { DrawerSlots, DrawerVariants } from './drawer.variants';
 /**
  * @summary A panel that slides in from an edge and takes focus with it.
  * @description Slide-in panel overlay from any edge of the viewport.
- * Uses native dialog with focus trap, backdrop click dismiss, and Escape key support.
+ * A native modal `<dialog>`: the page behind it is inert, and Escape or a click on the
+ * backdrop closes it.
  *
  * @tag overlay
  * @related Dialog
@@ -84,9 +85,10 @@ export interface DrawerProps extends Omit<HTMLDialogAttributes, 'children' | 'op
   /**
    * Fires once a close has finished: the exit animation has ended, the
    * `<dialog>` is closed, the scroll lock is released and focus is back on the
-   * element that had it before the drawer opened — unless that element is gone
-   * or still inert: when stacked surfaces close together, focus can end on the
-   * page body.
+   * element that had it before the drawer opened. If that one is gone, focus
+   * goes to what stood behind it: the trigger of the Popover it was in, or the
+   * opener of the surface it was in. With neither, as after deleting the row
+   * the opener was in, it is on the page body, and yours to set here.
    * Fires once for every close that finishes, including one you started with
    * `open = false`. Not for a close vetoed in `onClose`, nor for one
    * interrupted by reopening before the animation ends, nor when the drawer

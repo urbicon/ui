@@ -232,7 +232,7 @@ rule in `index.css`):
 
 - **D1 — Panel placement: a standalone, _non-modal_ `GuidePanel`.** It takes the `Sidebar`
   mechanics (coexists with the app) and only the `Drawer` styling/`slotClasses` pattern. `Drawer`
-  is modal (`<dialog>.showModal()`, backdrop, focus trap) — that would break direction B (§4),
+  is modal (`<dialog>.showModal()`, backdrop, inert page) — that would break direction B (§4),
   which must hover a mention _and simultaneously_ highlight the element behind the panel.
 - **D2 — Marker naming: `GuideMarker`.** The interactive "ⓘ" is **not** a "Badge" (collision with
   the non-interactive status `Badge` primitive). It may still _look_ like "ⓘ".

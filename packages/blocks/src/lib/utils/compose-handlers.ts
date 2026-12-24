@@ -19,7 +19,7 @@
  *
  * 1. The component's behaviour is then unconditional — it cannot be skipped by
  *    a consumer handler that throws, which is exactly what "internal wins"
- *    has to mean for a dismiss/focus-trap path.
+ *    has to mean for a dismiss path.
  * 2. The consumer observes the event *after* the component reacted, so
  *    `event.defaultPrevented` tells them whether the component claimed it
  *    (e.g. Dialog preventDefaults `Escape` when it closes on it).

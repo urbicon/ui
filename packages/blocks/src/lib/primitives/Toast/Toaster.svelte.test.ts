@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, tick, unmount } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { manualAnimations } from '../../internal/__fixtures__/manual-animations';
+import SurfaceHarness from '../../internal/__fixtures__/SurfaceHarness.svelte';
 import type { ToastProps } from './index';
 import Toaster from './Toaster.svelte';
 import { toaster } from './toast.store.svelte';
@@ -283,5 +285,208 @@ describe('Toaster — a11y & progress bar', () => {
     expect(bar!.classList.contains('blocks-toast-progress-bar')).toBe(true);
     // Note: the `@media (prefers-reduced-motion: reduce) { display:none }` override
     // is a CSS effect with no layout in jsdom — not asserted here (Playwright/manual).
+  });
+});
+
+// Under a modal dialog the page is inert, so the region moves into the dialog.
+// jsdom knows no inertness and no layout: what is asserted here is where the
+// region is and what it says about itself. Clicks, the accessibility tree and
+// the position are e2e/overlay-focus.spec.ts.
+describe('Toaster — with a Dialog or Drawer open', () => {
+  type Harness = { setOpen: (open: boolean) => void };
+  const surfaces: Array<() => void> = [];
+
+  afterEach(() => {
+    while (surfaces.length) surfaces.pop()?.();
+  });
+
+  async function openSurface(surface: 'Dialog' | 'Drawer', title: string, transitionDuration = 0) {
+    const instance = mount(SurfaceHarness, {
+      target: document.body,
+      props: { surface, title, transitionDuration }
+    });
+    const destroy = () => {
+      surfaces.splice(surfaces.indexOf(destroy), 1);
+      return unmount(instance);
+    };
+    surfaces.push(destroy);
+    flushSync();
+    await tick();
+    flushSync();
+    const dialogs = document.querySelectorAll('dialog');
+    return { ...(instance as unknown as Harness), destroy, el: dialogs[dialogs.length - 1] };
+  }
+
+  /** The dialog the region is in, or `null` for the page. */
+  const host = () => (toastRegion().closest('dialog') as HTMLDialogElement | null) ?? null;
+  const toastRegion = () =>
+    document.querySelector('[aria-relevant="additions removals"]') as HTMLElement;
+
+  it('is in the topmost one, and back on the page when the last has closed', async () => {
+    renderToaster();
+    const home = toastRegion().parentElement;
+    const dialog = await openSurface('Dialog', 'First');
+    expect(host()).toBe(dialog.el);
+    const drawer = await openSurface('Drawer', 'Second');
+    expect(host()).toBe(drawer.el);
+
+    drawer.setOpen(false);
+    flushSync();
+    expect(host()).toBe(dialog.el);
+    dialog.setOpen(false);
+    flushSync();
+    expect(toastRegion().parentElement).toBe(home);
+  });
+
+  it('finds the open dialog when it is mounted after it', async () => {
+    const dialog = await openSurface('Dialog', 'First');
+    renderToaster();
+    expect(host()).toBe(dialog.el);
+  });
+
+  it('survives a dialog that is destroyed while open, and leaves one it is destroyed in', async () => {
+    renderToaster();
+    toaster.danger('Save failed', { duration: 0 });
+    const first = await openSurface('Dialog', 'First');
+    first.destroy();
+    flushSync();
+    expect(host()).toBeNull();
+    expect(toastRegion().textContent).toContain('Save failed');
+
+    await openSurface('Dialog', 'Second');
+    expect(host()).not.toBeNull();
+    dispose?.();
+    dispose = undefined;
+    expect(toastRegion()).toBeNull();
+  });
+
+  it('announces a toast once: the alert role stays off after the move', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    renderToaster();
+    toaster.info('Read already', { duration: 0 });
+    flushSync();
+    vi.advanceTimersByTime(1000);
+
+    await openSurface('Dialog', 'First');
+    expect(screen.queryAllByRole('alert', { hidden: true })).toHaveLength(0);
+    expect(toastRegion().getAttribute('aria-live')).toBe('off');
+
+    // A toast that arrives now is news, and so is new content in the old one.
+    toaster.danger('Save failed', { duration: 0 });
+    flushSync();
+    expect(screen.getByRole('alert', { hidden: true }).textContent).toContain('Save failed');
+    toaster.update(toaster.toasts[0].id, { title: 'Read again' });
+    flushSync();
+    expect(screen.getAllByRole('alert', { hidden: true })).toHaveLength(2);
+  });
+
+  it('announces a toast in the dialog that opens in the same moment', async () => {
+    renderToaster();
+    toaster.danger('Session expired', { duration: 0 });
+    flushSync();
+    const dialog = await openSurface('Dialog', 'Sign in');
+
+    expect(host()).toBe(dialog.el);
+    expect(screen.getByRole('alert', { hidden: true }).textContent).toContain('Session expired');
+  });
+
+  it('keeps counting through the move, and stays paused under the pointer', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    renderToaster();
+    const id = toaster.info('Timed', { duration: 3000 });
+    flushSync();
+    vi.advanceTimersByTime(1000);
+    fireEvent.pointerOver(toastRegion());
+    flushSync();
+
+    await openSurface('Dialog', 'First');
+    expect(toaster.paused).toBe(true);
+    vi.advanceTimersByTime(5000);
+    expect(toaster.remaining(id)).toBe(2000);
+
+    // WebKit sends no `pointerout` for an element that was moved.
+    fireEvent.pointerOver(document.body);
+    flushSync();
+    expect(toaster.paused).toBe(false);
+    vi.advanceTimersByTime(2000);
+    expect(toaster.toasts).toHaveLength(0);
+  });
+
+  it('counts on when it loses focus with a dialog that is destroyed', async () => {
+    renderToaster();
+    const dialog = await openSurface('Dialog', 'First');
+    toaster.info('Timed', { duration: 5000, action: { label: 'Undo' } });
+    flushSync();
+    screen.getByRole('button', { name: 'Undo', hidden: true }).focus();
+    flushSync();
+    expect(toaster.paused).toBe(true);
+
+    // No `focusout` comes from an element that is moved.
+    dialog.destroy();
+    flushSync();
+    expect(host()).toBeNull();
+    expect(toastRegion().contains(document.activeElement)).toBe(false);
+    expect(toaster.paused).toBe(false);
+  });
+
+  // While the exit of a dialog plays, it is still modal and the page inert.
+  describe('and one that is closing', () => {
+    let animations: ReturnType<typeof manualAnimations>;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      animations = manualAnimations();
+    });
+    afterEach(() => animations.restore());
+
+    const announced = () =>
+      screen.queryAllByRole('alert', { hidden: true }).map((toast) => toast.textContent?.trim());
+
+    it('keeps a toast being read on top until it has closed', async () => {
+      renderToaster();
+      const dialog = await openSurface('Dialog', 'First', 100);
+      toaster.info('Being read', { duration: 0 });
+      flushSync();
+      vi.advanceTimersByTime(1000);
+
+      dialog.setOpen(false);
+      flushSync();
+      expect(host()).toBe(dialog.el);
+      await animations.finish();
+      flushSync();
+      expect(host()).toBeNull();
+      expect(announced()).toEqual([]);
+    });
+
+    it('sends a toast raised with the close ahead, and takes it back on a reopen', async () => {
+      renderToaster();
+      const dialog = await openSurface('Dialog', 'First', 100);
+      toaster.info('Saved', { duration: 0 });
+      dialog.setOpen(false);
+      flushSync();
+      expect(host()).toBeNull();
+
+      // Out there it is inert, however long it takes, so nobody has heard it.
+      vi.advanceTimersByTime(1000);
+      dialog.setOpen(true);
+      flushSync();
+      expect(host()).toBe(dialog.el);
+      expect(announced()).toEqual(['Saved']);
+    });
+  });
+
+  it('two regions on one page do not answer each other’s pause', () => {
+    renderToaster();
+    const second = mount(Toaster, { target: document.body, props: { placement: 'top-left' } });
+    surfaces.push(() => unmount(second));
+    toaster.info('Both', { duration: 5000 });
+    flushSync();
+
+    fireEvent.pointerOver(toastRegion());
+    expect(() => flushSync()).not.toThrow();
+    expect(toaster.paused).toBe(true);
+    fireEvent.pointerOut(toastRegion(), { relatedTarget: document.body });
+    flushSync();
+    expect(toaster.paused).toBe(false);
   });
 });

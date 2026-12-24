@@ -404,8 +404,9 @@
           <a href={resolve('/blocks/primitives/popover')}>Popover</a>
           anchored to the bell suits a short preview. This panel carries tabs, per-item actions and a
           footer, so it takes a full-height column instead:
-          <code class="text-text-primary">Drawer</code> mounts in the top layer, traps focus and
-          locks page scroll, and Escape, backdrop click and the close button all dismiss it.
+          <code class="text-text-primary">Drawer</code> mounts in the top layer, makes the page
+          behind it inert and locks its scroll, and Escape, backdrop click and the close button all
+          dismiss it.
           <code class="text-text-primary">bind:open</code> is the whole wiring; the drawer sets it
           back to <code class="text-text-primary">false</code> on each of those paths, which is why
           the recipe passes no <code class="text-text-primary">onClose</code>.

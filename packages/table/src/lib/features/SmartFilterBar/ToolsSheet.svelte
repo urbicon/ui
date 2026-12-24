@@ -44,7 +44,7 @@
    *
    * ## Why a Drawer and not a bare div
    *
-   * Scroll lock, focus trap, Escape, backdrop and the `<dialog>` top layer are
+   * Scroll lock, an inert page behind, Escape, backdrop and the `<dialog>` top layer are
    * all things a tools surface needs and all things `Drawer` already has. The
    * modal dialog is also what makes the operator `Select` above take the
    * in-place path — a hand-rolled sheet would not.
