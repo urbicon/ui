@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.50.0](https://github.com/urbicon/ui/compare/v8.49.0...v8.50.0) - 2026-12-24
+
+### Breaking Changes
+- **blocks**: Keep focus on the field in Select, Combobox and CommandPalette ([#667](https://github.com/urbicon/ui/issues/667))
+> **BREAKING:** custom Select triggers, the three menus of the table's filter bar included, are `role="combobox"` instead of `button`. `focus()` and `autofocus` no longer open a Combobox. Letters typed on a focused Select open it. A press in one of the lists sends no `mousedown` or `mouseup`. See packages/blocks/docs/MIGRATION.md under 8.50.0.
+- **blocks**: Make layers work by keyboard, pointer and screen reader ([#668](https://github.com/urbicon/ui/issues/668))
+> **BREAKING:** focus lands on the first control of a Dialog or Drawer, and Tab no longer wraps inside it. The toast region moves into an open Dialog or Drawer, and a toast that has been announced drops its alert role on the way. `aria-describedby` of a Tooltip is on the control, not on the wrapper. See packages/blocks/docs/MIGRATION.md under 8.50.0.
+- **blocks**: Show every event, message and node when ids repeat ([#670](https://github.com/urbicon/ui/issues/670))
+> **BREAKING:** the exported type `MultiDayBarSegment` has `event` in place of `eventId`. Where event ids repeat, find the event a Calendar callback passes by a key of your own in `meta`; packages/blocks/docs/MIGRATION.md has the code under 8.50.0.
+- **docs-gen**: Document props from their resolved types ([#669](https://github.com/urbicon/ui/issues/669))
+> **BREAKING:** eight props that no component read are out of the types. They are `Accordion.expanded`, `Stepper.optionalNote`, `Calendar.stacksOnNarrow`, `Calendar.navPlacement`, `Calendar.showToday`, `CompositionBar.fill`, `CompositionBar.dimmed` and `Button.buttonGroupConnected`. The replacements and a search command are in packages/blocks/docs/MIGRATION.md under 8.50.0.
+- **blocks**: Make menus, pagination and steppers keep the keyboard focus ([#671](https://github.com/urbicon/ui/issues/671))
+> **BREAKING:** `role="menu"` is no longer on the panel of a Menu, which is `[data-menu-panel]`, and an open Menu has the name of its trigger. The exported type `MenuContext` has `focusInto`, `focusOutOf`, `submenuRemoved` and `takesKey` in place of its four focus functions. The built-in pager of a table with a server source is no longer `inert` while a page loads. See MIGRATION.md of blocks and of table under 8.50.0.
+
+### Documentation
+- Correct the theming example and other wrong statements ([#666](https://github.com/urbicon/ui/issues/666))
+
 ## [8.49.0](https://github.com/urbicon/ui/compare/v8.48.0...v8.49.0) - 2026-12-23
 
 ### Breaking Changes
