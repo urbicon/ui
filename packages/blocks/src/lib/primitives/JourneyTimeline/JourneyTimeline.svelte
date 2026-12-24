@@ -62,14 +62,14 @@
 
   warnSharedIds(
     () => repeatedIds(items.map((item) => item.id)),
-    '[JourneyTimeline] nodes share an id. Each opens by itself, but `focusId` names the first of ' +
-      'them only, and `onFocusChange` does not say which one it was'
+    '[JourneyTimeline] nodes share an id. Each opens by itself, but `focusId` stands for the one ' +
+      'last opened by hand, else for the first, and `onFocusChange` does not say which one it was'
   );
 
   // --- focus state (controlled via bind:focusId, else internal) -------------
   let internalFocusKey = $state<string | undefined>(undefined);
-  // The node last opened by hand while `focusId` was set. Of several with that
-  // id, this is the one it stands for.
+  // The node last opened by hand, before `focusId` was set too. Of several with
+  // that id, this is the one it stands for.
   let pickedKey = $state<string | undefined>(undefined);
 
   // A stale internal focus (the focused node was removed) falls back to the
@@ -127,11 +127,9 @@
   function activate(item: JourneyNode, key: string, header: HTMLElement) {
     rovingKey = key;
     if (key === focusedKey) return;
+    pickedKey = key;
     if (focusId === undefined) internalFocusKey = key;
-    else {
-      pickedKey = key;
-      focusId = item.id;
-    }
+    else focusId = item.id;
     onFocusChange?.(item.id);
     pinFocusAnchor(header);
   }
@@ -204,7 +202,11 @@
   // --- keyboard roving navigation -------------------------------------------
   let rootRef = $state<HTMLDivElement>();
 
-  /** This timeline's headers, in the order of `focusableNodes`. A detail can hold a timeline too. */
+  // The node each header shows. Not looked up by position in `focusableNodes`: while
+  // an update waits for an `await`, that one is ahead of the DOM.
+  const keyOfHeader = new WeakMap<HTMLElement, string>();
+
+  /** This timeline's headers. A detail can hold a timeline too. */
   function headersOf(rail: HTMLElement): HTMLElement[] {
     return Array.from(rail.querySelectorAll<HTMLElement>('[data-journey-trigger]')).filter(
       (el) => el.closest('[data-journey-node]')?.parentElement === rail
@@ -238,7 +240,7 @@
         return;
     }
     e.preventDefault();
-    rovingKey = focusableNodes[to].key;
+    rovingKey = keyOfHeader.get(headers[to]);
     headers[to].focus();
   }
 
@@ -363,6 +365,9 @@
           : detailDomId(index)
         : undefined}
       onclick={(e) => activate(item, key, e.currentTarget)}
+      {@attach (header) => {
+        keyOfHeader.set(header, key);
+      }}
     >
       {@render labels(item, styles)}
     </button>

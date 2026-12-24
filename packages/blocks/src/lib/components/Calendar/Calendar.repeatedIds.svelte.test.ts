@@ -162,6 +162,23 @@ describe.each(IDS)('events with %s', (_ids, ids) => {
     }
   });
 
+  it('keep their bars when one more in front takes its place on the line', () => {
+    const bar = (id: string, title: string, from: number): CalendarEvent => ({
+      id,
+      title,
+      start: day(from),
+      end: day(from + 1)
+    });
+    const events = [bar(ids[0], 'Alpha', 10), bar(ids[1], 'Beta', 12)];
+    const setEvents = render({ view: 'month', events, onEventClick: () => {} });
+    const before = [only('Alpha'), only('Beta')];
+    before[1].focus();
+    setEvents([bar(ids[3], 'Extra', 8), ...events]);
+    expect(only('Extra').parentElement).toBe(before[0].parentElement);
+    expect([only('Alpha'), only('Beta')]).toEqual(before);
+    expect(document.activeElement).toBe(before[1]);
+  });
+
   it('get a dot each, and a row each in the popover of their day', () => {
     const onEventClick = vi.fn();
     const events = three(ids, false);
@@ -285,6 +302,95 @@ describe.each(IDS)('events with %s', (_ids, ids) => {
       expect(occurrence.start).toEqual(day(11, 9 + 2 * i));
       expect(occurrence.recurrence).toBe(series[i].recurrence);
     }
+  });
+});
+
+describe('a reload with one more in front knows events with one id', () => {
+  const event = (title: string, from: number, to: number): CalendarEvent => ({
+    id: 'x',
+    title,
+    allDay: false,
+    start: day(10, from),
+    end: day(10, to)
+  });
+
+  it.each<[string, CalendarEvent, CalendarEvent[]]>([
+    ['the title', event('Extra', 9, 10), [event('Alpha', 9, 10), event('Beta', 9, 10)]],
+    ['the start', event('Alpha', 7, 12), [event('Alpha', 9, 12), event('Alpha', 11, 12)]],
+    ['the end', event('Alpha', 9, 10), [event('Alpha', 9, 11), event('Alpha', 9, 12)]]
+  ])('by %s, the rest being equal', (_trait, extra, events) => {
+    const setEvents = render({ view: 'day', events });
+    // What each block shows, read off its place in the hours.
+    const blocks = () =>
+      new Map(
+        [...document.querySelectorAll<HTMLElement>('[data-day-column] > button')].map((el) => [
+          `${el.textContent?.trim()} ${el.style.top} ${el.style.height}`,
+          el
+        ])
+      );
+    const before = blocks();
+    expect(before.size).toBe(2);
+    setEvents([extra, ...events].map((one) => ({ ...one })));
+    const after = blocks();
+    expect(after.size).toBe(3);
+    for (const [shows, el] of before) expect(after.get(shows), shows).toBe(el);
+  });
+});
+
+it.each(IDS)('series with %s keep their occurrences when one more arrives', (_ids, ids) => {
+  const daily = (event: CalendarEvent): CalendarEvent => ({
+    ...event,
+    recurrence: { frequency: 'daily' }
+  });
+  const series = three(ids, true).slice(0, 2).map(daily);
+  const setEvents = render({ view: 'week', events: series });
+  const before = [...shown('Alpha'), ...shown('Beta')];
+  const focused = shown('Beta')[1];
+  focused.focus();
+  setEvents([daily(fourth(ids, true)), ...series].map((one) => ({ ...one })));
+  expect(shown('Extra')).toHaveLength(shown('Beta').length);
+  expect([...shown('Alpha'), ...shown('Beta')]).toEqual(before);
+  expect(document.activeElement).toBe(focused);
+});
+
+// The way MIGRATION.md and the JSDoc of `CalendarEvent.id` name.
+describe('the event a callback passes is found by a key in `meta`', () => {
+  const rule = { frequency: 'daily' as const };
+  it.each<[string, Partial<CalendarEvent>]>([
+    ['events', {}],
+    ['series that share their rule too', { recurrence: rule }]
+  ])('%s', (_kind, extra) => {
+    const merged = three(['x', 'x', 'x', 'x'], true).map((event) => ({ ...event, ...extra }));
+    let events = $state(merged.map((e, i) => ({ ...e, meta: { ...e.meta, key: i } })));
+    const find = (event: CalendarEvent) => events.filter((e) => e.meta?.key === event.meta?.key);
+    const dropped: CalendarEvent[] = [];
+    const instance = mount(Calendar, {
+      target: document.body,
+      props: {
+        view: 'month',
+        value: day(10),
+        defaultDate: day(10),
+        draggable: true,
+        onEventClick: () => {},
+        onEventMove: (event) => dropped.push(event),
+        get events() {
+          return events;
+        }
+      }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+    const target = document.createElement('div');
+    target.dataset.date = '2026-06-12';
+    document.elementsFromPoint = () => [target];
+    pointer(only('Beta'), 'pointerdown');
+    pointer(document, 'pointermove', 50, 50);
+    pointer(document, 'pointerup', 50, 50);
+
+    expect(dropped).toHaveLength(1);
+    expect(find(dropped[0])).toEqual([events[1]]);
+    events = events.map((event) => ({ ...event }));
+    expect(find(dropped[0])).toEqual([events[1]]);
   });
 });
 

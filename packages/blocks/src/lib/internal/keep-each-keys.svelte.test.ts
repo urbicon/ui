@@ -98,6 +98,34 @@ describe('items that share an id', () => {
   });
 });
 
+describe('an item that is gone', () => {
+  const [a, b, c] = [item('x', 'a'), item('x', 'b'), item('x', 'c')];
+
+  it('leaves its key to nobody while the id is in the list', () => {
+    const { keys, show } = list([a, b]);
+    const [, keyB] = keys();
+    show([a]);
+    expect(show([a, c])).not.toContain(keyB);
+    show([a]);
+    expect(new Set([keyB, ...show([a, c]), ...show([a, c, b])]).size).toBe(4);
+  });
+
+  it('has its key again when all with its id were gone for a while', () => {
+    const { keys, show } = list([a, b]);
+    const [keyA, keyB] = keys();
+    show([]);
+    show([item('other', '')]);
+    const [keyC, ...rest] = show(again([c, a, b]));
+    expect(rest).toEqual([keyA, keyB]);
+    expect(rest).not.toContain(keyC);
+    show([b]);
+    show([]);
+    expect(show(again([b]))).toEqual([keyB]);
+    show([]);
+    expect(show([item('x', 'new')])).not.toEqual([keyB]);
+  });
+});
+
 describe('an item whose id nobody shares', () => {
   it('keeps its key wherever it goes and whatever becomes of its object', () => {
     const contentOf = vi.fn(() => '');

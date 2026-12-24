@@ -5,7 +5,7 @@
  * depot. What the ids may not change is the same list of cases for both.
  */
 
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, settled, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JourneyNode, JourneyTimelineProps } from './index';
 import JourneyTimeline from './JourneyTimeline.svelte';
@@ -110,6 +110,13 @@ describe.each([
     }
   });
 
+  it('take the arrow keys from the one that has the focus', () => {
+    render({ items, node: detail });
+    trigger('Gamma').focus();
+    press('ArrowUp');
+    expect(titleOf(document.activeElement)).toBe('Beta');
+  });
+
   it('open one at a time under a bound focusId too, which gets its id', () => {
     let focusId = $state<string | undefined>(beta.id);
     render({
@@ -129,6 +136,27 @@ describe.each([
       expect(state()).toEqual(allOn(title));
       expect(focusId).toBe(id);
     }
+  });
+
+  it('hold the header clicked in place while the detail above it closes', async () => {
+    render({ items, node: detail });
+    // A page of headers 100 px tall, with 300 px for the detail that is open.
+    let scrolled = 0;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      const index = triggers().indexOf(this);
+      const open = triggers().findIndex((el) => el.getAttribute('aria-expanded') === 'true');
+      return { top: index * 100 + (open < index ? 300 : 0) - scrolled } as DOMRect;
+    });
+    vi.spyOn(window, 'scrollBy').mockImplementation((...args: unknown[]) => {
+      scrolled += args[1] as number;
+    });
+    const top = () => trigger('Gamma').getBoundingClientRect().top;
+    const before = top();
+    click('Gamma');
+    expect(top()).toBe(before - 300);
+    await vi.waitFor(() => expect(top()).toBe(before));
   });
 
   // The browser drops the focus of an element that is moved, which only the
@@ -208,6 +236,32 @@ describe('a repeated id that something names', () => {
     expect(state().details).toEqual(['Gamma']);
   });
 
+  // Where nothing binds `focusId`, the parent answers a click, or does not.
+  it.each<[string, (id: string) => string | undefined, string]>([
+    ['takes the id over', (id) => id, 'Gamma'],
+    ['ignores it', () => undefined, 'Gamma'],
+    ['names another node', () => 'door', 'Extra']
+  ])('stands for the first one clicked, too, when the parent %s', (_answer, answer, opens) => {
+    let focusId = $state<string | undefined>();
+    render({
+      items: nodes.map((item) => ({ ...item, status: 'complete' as const })),
+      node: detail,
+      get focusId() {
+        return focusId;
+      },
+      onFocusChange: (id) => {
+        focusId = answer(id);
+      }
+    });
+    expect(state()).toEqual(allOn('Beta'));
+    click('Gamma');
+    expect(state().details).toEqual([opens]);
+    flushSync(() => {
+      focusId = 'depot';
+    });
+    expect(state().details).toEqual(['Gamma']);
+  });
+
   it('warns once and names it', () => {
     render({ items: nodes, node: detail });
     const warnings = vi
@@ -215,6 +269,136 @@ describe('a repeated id that something names', () => {
       .mock.calls.filter(([text]) => String(text).includes('share an id'));
     expect(warnings).toHaveLength(1);
     expect(warnings[0][0]).toContain('["depot"]');
+  });
+});
+
+describe.each([
+  ['free', false],
+  ['with a bound focusId', true]
+])('a node that shares its id and is gone, %s', (_mode, bound) => {
+  const [alpha, beta, gamma] = ['Alpha', 'Beta', 'Gamma'].map(
+    (title): JourneyNode => ({ id: 'x', title, status: 'complete' })
+  );
+  /** Alpha and Beta are there, and Beta is the one opened. */
+  function openBeta() {
+    let items = $state.raw([alpha, beta]);
+    let focusId = $state<string | undefined>('x');
+    render({
+      node: detail,
+      get items() {
+        return items;
+      },
+      ...(bound && {
+        get focusId() {
+          return focusId;
+        },
+        set focusId(id) {
+          focusId = id;
+        }
+      })
+    });
+    click('Beta');
+    expect(state()).toEqual(allOn('Beta'));
+    return (next: JourneyNode[]) =>
+      flushSync(() => {
+        items = next;
+      });
+  }
+
+  it('leaves what is open to the others when a new one arrives', () => {
+    const setItems = openBeta();
+    setItems([alpha]);
+    expect(state()).toEqual(allOn('Alpha'));
+    setItems([alpha, gamma]);
+    expect(state()).toEqual(allOn('Alpha'));
+  });
+
+  it('is the open one again when the list was empty for a while', () => {
+    const setItems = openBeta();
+    setItems([]);
+    setItems([gamma, alpha, beta].map((item) => ({ ...item })));
+    expect(state()).toEqual(allOn('Beta'));
+  });
+
+  it('is not followed by a new one in its place when the list was empty for a while', () => {
+    const setItems = openBeta();
+    setItems([]);
+    setItems([alpha, gamma].map((item) => ({ ...item })));
+    expect(state()).toEqual(allOn('Alpha'));
+  });
+});
+
+// Only `experimental.async` has a state in which `items` is ahead of the DOM.
+describe.runIf(process.env.SVELTE_ASYNC === '1')('while an update waits for an await', () => {
+  /** Mounts a component that awaits `value`. Compiled here, because the sync mode refuses the file. */
+  async function awaiting(props: { value: unknown }) {
+    const { compile } = await import('svelte/compiler');
+    const { code } = compile('<script>let { value } = $props();</script>{await value}', {
+      name: 'Awaiting',
+      experimental: { async: true }
+    }).js;
+    const body = code.replace(/^import .*$/gm, '').replace('export default ', '');
+    // @ts-expect-error Svelte ships no types for what its compiled output imports.
+    const internals = await import('svelte/internal/client');
+    const component = new Function('$', `${body}; return Awaiting;`)(internals);
+    return mount(component, {
+      target: document.body.appendChild(document.createElement('i')),
+      props
+    });
+  }
+
+  const nodes = ['Alpha', 'Beta', 'Gamma', 'Extra'].map(
+    (title): JourneyNode => ({ id: title, title, status: 'complete' })
+  );
+
+  const [cut, reversed] = [nodes.slice(0, 1), nodes.toReversed()];
+  const arrow = () => press('ArrowDown');
+  const clickBeta = () => trigger('Beta').click();
+  it.each<[string, JourneyNode[], () => void, ReturnType<typeof state>]>([
+    ['an arrow key, the list is cut', cut, arrow, allOn('Alpha')],
+    ['an arrow key, it is reversed', reversed, arrow, { ...allOn('Extra'), tabStop: ['Beta'] }],
+    ['a click, the list is cut', cut, clickBeta, allOn('Alpha')],
+    ['a click, it is reversed', reversed, clickBeta, allOn('Beta')]
+  ])('goes by the nodes on screen: %s', async (_case, next, act, after) => {
+    let items = $state.raw(nodes);
+    let value = $state.raw<unknown>('');
+    render({
+      node: detail,
+      get items() {
+        return items;
+      }
+    });
+    const timeline = dispose;
+    const gate = await awaiting({
+      get value() {
+        return value;
+      }
+    });
+    dispose = () => {
+      unmount(gate);
+      timeline?.();
+    };
+    await settled();
+    const errors = vi.fn((event: ErrorEvent) => event.preventDefault());
+    window.addEventListener('error', errors);
+
+    trigger('Alpha').focus();
+    let open = () => {};
+    items = next;
+    value = new Promise<string>((resolve) => {
+      open = () => resolve('');
+    });
+    await tick();
+    expect(triggers().map(titleOf)).toEqual(nodes.map(({ title }) => title));
+    act();
+    if (act === arrow) expect(titleOf(document.activeElement)).toBe('Beta');
+
+    open();
+    await settled();
+    window.removeEventListener('error', errors);
+    expect(errors).not.toHaveBeenCalled();
+    expect(triggers()).toHaveLength(next.length);
+    expect(state()).toEqual(after);
   });
 });
 

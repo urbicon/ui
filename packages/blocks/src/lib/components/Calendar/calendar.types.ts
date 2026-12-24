@@ -19,8 +19,8 @@ export type { DateCategory, DateRange };
 export interface CalendarEvent {
   /**
    * What names the event. Events that share one, as merged feeds can hand them over, are
-   * all shown. The callbacks pass the event itself: where ids repeat, find it by
-   * `e === event`, because its `id` finds the others too.
+   * all shown. To find the one a callback passes, give each a key of its own in `meta`:
+   * an occurrence of a recurring event is a copy with another `id`, and keeps the `meta`.
    */
   id: string;
   /** Event title. */

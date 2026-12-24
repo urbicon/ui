@@ -454,8 +454,8 @@
 
   warnSharedIds(
     () => repeatedIds(events.map((event) => event.id)),
-    '[Calendar] events share an id. Each is shown, and the callbacks get the one that was used: ' +
-      'find it by the event itself (`e === event`), since its id finds the others too'
+    '[Calendar] events share an id. Each is shown, but the id does not say which one a callback ' +
+      'passes: give each a key of its own in `meta`, which an occurrence of a series keeps too'
   );
 
   // --- Derived: category lookup ---
