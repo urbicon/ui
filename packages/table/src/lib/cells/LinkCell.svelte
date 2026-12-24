@@ -122,11 +122,11 @@
   });
 
   // `maxLength` or the column's width may have cut the label, so the hover shows it whole
-  // above the address, unless the address contains it.
+  // above the address. Where the address contains it, the link's own title says it all.
   const hoverText = $derived.by(() => {
     const url = computedHref() ?? '';
     const label = computedText();
-    return url.includes(label) ? url : `${label}\n${url}`;
+    return url.includes(label) ? undefined : `${label}\n${url}`;
   });
 
   // Generate test ID

@@ -159,6 +159,7 @@ describe('a label that may be cut', () => {
   ])('$what: the hover has the address once', ({ props, shown }) => {
     renderCell({ item: {}, href: url, ...props });
     expect(hover(shown)).toBe(url);
+    expect(screen.getAllByTitle(url)).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: shown })).toHaveLength(1);
   });
 

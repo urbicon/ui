@@ -46,10 +46,11 @@ draws, a `LinkCell` inside it included. A percentage, `auto` and `max-content` h
 The `title` of a cell is its text as the `formatter` wrote it, no longer the raw value. If your
 `formatter` rounds ("1.2 M"), the exact number is gone from the hover; put it in the text or draw the
 cell yourself. A cell drawn by your own `cell` or `component` keeps the value as its `title`, but a
-`Date` in it reads as the table writes dates and an object has none.
+`Date` or a boolean in it reads as the table writes it, and an object has none.
 
 `LinkCell` shows its label and the address on hover, and its accessible name is the whole label also
-where `maxLength` cuts it. `CustomCell` shows its `content` unless you give it a `title`.
+where `maxLength` cuts it. `CustomCell` shows its `content` unless you give it a `title`. A test that
+finds a cell or a link by its title may need the new text, or `exact: true`.
 
 ## 8.50.0
 
