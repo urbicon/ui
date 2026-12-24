@@ -191,6 +191,18 @@ test.describe('Menu', () => {
     await expect(page.locator(':focus')).toHaveCount(0);
   });
 
+  test('closed by a page that scrolls, gives the focus back and leaves the page where it is', async ({
+    page
+  }) => {
+    await open(page, 'menu-scroll');
+    await button(page, 'Owned').click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.evaluate(() => scrollTo({ top: 1000, behavior: 'instant' }));
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(button(page, 'Owned')).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(1000);
+  });
+
   for (const around of ['dialog', 'drawer', 'opener']) {
     test(`pressed in a box that takes the focus (${around}), gives it back to the trigger`, async ({
       page

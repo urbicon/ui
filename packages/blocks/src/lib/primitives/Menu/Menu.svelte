@@ -501,9 +501,12 @@
     });
   });
 
+  // Without scrolling: a page may close the menu because its reader has scrolled away.
   function giveFocusBack() {
     const active = document.activeElement;
-    if (isNowhere(active) || panelRef?.contains(active)) returnFocus(returnPath());
+    if (isNowhere(active) || panelRef?.contains(active)) {
+      returnFocus(returnPath(), { preventScroll: true });
+    }
   }
 
   // Kept as the focus moves, not read on close: without an exit motion the rows

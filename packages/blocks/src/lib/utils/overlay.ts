@@ -136,9 +136,9 @@ export function focusReturnPath(): HTMLElement[] {
 }
 
 /** Focuses the first element of `path` that can take focus. */
-export function returnFocus(path: readonly HTMLElement[]): void {
+export function returnFocus(path: readonly HTMLElement[], options?: FocusOptions): void {
   for (const el of path) {
-    el.focus();
+    el.focus(options);
     if (document.activeElement === el) return;
   }
 }

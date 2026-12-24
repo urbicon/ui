@@ -125,6 +125,12 @@
   >
 {/snippet}
 
+<svelte:window
+  onscroll={() => {
+    if (shown === 'menu-scroll') ownedOpen = false;
+  }}
+/>
+
 <div class="flex min-h-screen flex-col items-start gap-4 p-6" data-case={shown}>
   <button type="button" data-testid="before">before</button>
 
@@ -174,6 +180,9 @@
   {:else if shown === 'menu-changes'}
     <Menu bind:open={ownedOpen} placeholder="Owned" items={share} customFooter={closingFooter} />
     <Menu placeholder="Changing" items={changing} />
+  {:else if shown === 'menu-scroll'}
+    <Menu bind:open={ownedOpen} placeholder="Owned" items={share} />
+    <div class="h-[300vh]"></div>
   {:else if shown === 'gone'}
     {#if !gone.includes('pagination')}
       <Pagination
