@@ -300,6 +300,9 @@ test.describe('Toaster', () => {
     expect(box.x + box.width).toBeGreaterThan(viewport.width - 40);
     expect(box.y + box.height).toBeGreaterThan(viewport.height - 40);
 
+    // Until a toast has been out for a moment it counts as unread and stays an
+    // alert. Waited for in the page, whose timers run in order.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
     await page.keyboard.press('Escape');
     await closed(page);
     await expect(page.getByText('Save failed')).toBeVisible();
