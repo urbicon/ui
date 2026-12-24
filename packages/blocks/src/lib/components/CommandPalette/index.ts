@@ -139,6 +139,8 @@ export interface CommandPaletteProps
    * What a screen reader calls the dialog when it opens; the palette shows no title.
    * Set it when a page has more than one palette, or when yours is a search rather than
    * a list of commands. The default comes from the translation `commandPalette.label`.
+   * An `aria-labelledby` that names a heading of the page does not replace it in Chromium,
+   * where the page behind the open palette names nothing.
    * @default 'Command palette'
    */
   'aria-label'?: string;

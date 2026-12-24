@@ -49,7 +49,8 @@
   const placeholder = $derived(placeholderProp ?? bt('commandPalette.search', {}));
   const emptyText = $derived(emptyTextProp ?? bt('commandPalette.noResults', {}));
   // The palette shows no title, so nothing else names the dialog. `||`, because an
-  // empty label is no name either; an `aria-labelledby` outranks it in the browser.
+  // empty label is no name either. It stays next to an `aria-labelledby`: Chromium
+  // takes no name from an element of the page, which is inert behind the dialog.
   const ariaLabel = $derived(ariaLabelProp || bt('commandPalette.label', {}));
 
   const blocksConfig = getBlocksConfig();
