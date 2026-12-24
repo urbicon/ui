@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.52.0](https://github.com/urbicon/ui/compare/v8.51.0...v8.52.0) - 2026-12-24
+
+### Breaking Changes
+- **blocks**: Keep page landmarks out of Dialog and Drawer ([#680](https://github.com/urbicon/ui/issues/680))
+> **BREAKING:** selectors and CSS that reach into a Dialog or a Drawer through main, header or footer find nothing there. MIGRATION.md has the replacements.
+- **table**: Hold a text column at its width ([#681](https://github.com/urbicon/ui/issues/681))
+> **BREAKING:** a column that used width as a minimum and relied on growing now cuts its text, and the title of a formatted cell no longer has the raw value. MIGRATION.md says what to set instead.
+
 ## [8.51.0](https://github.com/urbicon/ui/compare/v8.50.0...v8.51.0) - 2026-12-24
 
 ### Breaking Changes
