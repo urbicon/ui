@@ -243,12 +243,14 @@ describe('urbicon manifest commands', () => {
     await mkdir(src);
     await writeFile(join(src, 'page.svelte'), '<div data-design-pattern="dashboard">x</div>');
     await mkdir(join(dir, 'folder.md'));
-    const before = await readdir(dir, { recursive: true });
+    // Sorted: the order of a listing is the file system's.
+    const tree = async () => (await readdir(dir, { recursive: true })).sort();
+    const before = await tree();
 
     const manifest = join(dir, name);
     expect(await runSyncManifest([], { src, manifest })).toBe(2);
     expect(await runRecordDecision([], { title: 'T', decision: 'D', manifest })).toBe(2);
-    expect(await readdir(dir, { recursive: true })).toEqual(before);
+    expect(await tree()).toEqual(before);
     // Positive control: the same calls beside `src`.
     const fine = join(dir, 'design.md');
     expect(await runSyncManifest([], { src, manifest: fine })).toBe(0);

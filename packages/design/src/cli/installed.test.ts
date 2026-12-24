@@ -235,6 +235,14 @@ describe('skewNote', () => {
       }
     });
 
+    it('lists members by path, not in the order the file system returns them', () => {
+      write('.', { workspaces: ['packages/*', 'apps/*'] });
+      member('packages/ui', '8.47.0');
+      member('apps/admin', '8.47.0');
+      member('apps/web', '8.40.0');
+      expect(note()).toContain('8.47.0 (apps/admin, packages/ui)');
+    });
+
     it('answers for itself alone once it has the library', () => {
       write('.', { workspaces: ['apps/*'] });
       member('apps/web', '8.40.0');

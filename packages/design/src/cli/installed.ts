@@ -109,7 +109,8 @@ function workspaceMembers(dir: string): string[] {
       else if (readPackageJson(member)) members.add(member);
     }
   }
-  return [...members];
+  // The order of a glob is the file system's.
+  return [...members].sort();
 }
 
 interface Installed {

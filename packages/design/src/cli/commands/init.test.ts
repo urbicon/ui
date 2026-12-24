@@ -755,9 +755,9 @@ describe('init --manifest', () => {
     ['that is a directory', 'folder.md']
   ])('refuses a path %s before it writes anything', async (_, manifest) => {
     await mkdir('folder.md');
-    const before = await readdir('.');
+    const before = (await readdir('.')).sort();
     expect(await runInit([], { manifest, hook: true, ci: true })).toBe(2);
-    expect(await readdir('.')).toEqual(before);
+    expect((await readdir('.')).sort()).toEqual(before);
   });
 
   it('refuses a path that is no .md file before it writes anything', async () => {
