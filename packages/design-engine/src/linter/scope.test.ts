@@ -250,6 +250,7 @@ describe('code views — a string that is no class', () => {
     ['a comparison', `<p class={status === 'from-status-open' ? 'p-4' : 'p-2'}>x</p>`],
     ['a comparison in text', `{#if status === 'from-status-open'}<p>x</p>{/if}`],
     ['a lookup', `<p class={labels['from-status-open']}>x</p>`],
+    ['a class that is asked for', script("if (el.classList.contains('z-50')) close();")],
     ['a lookup table key', script("const pad = { 'z-10': 'p-4' };") + '<p class={pad[cell]}>x</p>'],
     [
       'a variant value',
@@ -406,6 +407,14 @@ describe('a stylesheet', () => {
   });
 });
 
+describe('what follows a literal the lexer finds hard', () => {
+  const after = "\nconst ui = tv({ base: 'z-50' });";
+
+  it('a long character class with a quote in it', () => {
+    expect(verdict(script(`const re = /[${'a-z'.repeat(1_000)}\`]/;${after}`))).toBe('error');
+  });
+});
+
 describe('class objects: the key is the class', () => {
   const open = script("import { cn, cx, tv } from '@urbicon-ui/blocks';\nlet { open } = $props();");
   it.each([
@@ -437,7 +446,13 @@ describe('class objects: the key is the class', () => {
       `${script("function ui(): { row: object } {\n  return { row: { 'z-50': open } };\n}")}<p class={ui().row}>x</p>`
     ],
     ['a property', `${script("const c = { row: { 'z-50': open } };")}<p class={c.row}>x</p>`],
-    ['a prop named for one', `<Own rowClass={{ 'z-50': open }} />`]
+    ['a prop named for one', `<Own rowClass={{ 'z-50': open }} />`],
+    ['a condition that starts with a list', `<p class={{ 'z-50': ['a', 'b'].includes(at) }}>x</p>`],
+    ['a condition that starts with a text', `<p class={{ 'z-50': 'open' === state }}>x</p>`],
+    [
+      'such a condition in cx()',
+      `<Card slotClasses={{ base: cx('p-4', { 'z-50': ['a', 'b'].includes(at) }) }}>x</Card>`
+    ]
   ])('%s', (_, source) => {
     expect(verdict(source)).toBe('error');
   });
@@ -446,6 +461,8 @@ describe('class objects: the key is the class', () => {
     expect(verdict(`<Card slotClasses={{ base: { 'z-50': open } }}>x</Card>`)).toBe('warning');
     expect(verdict(script("const flags = { 'z-50': open };"))).toBe('warning');
     expect(verdict(`<p class={merge('p-4', { 'z-50': open })}>x</p>`)).toBe('warning');
+    const tones = script("const tones = { 'z-50': tone };");
+    expect(verdict(`${tones}<p class={Object.values(tones).join(' ')}>x</p>`)).toBe('warning');
   });
 
   it('a key that names a text is none', () => {

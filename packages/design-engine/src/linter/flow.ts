@@ -279,11 +279,19 @@ export function walk(src: string, tokens: Token[], base: Frame, out: Scan, paren
       ? { ...OPEN, returns: frame.returns ?? frame }
       : frame;
 
-  /** Whether the object value at `i` is text or an object of its own, so that its key names it. */
-  const namesEntry = (i: number): boolean =>
-    /^(?:string|template)$/.test(tokens[i]?.kind ?? '') ||
-    /^[[{]$/.test(textAt(i)) ||
-    CLASS_CALL.test(textAt(i));
+  /**
+   * Whether the object value at `i` is text or an object of its own, so that its key names it.
+   * One that goes on after it is a condition: `{ 'p-4': ['a', 'b'].includes(x) }`.
+   */
+  const namesEntry = (i: number): boolean => {
+    const at = pos;
+    pos = i;
+    if (/^[[{]$/.test(textAt(i))) skipGroup();
+    else if (/^(?:string|template)$/.test(tokens[i]?.kind ?? '')) pos++;
+    const end = pos;
+    pos = at;
+    return CLASS_CALL.test(textAt(i)) || (end > i && /^(?:[,}]|as|satisfies|)$/.test(textAt(end)));
+  };
 
   const literal = (token: Token, frame: Frame, key?: Literal['key']): void => {
     const before = textAt(pos - 1);
@@ -383,7 +391,7 @@ export function walk(src: string, tokens: Token[], base: Frame, out: Scan, paren
         if (token.text === 'import' && names.length === 1 && argument?.kind === 'string') {
           out.modules.push(argument);
           enter(INERT);
-        } else if (names.includes('classList')) enter(CLASS);
+        } else if (names.includes('classList')) enter(last === 'contains' ? INERT : CLASS);
         else if (ADDING_CALL.test(last) && names.length > 1) enter(bound(names.slice(0, -1)));
         // `$state.raw(…)` as `$state(…)`.
         else enter(under(frame, PASSING_CALL.test(token.text) ? token.text : last, 'call'));
@@ -400,7 +408,12 @@ export function walk(src: string, tokens: Token[], base: Frame, out: Scan, paren
     const condition =
       /^(?:\?|&&|in|[=!]==?|[<>]=?)$/.test(after) || /^(?:!|in|[=!]==?|[<>]=?)$/.test(before);
     if (!condition && !(opaque && props.length === 0)) {
-      out.refs.push({ name: token.text, props, exact: !opaque && !indexed, frame });
+      out.refs.push({
+        name: token.text,
+        props,
+        exact: !opaque && !indexed && !frame.keys.includes('*'),
+        frame
+      });
     }
     return frame;
   };

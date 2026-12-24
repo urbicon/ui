@@ -48,18 +48,18 @@ function stringEnd(src: string, i: number, end: number): number {
 
 /**
  * From the `/` at `i`, the index past the regex literal and its flags, or -1 when it does
- * not close on its line. The limit keeps a line full of lone slashes from being read once
- * per slash.
+ * not close on its line. Past the limit a `/` closes it inside a character class too, which
+ * keeps a line full of `/[` from being read once per slash.
  */
 function regexEnd(src: string, i: number, end: number): number {
   let inClass = false;
-  for (let j = i + 1; j < Math.min(end, i + 2_000); j++) {
+  for (let j = i + 1; j < end; j++) {
     const c = src[j];
     if (c === '\n') return -1;
     if (c === '\\') j++;
     else if (c === '[') inClass = true;
     else if (c === ']') inClass = false;
-    else if (c === '/' && !inClass) {
+    else if (c === '/' && (!inClass || j - i > 2_000)) {
       while (/[a-z]/.test(src[j + 1] ?? '')) j++;
       return j + 1;
     }
@@ -67,7 +67,10 @@ function regexEnd(src: string, i: number, end: number): number {
   return -1;
 }
 
-/** Templates inside templates that are read; each level is lexed again by whoever walks it. */
+/**
+ * Templates inside templates that are read. Deeper ones would overflow the call stack; from
+ * there on, the code that follows them is not read either.
+ */
 const MAX_NESTING = 50;
 let nesting = 0;
 

@@ -92,10 +92,9 @@ const isAttrNameChar = (c: string | undefined): boolean =>
 /** Every `{…}` of a string attribute's value, as the span of the code inside it. */
 export function attributeHoles(src: string, start: number, end: number): Span[] {
   const holes: Span[] = [];
-  const braces: Braces = new Map();
   for (let i = start; i < end; i++) {
     if (src[i] !== '{') continue;
-    const close = braceEnd(src, i, end, braces);
+    const close = braceEnd(src, i, end, new Map());
     if (close === -1) break;
     holes.push([i + 1, close - 1]);
     i = close - 1;
