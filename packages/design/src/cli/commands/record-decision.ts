@@ -51,7 +51,7 @@ export async function runRecordDecision(_positionals: string[], flags: Flags): P
     return EXIT.USAGE;
   }
 
-  const path = writableManifestPath(stringFlag(flags, 'manifest'));
+  const path = await writableManifestPath(stringFlag(flags, 'manifest'));
   if (path === null) return EXIT.USAGE;
 
   const supersedes = stringFlag(flags, 'supersedes');

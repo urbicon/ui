@@ -13,8 +13,10 @@
  * installed. The declared range cannot answer it — `^8.40.0` admits most of a major.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, parse, resolve } from 'node:path';
+// `globSync` through the default export: Node has it since 22, and as a named import
+// it would keep every command from starting on an older one, not only this check.
+import fs, { readFileSync } from 'node:fs';
+import { basename, dirname, join, parse, relative, resolve } from 'node:path';
 
 const BLOCKS = '@urbicon-ui/blocks';
 const DESIGN = '@urbicon-ui/design';
@@ -81,36 +83,40 @@ function resolvedVersion(pkg: string, dir: string): string | null {
   return null;
 }
 
-function subdirectories(dir: string): string[] {
-  try {
-    return readdirSync(dir, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules')
-      .map((e) => join(dir, e.name));
-  } catch {
-    return [];
-  }
-}
-
-/** The package dirs of the workspace `dir` is the root of; `[]` when it is none. */
+/**
+ * The package dirs of the workspace `dir` is the root of; `[]` when it is none. Reads
+ * `workspaces` as npm and Bun do: a `!pattern` takes back what those before it matched.
+ */
 function workspaceMembers(dir: string): string[] {
   const declared = readPackageJson(dir)?.workspaces;
   const patterns = Array.isArray(declared)
     ? declared
     : (declared as { packages?: unknown } | undefined)?.packages;
   if (!Array.isArray(patterns)) return [];
-  return patterns
-    .filter((pattern) => typeof pattern === 'string')
-    .flatMap((pattern) =>
-      pattern
-        .split('/')
-        .reduce<string[]>(
-          (dirs, segment) =>
-            segment.includes('*')
-              ? dirs.flatMap(subdirectories)
-              : dirs.map((parent) => join(parent, segment)),
-          [dir]
-        )
-    );
+
+  const members = new Set<string>();
+  for (const pattern of patterns) {
+    if (typeof pattern !== 'string') continue;
+    const excluded = pattern.startsWith('!');
+    // A glob matches a symlink but not what is behind it, so this asks for the
+    // directories and not for their `package.json`.
+    for (const match of fs.globSync(excluded ? pattern.slice(1) : pattern, {
+      cwd: dir,
+      exclude: (path) => basename(path) === 'node_modules'
+    })) {
+      const member = resolve(dir, match);
+      if (excluded) members.delete(member);
+      else if (readPackageJson(member)) members.add(member);
+    }
+  }
+  return [...members];
+}
+
+interface Installed {
+  pkg: string;
+  version: string;
+  /** The workspace members that load it, relative to the root; empty when `cwd` itself does. */
+  members: string[];
 }
 
 /**
@@ -119,30 +125,37 @@ function workspaceMembers(dir: string): string[] {
  * answer for its members — Bun links a member's dependencies into that member alone,
  * so nothing is there to find at the root, where the CLI often runs.
  */
-function installedVersions(packages: readonly string[], cwd: string): [string, string][] {
-  const from = (dirs: string[]): [string, string][] => {
-    const found = new Map<string, [string, string]>();
-    for (const dir of dirs) {
-      for (const pkg of packages) {
-        const version = resolvedVersion(pkg, dir);
-        if (version) found.set(`${pkg}@${version}`, [pkg, version]);
-      }
+function installedVersions(packages: readonly string[], cwd: string): Installed[] {
+  const here = packages.flatMap((pkg) => {
+    const version = resolvedVersion(pkg, cwd);
+    return version ? [{ pkg, version, members: [] }] : [];
+  });
+  if (here.length > 0) return here;
+
+  const root = resolve(cwd);
+  const found = new Map<string, Installed>();
+  for (const dir of workspaceMembers(root)) {
+    for (const pkg of packages) {
+      const version = resolvedVersion(pkg, dir);
+      if (!version) continue;
+      const entry = found.get(`${pkg}@${version}`) ?? { pkg, version, members: [] };
+      entry.members.push(relative(root, dir));
+      found.set(`${pkg}@${version}`, entry);
     }
-    return [...found.values()];
-  };
-  const here = from([cwd]);
-  return here.length > 0 ? here : from(workspaceMembers(resolve(cwd)));
+  }
+  return [...found.values()];
 }
 
 /**
- * One line when the installed library is not the version this CLI describes, with the
- * command that ends it; null when they match or nothing is installed. `packages` are
- * the ones the bundle documents: all of them release together, but a config or
- * tooling package under the same scope has a version of its own.
+ * One line when the installed library is not the version this CLI describes; null when
+ * they match or nothing is installed. `packages` are the ones the bundle documents: all
+ * of them release together, but a config or tooling package under the same scope has a
+ * version of its own.
  *
- * The CLI moves to the library, not the reverse — that changes no app code. Only when
- * the installed packages disagree among themselves does no CLI version match, and
- * then everything goes to the newest.
+ * The CLI moves to the library, not the reverse — that changes no app code. So the line
+ * names a command only when the installed packages agree on a version to move to. When
+ * they do not, it says where each version is: which one is right, and how far a member
+ * may move, is the project's call.
  */
 export function skewNote(
   packages: readonly string[],
@@ -150,30 +163,26 @@ export function skewNote(
   cwd: string = process.cwd()
 ): string | null {
   const installed = installedVersions(packages, cwd);
-  const other = installed.filter(([, version]) => version !== cliVersion);
-  if (other.length === 0) return null;
+  if (installed.every(({ version }) => version === cliVersion)) return null;
+
+  const [agreed, ...others] = new Set(installed.map((found) => found.version));
+  const apart = others.length > 0;
+  const list = installed.map(
+    ({ pkg, version, members }) =>
+      `${pkg} ${version}${apart && members.length > 0 ? ` (${members.join(', ')})` : ''}`
+  );
 
   const deps = readConsumerDependencies(cwd);
   const cli = deps?.has(FORWARDER) && !deps.has(DESIGN) ? FORWARDER : DESIGN;
-  const versions = new Set(installed.map(([, version]) => version));
-  const [newest = cliVersion] = [...versions, cliVersion].sort((a, b) =>
-    b.localeCompare(a, 'en', { numeric: true })
-  );
-  const [only] = versions;
-  const fix =
-    versions.size === 1
-      ? `bun add -d ${cli}@${only}`
-      : `bun add ${[
-          ...new Set(installed.filter(([, version]) => version !== newest).map(([pkg]) => pkg)),
-          ...(cliVersion === newest ? [] : [cli])
-        ]
-          .map((pkg) => `${pkg}@${newest}`)
-          .join(' ')}`;
-  return (
-    `⚠ This CLI describes version ${cliVersion}, but installed here: ` +
-    `${other.map(([pkg, version]) => `${pkg} ${version}`).join(', ')}. ` +
-    `Run \`${fix}\` to make them match.`
-  );
+  let advice: string;
+  if (apart) {
+    advice = 'Bring these to one version first, then the CLI to the same one.';
+  } else if (resolvedVersion(cli, cwd) === agreed) {
+    advice = `The project has the CLI for ${agreed}, but another copy is running: use \`bunx urbicon\`.`;
+  } else {
+    advice = `Run \`bun add -d ${cli}@${agreed}\` to make them match.`;
+  }
+  return `⚠ This CLI describes version ${cliVersion}, but installed here: ${list.join(', ')}. ${advice}`;
 }
 
 /**

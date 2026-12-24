@@ -11,8 +11,9 @@
  * "no components match" and whatever still scored prints as `Closest (weak)` (#444).
  *
  * The catalog holds components only, so a query for something else the bundle has is
- * pointed at the command that answers it: `icons` whenever the query names an icon,
- * `recipe` when no component matches — `kpi` is a recipe, there is no such component.
+ * pointed at the command that answers it: `icons` when the query names an icon and is
+ * not a component's name (`select` is both), `recipe` when no component matches — `kpi`
+ * is a recipe, there is no such component.
  */
 
 import type {
@@ -81,6 +82,13 @@ async function iconPointer(query: string): Promise<string | undefined> {
   return `→ Icons${listed}: \`urbicon icons${named.query ? ` ${named.query}` : ''}\``;
 }
 
+/** Whether the query is one component's name and nothing else; its slug folds to the same. */
+function isComponentName(components: ComponentCatalogEntry[], query: string): boolean {
+  const fold = (text: string): string => text.toLowerCase().replace(/[\s,\-_]+/g, '');
+  const asked = fold(query);
+  return components.some((c) => fold(c.name) === asked);
+}
+
 function recipePointer(recipe: RecipeEntry): string {
   return `→ Recipe ${recipe.title}, built from ${recipe.components.join(', ')}: \`urbicon recipe ${recipe.id}\``;
 }
@@ -140,7 +148,7 @@ export async function runFind(positionals: string[], flags: Flags): Promise<numb
     if (results.length === 0) {
       pointers.push(...matchRecipes(catalog.recipes, query, POINTER_NAMES).map(recipePointer));
     }
-    const icons = await iconPointer(query);
+    const icons = isComponentName(components, query) ? undefined : await iconPointer(query);
     if (icons) pointers.push(icons);
   }
 

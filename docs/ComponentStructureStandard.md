@@ -303,11 +303,13 @@ found by someone who does. `@synonym` on the `*Props` interface, beside `@tag`, 
 export interface DialogProps {}
 ```
 
-It is optional, one name per tag, singular, and a phrase counts as one name (`@synonym alert
-dialog`). It reaches the component catalog and nothing a person reads. Use the name another
-library documents for the same thing, and only when `find` does not already lead with the
-component; a category belongs in `@tag`, which is a closed list. A word that describes a different
-component better, or none we have, stays out: a wrong lead costs more than a miss.
+It is optional, one name per tag, singular, and a phrase counts as one name in any word order
+(`@synonym alert dialog`). An empty tag or a comma in one fails `docs:gen`. It reaches the component
+catalog and nothing a person reads. Use the name another library documents for the same thing, and
+only when `find` does not already lead with the component; a category belongs in `@tag`, which is a
+closed list. A word that describes a different component better, or none we have, stays out: a wrong
+lead costs more than a miss. Where a synonym takes a phrase from the component it belongs to, that
+component gets the phrase: `switch` is Toggle, so LocaleSwitcher has `@synonym language switch`.
 
 ## Example Quality (Docs.svelte)
 

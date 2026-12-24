@@ -14,6 +14,7 @@ import type { SelectSingleProps } from '#lib';
  * loads it is the localized loading text.
  *
  * @tag form
+ * @synonym language switch
  * @related Select
  *
  * @example

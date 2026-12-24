@@ -17,7 +17,7 @@ import {
 import { EXIT, printError } from '../output.js';
 
 export async function runSyncManifest(_positionals: string[], flags: Flags): Promise<number> {
-  const path = writableManifestPath(stringFlag(flags, 'manifest'));
+  const path = await writableManifestPath(stringFlag(flags, 'manifest'));
   if (path === null) return EXIT.USAGE;
 
   // The scan reads a missing directory as an empty one, and an empty scan replaces

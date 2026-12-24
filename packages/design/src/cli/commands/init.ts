@@ -449,7 +449,7 @@ export async function runInit(_positionals: string[], flags: Flags): Promise<num
   }
 
   // Before the first write: a refusal further down would leave a half-wired project.
-  const manifestPath = writableManifestPath(stringFlag(flags, 'manifest'));
+  const manifestPath = await writableManifestPath(stringFlag(flags, 'manifest'));
   if (manifestPath === null) return EXIT.USAGE;
 
   // 1. Context block — idempotent upsert, stamped with the CLI version so

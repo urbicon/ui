@@ -107,15 +107,15 @@ Commands — knowledge (what to build with):
   find [query]          Discover components by fuzzy search over the version-pinned
                         catalog (names, what other libraries call them, tags,
                         descriptions, summaries, prop docs, variant values). No
-                        query lists all. A query that names an icon is pointed at
-                        "icons", and one only a recipe answers at "recipe" (on
-                        stderr with --json). A hit needs a whole,
-                        distinctive query word, or two ordinary ones meeting on one
-                        component — so a query built only from generic words can
-                        still land, widely. When none lands, find says no components
-                        match;
-                        near misses are named whenever they scored — including
-                        beside the matches, when one of them outranks the lot.
+                        query lists all. A query that names an icon and is not a
+                        component's name is pointed at "icons", and one only a
+                        recipe answers at "recipe" (on stderr with --json). A hit
+                        needs a whole, distinctive query word, or two ordinary
+                        ones meeting on one component — so a query built only from
+                        generic words can still land, widely. When none lands,
+                        find says no components match; near misses are named
+                        whenever they scored — including beside the matches, when
+                        one of them outranks the lot.
                         --tag <t>          Only components with this category tag
                                            (form, action, …), with or without a query.
                         --limit <n>        Max results (default 10; also caps a full list).

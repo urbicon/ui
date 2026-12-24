@@ -750,6 +750,16 @@ describe('runInit — requires @urbicon-ui/design', () => {
 });
 
 describe('init --manifest', () => {
+  it.each([
+    ['in a directory that does not exist', 'nodir/design.md'],
+    ['that is a directory', 'folder.md']
+  ])('refuses a path %s before it writes anything', async (_, manifest) => {
+    await mkdir('folder.md');
+    const before = await readdir('.');
+    expect(await runInit([], { manifest, hook: true, ci: true })).toBe(2);
+    expect(await readdir('.')).toEqual(before);
+  });
+
   it('refuses a path that is no .md file before it writes anything', async () => {
     expect(await runInit([], { manifest: 'design.txt' })).toBe(2);
     await expect(readFile('design.txt', 'utf-8')).rejects.toThrow();

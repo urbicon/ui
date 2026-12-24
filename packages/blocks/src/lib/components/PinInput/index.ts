@@ -21,7 +21,7 @@ import type { PinInputSlots, PinInputVariants } from './pin-input.variants';
  *
  * @tag form
  * @synonym input otp
- * @synonym one time password field
+ * @synonym one time password
  * @related Input
  * @related NumberInput
  *

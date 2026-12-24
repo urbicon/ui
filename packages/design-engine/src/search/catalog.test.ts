@@ -167,6 +167,27 @@ describe.skipIf(!catalogAvailable)('names from other libraries', () => {
     expect(names(query).slice(0, expected.length).sort()).toEqual([...expected].sort());
   });
 
+  // A synonym inside a longer query must not take it from the component the other
+  // words describe.
+  it.each([
+    ['switch language', 'LocaleSwitcher'],
+    ['language dropdown', 'LocaleSwitcher'],
+    ['switch theme', 'ThemeSwitcher'],
+    ['search dropdown', 'Combobox'],
+    ['dropdown with search', 'Combobox'],
+    ['filter dropdown', 'Combobox'],
+    ['modal confirm dialog', 'ConfirmDialog'],
+    ['confirm modal', 'ConfirmDialog'],
+    ['date input range', 'DateRangePicker'],
+    ['collapse sidebar', 'Sidebar'],
+    ['modal window', 'Dialog'],
+    ['divider line', 'Separator'],
+    ['otp input', 'PinInput'],
+    ['one time password', 'PinInput']
+  ])('%s', (query, expected) => {
+    expect(names(query)[0]).toBe(expected);
+  });
+
   it('still reports none for a component the library does not have', () => {
     for (const query of ['rating', 'masonry', 'scrollspy']) {
       expect(names(query), query).toEqual([]);

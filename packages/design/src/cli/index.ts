@@ -3,7 +3,7 @@
  * `urbicon` — the version-pinned design CLI for projects built with Urbicon UI.
  *
  * One engine (`@urbicon-ui/design-engine`), reached through this CLI — directly,
- * from an editor hook, or from CI. The knowledge is the installed library version,
+ * from an editor hook, or from CI. The knowledge is that of this CLI's own version,
  * and the filesystem operations (the manifest) run where the project lives.
  * What each command serves: `docs/AI-NATIVE-DX.md` § The `urbicon` CLI.
  *

@@ -17,6 +17,7 @@ import type { ComponentManifest, ProcessingConfig } from '../src/types';
 const PKG = path.join(import.meta.dirname, 'fixtures', 'cross-file-pkg');
 const CONFIG = path.join(PKG, 'tsconfig.json');
 const CHAINY = path.join(PKG, 'src', 'Chainy', 'index.ts');
+const SYNONYMS = path.join(PKG, 'src', 'Synonyms', 'index.ts');
 
 function processingConfig(): ProcessingConfig {
   return {
@@ -44,18 +45,18 @@ function processingConfig(): ProcessingConfig {
   };
 }
 
-function manifest(name: string): ComponentManifest {
+function manifest(name: string, file: string): ComponentManifest {
   return {
-    component: { name, filePath: CHAINY, packageName: '@fixture/pkg' },
-    files: { main: CHAINY },
+    component: { name, filePath: file, packageName: '@fixture/pkg' },
+    files: { main: file },
     packageInfo: { name: '@fixture/pkg', version: '0.0.0' }
   } as unknown as ComponentManifest;
 }
 
-async function extract(name: string) {
+async function extract(name: string, file = CHAINY) {
   const errors = new ErrorHandler({ failFast: false, logLevel: 'error' });
   const coordinator = new ExtractionCoordinator(processingConfig(), errors, { configPath: CONFIG });
-  const component = await coordinator.extractComponent(manifest(name));
+  const component = await coordinator.extractComponent(manifest(name, file));
   return { component, summary: errors.getSummary(), report: errors.generateReport() };
 }
 
@@ -78,6 +79,24 @@ describe('ExtractionCoordinator — a failed props extraction', () => {
     const { component, summary } = await extract('Chainy');
     expect(summary.totalErrors).toBe(0);
     expect(component?.props.map((p) => p.name)).toContain('tone');
+  });
+});
+
+describe('ExtractionCoordinator — a @synonym no query can match', () => {
+  it.each([
+    ['Unnamed', '@synonym without a name'],
+    ['Listed', '@synonym "modal, sheet" is a list']
+  ])('reports it with the component: %s', async (name, message) => {
+    const { component, summary, report } = await extract(name, SYNONYMS);
+    expect(component).toBeNull();
+    expect(summary.totalErrors).toBe(1);
+    expect(report).toContain(`JSDoc extraction failed for ${name}: ${message}`);
+  });
+
+  it('leaves one name per tag alone', async () => {
+    const { component, summary } = await extract('Named', SYNONYMS);
+    expect(summary.totalErrors).toBe(0);
+    expect(component?.synonyms).toEqual(['modal', 'alert dialog']);
   });
 });
 

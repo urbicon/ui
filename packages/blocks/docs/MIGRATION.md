@@ -25,7 +25,9 @@ wrong on stderr, exit 2 and write nothing:
 - `record-decision --date` with a day that is not in the calendar (`2026-02-30`).
 - `context --manifest <path>` when that file cannot be read. Without the flag, a project that has no
   manifest still gets exit 0.
-- `init --manifest <path>` when the path is no `.md` file, like the other commands that write it.
+- `--manifest <path>` in the commands that write it (`init`, `sync-manifest`, `record-decision`) when
+  the path is a directory or lies in one that does not exist, and in `init` also when it is no `.md`
+  file. A missing directory used to be exit 1, and `init` left the setup half done.
 - An empty argument or an empty flag value, in every command: `find ""`, `--src ""`,
   `--rationale ""`.
 - A flag without a command (`urbicon --bogus`), and anything `help` and `version` do not read.

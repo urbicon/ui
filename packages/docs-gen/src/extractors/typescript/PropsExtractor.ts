@@ -161,6 +161,9 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
   /**
    * Extract all `@synonym` values from the *Props declaration JSDoc: what other
    * libraries call this component. Search text for the catalog, not copy.
+   *
+   * Throws on a tag that names nothing or carries a list: no query matches either, and
+   * the catalog would ship it without a word.
    */
   async extractSynonyms(input: { filePath: string; componentName: string }): Promise<string[]> {
     const sourceFile = await this.getSourceFile(input.filePath);
@@ -169,7 +172,12 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
     const declaration = this.findPropsDeclaration(sourceFile, input.componentName);
     if (!declaration) return [];
 
-    return this.extractJSDocTagAll(declaration.node, 'synonym');
+    const synonyms = this.extractJSDocTagAll(declaration.node, 'synonym');
+    const written = ts.getJSDocTags(declaration.node).filter((t) => t.tagName.text === 'synonym');
+    if (synonyms.length < written.length) throw new Error('@synonym without a name');
+    const list = synonyms.find((synonym) => synonym.includes(','));
+    if (list !== undefined) throw new Error(`@synonym "${list}" is a list — one tag per name`);
+    return synonyms;
   }
 
   /**

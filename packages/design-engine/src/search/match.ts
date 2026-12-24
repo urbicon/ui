@@ -111,7 +111,7 @@ export function isBooleanAxis(values: string[]): boolean {
  * | field                          | hit                                     | score        | lands       |
  * | ------------------------------ | --------------------------------------- | ------------ | ----------- |
  * | name / slug                    | exact · slug word · fragment · edits ≤1/≤2 | 15 · 7 · 3 · 6/3 | ✓ · ✓ · – · ✓/– |
- * | synonyms                       | whole query · word of a longer query    | 22 · 7       | ✓ · ✓       |
+ * | synonyms                       | whole query · word of a longer query · shared | 22 · 7 · 1 | ✓     |
  * | tags                           | exact                                   | 5            | ✓           |
  * | description                    | word or plural · word start             | 3            | ✓ · –       |
  * | summary                        | word or plural · word start             | 2            | ✓ · –       |
@@ -173,10 +173,18 @@ export function isBooleanAxis(values: string[]): boolean {
  * by name, ascending — never by catalog order.
  *
  * A synonym is what other libraries call the component (`@synonym modal` on Dialog),
- * so the whole query being one is nearly as good as the name, and 22 is where that
- * sits: above the 21 a sibling stacks from one word, below the 25 + 15 of a
- * component's own name. Inside a longer query a synonym weighs what a slug word does,
- * so `confirm modal` stays with ConfirmDialog. Either side may be the plural.
+ * and an entry is called by one when the query has all of its words, in any order
+ * (`otp input` is `input otp`). The whole query being one is nearly as good as the
+ * name, and 22 is where that sits: above the 21 a sibling stacks from one word, below
+ * the 25 + 15 of a component's own name. Next to other words, each of its words weighs
+ * what a slug word does, so `confirm modal` stays with ConfirmDialog. Either side may
+ * be the plural.
+ *
+ * Two synonyms say less there. One that several entries share names none of them
+ * (`dropdown` is Menu and Select), so it lands on each and leaves the order to the
+ * other words: `search dropdown` is Combobox. And an entry is called once, by its own
+ * name or by its longest synonym: `modal confirm dialog` names Dialog twice over, which
+ * does not make it the better answer than ConfirmDialog.
  *
  * Why the shipped-text rows sit below `description`: the description is the
  * contract and stays the primary text; the summary is the one-line paraphrase a
@@ -250,6 +258,12 @@ export function scoreComponents(components: ComponentCatalogEntry[], query: stri
   const queryAsName = keywords.join('');
   const queryAsSlug = keywords.join('-');
 
+  // How many entries carry each synonym.
+  const owners = new Map<string, number>();
+  for (const synonym of components.flatMap((entry) => entry.synonyms ?? [])) {
+    owners.set(joined(synonym), (owners.get(joined(synonym)) ?? 0) + 1);
+  }
+
   const draft: DraftEntry[] = components.map((entry) => {
     let score = 0;
     let queryLanded = false;
@@ -268,9 +282,6 @@ export function scoreComponents(components: ComponentCatalogEntry[], query: stri
     );
     const docsLower = docText(entry);
     const props = entry.keyProps.map((p) => p.toLowerCase());
-    const synonyms = (entry.synonyms ?? []).map((s) => s.toLowerCase().replace(/[\s-]+/g, ''));
-    const isSynonym = (word: string): boolean =>
-      synonyms.some((s) => isSameWord(s, word) || isSameWord(word, s));
 
     // The query, joined, IS this component's name or slug — including across the
     // words the caller split it into ("tool tip", "combo box") and against a
@@ -285,11 +296,20 @@ export function scoreComponents(components: ComponentCatalogEntry[], query: stri
       queryLanded = true;
     }
 
-    const queryIsSynonym = keywords.length > 0 && isSynonym(queryAsName);
+    const called = (entry.synonyms ?? [])
+      .map((synonym) => ({ synonym, words: wordsOfSynonym(synonym, keywords) }))
+      .reduce((best, next) => (next.words.length > best.words.length ? next : best), {
+        synonym: '',
+        words: []
+      });
+    const queryIsSynonym = keywords.length > 0 && called.words.length === keywords.length;
     if (queryIsSynonym) {
       score += 22;
       queryLanded = true;
     }
+    const isNamed = slugWords.every((word) => keywords.includes(word));
+    const synonymWords = new Set(queryIsSynonym || isNamed ? [] : called.words);
+    const isShared = (owners.get(joined(called.synonym)) ?? 0) > 1;
 
     for (const kw of keywords) {
       if (nameLower === kw || slugLower === kw) {
@@ -310,8 +330,9 @@ export function scoreComponents(components: ComponentCatalogEntry[], query: stri
         }
       }
 
-      if (!queryIsSynonym && isSynonym(kw)) {
-        score += 7;
+      if (synonymWords.has(kw)) {
+        if (isShared) score += 1;
+        else if (!slugWords.includes(kw)) score += 7;
         hardLanded.add(kw);
       }
 
@@ -439,6 +460,27 @@ const TAKES_ES = /(?:[sxz]|[cs]h)$/;
  */
 function isSameWord(word: string, kw: string): boolean {
   return word === kw || word === `${kw}s` || (TAKES_ES.test(kw) && word === `${kw}es`);
+}
+
+/** `Data grid` and `data-grid` as one word, the way a query may have it. */
+function joined(synonym: string): string {
+  return synonym.toLowerCase().replace(/[\s-]+/g, '');
+}
+
+/**
+ * The words of a query that say `synonym`: all of them when they are it in one piece
+ * (`snack bar`), else the one word that is (`datagrid`), else every word it is made
+ * of, in any order. Empty when one of those is missing.
+ */
+function wordsOfSynonym(synonym: string, keywords: string[]): string[] {
+  const either = (a: string, b: string): boolean => isSameWord(a, b) || isSameWord(b, a);
+  const whole = joined(synonym);
+  if (either(whole, keywords.join(''))) return keywords;
+  const glued = keywords.filter((kw) => either(whole, kw));
+  if (glued.length > 0) return glued;
+  const own = synonym.toLowerCase().split(/[\s-]+/);
+  if (!own.every((word) => keywords.some((kw) => either(word, kw)))) return [];
+  return keywords.filter((kw) => own.some((word) => either(word, kw)));
 }
 
 /**

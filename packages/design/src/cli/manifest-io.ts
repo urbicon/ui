@@ -6,9 +6,9 @@
  * Paths default relative to the current working directory (the consumer's repo
  * when they run `urbicon` or a hook fires). The CLI trusts its `--manifest`/`--src`
  * flags rather than containment-checking them: the agent running the local CLI is
- * the consumer's own (the trust model of the package-centric architecture). The
- * only guard kept is the `.md` extension check of `writableManifestPath`, so a typo
- * never clobbers a code file.
+ * the consumer's own (the trust model of the package-centric architecture). What
+ * `writableManifestPath` refuses is a typo: a path that would clobber a code file, or
+ * one nothing can be written to.
  */
 
 import { appendFile, readFile, stat, writeFile } from 'node:fs/promises';
@@ -26,11 +26,19 @@ export function resolveManifestPath(flag: string | undefined): string {
   return resolve(flag ?? 'design.manifest.md');
 }
 
-/** The manifest path for a command that writes it; null, with the reason printed, if it is no `.md` file. */
-export function writableManifestPath(flag: string | undefined): string | null {
+/**
+ * The manifest path for a command that writes it; null, with the reason printed, when it
+ * is no `.md` file, is a directory, or lies in a directory that does not exist. Call it
+ * before the first write.
+ */
+export async function writableManifestPath(flag: string | undefined): Promise<string | null> {
   const path = resolveManifestPath(flag);
-  if (path.endsWith('.md')) return path;
-  printError(`refusing to write: "${path}" is not a .md file`);
+  let reason: string;
+  if (!path.endsWith('.md')) reason = 'is not a .md file';
+  else if (await isDirectory(path)) reason = 'is a directory';
+  else if (!(await isDirectory(dirname(path)))) reason = 'is in a directory that does not exist';
+  else return path;
+  printError(`refusing to write: "${path}" ${reason}`);
   return null;
 }
 
