@@ -116,5 +116,6 @@
   items={allItems}
   filter={() => true}
   onSelect={handleSelect}
+  aria-label={ta('chrome.searchLabel' as Parameters<typeof ta>[0])}
   placeholder={ta('chrome.searchPlaceholder' as Parameters<typeof ta>[0])}
 />
