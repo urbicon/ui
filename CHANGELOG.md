@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.51.0](https://github.com/urbicon/ui/compare/v8.50.0...v8.51.0) - 2026-12-24
+
+### Breaking Changes
+- **design**: Make the urbicon CLI say when an answer does not fit ([#674](https://github.com/urbicon/ui/issues/674))
+> **BREAKING:** `sync-manifest` without a source tree, a `record-decision --date` that is no calendar day, a `--manifest` that cannot be read or lies in no directory, a flag without a command, and empty arguments or flag values end with exit 2 instead of 0. See packages/blocks/docs/MIGRATION.md under 8.51.0.
+- **design**: Report errors only for classes, and catch the spellings it missed ([#676](https://github.com/urbicon/ui/issues/676))
+> **BREAKING:** `urbicon validate` and the edit hook can fail on code that passed before: interpolated classes such as `w-[{pct}%]`, `bg-red-{n}`, `bg-primary/{o}`, `hover:{cls}`, `p{side}-4`, `rounded-t-{r}` and `'gap-' + n`; `focus:!ring-2`, `[&:focus]:ring-2` and `dark:-mt-2`; `z-[-1]`, `z-99999` and `duration-[.2s]`; `on:…` or a named slot on a library component; and classes in elements and stylesheets that were not read before. A named file the linter has no reading of (`.mdx`, `.scss`, `.json`) ends with exit 2.
+
 ## [8.50.0](https://github.com/urbicon/ui/compare/v8.49.0...v8.50.0) - 2026-12-24
 
 ### Breaking Changes
