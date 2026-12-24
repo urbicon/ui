@@ -42,11 +42,15 @@
     class: className = '',
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
+    'aria-label': ariaLabelProp,
     ...restProps
   }: CommandPaletteProps = $props();
 
   const placeholder = $derived(placeholderProp ?? bt('commandPalette.search', {}));
   const emptyText = $derived(emptyTextProp ?? bt('commandPalette.noResults', {}));
+  // The palette shows no title, so nothing else names the dialog. `||`, because an
+  // empty label is no name either; an `aria-labelledby` outranks it in the browser.
+  const ariaLabel = $derived(ariaLabelProp || bt('commandPalette.label', {}));
 
   const blocksConfig = getBlocksConfig();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);
@@ -337,6 +341,7 @@
 
 <Dialog
   {...restProps}
+  aria-label={ariaLabel}
   id={idProp}
   {unstyled}
   bind:open

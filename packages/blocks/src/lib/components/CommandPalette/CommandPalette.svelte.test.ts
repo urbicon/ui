@@ -540,8 +540,36 @@ describe('CommandPalette (restProps)', () => {
     await tick();
 
     expect(dialog().getAttribute('data-testid')).toBe('palette');
-    // The palette has no title, so this is the only accessible name its dialog gets.
-    expect(dialog().getAttribute('aria-label')).toBe('Command palette');
+  });
+
+  it.each([
+    { what: 'no label', props: {}, name: 'Command palette' },
+    { what: 'an undefined label', props: { 'aria-label': undefined }, name: 'Command palette' },
+    { what: 'an empty label', props: { 'aria-label': '' }, name: 'Command palette' },
+    { what: 'a label', props: { 'aria-label': 'Search films' }, name: 'Search films' },
+    { what: 'a heading', props: { 'aria-labelledby': 'films' }, name: 'Films' }
+  ])('names the dialog with $what', async ({ props, name }) => {
+    const heading = document.createElement('h2');
+    heading.id = 'films';
+    heading.textContent = 'Films';
+    document.body.append(heading);
+    render({ items: ITEMS, ...props });
+    await tick();
+
+    expect(screen.getByRole('dialog', { name })).toBe(dialog());
+  });
+
+  it('names the dialog in the language of the page', async () => {
+    registerBlocksLocale('de', deTranslations);
+    const instance = mount(PaletteHarness, {
+      target: document.body,
+      props: { items: ITEMS, locale: 'de' }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+    await tick();
+
+    expect(screen.getByRole('dialog', { name: 'Befehlspalette' })).toBe(dialog());
   });
 
   it('keeps its own dialog state against a contradicting consumer', async () => {

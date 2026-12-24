@@ -148,6 +148,7 @@ export default {
     useQuery: '„{{query}}“ übernehmen'
   },
   commandPalette: {
+    label: 'Befehlspalette',
     noResults: 'Keine Ergebnisse gefunden.',
     search: 'Suchen...',
     hints: {

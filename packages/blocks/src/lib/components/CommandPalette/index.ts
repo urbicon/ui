@@ -135,6 +135,14 @@ export interface CommandPaletteProps
   extends Omit<HTMLDialogAttributes, 'children' | 'open' | 'title' | 'draggable'> {
   // ── Content ──────────────────────────────────────────────
 
+  /**
+   * What a screen reader calls the dialog when it opens; the palette shows no title.
+   * Set it when a page has more than one palette, or when yours is a search rather than
+   * a list of commands. The default comes from the translation `commandPalette.label`.
+   * @default 'Command palette'
+   */
+  'aria-label'?: string;
+
   /** Items to display. Grouped automatically by `category`. */
   items: CommandPaletteItem[];
 
