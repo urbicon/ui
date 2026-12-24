@@ -1422,3 +1422,93 @@ describe('CommandPalette (row identity)', () => {
     expect(screen.getByRole('option', { name: 'Beta' })).toBe(beta);
   });
 });
+
+describe('CommandPalette (categories)', () => {
+  const MIXED: CommandPaletteItem[] = [
+    { label: 'Open file', category: 'File' },
+    { label: 'Open settings', category: 'App' },
+    { label: 'Open recent', category: 'File' },
+    { label: 'Quit', category: 'App' }
+  ];
+
+  const labels = () => screen.getAllByRole('option').map((row) => row.textContent?.trim());
+  const activeRow = () => {
+    const id = screen.getByRole('combobox').getAttribute('aria-activedescendant');
+    return document.getElementById(id ?? '')?.textContent?.trim();
+  };
+
+  it('walks the rows in the order they are shown', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render({ items: MIXED, onSelect });
+    await tick();
+    expect(labels()).toEqual(['Open file', 'Open recent', 'Open settings', 'Quit']);
+
+    screen.getByRole('combobox').focus();
+    const walked = [activeRow()];
+    for (let i = 0; i < 4; i++) {
+      await user.keyboard('{ArrowDown}');
+      walked.push(activeRow());
+    }
+    expect(walked).toEqual([...labels(), 'Open file']);
+
+    await user.keyboard('{End}{Enter}');
+    expect(onSelect.mock.calls.map(([item]) => item.label)).toEqual(['Quit']);
+  });
+
+  it('counts the rows for customItem as shown', async () => {
+    const customItem = createRawSnippet<[CommandPaletteItem, boolean, number]>(
+      (item, _highlighted, index) => ({ render: () => `<span>${index()} ${item().label}</span>` })
+    );
+    render({ items: MIXED, customItem: customItem as CommandPaletteProps['customItem'] });
+    await tick();
+    expect(labels()).toEqual(['0 Open file', '1 Open recent', '2 Open settings', '3 Quit']);
+  });
+
+  it.each(['constructor', '__proto__', 'toString'])('takes %s as a name', async (category) => {
+    render({ items: [{ label: 'New', category }, { label: 'Old' }, { label: 'Next', category }] });
+    await tick();
+    expect(labels()).toEqual(['New', 'Next', 'Old']);
+    expect(screen.getByText(category)).toBeTruthy();
+  });
+});
+
+describe('CommandPalette (input method editor)', () => {
+  it.each([
+    ['during the composition', { isComposing: true }],
+    ['that ends it in Safari', { keyCode: 229 }]
+  ])('leaves an Enter %s to the editor', async (_, init) => {
+    const onSelect = vi.fn();
+    render({ items: withIcon, onSelect });
+    await tick();
+    const pressEnter = (extra: KeyboardEventInit) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        ...extra
+      });
+      screen.getByRole('combobox').dispatchEvent(event);
+      return event;
+    };
+    expect(pressEnter(init).defaultPrevented).toBe(false);
+    expect(onSelect).not.toHaveBeenCalled();
+    pressEnter({});
+    expect(onSelect).toHaveBeenCalledOnce();
+  });
+});
+
+describe('CommandPalette (focus)', () => {
+  it('keeps the focus on the search field through a press on a row', async () => {
+    const user = userEvent.setup();
+    render({ items: withIcon });
+    await tick();
+    const input = screen.getByRole('combobox');
+    input.focus();
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: screen.getByRole('option', { name: /No icon here/ })
+    });
+    expect(document.activeElement).toBe(input);
+  });
+});

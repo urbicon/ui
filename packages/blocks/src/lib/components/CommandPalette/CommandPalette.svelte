@@ -4,7 +4,9 @@
   import CloseIconDefault from '#lib/icons/CloseIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
   import SearchIconDefault from '#lib/icons/SearchIcon.svelte';
+  import { isComposing } from '#lib/internal/composition.js';
   import { eachKeys } from '#lib/internal/each-keys.js';
+  import { keepFocus } from '#lib/internal/list-focus.js';
   import { Dialog, Kbd, Separator } from '#lib/primitives/index.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { edgeEnabledIndex, nextEnabledIndex } from '#lib/utils/index.js';
@@ -84,48 +86,46 @@
     );
   };
 
-  const filtered = $derived.by(() => {
-    if (!query) return items;
-    const fn = filter ?? defaultFilter;
-    return items.filter((item) => fn(item, query));
+  /** The rows by category, in the order in which each first appears in `items`. */
+  const grouped = $derived.by(() => {
+    const matches = filter ?? defaultFilter;
+    const groups = new Map<string, CommandPaletteItem[]>();
+    for (const item of items) {
+      if (query && !matches(item, query)) continue;
+      const category = item.category ?? '';
+      const group = groups.get(category);
+      if (group) group.push(item);
+      else groups.set(category, [item]);
+    }
+    let start = 0;
+    return [...groups].map(([category, entries]) => {
+      const first = start;
+      start += entries.length;
+      return { category, first, entries };
+    });
   });
 
   /**
-   * Entries carry their index into `filtered` so the markup does not have to
-   * look it up per row — that was an `indexOf` per item, i.e. quadratic in the
-   * item count on every render.
+   * Every row in the order it is shown, which is what the highlight walks and
+   * what a row's id counts. Not the order of `items`: a category collects its
+   * items from wherever they stand there.
    */
-  type GroupEntry = { item: CommandPaletteItem; flatIdx: number };
+  const rows = $derived(grouped.flatMap((group) => group.entries));
 
   /**
-   * The row keys, by `flatIdx`. An item keys by its `id`, or by its `label`
-   * without one, so its row stays with it while the list filters; the keys
-   * stay distinct when ids or labels repeat, or an id spells a label.
+   * The row keys, by index into `rows`. An item keys by its `id`, or by its
+   * `label` without one, so its row stays with it while the list filters; the
+   * keys stay distinct when ids or labels repeat, or an id spells a label.
    */
   const rowKeys = $derived(
-    eachKeys(filtered, (item) => (item.id == null ? `label:${item.label}` : `id:${item.id}`))
+    eachKeys(rows, (item) => (item.id == null ? `label:${item.label}` : `id:${item.id}`))
   );
-
-  const grouped = $derived.by(() => {
-    const groups: { category: string; entries: GroupEntry[] }[] = [];
-    const seen: Record<string, GroupEntry[]> = {};
-    filtered.forEach((item, flatIdx) => {
-      const cat = item.category ?? '';
-      if (!seen[cat]) {
-        const arr: GroupEntry[] = [];
-        seen[cat] = arr;
-        groups.push({ category: cat, entries: arr });
-      }
-      seen[cat].push({ item, flatIdx });
-    });
-    return groups;
-  });
 
   const isInfo = (item: CommandPaletteItem) => item.kind === 'info';
 
   /** A row the highlight never rests on: a disabled command, or no command at all. */
   const isSkipped = (index: number) => {
-    const item = filtered[index];
+    const item = rows[index];
     return item === undefined || isInfo(item) || (item.disabled ?? false);
   };
 
@@ -134,21 +134,21 @@
    * rows only — like the empty state — is no listbox: a `role="listbox"`
    * without an option in it fails axe's `aria-required-children`.
    */
-  const hasOptions = $derived(filtered.some((item) => !isInfo(item)));
+  const hasOptions = $derived(rows.some((item) => !isInfo(item)));
 
   /**
    * The highlighted row, derived rather than stored: `selectedIndex` is only
    * where the user last walked, and it counts while it is an enabled action of
-   * the CURRENT `filtered`. Otherwise — results arrived after opening, the row
+   * the CURRENT `rows`. Otherwise — results arrived after opening, the row
    * under it turned disabled or info, the list shrank past it — the first
    * enabled action holds the highlight, and -1 when there is none: no row
    * selected, no active descendant, Enter with nothing to select. A stored
    * highlight would need an effect for every way the list can change under it.
    */
   const highlightIndex = $derived(
-    selectedIndex >= 0 && selectedIndex < filtered.length && !isSkipped(selectedIndex)
+    selectedIndex >= 0 && selectedIndex < rows.length && !isSkipped(selectedIndex)
       ? selectedIndex
-      : edgeEnabledIndex(filtered.length, 1, isSkipped)
+      : edgeEnabledIndex(rows.length, 1, isSkipped)
   );
 
   // A new query and an opening move the highlight without a key, so they bring
@@ -214,22 +214,23 @@
   // roving helpers, as in Tab / ButtonGroup / SegmentGroup). Home/End move the
   // highlight, not the caret — the list is always open behind this input.
   function handleKeydown(e: KeyboardEvent) {
+    if (isComposing(e)) return;
     let next: number;
     switch (e.key) {
       case 'ArrowDown':
-        next = nextEnabledIndex(filtered.length, highlightIndex, 1, isSkipped);
+        next = nextEnabledIndex(rows.length, highlightIndex, 1, isSkipped);
         break;
       case 'ArrowUp':
-        next = nextEnabledIndex(filtered.length, highlightIndex, -1, isSkipped);
+        next = nextEnabledIndex(rows.length, highlightIndex, -1, isSkipped);
         break;
       case 'Home':
-        next = edgeEnabledIndex(filtered.length, 1, isSkipped);
+        next = edgeEnabledIndex(rows.length, 1, isSkipped);
         break;
       case 'End':
-        next = edgeEnabledIndex(filtered.length, -1, isSkipped);
+        next = edgeEnabledIndex(rows.length, -1, isSkipped);
         break;
       case 'Enter': {
-        const item = filtered[highlightIndex];
+        const item = rows[highlightIndex];
         if (!item) return;
         e.preventDefault();
         selectItem(item);
@@ -254,8 +255,8 @@
    * than the list.
    */
   function scrollToHighlight(index: number) {
-    const first = edgeEnabledIndex(filtered.length, 1, isSkipped);
-    const last = edgeEnabledIndex(filtered.length, -1, isSkipped);
+    const first = edgeEnabledIndex(rows.length, 1, isSkipped);
+    const last = edgeEnabledIndex(rows.length, -1, isSkipped);
     requestAnimationFrame(() => {
       if (!listEl) return;
       if (index === first) listEl.scrollTop = 0;
@@ -292,11 +293,11 @@
 {#snippet rowContent(
   item: CommandPaletteItem,
   isHighlighted: boolean,
-  flatIdx: number,
+  index: number,
   select: () => void
 )}
   {#if customItem}
-    {@render customItem(item, isHighlighted, flatIdx, select)}
+    {@render customItem(item, isHighlighted, index, select)}
   {:else}
     {#if item.icon}
       {const ItemIcon = $derived(item.icon)}
@@ -371,7 +372,7 @@
         role="combobox"
         aria-expanded={hasOptions}
         aria-controls={listId}
-        aria-activedescendant={filtered[highlightIndex] ? itemId(highlightIndex) : undefined}
+        aria-activedescendant={rows[highlightIndex] ? itemId(highlightIndex) : undefined}
         autocomplete="off"
       />
       {#if query}
@@ -397,8 +398,9 @@
       id={listId}
       role={hasOptions ? 'listbox' : undefined}
       class={unstyled ? (slotClasses?.list ?? '') : styles.list({ class: slotClasses?.list })}
+      onpointerdown={keepFocus}
     >
-      {#if filtered.length === 0}
+      {#if rows.length === 0}
         {#if customEmpty}
           {@render customEmpty(query)}
         {:else}
@@ -429,8 +431,9 @@
               {group.category}
             </div>
           {/if}
-          {#each group.entries as { item, flatIdx } (rowKeys[flatIdx])}
-            {const isHighlighted = $derived(flatIdx === highlightIndex)}
+          {#each group.entries as item, i (rowKeys[group.first + i])}
+            {const index = $derived(group.first + i)}
+            {const isHighlighted = $derived(index === highlightIndex)}
             {const isDisabled = $derived(item.disabled ?? false)}
             <!--
               role="option" requires a non-button host so screenreaders
@@ -481,13 +484,13 @@
             {const select = $derived(() => selectItem(item))}
             {#if isInfo(item)}
               <div role="presentation" class={rowClass}>
-                {@render rowContent(item, false, flatIdx, select)}
+                {@render rowContent(item, false, index, select)}
               </div>
             {:else}
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <!-- biome-ignore lint/a11y/useKeyWithClickEvents: an option under aria-activedescendant: keys are handled on the input (APG combobox) -->
               <div
-                id={itemId(flatIdx)}
+                id={itemId(index)}
                 role="option"
                 tabindex="-1"
                 aria-selected={isHighlighted}
@@ -496,10 +499,10 @@
                 class={rowClass}
                 onclick={select}
                 onmouseenter={() => {
-                  if (!isDisabled) selectedIndex = flatIdx;
+                  if (!isDisabled) selectedIndex = index;
                 }}
               >
-                {@render rowContent(item, isHighlighted, flatIdx, select)}
+                {@render rowContent(item, isHighlighted, index, select)}
               </div>
             {/if}
           {/each}

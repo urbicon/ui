@@ -1,11 +1,16 @@
 <script lang="ts" generics="T extends string | number | boolean = string">
+  import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { mintAttachment, useBlocksI18n } from '#lib';
   import CheckIconDefault from '#lib/icons/CheckIcon.svelte';
   import ChevronDownIconDefault from '#lib/icons/ChevronDownIcon.svelte';
   import CloseIconDefault from '#lib/icons/CloseIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
+  import { borrowControl } from '#lib/internal/borrowed-control.svelte.js';
+  import { isComposing } from '#lib/internal/composition.js';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { eachKeys } from '#lib/internal/each-keys.js';
+  import { isField, keepFocus, onceFocusLeft } from '#lib/internal/list-focus.js';
+  import { createTypeahead, typesCharacter } from '#lib/internal/typeahead.js';
   import { warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { consumeWrapperCascade } from '#lib/provider/wrapper-cascade.js';
@@ -21,6 +26,7 @@
   import { type SelectVariants, selectVariants } from './select.variants';
 
   const bt = useBlocksI18n();
+  const i18n = useI18n();
 
   const ChevronIcon = resolveIcon('chevronDown', ChevronDownIconDefault);
   const CheckIcon = resolveIcon('check', CheckIconDefault);
@@ -162,17 +168,19 @@
   // scroll effect, which must not re-run when it flips. Any key, and the cursor
   // an open places, reset it.
   let cursorFromPointer = false;
+  // What the list is anchored to: the default button, or the wrapper around a
+  // `customTrigger`.
   let triggerRef = $state<HTMLElement>();
   let listboxRef = $state<HTMLDivElement>();
+  let customControl = $state<HTMLElement>();
+  // What holds the focus while the list is open, and carries the ARIA for it.
+  const triggerControl = $derived(customTrigger ? customControl : triggerRef);
 
   function focusTrigger() {
-    if (customTrigger && triggerRef) {
-      const child = triggerRef.querySelector<HTMLElement>('button, a, [role="button"]');
-      (child ?? triggerRef).focus();
-    } else {
-      triggerRef?.focus();
-    }
+    triggerControl?.focus();
   }
+
+  const typeahead = createTypeahead();
 
   // Effective close-on-select default: single closes, multi keeps open so
   // users can tick multiple options without re-opening — matches established
@@ -378,7 +386,13 @@
   function setOpen(next: boolean) {
     if (open === next) return;
     open = next;
+    if (!next) forgetCursor();
     onOpenChange?.(next);
+  }
+
+  function forgetCursor() {
+    activeIndex = -1;
+    typeahead.reset();
   }
 
   function toggle() {
@@ -387,7 +401,33 @@
     // doesn't pre-highlight the first row for a mouse/touch user.
     if (!open) openedViaKeyboard = false;
     setOpen(!open);
-    if (!open) activeIndex = -1;
+    // Safari does not focus a button on click, and the keys are handled there.
+    focusTrigger();
+  }
+
+  // Safari also takes the focus off a button that has it and is pressed, and
+  // toggle() would bring it back: a blur in the middle of using the field.
+  function handleTriggerPress(event: PointerEvent) {
+    if (triggerControl?.matches(':focus') && triggerControl.contains(event.target as Node)) {
+      keepFocus(event);
+    }
+  }
+
+  // A click on a custom trigger opens and closes the list, unless it did
+  // something to the Select already: a consumer that wires `bind:open` to its
+  // own button has toggled by the time the click arrives here, and a clear
+  // button beside it has emptied the value, or found it empty.
+  let beforeClick = { open: false, value: undefined as unknown, cleared: false };
+
+  function handleCustomTriggerClick() {
+    if (open === beforeClick.open) {
+      if (value === beforeClick.value && !beforeClick.cleared) toggle();
+    } else if (open) {
+      openedViaKeyboard = false;
+      focusTrigger();
+    } else {
+      forgetCursor();
+    }
   }
 
   function isOptionSelected(option: SelectOption<T>): boolean {
@@ -400,6 +440,7 @@
 
   function selectOption(option: SelectOption<T>) {
     if (option.disabled) return;
+    typeahead.reset();
     if (multiple) {
       const values = Array.isArray(value) ? [...value] : [];
       const idx = values.indexOf(option.value);
@@ -418,13 +459,13 @@
     }
     if (effectiveCloseOnSelect) {
       setOpen(false);
-      activeIndex = -1;
       focusTrigger();
     }
   }
 
   function clear(event?: MouseEvent) {
     event?.stopPropagation();
+    beforeClick.cleared = true;
     if (multiple) {
       value = [] as T[];
       dispatchValueChange?.([]);
@@ -441,82 +482,120 @@
   //   • Tab       → focus moves naturally to the next tab stop (no restore)
   //   • outside   → focus stays where the user clicked (no restore — user
   //                  explicitly intent to focus elsewhere)
-  function dismissByEscape() {
-    if (!closeOnEscape) return false;
+  function dismissByEscape(event: KeyboardEvent) {
+    if (!closeOnEscape) return;
+    event.preventDefault();
     setOpen(false);
-    activeIndex = -1;
     onEscape?.();
-    return true;
+    focusTrigger();
   }
 
-  // Single keyboard model, attached to the trigger (the focused element). The
-  // ARIA listbox pattern keeps DOM focus on the trigger and moves a virtual
-  // cursor via `aria-activedescendant`, so the listbox element never receives
-  // key events — every key is handled here, branching on `open`.
-  //
-  // (Previously a second handler lived on the listbox `div`; since focus never
-  // entered it, arrows were preventDefault'd but never advanced the cursor —
-  // the "keyboard does nothing / fights the page" report. Consolidated here.)
+  function openFromKey() {
+    openedViaKeyboard = true;
+    setOpen(true);
+    // The key may come from a second control of a custom trigger.
+    focusTrigger();
+  }
+
+  function moveCursor(to: number) {
+    typeahead.reset();
+    activeIndex = to;
+  }
+
+  function searchByLetter(letter: string) {
+    const selected = multiple ? -1 : enabledOptions.findIndex((o) => o.value === value);
+    const found = typeahead.find(
+      letter,
+      enabledOptions.map((option) => option.label),
+      open ? activeIndex : selected,
+      resolveDateLocale(undefined, i18n.locale)
+    );
+    if (!open) openFromKey();
+    // Still closed when the consumer vetoed the opening.
+    if (open && found >= 0) activeIndex = found;
+  }
+
+  // The keyboard model sits on the trigger. The ARIA listbox pattern keeps DOM
+  // focus there and moves a virtual cursor via `aria-activedescendant`, so the
+  // listbox itself receives no key events, except from a field that
+  // `customItem` draws (`handleListKeydown`).
   function handleTriggerKeydown(event: KeyboardEvent) {
     if (disabled) return;
     cursorFromPointer = false;
 
+    if (typesCharacter(event)) {
+      // A custom trigger may hold a text field, which keeps what is typed in it.
+      if (isField(event.target)) return;
+      if (event.key !== ' ' || typeahead.running) {
+        event.preventDefault();
+        searchByLetter(event.key);
+        return;
+      }
+    }
+
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault();
-        if (!open) {
-          openedViaKeyboard = true;
-          setOpen(true);
-        } else {
-          activeIndex = activeIndex < enabledOptions.length - 1 ? activeIndex + 1 : 0;
-        }
+        if (!open) openFromKey();
+        else moveCursor(activeIndex < enabledOptions.length - 1 ? activeIndex + 1 : 0);
         break;
       case 'ArrowUp':
         event.preventDefault();
-        if (!open) {
-          openedViaKeyboard = true;
-          setOpen(true);
-        } else {
-          activeIndex = activeIndex > 0 ? activeIndex - 1 : enabledOptions.length - 1;
-        }
+        if (!open) openFromKey();
+        else moveCursor(activeIndex > 0 ? activeIndex - 1 : enabledOptions.length - 1);
         break;
       case 'Enter':
       case ' ':
+        // A second control of a custom trigger answers with its own click.
+        if (!open && event.target !== triggerControl) return;
         event.preventDefault();
-        if (!open) {
-          openedViaKeyboard = true;
-          setOpen(true);
-        } else if (activeIndex >= 0 && activeIndex < enabledOptions.length) {
+        if (!open) openFromKey();
+        else if (activeIndex >= 0 && activeIndex < enabledOptions.length) {
           selectOption(enabledOptions[activeIndex]);
         }
         break;
       case 'Escape':
-        if (open && dismissByEscape()) {
-          event.preventDefault();
-          focusTrigger();
-        }
+        if (open) dismissByEscape(event);
         break;
       case 'Tab':
         // Tab leaves the widget — close (focus moves on via the default tab),
-        // independent of closeOnEscape/closeOnClickOutside.
-        if (open) {
-          setOpen(false);
-          activeIndex = -1;
-        }
+        // independent of closeOnEscape/closeOnClickOutside. The highlighted
+        // option is not picked.
+        setOpen(false);
         break;
       case 'Home':
         if (open) {
           event.preventDefault();
-          activeIndex = 0;
+          moveCursor(0);
         }
         break;
       case 'End':
         if (open) {
           event.preventDefault();
-          activeIndex = enabledOptions.length - 1;
+          moveCursor(enabledOptions.length - 1);
         }
         break;
     }
+  }
+
+  // The focus is inside the list only while it is in a field that `customItem`
+  // draws. That field keeps its keys but Escape, which would otherwise close the
+  // surface around the Select, and the list does not outlast the focus.
+  function handleListKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape' && !event.defaultPrevented && !isComposing(event)) {
+      dismissByEscape(event);
+    }
+  }
+
+  function handleListFocusOut(event: FocusEvent) {
+    const to = event.relatedTarget as Node | null;
+    if (!to || listboxRef?.contains(to) || triggerRef?.contains(to)) return;
+    onceFocusLeft(
+      () => listboxRef,
+      () => {
+        if (closeOnClickOutside) setOpen(false);
+      }
+    );
   }
 
   function handleClickOutside(event: PointerEvent) {
@@ -530,7 +609,6 @@
     ) {
       if (!closeOnClickOutside) return;
       setOpen(false);
-      activeIndex = -1;
       onClickOutside?.();
     }
   }
@@ -546,6 +624,41 @@
     const row = open && activeIndex >= 0 ? enabledRows[activeIndex] : undefined;
     return row ? getOptionId(row.position) : undefined;
   });
+
+  // One object for both kinds of trigger, so the two cannot drift apart.
+  const triggerAria = $derived({
+    role: 'combobox',
+    'aria-expanded': open,
+    'aria-haspopup': 'listbox',
+    'aria-controls': listboxId,
+    'aria-labelledby': nameRef,
+    'aria-label': nameRef ? undefined : ariaLabel,
+    'aria-describedby': describedBy,
+    'aria-invalid': ff.invalid ? 'true' : undefined,
+    'aria-required': ff.required ? 'true' : undefined,
+    'aria-activedescendant': activeDescendant
+  } as const);
+
+  const customTriggerAria = borrowControl(
+    ({ isWrapper, own, text }) => {
+      const named = nameRef || own('aria-label') || own('aria-labelledby');
+      return {
+        ...triggerAria,
+        id: own('id') || triggerId,
+        // A button is named by its text, a combobox is not.
+        'aria-label': named ? undefined : ariaLabel || text() || undefined,
+        'aria-describedby':
+          describedBy && [own('aria-describedby'), describedBy].filter(Boolean).join(' '),
+        'aria-disabled': disabled || undefined,
+        // Not a state of a combobox. A Button that is `active` sets it.
+        'aria-pressed': null,
+        tabindex: isWrapper && !disabled ? 0 : undefined
+      };
+    },
+    (element) => {
+      customControl = element;
+    }
+  );
 
   // Keeps the row the cursor is on visible inside the scrolling listbox — after
   // a key moves the cursor, and when the listbox opens on a selected row. A
@@ -613,11 +726,15 @@
   >
     {#if customTrigger}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <!-- biome-ignore lint/a11y/noStaticElementInteractions: catches keydown bubbling from the custom trigger inside -->
+      <!-- biome-ignore lint/a11y/noStaticElementInteractions: catches clicks and keys bubbling from the custom trigger inside -->
       <span
         bind:this={triggerRef}
         {@attach mintAttachment(mint, { enabled: !disabled })}
+        {@attach customTriggerAria}
         class="inline-flex"
+        onpointerdown={handleTriggerPress}
+        onclickcapture={() => (beforeClick = { open, value, cleared: false })}
+        onclick={handleCustomTriggerClick}
         onkeydown={handleTriggerKeydown}
       >
         {@render customTrigger(selectedOptions, open, clear)}
@@ -632,16 +749,8 @@
           ? (slotClasses?.trigger ?? '')
           : styles.trigger({ class: slotClasses?.trigger })}
         {disabled}
-        role="combobox"
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        aria-controls={listboxId}
-        aria-labelledby={nameRef}
-        aria-label={nameRef ? undefined : ariaLabel}
-        aria-describedby={describedBy}
-        aria-invalid={ff.invalid ? 'true' : undefined}
-        aria-required={ff.required ? 'true' : undefined}
-        aria-activedescendant={activeDescendant}
+        {...triggerAria}
+        onpointerdown={handleTriggerPress}
         onclick={toggle}
         onkeydown={handleTriggerKeydown}
       >
@@ -731,6 +840,9 @@
       style:overflow-y="auto"
       style:display={floatingPanelHidden(panel, open) ? 'none' : null}
       aria-labelledby={nameRef}
+      onpointerdown={keepFocus}
+      onkeydown={handleListKeydown}
+      onfocusout={handleListFocusOut}
     >
       {#if open}
         {#if groups}

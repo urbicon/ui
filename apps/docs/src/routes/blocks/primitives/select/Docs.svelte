@@ -256,17 +256,22 @@
         error text reach the trigger through
         <code class="text-text-primary">aria-describedby</code>, and an
         <code class="text-text-primary">error</code> sets
-        <code class="text-text-primary">aria-invalid</code>.
+        <code class="text-text-primary">aria-invalid</code>. With a
+        <code class="text-text-primary">customTrigger</code>, all of this goes on the first control
+        in your snippet.
       </p>
     </Note>
     <Note title="Keyboard">
       <p>
-        <Kbd keys="Enter" />, <Kbd keys="Space" /> and both arrow keys open the listbox.
+        <Kbd keys="Enter" />, <Kbd keys="Space" /> and both arrow keys open the listbox. So does a letter,
+        which also highlights the first option that starts with it: letters in quick succession spell
+        a longer beginning, and the same letter again goes on to the next match.
         <Kbd keys="↑" /> / <Kbd keys="↓" /> move through the selectable options, wrapping at the ends
         and passing over disabled rows. <Kbd keys="Home" /> / <Kbd keys="End" /> highlight the first and
         last of them, and <Kbd keys="Enter" /> / <Kbd keys="Space" /> select whatever is highlighted.
-        Focus stays on the trigger while the list is open, so <Kbd keys="Escape" /> only closes it.
-        <Kbd keys="Tab" /> closes it and moves on to the next tab stop, which is the clear control whenever
+        Focus stays on the trigger while the list is open, after a click as well, so
+        <Kbd keys="Escape" /> only closes it. <Kbd keys="Tab" /> closes it, picks nothing and moves on
+        to the next tab stop, which is the clear control whenever
         <code class="text-text-primary">clearable</code> has something to clear.
       </p>
     </Note>

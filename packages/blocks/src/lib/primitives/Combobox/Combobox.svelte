@@ -6,7 +6,9 @@
   import ChevronDownIconDefault from '#lib/icons/ChevronDownIcon.svelte';
   import CloseIconDefault from '#lib/icons/CloseIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
+  import { isComposing } from '#lib/internal/composition.js';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
+  import { keepFocus, onceFocusLeft } from '#lib/internal/list-focus.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import {
@@ -409,6 +411,11 @@
   );
   const filtered = $derived(customRow ? [...filteredOptions, customRow] : filteredOptions);
 
+  // The rows on screen. While a request is in flight that is none: `filtered`
+  // still holds the last answer then, and the cursor, Enter and
+  // `aria-activedescendant` must not reach an option nobody sees.
+  const rows = $derived(open && !loading ? filtered : []);
+
   // Flat index of each option within `filtered`, precomputed so the grouped
   // render path reads an option's keyboard-cursor index in O(1) instead of
   // `filtered.indexOf(opt)` per option (O(n²) per keystroke on a large grouped
@@ -515,42 +522,36 @@
     )
   );
 
-  // Focus-restoration policy follows the ARIA Combobox pattern:
-  //   • selection → focus returns to the input (`select`, `clear`)
-  //   • Escape    → focus already lives on the input (keydown came from
-  //                  the input), so no explicit restore is needed
-  //   • outside   → focus stays where the user clicked (no restore)
-  // Focus never leaves the `<input>` while open — the active option is
-  // surfaced via `aria-activedescendant`, not by moving DOM focus into
-  // the listbox.
+  // Focus stays on the `<input>` while the list is open — the active option is
+  // surfaced via `aria-activedescendant`, not by moving DOM focus into the
+  // listbox. After a selection, a clear or a removed tag it is put back there.
   //
-  // The focus restore in `select`/`clear` must NOT re-open the listbox the way
-  // a user-initiated focus does. `inputEl.focus()` dispatches `focus`
-  // synchronously, so without this guard `handleFocus` would flip `open = true`
-  // again on the very next line — negating the `open = false` above and leaving
-  // the listbox open after every mouse-click selection/clear (Codeberg #19).
-  // The flag is raised immediately before `focus()` and lowered immediately
-  // after, so it masks only that one synchronous event; when `focus()` is a
-  // no-op (input already focused, e.g. an Enter-key selection) it fires no
-  // `focus` event and the flag is simply lowered again — never left dangling
-  // for the next genuine focus.
-  let suppressFocusOpen = false;
-
-  function focusInputWithoutOpening() {
-    suppressFocusOpen = true;
-    inputEl?.focus();
-    suppressFocusOpen = false;
-  }
+  // Focus opens the list only where a Tab brought it. Focus from code does not:
+  // the one put back here, the one a closing dialog or a window coming to the
+  // front hands back, a consumer's `focus()`. A press is not told apart from
+  // those by the `focus` event, so it opens through the input's `click`.
+  //
+  // Whether a Tab is held down right now. Plain `let`: read in `handleFocus`,
+  // which the browser runs between the keydown and the keyup.
+  let tabbing = false;
 
   // Single mutation point for internally-driven open changes, so
   // `onOpenChange` fires exactly once per transition (and never when the
   // consumer writes `bind:open` directly). The no-change guard also keeps
   // repeat opens quiet — e.g. typing while already open (`handleInput`) or
-  // a focus event on an already-open field (`handleFocus`).
+  // a click into a field that Tab has opened.
   function setOpen(next: boolean) {
     if (open === next) return;
     open = next;
+    if (!next) activeIndex = -1;
     onOpenChange?.(next);
+  }
+
+  // Closes the list because the user has left the field, by whatever way. Multi
+  // mode drops the search text, or a leftover filter would sit next to the tags.
+  function leave() {
+    setOpen(false);
+    if (multiple) query = '';
   }
 
   function select(opt: ComboboxOption<T>) {
@@ -561,12 +562,11 @@
     typing = null;
     seenOptions.set(picked.value, picked);
     setOpen(false);
-    activeIndex = -1;
     // Dispatch through the loose alias — the union's `onValueChange` param type
     // is the contravariant intersection `(T | null) & T[]`, which nothing is
     // assignable to; the alias erases the mode split (mirrors Select).
     dispatchValueChange?.(picked.value);
-    focusInputWithoutOpening();
+    inputEl?.focus();
   }
 
   function clear() {
@@ -578,16 +578,15 @@
       query = '';
       activeIndex = -1;
       dispatchValueChange?.([]);
-      focusInputWithoutOpening();
+      inputEl?.focus();
       return;
     }
     value = null;
     writeQuery('');
     typing = null;
     setOpen(false);
-    activeIndex = -1;
     dispatchValueChange?.(null);
-    focusInputWithoutOpening();
+    inputEl?.focus();
   }
 
   // Add or remove a value in multi mode. Selecting keeps the listbox open (so
@@ -613,7 +612,7 @@
     }
     query = '';
     activeIndex = -1;
-    focusInputWithoutOpening();
+    inputEl?.focus();
   }
 
   // Remove a single tag (× button or Backspace). Does not change the open state.
@@ -623,7 +622,7 @@
     value = values;
     onRemoveTag?.(v);
     dispatchValueChange?.(values);
-    focusInputWithoutOpening();
+    inputEl?.focus();
   }
 
   function handleInput() {
@@ -632,32 +631,39 @@
   }
 
   function handleFocus() {
-    if (suppressFocusOpen) return;
     // A value set by code leaves `query` as it was. From here on a consumer that
     // filters by it lists options for the text the field shows.
     if (query !== text) writeQuery(text);
-    if (!disabled) setOpen(true);
+    if (tabbing) setOpen(true);
   }
 
   // Typing ends as focus leaves the input, its buttons and the listbox. A value
   // the consumer kept or set meanwhile shows its label again.
+  //
+  // The list closes too where the focus went to another element: an on-screen
+  // keyboard's "next" and a dialog that opens over the field send neither the
+  // Tab nor the press the other two ways out are read from. Not where it went
+  // nowhere, as when the window loses it.
   function handleFocusOut(event: FocusEvent) {
-    if (typing !== 'now' || wrapperEl?.contains(event.relatedTarget as Node | null)) return;
-    endTyping();
+    const to = event.relatedTarget as Node | null;
+    if (wrapperEl?.contains(to)) return;
+    if (typing === 'now') endTyping();
+    if (!to || !open) return;
+    onceFocusLeft(
+      () => wrapperEl,
+      () => {
+        if (open && closeOnClickOutside) leave();
+      }
+    );
   }
 
-  // Chevron toggle. The input opens on focus but has no way to close itself
-  // (re-clicking a focused field is a no-op — the "trigger doesn't close it"
-  // report), so the chevron button is the explicit open/close affordance.
-  // Focus stays on the input throughout (the chevron's onmousedown calls
-  // preventDefault), so closing here doesn't blur-then-reopen via handleFocus.
+  // Chevron toggle: a click into the input only ever opens, so the chevron
+  // button is the explicit way to close by pointer. Focus stays on the input
+  // throughout (the chevron's onmousedown calls preventDefault).
   function toggleOpen() {
     if (disabled) return;
     if (open) {
-      setOpen(false);
-      // Multi: drop the transient search text so a leftover filter doesn't
-      // linger (mirrors the click-outside path).
-      if (multiple) query = '';
+      leave();
     } else {
       setOpen(true);
       inputEl?.focus();
@@ -672,8 +678,23 @@
     });
   }
 
+  function dismissByEscape(event: KeyboardEvent) {
+    if (!open || !closeOnEscape) return;
+    event.preventDefault();
+    setOpen(false);
+    onEscape?.();
+    inputEl?.focus();
+  }
+
+  // An option takes the focus from assistive technology only (a press and Tab
+  // leave it on the input). Escape has to close the list from there as well,
+  // or it closes the surface around the field.
+  function handleListKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') dismissByEscape(event);
+  }
+
   function handleKeydown(event: KeyboardEvent) {
-    if (disabled) return;
+    if (disabled || isComposing(event)) return;
 
     switch (event.key) {
       case 'ArrowDown': {
@@ -683,12 +704,11 @@
           return;
         }
         const next = activeIndex + 1;
-        if (next < filtered.length) {
+        if (next < rows.length) {
           activeIndex = next;
           // Skip disabled / at-cap options (see isOptionDisabled).
-          while (activeIndex < filtered.length && isOptionDisabled(filtered[activeIndex]))
-            activeIndex++;
-          if (activeIndex >= filtered.length) activeIndex = filtered.length - 1;
+          while (activeIndex < rows.length && isOptionDisabled(rows[activeIndex])) activeIndex++;
+          if (activeIndex >= rows.length) activeIndex = rows.length - 1;
         }
         scrollToActive();
         break;
@@ -702,7 +722,7 @@
         const prev = activeIndex - 1;
         if (prev >= 0) {
           activeIndex = prev;
-          while (activeIndex >= 0 && isOptionDisabled(filtered[activeIndex])) activeIndex--;
+          while (activeIndex >= 0 && isOptionDisabled(rows[activeIndex])) activeIndex--;
           if (activeIndex < 0) activeIndex = 0;
         }
         scrollToActive();
@@ -710,13 +730,8 @@
       }
       case 'Enter': {
         event.preventDefault();
-        if (
-          open &&
-          activeIndex >= 0 &&
-          filtered[activeIndex] &&
-          !isOptionDisabled(filtered[activeIndex])
-        ) {
-          const opt = filtered[activeIndex];
+        const opt = rows[activeIndex];
+        if (opt && !isOptionDisabled(opt)) {
           if (multiple) toggleValue(opt);
           else select(opt);
         }
@@ -733,12 +748,13 @@
         break;
       }
       case 'Escape': {
-        if (!open) break;
-        if (!closeOnEscape) break;
-        event.preventDefault();
-        setOpen(false);
-        activeIndex = -1;
-        onEscape?.();
+        dismissByEscape(event);
+        break;
+      }
+      case 'Tab': {
+        // On to the next field, without picking the highlighted option. The
+        // options are no tab stops, so nothing of the list is on the way.
+        if (open) leave();
         break;
       }
       case 'Home': {
@@ -748,9 +764,8 @@
           // at-cap skip the arrow keys apply (see isOptionDisabled). If every
           // option is disabled, stay at the start (mirrors ArrowUp's clamp).
           activeIndex = 0;
-          while (activeIndex < filtered.length && isOptionDisabled(filtered[activeIndex]))
-            activeIndex++;
-          if (activeIndex >= filtered.length) activeIndex = 0;
+          while (activeIndex < rows.length && isOptionDisabled(rows[activeIndex])) activeIndex++;
+          if (activeIndex >= rows.length) activeIndex = 0;
           scrollToActive();
         }
         break;
@@ -760,9 +775,9 @@
           event.preventDefault();
           // Last activatable option, scanning backwards past disabled ones;
           // all-disabled clamps to the end (mirrors ArrowDown's clamp).
-          activeIndex = filtered.length - 1;
-          while (activeIndex >= 0 && isOptionDisabled(filtered[activeIndex])) activeIndex--;
-          if (activeIndex < 0) activeIndex = filtered.length - 1;
+          activeIndex = rows.length - 1;
+          while (activeIndex >= 0 && isOptionDisabled(rows[activeIndex])) activeIndex--;
+          if (activeIndex < 0) activeIndex = rows.length - 1;
           scrollToActive();
         }
         break;
@@ -771,16 +786,15 @@
   }
 
   function handleClickOutside(event: PointerEvent) {
-    const target = event.target as Node;
+    const target = event.target as Element;
     // Exclude the whole input wrapper (input + chevron toggle + clear button),
     // so clicking the chevron to close doesn't race this handler into a
-    // close-then-reopen. The listbox lives in the top layer (separate subtree).
-    if (!wrapperEl?.contains(target) && !listboxEl?.contains(target)) {
-      if (!closeOnClickOutside) return;
-      setOpen(false);
-      if (multiple) query = '';
-      onClickOutside?.();
-    }
+    // close-then-reopen — and the label, whose click arrives at the input and
+    // opens it. The listbox lives in the top layer (separate subtree).
+    if (wrapperEl?.contains(target) || listboxEl?.contains(target)) return;
+    if (target.closest?.('label')?.control === inputEl || !closeOnClickOutside) return;
+    leave();
+    onClickOutside?.();
   }
 
   $effect(() => {
@@ -809,10 +823,27 @@
   // `aria-activedescendant` to whichever the DOM holds first.
   const optionId = (opt: ComboboxOption<T>) =>
     isCustomRow(opt) ? `${listboxId}-custom` : `${listboxId}-option-${opt.value}`;
-  const activeDescendant = $derived(
-    activeIndex >= 0 && filtered[activeIndex] ? optionId(filtered[activeIndex]) : undefined
-  );
+  const activeDescendant = $derived(rows[activeIndex] ? optionId(rows[activeIndex]) : undefined);
+
+  // Said by the status region at the end of the markup.
+  const announcement = $derived.by(() => {
+    if (!open) return '';
+    if (loading) return loadingText;
+    return rows.length === 0 ? noResultsText : '';
+  });
 </script>
+
+<svelte:window
+  onkeydowncapture={(event) => {
+    tabbing = event.key === 'Tab';
+  }}
+  onkeyupcapture={() => {
+    tabbing = false;
+  }}
+  onblur={() => {
+    tabbing = false;
+  }}
+/>
 
 <div
   class={unstyled
@@ -860,6 +891,7 @@
           if (e.target === e.currentTarget) {
             e.preventDefault();
             inputEl?.focus();
+            if (!disabled) setOpen(true);
           }
         }}
       >
@@ -980,14 +1012,18 @@
       style:margin="0"
       style:overflow-y="auto"
       style:display={floatingPanelHidden(panel, open) ? 'none' : null}
+      onpointerdown={keepFocus}
+      onkeydown={handleListKeydown}
     >
       {#if open}
+        <!-- A listbox owns options only, so its two texts are hidden from the
+             accessibility tree here; the status region below says them. -->
         {#if loading}
           <div
             class={unstyled
               ? (slotClasses?.loading ?? '')
               : styles.loading({ class: slotClasses?.loading })}
-            role="status"
+            aria-hidden="true"
           >
             {loadingText}
           </div>
@@ -996,6 +1032,7 @@
             class={unstyled
               ? (slotClasses?.noResults ?? '')
               : styles.noResults({ class: slotClasses?.noResults })}
+            aria-hidden="true"
           >
             {noResultsText}
           </div>
@@ -1034,6 +1071,10 @@
         {/if}
       {/if}
     </div>
+
+    <!-- In the DOM before its text, which is what gets a change announced. The
+         text stays the same from key to key, so typing on is not commented. -->
+    <div class="sr-only" role="status">{announcement}</div>
   </div>
 
   <!-- Combobox is the one field whose helper has a slot of its own: the two
@@ -1066,6 +1107,7 @@
   <button
     id={optionId(opt)}
     type="button"
+    tabindex={-1}
     role="option"
     aria-selected={selected}
     aria-disabled={optDisabled || undefined}
@@ -1164,6 +1206,7 @@
     defaultValue={selectedOption?.label ?? ''}
     oninput={handleInput}
     onfocus={handleFocus}
+    onclick={() => setOpen(true)}
     onkeydown={handleKeydown}
   />
 {/snippet}

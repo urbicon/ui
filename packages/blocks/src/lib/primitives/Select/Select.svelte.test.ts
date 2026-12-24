@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import SelectTriggerHarness from './__fixtures__/SelectTriggerHarness.svelte';
 import type { SelectMultipleProps, SelectOption, SelectProps } from './index';
 import Select from './Select.svelte';
 import { selectVariants } from './select.variants';
@@ -1156,5 +1157,310 @@ describe('Select · nullOption is a chosen empty value, not an absent one', () =
 
     expect(triggerText()).toBe('Germany');
     expect(document.querySelector('input[required]')).toBeNull();
+  });
+});
+
+const activeOption = () => {
+  const id = trigger().getAttribute('aria-activedescendant');
+  return id === null ? null : (document.getElementById(id)?.textContent?.trim() ?? 'MISSING');
+};
+
+describe('Select (focus)', () => {
+  // Safari gives a clicked button no focus. jsdom does, so the test takes the
+  // click alone, without the press that would move the focus here.
+  it('takes the focus on a click, so that the keys work after it', async () => {
+    const user = userEvent.setup();
+    renderSelect({ options: OPTIONS });
+    trigger().click();
+    flushSync();
+    expect(document.activeElement).toBe(trigger());
+    await user.keyboard('{ArrowDown}');
+    expect(activeOption()).toBe('Germany');
+  });
+
+  it('keeps the focus on the trigger through picks in multi mode', async () => {
+    const user = userEvent.setup();
+    const focusout = vi.fn();
+    renderSelect({ options: OPTIONS, multiple: true, onfocusout: focusout });
+    await user.click(trigger());
+    await user.click(option('France'));
+    await user.click(option('Spain'));
+    expect(document.activeElement).toBe(trigger());
+    expect(focusout).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(expanded()).toBe('false');
+  });
+
+  /** Each row holds a text field, as a list with editable entries would. */
+  const withField = createRawSnippet<[SelectOption<string | number | boolean>]>((row) => ({
+    render: () => `<span>${row().label}<input aria-label="Note ${row().label}"></span>`
+  }));
+
+  it('lets a field in the list take the focus and what is typed', async () => {
+    const user = userEvent.setup();
+    renderSelect({ options: OPTIONS, closeOnSelect: false, customItem: withField as never });
+    await user.click(trigger());
+    const field = screen.getByLabelText('Note France') as HTMLInputElement;
+    await user.click(field);
+    await user.keyboard('g s');
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe('g s');
+  });
+
+  it('closes the list alone on Escape in such a field, and once the focus moves on', async () => {
+    const user = userEvent.setup();
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    renderSelect({ options: OPTIONS, closeOnSelect: false, customItem: withField as never });
+    const reached = vi.fn();
+    const listen = (event: KeyboardEvent) => reached(event.key, event.defaultPrevented);
+    document.addEventListener('keydown', listen);
+
+    await user.click(trigger());
+    await user.click(screen.getByLabelText('Note France'));
+    await user.keyboard('{Escape}');
+    document.removeEventListener('keydown', listen);
+    expect(expanded()).toBe('false');
+    expect(document.activeElement).toBe(trigger());
+    // How the surfaces around it tell that the key is taken.
+    expect(reached.mock.calls).toEqual([['Escape', true]]);
+
+    await user.click(trigger());
+    await user.click(screen.getByLabelText('Note France'));
+    outside.focus();
+    await tick();
+    expect(expanded()).toBe('false');
+  });
+});
+
+describe('Select (typing a label)', () => {
+  const CITIES = [
+    { label: 'Madrid', value: 'mad' },
+    { label: 'Milan', value: 'mil' },
+    { label: 'Mostar', value: 'mos', disabled: true },
+    { label: 'Munich', value: 'muc' },
+    { label: 'New Orleans', value: 'msy' },
+    { label: 'Zurich', value: 'zrh' }
+  ];
+
+  it('opens a closed list on the match and picks nothing', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    renderSelect({ options: CITIES, onValueChange });
+    trigger().focus();
+    await user.keyboard('z');
+    expect(expanded()).toBe('true');
+    expect(activeOption()).toBe('Zurich');
+    expect(onValueChange).not.toHaveBeenCalled();
+
+    await user.keyboard('{Enter}');
+    expect(onValueChange.mock.calls).toEqual([['zrh']]);
+  });
+
+  it('goes on from the selected option, skips a disabled one, and wraps', async () => {
+    const user = userEvent.setup();
+    renderSelect({ options: CITIES, value: 'mad' });
+    trigger().focus();
+    const landed: (string | null)[] = [];
+    for (const key of 'mmm') {
+      await user.keyboard(key);
+      landed.push(activeOption());
+    }
+    expect(landed).toEqual(['Milan', 'Munich', 'Madrid']);
+  });
+
+  it('takes a space as a letter while a search runs, and as a pick otherwise', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    renderSelect({ options: CITIES, onValueChange });
+    trigger().focus();
+    await user.keyboard('new o');
+    expect(activeOption()).toBe('New Orleans');
+    expect(onValueChange).not.toHaveBeenCalled();
+
+    // Moving the cursor ends the search.
+    await user.keyboard('{ArrowUp} ');
+    expect(onValueChange.mock.calls).toEqual([['muc']]);
+  });
+
+  it('stays where it is when nothing matches', async () => {
+    const user = userEvent.setup();
+    renderSelect({ options: CITIES, value: 'mil' });
+    trigger().focus();
+    await user.keyboard('{ArrowDown}x');
+    expect(activeOption()).toBe('Milan');
+  });
+
+  it('leaves shortcuts alone, and a disabled Select closed', async () => {
+    const user = userEvent.setup();
+    renderSelect({ options: CITIES });
+    trigger().focus();
+    for (const chord of ['{Control>}m{/Control}', '{Meta>}m{/Meta}', '{Alt>}m{/Alt}']) {
+      await user.keyboard(chord);
+    }
+    expect(expanded()).toBe('false');
+  });
+
+  // Next to a grid or a page with single-letter shortcuts of its own.
+  it('marks the key as handled', () => {
+    renderSelect({ options: CITIES });
+    const key = new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true });
+    trigger().dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(true);
+  });
+});
+
+describe('Select (customTrigger)', () => {
+  type HarnessProps = ComponentProps<typeof SelectTriggerHarness>;
+
+  function renderTrigger(kind: HarnessProps['kind'], rest: Record<string, unknown> = {}) {
+    const onOpenChange = vi.fn();
+    const props = $state<HarnessProps>({ kind, options: OPTIONS, onOpenChange, ...rest });
+    const instance = mount(SelectTriggerHarness, { target: document.body, props });
+    dispose = () => unmount(instance);
+    flushSync();
+    return { onOpenChange, props };
+  }
+
+  it('opens and closes by click, and by Enter, Space and the arrows', async () => {
+    const user = userEvent.setup();
+    const { onOpenChange } = renderTrigger('button');
+    await user.click(trigger());
+    expect(expanded()).toBe('true');
+    expect(document.activeElement).toBe(trigger());
+    await user.click(trigger());
+    expect(expanded()).toBe('false');
+    for (const key of ['{Enter}', ' ', '{ArrowDown}', '{ArrowUp}']) {
+      await user.keyboard(key);
+      expect(expanded()).toBe('true');
+      expect(activeOption()).toBe('Germany');
+      await user.keyboard('{Escape}');
+      expect(expanded()).toBe('false');
+    }
+    expect(onOpenChange.mock.calls.map(([next]) => next)).toEqual(
+      Array.from({ length: 10 }, (_, i) => i % 2 === 0)
+    );
+  });
+
+  it('does not undo the toggle of a trigger that drives `open` itself', async () => {
+    const user = userEvent.setup();
+    renderTrigger('own-toggle');
+    await user.click(trigger());
+    expect(expanded()).toBe('true');
+    await user.keyboard('{ArrowDown}');
+    expect(activeOption()).toBe('Germany');
+    await user.click(trigger());
+    expect(expanded()).toBe('false');
+    await user.keyboard('{Enter}');
+    expect(expanded()).toBe('true');
+  });
+
+  it('describes the control the consumer drew, and leaves the wrapper alone', async () => {
+    const user = userEvent.setup();
+    renderTrigger('button', { helper: 'Pick some', error: undefined, required: true });
+    const control = screen.getByRole('combobox', { name: 'Tags 0' });
+    expect(control.tagName).toBe('BUTTON');
+    expect(control.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(control.getAttribute('aria-required')).toBe('true');
+    expect(control.getAttribute('aria-expanded')).toBe('false');
+    // Its own description stays, ahead of the field's.
+    const descriptions = control.getAttribute('aria-describedby')?.split(' ') ?? [];
+    expect(descriptions[0]).toBe('tip');
+    expect(document.getElementById(descriptions[1])?.textContent).toContain('Pick some');
+    expect(control.parentElement?.getAttributeNames().sort()).toEqual(['class']);
+
+    await user.click(control);
+    const listbox = document.getElementById(control.getAttribute('aria-controls') ?? '');
+    expect(listbox?.getAttribute('role')).toBe('listbox');
+    await user.click(option('France'));
+    // The name follows the text of the control.
+    expect(await screen.findByRole('combobox', { name: 'Tags 1' })).toBe(control);
+  });
+
+  it('is named by the visible label, else by `aria-label`, else by its own', () => {
+    renderTrigger('button', { label: 'Labels' });
+    expect(screen.getByRole('combobox', { name: 'Labels' })).toBeTruthy();
+    dispose?.();
+    renderTrigger('button', { 'aria-label': 'Filter by tag' });
+    expect(screen.getByRole('combobox', { name: 'Filter by tag' })).toBeTruthy();
+    dispose?.();
+    renderTrigger('library-button', { 'aria-label': 'Filter by tag' });
+    expect(screen.getByRole('combobox', { name: 'Tags' })).toBeTruthy();
+  });
+
+  it('leaves a second control its own click and its own keys', async () => {
+    const user = userEvent.setup();
+    renderTrigger('with-clear', { closeOnSelect: true });
+    const clear = screen.getByRole('button', { name: 'Clear' });
+    await user.click(trigger());
+    await user.click(option('Germany'));
+    expect(trigger().textContent).toBe('Tags 1');
+
+    // The second time there is nothing left to clear.
+    for (let i = 0; i < 2; i++) {
+      await user.click(clear);
+      expect(trigger().textContent).toBe('Tags 0');
+      expect(expanded()).toBe('false');
+    }
+
+    clear.focus();
+    await user.keyboard('{Enter}');
+    expect(expanded()).toBe('false');
+    clear.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(expanded()).toBe('true');
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('stands in itself for a trigger without a control', async () => {
+    const user = userEvent.setup();
+    renderTrigger('text');
+    await user.tab();
+    expect(document.activeElement).toBe(trigger());
+    expect(trigger().textContent?.trim()).toBe('Tags 0');
+    await user.click(screen.getByText('Tags 0'));
+    expect(expanded()).toBe('true');
+  });
+
+  it('leaves the text to a field that is the trigger', async () => {
+    const user = userEvent.setup();
+    renderTrigger('input');
+    trigger().focus();
+    await user.keyboard('a b');
+    expect((trigger() as HTMLInputElement).value).toBe('a b');
+  });
+
+  it('stays closed and out of the tab order while disabled', async () => {
+    const user = userEvent.setup();
+    renderTrigger('text', { disabled: true });
+    await user.tab();
+    expect(document.activeElement).toBe(document.body);
+    await user.click(screen.getByText('Tags 0'));
+    expect(expanded()).toBe('false');
+    expect(trigger().getAttribute('aria-disabled')).toBe('true');
+  });
+
+  // Button spreads its attributes and sets `role` from them, so it takes the
+  // role off again whenever it renders.
+  it('keeps its attributes through a render of the control', async () => {
+    const { props } = renderTrigger('library-button');
+    const control = trigger();
+    props.active = true;
+    flushSync();
+    await tick();
+    expect(control.getAttribute('role')).toBe('combobox');
+    expect(control.hasAttribute('aria-pressed')).toBe(false);
+  });
+
+  it('moves over to a control that replaces another one', async () => {
+    const user = userEvent.setup();
+    renderTrigger('swap');
+    await user.click(screen.getByRole('combobox', { name: 'Open tags' }));
+    await tick();
+    flushSync();
+    expect(screen.getByRole('combobox', { name: 'Close tags' }).getAttribute('aria-expanded')).toBe(
+      'true'
+    );
   });
 });
