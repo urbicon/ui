@@ -7,6 +7,7 @@ import type { SkeletonSlots, SkeletonVariants } from './skeleton.variants';
  * Use to reduce perceived loading time and prevent layout shift.
  *
  * @tag feedback
+ * @synonym placeholder
  * @related Spinner
  * @related Progress
  *

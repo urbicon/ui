@@ -40,6 +40,11 @@ export interface ComponentCatalogEntry {
   /** Editorial maturity, from `@stability`. */
   stability?: 'experimental' | 'beta' | 'stable' | 'deprecated';
   tags: string[];
+  /**
+   * What other libraries call this component, from `@synonym` — `modal` for Dialog.
+   * Read by the ranker and by nothing a person sees; absent when there is none.
+   */
+  synonyms?: string[];
   import: string;
   /**
    * The component names a consumer can import that this entry documents: the component

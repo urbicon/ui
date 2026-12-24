@@ -19,6 +19,7 @@ import type { DatePickerSlots } from './datepicker.variants';
  * `@urbicon-ui/blocks` to project it back into a string state.
  *
  * @tag form
+ * @synonym date input
  * @related DateRangePicker
  * @related Calendar
  * @related Input

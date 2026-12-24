@@ -53,6 +53,8 @@ export interface ComponentInfo {
   sourceHref?: string;
   /** Category tags (e.g. form, layout, feedback) — extracted from @tag JSDoc */
   tags?: string[];
+  /** What other libraries call it — extracted from @synonym JSDoc; read by the component search only */
+  synonyms?: string[];
   /** Related component names — extracted from @related JSDoc */
   relatedComponents?: string[];
 

@@ -11,6 +11,6 @@
     "componentName": "CalendarIcon",
     "label": "Calendar",
     "categories": ["data"],
-    "keywords": ["date", "schedule", "month"]
+    "keywords": ["date", "schedule", "month", "badge"]
   }
 ]

@@ -6,15 +6,21 @@
  * reading it themselves).
  */
 
-export { ICON_CATEGORY_ORDER, type IconEntry, matchIcons } from './icons.js';
+export { ICON_CATEGORY_ORDER, type IconEntry, matchIcons, nameIcons } from './icons.js';
 export {
   CLOSEST_NOTE,
   type ComponentSearch,
   isBooleanAxis,
   matchComponents,
+  matchRecipes,
   searchComponents
 } from './match.js';
-export { extractSection, type LlmTxtSection } from './section.js';
+export {
+  extractSection,
+  LLM_TXT_SECTIONS,
+  type LlmTxtSection,
+  listSections
+} from './section.js';
 export type {
   ComponentCatalog,
   ComponentCatalogEntry,

@@ -20,7 +20,9 @@ Why: [DECISIONS.md](DECISIONS.md#the-mcp-server-was-retired).
 
 ## The `urbicon` CLI
 
-One dev-dependency, so the knowledge a project gets is pinned to the version it installed.
+One dev-dependency, so the knowledge a project gets is pinned to the CLI it installed. When the
+library beside it is another version, the knowledge commands say so on stderr (`skewNote` in
+`packages/design/src/cli/installed.ts`).
 `urbicon --help` lists every command.
 
 - **Knowledge** — `primer` (the always-needed bundle: component selection plus the token

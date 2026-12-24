@@ -10,6 +10,8 @@ import type { PopoverVariants } from './popover.variants';
  * positioning engine provides automatic flip, shift, and optional width syncing.
  *
  * @tag overlay
+ * @synonym popper
+ * @synonym toggle tip
  * @related Tooltip
  * @related Menu
  *

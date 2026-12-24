@@ -13,6 +13,38 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.51.0
+
+### The `urbicon` CLI: wrong input is exit 2, and `--tag` filters a query
+
+These calls used to end with exit 0 and an answer to another question. They now print what is
+wrong on stderr, exit 2 and write nothing:
+
+- `sync-manifest` when the source tree does not exist or is a file, the default `./src` included.
+  It used to replace the pattern index with an empty one. A project without `src` passes `--src`.
+- `record-decision --date` with a day that is not in the calendar (`2026-02-30`).
+- `context --manifest <path>` when that file cannot be read. Without the flag, a project that has no
+  manifest still gets exit 0.
+- `--manifest <path>` in the commands that write it (`init`, `sync-manifest`, `record-decision`) when
+  the path is a directory or lies in one that does not exist, and in `init` also when it is no `.md`
+  file. A missing directory used to be exit 1, and `init` left the setup half done.
+- An empty argument or an empty flag value, in every command: `find ""`, `--src ""`,
+  `--rationale ""`.
+- A flag without a command (`urbicon --bogus`), and anything `help` and `version` do not read.
+
+Three answers changed:
+
+- `find <query> --tag <tag>` lists only components that carry the tag. The tag used to raise their
+  score and leave the others in the list.
+- `pattern <name> --json` and `guide <slug> --json` print JSON, the text under `content`. The flag was
+  ignored and Markdown came out.
+- `find` puts the component first that other libraries call by that name (`modal` → Dialog,
+  `switch` → Toggle), and its JSON entries can carry `synonyms`.
+
+Search CI jobs, hooks and scripts for `urbicon` and check the ones that pass a variable or rely on
+exit 0. The commands that print library knowledge, and `init`, also write one line to stderr when the
+installed library is another version than the CLI; stdout and the exit code do not change.
+
 ## 8.50.0
 
 ### Dialog and Drawer: focus starts on the first control, and Tab is the browser's

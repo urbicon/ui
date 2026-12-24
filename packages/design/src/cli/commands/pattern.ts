@@ -45,6 +45,11 @@ export async function runPattern(positionals: string[], flags: Flags): Promise<n
     return EXIT.FAIL;
   }
 
+  if (asJson) {
+    console.log(JSON.stringify(pattern, null, 2));
+    return EXIT.OK;
+  }
+
   console.log(pattern.content.trim());
   console.log(
     '\n→ `urbicon principles` for the design heuristics · `urbicon css-reference` for token names.'

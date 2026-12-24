@@ -1,4 +1,6 @@
-import { dirname, resolve } from 'node:path';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runGetComponent } from './get-component.js';
@@ -121,5 +123,38 @@ describe('runGetComponent', () => {
   it('still fails for a name that is in no catalog entry', async () => {
     expect(await runGetComponent(['NotAComponent'], {})).toBe(1);
     expect(stderr()).toContain('not found');
+  });
+
+  it('offers only the sections the entry has', async () => {
+    expect(await runGetComponent(['card'], { section: 'api' })).toBe(0);
+    expect(await runGetComponent(['card'], { section: 'slots' })).toBe(1);
+    expect(stderr()).toContain('It has: overview, examples, api —');
+  });
+
+  it('names the sections a large entry has when it prints all of it', async () => {
+    const bundle = process.env.URBICON_CONTENT_DIR ?? '';
+    const large = mkdtempSync(join(tmpdir(), 'urbicon-large-'));
+    cpSync(bundle, large, { recursive: true });
+    const text = `# Large\n\n${'Prose. '.repeat(700)}\n\n### Variants\n- a\n\n### Api\n| a |\n`;
+    mkdirSync(join(large, 'blocks', 'primitives', 'large'));
+    writeFileSync(join(large, 'blocks', 'primitives', 'large', 'llm.txt'), text);
+    process.env.URBICON_CONTENT_DIR = large;
+    try {
+      expect(await runGetComponent(['large'], {})).toBe(0);
+      expect(stderr()).toContain('`urbicon get-component large --section overview|variants|api`');
+    } finally {
+      process.env.URBICON_CONTENT_DIR = bundle;
+      rmSync(large, { recursive: true, force: true });
+    }
+    // Positive control: a small entry says nothing.
+    err.length = 0;
+    await runGetComponent(['card'], {});
+    expect(stderr()).toBe('');
+  });
+
+  it('reports every argument without a letter as not found', async () => {
+    expect(await runGetComponent(['...', '?'], {})).toBe(1);
+    expect(stderr()).toContain('"..." not found');
+    expect(stderr()).toContain('"?" not found');
   });
 });

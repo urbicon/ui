@@ -6,7 +6,7 @@
     {
       "id": "login",
       "title": "Login Page",
-      "description": "Centered card with email + password.",
+      "description": "Centered card with email, password and a button.",
       "components": ["Button", "Input"],
       "code": "<script>\n  import { Button } from '@urbicon-ui/blocks';\n</script>\n\n<Button intent=\"primary\">Sign in</Button>",
       "features": ["Validation states"],

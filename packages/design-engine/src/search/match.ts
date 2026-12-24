@@ -1,4 +1,4 @@
-import type { ComponentCatalogEntry } from './types.js';
+import type { ComponentCatalogEntry, RecipeEntry } from './types.js';
 
 interface ScoredEntry {
   entry: ComponentCatalogEntry;
@@ -37,9 +37,9 @@ export const CLOSEST_NOTE =
 interface DraftEntry {
   entry: ComponentCatalogEntry;
   score: number;
-  /** The whole query, joined, is this entry's name or slug — a landing on its own. */
+  /** The whole query, joined, is this entry's name, slug or synonym — a landing on its own. */
   queryLanded: boolean;
-  /** Query words that landed on a name, slug word, tag, variant value or prop name. */
+  /** Query words that landed on a name, slug word, synonym, tag, variant value or prop name. */
   hardLanded: Set<string>;
   /** Query words that landed *only* in the description, summary or prop docs. */
   textLanded: Set<string>;
@@ -111,6 +111,7 @@ export function isBooleanAxis(values: string[]): boolean {
  * | field                          | hit                                     | score        | lands       |
  * | ------------------------------ | --------------------------------------- | ------------ | ----------- |
  * | name / slug                    | exact · slug word · fragment · edits ≤1/≤2 | 15 · 7 · 3 · 6/3 | ✓ · ✓ · – · ✓/– |
+ * | synonyms                       | whole query · word of a longer query · shared | 22 · 7 · 1 | ✓     |
  * | tags                           | exact                                   | 5            | ✓           |
  * | description                    | word or plural · word start             | 3            | ✓ · –       |
  * | summary                        | word or plural · word start             | 2            | ✓ · –       |
@@ -171,6 +172,20 @@ export function isBooleanAxis(values: string[]): boolean {
  * the closest list (`butt` → Button) and nothing else. Equal scores are broken
  * by name, ascending — never by catalog order.
  *
+ * A synonym is what other libraries call the component (`@synonym modal` on Dialog),
+ * and an entry is called by one when the query is its words, in any order (`otp input`
+ * is `input otp`), or has them side by side among others. The whole query being one is nearly as good as the
+ * name, and 22 is where that sits: above the 21 a sibling stacks from one word, below
+ * the 25 + 15 of a component's own name. Next to other words, each of its words weighs
+ * what a slug word does, so `confirm modal` stays with ConfirmDialog. Either side may
+ * be the plural.
+ *
+ * Two synonyms say less there. One that several entries share names none of them
+ * (`dropdown` is Menu and Select), so it lands on each and leaves the order to the
+ * other words: `search dropdown` is Combobox. And an entry is called once, by its own
+ * name or by its longest synonym: `modal confirm dialog` names Dialog twice over, which
+ * does not make it the better answer than ConfirmDialog.
+ *
  * Why the shipped-text rows sit below `description`: the description is the
  * contract and stays the primary text; the summary is the one-line paraphrase a
  * person reads under the name, worth a step less — it scores at all because it
@@ -188,8 +203,8 @@ export function isBooleanAxis(values: string[]): boolean {
  * Separator through "separating" — its only hit in the catalog — and `graph` led
  * with Tooltip's "paragraph" at 3 over the Sankey that has the word, at 1.
  *
- * An explicit `tags` filter adds 5 per matching tag; it is a filter the caller
- * set, not a word that landed. Returns the matches with a positive score, best
+ * `tags` is a filter: entries carrying none of them are left out, whatever they
+ * score. How common a word is stays measured on the whole catalog. Returns the matches with a positive score, best
  * first, at most `limit`; when none landed, up to three `closest` instead.
  */
 export function searchComponents(
@@ -203,7 +218,10 @@ export function searchComponents(
   if (!Number.isInteger(limit) || limit < 1) {
     throw new RangeError(`searchComponents: limit must be a positive integer, got ${limit}`);
   }
-  const scored = scoreComponents(components, query, tags);
+  const wanted = tags?.map((tag) => tag.toLowerCase());
+  const scored = scoreComponents(components, query).filter(
+    ({ entry }) => !wanted?.length || entry.tags.some((tag) => wanted.includes(tag.toLowerCase()))
+  );
   const landed = scored.filter((s) => s.landed);
   const weak = scored.filter((s) => !s.landed);
   const matches = landed.slice(0, limit).map((s) => s.entry);
@@ -231,11 +249,7 @@ export function matchComponents(
  * Every entry with a positive score, best first, landed or not — the ranking
  * `searchComponents` splits into matches and closest. Module-level for the tests.
  */
-export function scoreComponents(
-  components: ComponentCatalogEntry[],
-  query: string,
-  tags?: string[]
-): ScoredEntry[] {
+export function scoreComponents(components: ComponentCatalogEntry[], query: string): ScoredEntry[] {
   const keywords = query
     .toLowerCase()
     .split(/[\s,\-_]+/)
@@ -243,6 +257,12 @@ export function scoreComponents(
   // The whole query as a name (`datepicker`) and as a slug (`date-picker`).
   const queryAsName = keywords.join('');
   const queryAsSlug = keywords.join('-');
+
+  // How many entries carry each synonym.
+  const owners = new Map<string, number>();
+  for (const synonym of components.flatMap((entry) => entry.synonyms ?? [])) {
+    owners.set(joined(synonym), (owners.get(joined(synonym)) ?? 0) + 1);
+  }
 
   const draft: DraftEntry[] = components.map((entry) => {
     let score = 0;
@@ -276,6 +296,21 @@ export function scoreComponents(
       queryLanded = true;
     }
 
+    const called = (entry.synonyms ?? [])
+      .map((synonym) => ({ synonym, words: wordsOfSynonym(synonym, keywords) }))
+      .reduce((best, next) => (next.words.length > best.words.length ? next : best), {
+        synonym: '',
+        words: []
+      });
+    const queryIsSynonym = keywords.length > 0 && called.words.length === keywords.length;
+    if (queryIsSynonym) {
+      score += 22;
+      queryLanded = true;
+    }
+    const isNamed = slugWords.every((word) => keywords.includes(word));
+    const synonymWords = new Set(queryIsSynonym || isNamed ? [] : called.words);
+    const isShared = (owners.get(joined(called.synonym)) ?? 0) > 1;
+
     for (const kw of keywords) {
       if (nameLower === kw || slugLower === kw) {
         score += 15;
@@ -293,6 +328,12 @@ export function scoreComponents(
         } else if (minDist <= 2) {
           score += 3;
         }
+      }
+
+      if (synonymWords.has(kw)) {
+        if (isShared) score += 1;
+        else if (!slugWords.includes(kw)) score += 7;
+        hardLanded.add(kw);
       }
 
       if (entry.tags.some((t) => t.toLowerCase() === kw)) {
@@ -328,15 +369,6 @@ export function scoreComponents(
         hardLanded.add(kw);
       } else if (props.some((p) => p.includes(kw))) {
         score += 1;
-      }
-    }
-
-    if (tags && tags.length > 0) {
-      const entryTags = entry.tags.map((t) => t.toLowerCase());
-      for (const tag of tags) {
-        if (entryTags.includes(tag.toLowerCase())) {
-          score += 5;
-        }
       }
     }
 
@@ -380,6 +412,27 @@ export function scoreComponents(
 }
 
 /**
+ * The recipes a query is about: every word lands whole on the id and title, or —
+ * when that finds none — with the description added. No ranking and no near misses:
+ * `find` asks only when the catalog has no component to offer.
+ */
+export function matchRecipes(recipes: RecipeEntry[], query: string, limit = 5): RecipeEntry[] {
+  const words = query
+    .toLowerCase()
+    .split(/[\s,\-_]+/)
+    .filter((w) => w.length > 1);
+  if (words.length === 0) return [];
+  const landing = (textOf: (recipe: RecipeEntry) => string): RecipeEntry[] =>
+    recipes.filter((recipe) => {
+      const text = textOf(recipe).toLowerCase();
+      return words.every((w) => wordHit(text, w) === 'word');
+    });
+  const named = landing((r) => `${r.id} ${r.title}`);
+  const found = named.length > 0 ? named : landing((r) => `${r.id} ${r.title} ${r.description}`);
+  return found.slice(0, limit);
+}
+
+/**
  * Every hand-written prop and value doc of an entry as one lower-cased text, so a
  * word is scored once however many props say it.
  */
@@ -407,6 +460,33 @@ const TAKES_ES = /(?:[sxz]|[cs]h)$/;
  */
 function isSameWord(word: string, kw: string): boolean {
   return word === kw || word === `${kw}s` || (TAKES_ES.test(kw) && word === `${kw}es`);
+}
+
+/** `Data grid` and `data-grid` as one word, the way a query may have it. */
+function joined(synonym: string): string {
+  return synonym.toLowerCase().replace(/[\s-]+/g, '');
+}
+
+/**
+ * The words of a query that say `synonym`: all of them when they are it in one piece
+ * (`snack bar`) or in another order (`otp input`), else the one word that is
+ * (`datagrid`), else the run of words that spells it. Empty when there is none: among
+ * other words, `group … toggle` is not a toggle group.
+ */
+function wordsOfSynonym(synonym: string, keywords: string[]): string[] {
+  const either = (a: string, b: string): boolean => isSameWord(a, b) || isSameWord(b, a);
+  const whole = joined(synonym);
+  if (either(whole, keywords.join(''))) return keywords;
+  const glued = keywords.filter((kw) => either(whole, kw));
+  if (glued.length > 0) return glued;
+  const own = synonym.toLowerCase().split(/[\s-]+/);
+  if (keywords.length === own.length) {
+    return own.every((word) => keywords.some((kw) => either(word, kw))) ? keywords : [];
+  }
+  const spells = (from: number): boolean =>
+    own.every((word, i) => either(word, keywords[from + i] ?? ''));
+  const start = keywords.findIndex((_, i) => spells(i));
+  return start === -1 ? [] : keywords.slice(start, start + own.length);
 }
 
 /**

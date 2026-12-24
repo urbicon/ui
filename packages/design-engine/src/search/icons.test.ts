@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type IconEntry, matchIcons } from './icons.js';
+import { type IconEntry, matchIcons, nameIcons } from './icons.js';
 
 const ICONS: IconEntry[] = [
   {
@@ -99,5 +99,58 @@ describe('matchIcons (ranking)', () => {
     expect(matchIcons(a, 'delete').map((r) => r.name)).toEqual(
       matchIcons(b, 'delete').map((r) => r.name)
     );
+  });
+});
+
+describe('nameIcons', () => {
+  const icons: IconEntry[] = [
+    ...ICONS,
+    {
+      name: 'edit',
+      componentName: 'EditIcon',
+      label: 'Edit',
+      categories: ['action'],
+      keywords: ['pencil', 'write']
+    },
+    {
+      name: 'info',
+      componentName: 'InfoCircleIcon',
+      label: 'Info',
+      categories: ['status'],
+      keywords: ['hint']
+    },
+    {
+      name: 'arrowLeft',
+      componentName: 'ArrowLeftIcon',
+      label: 'Arrow left',
+      categories: ['navigation'],
+      keywords: ['back']
+    }
+  ];
+
+  it.each([
+    'pencil',
+    'PencilIcon',
+    'pencil icons',
+    'EditIcon',
+    'InfoCircleIcon',
+    'arrow-left',
+    'ArrowLeft'
+  ])('hands back a query that `matchIcons` answers, for %s', (query) => {
+    const named = nameIcons(icons, query);
+    expect(named?.icons).toHaveLength(1);
+    expect(matchIcons(icons, named?.query ?? '')[0]).toEqual(named?.icons[0]);
+  });
+
+  it('needs every word on one icon', () => {
+    // `date` alone is a keyword of `calendar`, and `matchIcons` answers with it.
+    expect(nameIcons(icons, 'date')).not.toBeNull();
+    expect(matchIcons(icons, 'date picker')).not.toEqual([]);
+    expect(nameIcons(icons, 'date picker')).toBeNull();
+  });
+
+  it('answers a bare request for icons without naming one', () => {
+    expect(nameIcons(icons, 'icons')).toEqual({ query: '', icons: [] });
+    expect(nameIcons(icons, '')).toBeNull();
   });
 });

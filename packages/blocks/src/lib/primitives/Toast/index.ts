@@ -103,6 +103,8 @@ export type ToastShorthandOpts = Omit<ToastInput, 'intent' | 'title'>;
  * it closes. They can be clicked and are read out there as well, once each.
  *
  * @tag feedback
+ * @synonym snackbar
+ * @synonym sonner
  * @related Alert
  *
  * @example

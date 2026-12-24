@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -144,7 +144,13 @@ describe('urbicon manifest commands', () => {
   });
 
   it('context reports a missing manifest gracefully (exit 0)', async () => {
-    expect(await runContext([], { manifest: join(dir, 'none.md') })).toBe(0);
+    const cwd = process.cwd();
+    process.chdir(dir);
+    try {
+      expect(await runContext([], {})).toBe(0);
+    } finally {
+      process.chdir(cwd);
+    }
   });
 
   it('context reads back a recorded decision as JSON', async () => {
@@ -194,5 +200,66 @@ describe('urbicon manifest commands', () => {
     const content = await readFile(manifest, 'utf-8');
     expect(content).toContain('dashboard');
     expect(content).toContain('src/+page.svelte');
+  });
+
+  it.each(['a directory that does not exist', 'a file'])(
+    'sync-manifest --src rejects %s and keeps the recorded index (exit 2)',
+    async (kind) => {
+      const src = join(dir, 'src');
+      const page = join(src, '+page.svelte');
+      const manifest = join(dir, 'design.manifest.md');
+      await mkdir(src, { recursive: true });
+      await writeFile(page, '<div data-design-pattern="dashboard">x</div>');
+      await runSyncManifest([], { src, manifest });
+      const before = await readFile(manifest, 'utf-8');
+
+      const wrong = kind === 'a file' ? page : join(dir, 'scr');
+      expect(await runSyncManifest([], { src: wrong, manifest })).toBe(2);
+      expect(await readFile(manifest, 'utf-8')).toBe(before);
+    }
+  );
+
+  it.each(['2026-13-45', '2026-02-30', '2026-00-10', '2025-02-29'])(
+    'record-decision rejects --date %s, which is no day (exit 2, no write)',
+    async (date) => {
+      const manifest = join(dir, 'design.manifest.md');
+      expect(await runRecordDecision([], { title: 'T', decision: 'D', date, manifest })).toBe(2);
+      await expect(readFile(manifest, 'utf-8')).rejects.toThrow();
+    }
+  );
+
+  it('record-decision takes a leap day', async () => {
+    const manifest = join(dir, 'design.manifest.md');
+    const flags = { title: 'T', decision: 'D', date: '2028-02-29', manifest };
+    expect(await runRecordDecision([], flags)).toBe(0);
+  });
+
+  it.each([
+    ['in a directory that does not exist', 'nodir/design.md'],
+    ['that is a directory', 'folder.md'],
+    ['below a file', 'src/page.svelte/design.md']
+  ])('refuses to write a manifest %s (exit 2, nothing written)', async (_, name) => {
+    const src = join(dir, 'src');
+    await mkdir(src);
+    await writeFile(join(src, 'page.svelte'), '<div data-design-pattern="dashboard">x</div>');
+    await mkdir(join(dir, 'folder.md'));
+    // Sorted: the order of a listing is the file system's.
+    const tree = async () => (await readdir(dir, { recursive: true })).sort();
+    const before = await tree();
+
+    const manifest = join(dir, name);
+    expect(await runSyncManifest([], { src, manifest })).toBe(2);
+    expect(await runRecordDecision([], { title: 'T', decision: 'D', manifest })).toBe(2);
+    expect(await tree()).toEqual(before);
+    // Positive control: the same calls beside `src`.
+    const fine = join(dir, 'design.md');
+    expect(await runSyncManifest([], { src, manifest: fine })).toBe(0);
+    expect(await runRecordDecision([], { title: 'T', decision: 'D', manifest: fine })).toBe(0);
+  });
+
+  it('context rejects a --manifest it cannot read (exit 2, nothing on stdout)', async () => {
+    expect(await runContext([], { manifest: join(dir, 'nope.md') })).toBe(2);
+    expect(await runContext([], { manifest: dir })).toBe(2);
+    expect(log).not.toHaveBeenCalled();
   });
 });

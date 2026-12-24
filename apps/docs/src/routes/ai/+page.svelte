@@ -18,7 +18,7 @@ bunx urbicon init --hook
 
 # Done — the next agent session reads AGENTS.md and takes over.`;
 
-  const cliToolsExample = `# Knowledge — version-matched to the library you installed:
+  const cliToolsExample = `# Knowledge — of the library release this CLI was published with:
 
 urbicon find "date input"          # fuzzy catalog search
 urbicon get-component date-picker  # real API: props, variants, examples
@@ -116,8 +116,8 @@ urbicon record-decision --title …  # write a decision the next session will se
       One dev-dependency, <code class="bg-surface-elevated rounded px-1.5 py-0.5 font-mono text-xs"
         >@urbicon-ui/design</code
       >, gives your agent the full design surface: component discovery, recipes, patterns,
-      principles and the token reference — all pinned to the library version you installed. The same
-      package runs the loop: generated markup is gated by
+      principles and the token reference — all of the library release the CLI was published with.
+      The same package runs the loop: generated markup is gated by
       <code class="bg-surface-elevated rounded px-1.5 py-0.5 font-mono text-xs"
         >urbicon validate</code
       >

@@ -34,6 +34,13 @@ const stdout = (): string => out.join('\n');
 const stderr = (): string => err.join('\n');
 
 describe('runPattern', () => {
+  it('emits one pattern with its text as JSON, not as Markdown', async () => {
+    expect(await runPattern(['settings-page'], { json: true })).toBe(0);
+    const parsed = JSON.parse(stdout()) as { name: string; content: string };
+    expect(parsed.name).toBe('settings-page');
+    expect(parsed.content).toContain('#');
+  });
+
   it('lists all patterns without a name, sorted', async () => {
     const code = await runPattern([], {});
     expect(code).toBe(0);

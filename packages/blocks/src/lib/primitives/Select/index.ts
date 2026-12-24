@@ -491,6 +491,8 @@ export interface SelectMultipleProps<T extends SelectValue = string> extends Sel
  *
  * @summary Choose from a list — one value, or several.
  * @tag form
+ * @synonym dropdown
+ * @synonym listbox
  * @related Combobox
  * @related Menu
  * @related Input

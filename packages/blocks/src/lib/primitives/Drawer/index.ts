@@ -9,6 +9,8 @@ import type { DrawerSlots, DrawerVariants } from './drawer.variants';
  * backdrop closes it.
  *
  * @tag overlay
+ * @synonym sheet
+ * @synonym offcanvas
  * @related Dialog
  * @related Sidebar
  *

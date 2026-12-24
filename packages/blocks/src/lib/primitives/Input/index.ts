@@ -10,6 +10,7 @@ import type { InputSlots, InputVariants } from './input.variants';
  * automatic ARIA linking.
  *
  * @tag form
+ * @synonym text field
  * @related Textarea
  * @related Select
  * @related Combobox

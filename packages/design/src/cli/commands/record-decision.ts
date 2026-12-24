@@ -11,11 +11,18 @@ import {
   supersedeDecision
 } from '@urbicon-ui/design-engine/manifest';
 import { type Flags, stringFlag } from '../args.js';
-import { readOrCreateManifest, resolveManifestPath, writeManifest } from '../manifest-io.js';
+import { readOrCreateManifest, writableManifestPath, writeManifest } from '../manifest-io.js';
 import { EXIT, printError } from '../output.js';
 
 const STATUSES = new Set(['accepted', 'proposed', 'superseded']);
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A day that exists, as YYYY-MM-DD: `Date` rolls 30 February over to March. */
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year = 0, month = 0, day = 0] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
 
 /** Quote a list of recorded titles for an error message, newest first, capped. */
 function listTitles(titles: string[]): string {
@@ -39,16 +46,13 @@ export async function runRecordDecision(_positionals: string[], flags: Flags): P
   }
 
   const date = stringFlag(flags, 'date') ?? new Date().toISOString().slice(0, 10);
-  if (!DATE_RE.test(date)) {
-    printError(`invalid --date "${date}" (expected YYYY-MM-DD)`);
+  if (!isCalendarDate(date)) {
+    printError(`invalid --date "${date}" (expected a calendar day, YYYY-MM-DD)`);
     return EXIT.USAGE;
   }
 
-  const path = resolveManifestPath(stringFlag(flags, 'manifest'));
-  if (!path.endsWith('.md')) {
-    printError(`refusing to write: "${path}" is not a .md file`);
-    return EXIT.USAGE;
-  }
+  const path = await writableManifestPath(stringFlag(flags, 'manifest'));
+  if (path === null) return EXIT.USAGE;
 
   const supersedes = stringFlag(flags, 'supersedes');
   if (supersedes !== undefined && supersedes.trim() === '') {

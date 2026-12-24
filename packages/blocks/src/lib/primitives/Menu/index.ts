@@ -231,6 +231,7 @@ export interface MenuSpecificProps<TItem extends MenuItemType = MenuItemType> {
  * with Form-family chrome.
  *
  * @tag action
+ * @synonym dropdown
  * @related Select
  * @related Combobox
  * @related Popover
