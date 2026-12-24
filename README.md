@@ -140,17 +140,19 @@ token discipline, not taste.
 
 ## Theming
 
-The whole chassis re-tints from one `@theme` block, colour and typography together:
+One import re-tints every component, surfaces and text included. `neutral`, `ocean`, `forest`,
+`rose` and `sunset` ship with the package.
 
 ```css
 /* app.css */
 @import 'tailwindcss';
 @import '@urbicon-ui/blocks/style/index.css';
-
-@theme {
-  --color-primary-500: oklch(0.7 0.31 330); /* every component follows */
-}
+@import '@urbicon-ui/blocks/style/themes/sunset.css';
 ```
+
+Your own theme is such a file with your values: every step of `--color-primary-*`, since light and
+dark mode read different ones, and `--color-neutral-*` in a matching hue. Typography goes into the
+same `@theme` block.
 
 Dark mode is `light-dark()` + `color-scheme`: no `dark:` variants, no flash, and it follows the
 OS. See [customization](https://ui.urbicon.de/customization).

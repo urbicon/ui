@@ -1,6 +1,7 @@
 # @urbicon-ui/docs-gen
 
-Documentation generator for UI component libraries. Extracts props, variants, and inheritance from TypeScript/Svelte components and generates API data files and LLM-friendly documentation.
+The documentation generator of this repository. It runs on Bun, from the workspace, and reads the
+packages next to it; it has no command to install in another project. Extracts props, variants, and inheritance from TypeScript/Svelte components and generates API data files and LLM-friendly documentation.
 
 ## Usage
 
@@ -32,7 +33,7 @@ bun run docs:gen           # Generate all targets
 ### CLI
 
 ```
-docs-gen [command] [options]
+bun src/cli/index.ts [command] [options]
 
 Commands:
   generate, build    Generate documentation (default)
