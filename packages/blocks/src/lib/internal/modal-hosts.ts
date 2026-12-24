@@ -70,9 +70,8 @@ export interface ClosableGuest {
 const closableGuests = new Set<ClosableGuest>();
 
 /**
- * The dialog leaves an Escape alone while `guest` is in front, so the guest has
- * to claim the key. A close request that is no key goes to `close`. Returns the
- * unregister.
+ * While `guest` is in front, an Escape or another request to close the dialog
+ * closes the guest. Returns the unregister.
  */
 export function registerClosableGuest(guest: ClosableGuest): () => void {
   closableGuests.add(guest);

@@ -114,6 +114,20 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     options.onClose()?.();
   }
 
+  // An open GuidePanel in front of an open surface closes ahead of it.
+  function frontGuest() {
+    return options.open() ? guestInFront(options.dialog()) : undefined;
+  }
+
+  // Claimed whether or not anything closes: an Escape nobody claims goes on to
+  // the surfaces around this one and to the browser's close watcher.
+  function takeEscape(event: KeyboardEvent) {
+    event.preventDefault();
+    const guest = frontGuest();
+    if (guest) guest.close();
+    else if (options.closeOnEscape()) requestClose();
+  }
+
   function handleKeydown(event: KeyboardEvent) {
     // Honour an inner widget that already consumed this Escape — the same
     // rule `handleWindowKeydown` below applies, and it has to hold here too
@@ -132,19 +146,11 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     // still claims below, so an Escape during its outro reaches nothing else.
     // A layer that leaves the key unclaimed hands it back: see
     // `armEscapeFallback`.
-    // So does a surface with a guest in front, an open GuidePanel, which takes
-    // the key in a window listener, after everything it contains. If that never
-    // hears it, `handleNativeCancel` does.
-    if (options.open() && guestInFront(options.dialog())) return;
     if (options.open() && !overlayStack.isTop(overlayId)) {
       armEscapeFallback(event);
       return;
     }
-    // Claimed whether or not it closes: a surface rendered inside another
-    // one's content has the outer `<dialog>` as an ancestor, which must not
-    // act on the same Escape.
-    event.preventDefault();
-    if (options.closeOnEscape()) requestClose();
+    takeEscape(event);
   }
 
   // The other half of the yield in `handleKeydown`. Not every layer above the
@@ -166,8 +172,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     const fallback = (event: KeyboardEvent) => {
       disarm();
       if (event !== armedFor || event.defaultPrevented) return;
-      event.preventDefault();
-      if (options.closeOnEscape()) requestClose();
+      takeEscape(event);
     };
     const timer = setTimeout(disarm);
     function disarm() {
@@ -192,9 +197,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   // stacked overlays close one-at-a-time.
   function handleWindowKeydown(event: KeyboardEvent) {
     if (!options.open() || !asksToClose(event)) return;
-    if (!overlayStack.isTop(overlayId) || guestInFront(options.dialog())) return;
-    event.preventDefault();
-    if (options.closeOnEscape()) requestClose();
+    if (overlayStack.isTop(overlayId)) takeEscape(event);
   }
 
   // Second line, for close requests that are not a keydown (back gesture,
@@ -208,7 +211,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   function handleNativeCancel(event: Event) {
     // The `cancel` of a file input in the content bubbles up to here.
     if (event.target !== event.currentTarget) return;
-    const guest = options.open() ? guestInFront(options.dialog()) : undefined;
+    const guest = frontGuest();
     if (guest || !options.closeOnEscape()) event.preventDefault();
     guest?.close();
   }

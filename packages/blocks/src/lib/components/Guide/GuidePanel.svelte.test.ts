@@ -228,6 +228,16 @@ describe('GuidePanel (with a Dialog or Drawer open)', () => {
     byTestId('in-article').focus();
     flushSync();
     expect(layer()).toBe('front');
+
+    // A press that moves no focus.
+    const press = (el: Element) => {
+      el.addEventListener('pointerdown', (event) => event.stopPropagation(), { once: true });
+      el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      flushSync();
+      return layer();
+    };
+    expect(press(byTestId('field'))).toBe('back');
+    expect(press(byTestId('in-article'))).toBe('front');
   });
 
   it('has a role in a dialog that does not stand for a part of the page', async () => {
@@ -419,6 +429,15 @@ describe('GuidePanel (with a Dialog or Drawer open)', () => {
     expect(page.getOpen('inArticle')).toBe(false);
     expect(page.controller.panelOpen).toBe(true);
     expect(page.getOpen('first')).toBe(true);
+
+    // Also with focus on the page body, where a button goes that disables itself.
+    byTestId('in-article').focus();
+    await page.open('inArticle');
+    (document.activeElement as HTMLElement).blur();
+    pressEscape();
+    await settle();
+    expect(page.getOpen('inArticle')).toBe(false);
+    expect(page.controller.panelOpen).toBe(true);
   });
 
   it('goes home with the dialog opened from inside it when the one around it is destroyed', async () => {

@@ -212,7 +212,7 @@
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
-<svelte:document onfocusin={position.handleFocusIn} />
+<svelte:document onpointerdowncapture={position.handlePress} onfocusin={position.handleFocusIn} />
 
 {#if guide}
   <!-- In a dialog the role is `region`: `complementary` is a part of the page. With a role of

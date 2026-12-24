@@ -315,10 +315,11 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       });
 
       it.each(['in the guest', 'on the page body'])(
-        'is left to a guest that takes it, with focus %s',
+        'closes a guest in front, with focus %s',
         async (where) => {
           const onClose = vi.fn();
-          render({ open: true, onClose });
+          // A consumer's own `preventDefault` runs later and does not decide.
+          render({ open: true, onClose, onkeydown: (event) => event.preventDefault() });
           await settleFocus();
           let inFront = true;
           const close = vi.fn();
@@ -334,12 +335,12 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
                   return event;
                 };
 
-          expect(press().defaultPrevented).toBe(false);
+          expect(press().defaultPrevented).toBe(true);
+          expect(close).toHaveBeenCalledOnce();
           expect(onClose).not.toHaveBeenCalled();
-          // It hears the key itself.
-          expect(close).not.toHaveBeenCalled();
           inFront = false;
           expect(press().defaultPrevented).toBe(true);
+          expect(close).toHaveBeenCalledOnce();
           expect(onClose).toHaveBeenCalledOnce();
         }
       );

@@ -33,13 +33,15 @@ export interface PanelPlacementOptions {
 export interface PanelPlacement {
   /** The `<dialog>` around the panel, wherever the consumer or this module put it there. */
   readonly dialog: HTMLDialogElement | null;
-  /** Of the panel and the dialog's surface, the one opened or focused last is in front. */
+  /** Of the panel and the dialog's surface, the one opened, pressed or focused last is in front. */
   readonly inFront: boolean;
   /**
    * Whether an Escape is the panel's: on the page while focus is in it, in a
    * dialog while it is in front, which includes that.
    */
   takesEscape: () => boolean;
+  /** For the `<svelte:document>`'s `onpointerdowncapture`. */
+  handlePress: (event: PointerEvent) => void;
   /** For the `<svelte:document>`'s `onfocusin`. */
   handleFocusIn: (event: FocusEvent) => void;
   /** Gives focus back to where it was before the panel had it. */
@@ -71,7 +73,16 @@ export function createPanelPlacement(options: PanelPlacementOptions): PanelPlace
   function takesEscape(): boolean {
     const panel = options.panel();
     if (!panel || !options.open() || !options.closeOnEscape()) return false;
+    // A dialog opened from the article is over it.
+    if (panel.contains(topModalHost())) return false;
     return panel.closest('dialog') ? inFront : panel.contains(document.activeElement);
+  }
+
+  // Safari gives a pressed button no focus, and a press where focus is already
+  // moves none.
+  function handlePress(event: PointerEvent) {
+    const panel = options.panel();
+    if (panel && options.open()) inFront = panel.contains(event.target as Node);
   }
 
   function handleFocusIn(event: FocusEvent) {
@@ -199,6 +210,7 @@ export function createPanelPlacement(options: PanelPlacementOptions): PanelPlace
       return inFront;
     },
     takesEscape,
+    handlePress,
     handleFocusIn,
     returnFocus: () => returnFocus(focusPath())
   };
