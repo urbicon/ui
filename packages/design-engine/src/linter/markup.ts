@@ -4,8 +4,8 @@
  * `svelte/compiler` dependency, and this engine is zero-dep): it extracts the
  * one thing the line-based rules miss — *which attribute belongs to which
  * element* — by walking the source once and emitting a flat list of opening
- * tags with their attributes, plus a helper to slice an element's inner
- * content.
+ * tags with their attributes and their parent, plus a helper to slice an
+ * element's inner content.
  *
  * It is deliberately conservative: anything it cannot parse confidently (an
  * unterminated tag, an exotic expression) is skipped, never guessed. A rule built
@@ -13,6 +13,7 @@
  * a false positive, which is the contract the correctness gate depends on.
  */
 
+import { braceEnd, type Span } from './js.js';
 import { maskHtmlComments, maskScriptAndStyle } from './mask.js';
 
 /** How an attribute carries its value. */
@@ -52,6 +53,8 @@ export interface Element {
   openStart: number;
   /** Char offset just past the opening tag's `>`. */
   openEnd: number;
+  /** The element this one stands in, blocks like `{#if}` not counted; `null` at the top. */
+  parent: Element | null;
 }
 
 /**
@@ -83,49 +86,50 @@ const isTagNameChar = (c: string | undefined): boolean =>
 const isAttrNameChar = (c: string | undefined): boolean =>
   c !== undefined && !/[\s=/>]/.test(c) && c !== '<';
 
-/** Read a quoted string starting at `src[i]` (a quote char). Returns inner value + index past the close. */
-function readQuoted(src: string, i: number): { value: string; end: number } {
-  const quote = src[i];
-  let j = i + 1;
-  while (j < src.length && src[j] !== quote) j++;
-  return { value: src.slice(i + 1, j), end: j + 1 }; // j+1 steps past the closing quote (or EOF)
+/** Every `{…}` of a string attribute's value, as the span of the code inside it. */
+export function attributeHoles(src: string, start: number, end: number): Span[] {
+  const holes: Span[] = [];
+  for (let i = start; i < end; i++) {
+    if (src[i] !== '{') continue;
+    const close = braceEnd(src, i, end);
+    if (close === -1) break;
+    holes.push([i + 1, close - 1]);
+    i = close - 1;
+  }
+  return holes;
 }
 
 /**
- * Read a balanced `{…}` expression starting at `src[i]` (`{`). Brace depth counts
- * outside of `"`/`'` strings (so a `}` inside a string literal does not close it,
- * and a `\"` escape does not end the string early); `${…}` in template literals
- * balances naturally through the same counter. Returns the inner text + index past
- * the closing brace, or `end: -1` if never closed.
+ * From `i`, the index of the first character `isEnd` accepts outside a `{…}`: as in
+ * Svelte, the expression inside an attribute value may hold that character itself
+ * (`class="p-4 {open ? "flex" : ""}"`). A brace that never closes is ordinary text.
  */
-export function readBraced(src: string, i: number): { value: string; end: number } {
-  let depth = 0;
-  let str: string | null = null; // active "/' string delimiter, if any
-  for (let j = i; j < src.length; j++) {
-    const c = src[j];
-    if (str !== null) {
-      if (c === '\\') {
-        j++; // a backslash escapes the next char — don't let `\"` close the string early
-        continue;
-      }
-      if (c === str) str = null;
-      continue;
-    }
-    if (c === '"' || c === "'") str = c;
-    else if (c === '{') depth++;
-    else if (c === '}') {
-      depth--;
-      if (depth === 0) return { value: src.slice(i + 1, j), end: j + 1 };
-    }
+function valueEnd(src: string, i: number, isEnd: (c: string) => boolean): number {
+  let j = i;
+  while (j < src.length && !isEnd(src[j] as string)) {
+    const close = src[j] === '{' ? braceEnd(src, j, src.length) : -1;
+    j = close === -1 ? j + 1 : close;
   }
-  return { value: '', end: -1 };
+  return j;
+}
+
+/** Past whitespace and the `//` and block comments Svelte allows between attributes. */
+function pastTrivia(src: string, i: number): number {
+  for (let j = i; ; ) {
+    while (/\s/.test(src[j] ?? '')) j++;
+    const close = src.startsWith('//', j) ? '\n' : src.startsWith('/*', j) ? '*/' : null;
+    if (close === null) return j;
+    const stop = src.indexOf(close, j + 2);
+    j = stop === -1 ? src.length : stop + close.length;
+  }
 }
 
 /** Parse one attribute starting at `src[i]` (first name/`{` char). Returns the attr + next index, or null if malformed. */
 function parseAttr(src: string, i: number, line: number): { attr: Attr; end: number } | null {
   if (src[i] === '{') {
-    const { value, end } = readBraced(src, i);
+    const end = braceEnd(src, i, src.length);
     if (end === -1) return null;
+    const value = src.slice(i + 1, end - 1);
     const trimmed = value.trim();
     const spread = trimmed.startsWith('...');
     return {
@@ -157,27 +161,27 @@ function parseAttr(src: string, i: number, line: number): { attr: Attr; end: num
 
   const c = src[k];
   if (c === '"' || c === "'") {
-    const { value, end } = readQuoted(src, k);
+    const stop = valueEnd(src, k + 1, (q) => q === c);
     return {
       attr: {
         name,
-        value,
+        value: src.slice(k + 1, stop),
         kind: 'string',
         line,
         nameStart: i,
         valueStart: k + 1,
-        valueEnd: end - 1
+        valueEnd: stop
       },
-      end
+      end: stop + 1
     };
   }
   if (c === '{') {
-    const { value, end } = readBraced(src, k);
+    const end = braceEnd(src, k, src.length);
     if (end === -1) return null;
     return {
       attr: {
         name,
-        value,
+        value: src.slice(k + 1, end - 1),
         kind: 'expression',
         line,
         nameStart: i,
@@ -188,8 +192,7 @@ function parseAttr(src: string, i: number, line: number): { attr: Attr; end: num
     };
   }
   // Bare unquoted value: read until whitespace or tag end.
-  let m = k;
-  while (m < src.length && !/[\s/>]/.test(src[m] ?? '')) m++;
+  const m = valueEnd(src, k, (v) => /[\s/>]/.test(v));
   return {
     attr: {
       name,
@@ -208,7 +211,9 @@ function parseAttr(src: string, i: number, line: number): { attr: Attr; end: num
 function parseOpenTag(
   src: string,
   start: number,
-  line: number
+  line: number,
+  parent: Element | null,
+  unclosed: boolean
 ): { element: Element; end: number } | null {
   let i = start + 1;
   while (isTagNameChar(src[i])) i++;
@@ -226,7 +231,7 @@ function parseOpenTag(
   let closed = false;
   while (i < src.length) {
     const before = i;
-    while (i < src.length && /\s/.test(src[i] ?? '')) i++;
+    i = pastTrivia(src, i);
     bump(before, i);
 
     const c = src[i];
@@ -243,46 +248,83 @@ function parseOpenTag(
       break;
     }
     const parsed = parseAttr(src, i, curLine);
-    if (!parsed) return null; // unparseable attribute — skip the whole tag conservatively
+    if (!parsed) break; // unparseable attribute — `closed` stays false, rejected below
     attrs.push(parsed.attr);
     bump(i, parsed.end);
     i = parsed.end;
   }
-  if (!closed) return null; // ran off the end without a `>`/`/>` — malformed, skip
+  if (!closed && !unclosed) return null; // malformed — skip the whole tag conservatively
 
   const isComponent = /^[A-Z]/.test(tag) || tag.includes('.');
   return {
-    element: { tag, isComponent, attrs, line, selfClosing, openStart: start, openEnd: i },
+    element: { tag, isComponent, attrs, line, selfClosing, openStart: start, openEnd: i, parent },
     end: i
   };
 }
 
-/** Scan source for opening element/component tags with their attributes. */
-export function scanMarkup(source: string): Element[] {
+/** Elements without a closing tag, which therefore hold nothing. */
+const VOID_TAG = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
+
+/** What a document holds outside its `<script>` and `<style>` blocks. */
+export interface MarkupDocument {
+  elements: Element[];
+  /** The code inside every `{…}` in text position; one in an attribute belongs to its element. */
+  expressions: Span[];
+}
+
+/**
+ * Scan source for opening element/component tags with their attributes, and for the
+ * expressions between them. A tag inside an expression is a string, never an element.
+ *
+ * `unclosed` accepts a tag that never ends, with the attributes read so far: a string
+ * that builds HTML may hold only its beginning.
+ */
+export function scanDocument(source: string, { unclosed = false } = {}): MarkupDocument {
   const src = blankNonMarkup(source);
   const elements: Element[] = [];
+  const expressions: Span[] = [];
+  /** The elements open at `i`, outermost first. */
+  const open: Element[] = [];
+  const braces = new Map<number, number>();
   let line = 1;
   let i = 0;
+  const advance = (to: number): void => {
+    for (; i < to; i++) if (src[i] === '\n') line++;
+  };
   while (i < src.length) {
     const c = src[i];
-    if (c === '\n') {
-      line++;
-      i++;
-      continue;
-    }
     // A tag opens at `<` immediately followed by a letter (not `</`, `<!`, `< `).
     if (c === '<' && isNameStart(src[i + 1])) {
-      const parsed = parseOpenTag(src, i, line);
+      const parsed = parseOpenTag(src, i, line, open[open.length - 1] ?? null, unclosed);
       if (parsed) {
-        elements.push(parsed.element);
-        for (let p = i; p < parsed.end; p++) if (src[p] === '\n') line++;
-        i = parsed.end;
+        const { element } = parsed;
+        elements.push(element);
+        if (!element.selfClosing && !VOID_TAG.test(element.tag)) open.push(element);
+        advance(parsed.end);
+        continue;
+      }
+    } else if (c === '<' && src[i + 1] === '/') {
+      let at = open.length - 1;
+      while (at >= 0 && !tagAt(src, i, open[at]?.tag ?? '', true)) at--;
+      if (at >= 0) open.length = at;
+    } else if (c === '{') {
+      // `{/if}` holds no code, and its slash would read as the start of a regex.
+      const end =
+        src[i + 1] === '/' ? src.indexOf('}', i) + 1 : braceEnd(src, i, src.length, braces);
+      if (end > 0) {
+        expressions.push([i + 1, end - 1]);
+        advance(end);
         continue;
       }
     }
-    i++;
+    advance(i + 1);
   }
-  return elements;
+  return { elements, expressions };
+}
+
+/** The opening tags of {@link scanDocument}. */
+export function scanMarkup(source: string): Element[] {
+  return scanDocument(source).elements;
 }
 
 /** Does `src` have `<tag`/`</tag` at `pos` with a real tag boundary after the name? */

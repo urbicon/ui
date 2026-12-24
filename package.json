@@ -20,6 +20,7 @@
       "@sveltejs/package": "^3.0.3",
       "@sveltejs/vite-plugin-svelte": "^7.3.3",
       "@tailwindcss/node": "^4.3.5",
+      "@tailwindcss/oxide": "^4.3.5",
       "@tailwindcss/vite": "^4.3.5",
       "@types/node": "^26.6.11",
       "estree-walker": "^3.0.3",

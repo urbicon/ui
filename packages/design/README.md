@@ -108,7 +108,7 @@ the link-as-button recipe — one call),
 | Command                        | What it does                                                                                          |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------- |
 | `urbicon init`                 | Wire a project into the design loop (AGENTS.md block, manifest scaffold, `--hook`/`--ci`).            |
-| `urbicon validate [paths...]`  | Lint `.svelte` markup against the design rules. The CI gate.                                          |
+| `urbicon validate [paths...]`  | Lint `.svelte` markup and named stylesheets against the design rules. The CI gate.                    |
 | `urbicon i18n [check]`         | Audit `@urbicon-ui/i18n`: `parity` / `unused` keys / `hardcoded` strings / `audit` (all).             |
 | `urbicon hook`                 | PostToolUse adapter — validate the just-edited file, block on failure.                                |
 | `urbicon primer`               | The always-needed bundle in one call: component selection, token core, override ladder, link recipe.  |
@@ -136,10 +136,16 @@ side too — this CLI, or the agent's own write tools.
 urbicon validate src/                    # lint a whole tree (CI)
 urbicon validate App.svelte --strict     # fail on warnings too, not just errors
 urbicon validate src/ --craft-floor 40   # also fail files scoring < 40/100 on craft
+urbicon validate src/app.css             # lint the @apply lines of a stylesheet
 cat Page.svelte | urbicon validate -     # lint stdin
 urbicon validate src/ --json             # machine-readable: { ok, craftFloor, results }
 urbicon validate src/ --record           # also append a drift entry to the history (CI)
 ```
+
+A directory is searched for `.svelte` files, which is also all the edit hook reads. A
+stylesheet (`.css`, `.pcss`, `.postcss`) or a module (`.ts`, `.js`) is linted when you name
+it. Any other kind of file ends the run with exit 2, because "no issues" would claim a check
+that never ran.
 
 `validate` reads `## Token Overrides` from your `design.manifest.md` (if present)
 and treats those token cores as valid, so a token your project defines on top of
@@ -151,15 +157,27 @@ the other error rules are unaffected. `--record` appends one
 `ValidationHistoryEntry` per run to the sidecar `design.manifest.history.ndjson`
 so drift is measurable over time (CI opts in; the editor hook stays silent).
 
-**Quoting is not violating.** The class rules (raw colours, `dark:`/`focus:`,
-z-index/motion, hallucinated tokens, deep imports) scan only class-bearing
-content — `class`/`*Class*` attribute values, string/template literals in
-`<script>` and `{…}` expressions (tv() configs, `slotClasses`), and `@apply` —
-never element text content, `style=` attributes or other string attributes. A
-docs page that _shows_ `bg-green-500` in prose or a before/after snippet is not
-flagged for it. Plain `.ts`/`.js` input (a tv-config module) is scanned across
-all its literals; for extension-less non-Svelte stdin pass the engine's
-`mode: 'code'`.
+**An error is certain.** The class rules (raw colours, `dark:`/`focus:`, z-index/motion,
+hallucinated tokens, interpolated classes) report an error only for a string that is a class:
+in a `class`/`*Class*` attribute, `slotClasses`, `tv()` or `cn()`, in `@apply`, in a variable
+that one of these reads, or in a list only classes are written like. A string that may be
+something else, such as `const status = 'from-status-open'`, is a warning at most, and the
+message says so. An `id`, a `data-*` attribute, a path, a comparison and rendered text are not
+reported, so a docs page that _shows_ `bg-green-500` in prose or a before/after snippet passes.
+Input on stdin is read as Svelte; the engine takes `mode: 'code'` or `mode: 'css'` for the rest.
+
+**Interpolated classes.** Tailwind generates only the classes it finds written out, so
+`gap-{n}`, `w-[{pct}%]`, `hover:{cls}` and `'gap-' + n` render without any styling. Each is an
+error, also behind a variant, `!` or `-`.
+
+**Svelte 4 syntax** (`export let`, `$:`, `on:click`, `<slot>`, `slot="…"`, `<svelte:fragment>`,
+`<svelte:component>`, `createEventDispatcher`) is a warning. On a component imported from
+`@urbicon-ui/*`, `on:…` and a named `slot="…"` are errors: the handler is never called and the
+content never rendered, and Svelte only notes that the syntax is deprecated.
+
+Since 8.51.0 these can turn a green run red: a class interpolated inside brackets, next to a
+variant or by concatenation; `focus:!…`, `focus:-…` and `dark:-…`; `z-[-1]`, `z-99999` and
+`duration-[.2s]`; and the two Svelte 4 errors.
 
 **Exemptions for deliberately off-system surfaces** (a landing poster, a page
 rendering linter output): suppress specific rules — never everything — via

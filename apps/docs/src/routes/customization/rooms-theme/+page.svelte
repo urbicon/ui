@@ -1,8 +1,3 @@
-<!-- urbicon-ignore token-hallucination — the `accent-fg` hits are the CSS
-     custom property `--room-accent-fg` inside quoted stylesheet samples this
-     page teaches from: a variable in the room register, not a Tailwind
-     utility. -->
-
 <script lang="ts">
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';

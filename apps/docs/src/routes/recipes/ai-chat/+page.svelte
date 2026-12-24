@@ -51,8 +51,7 @@ Scroll up while I type — the list stops following and shows a jump-back pill. 
   let timer: ReturnType<typeof setInterval> | undefined;
 
   let idSeq = 0;
-  // biome-ignore lint/style/useTemplate: `urbicon validate` reads `m-${` as an interpolated margin class; the recipe sample below spells the same line
-  const nextId = () => 'm-' + ++idSeq;
+  const nextId = () => `m-${++idSeq}`;
 
   function patch(id: string, next: Partial<ChatMessageData>) {
     messages = messages.map((m) => (m.id === id ? { ...m, ...next } : m));
@@ -137,7 +136,7 @@ Scroll up while I type — the list stops following and shows a jump-back pill. 
   let controller: AbortController | undefined;
 
   let idSeq = 0;
-  const nextId = () => 'm-' + ++idSeq;
+  const nextId = () => \`m-\${++idSeq}\`;
 
   // In-place patch: replace one message by id — never mutate the array element,
   // or the streaming re-render loses its identity.

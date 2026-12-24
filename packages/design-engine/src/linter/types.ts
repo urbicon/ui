@@ -34,12 +34,9 @@ export interface Finding {
 }
 
 /**
- * Per-run context threaded into every {@link Rule.check}. Holds values that
- * depend on the call options rather than the source under lint — today only the
- * effective token whitelist (the built-in cores merged with any
- * {@link LintOptions.extraTokens}). This is the seam future per-call rule inputs
- * (e.g. project-tuned thresholds) hang off, so rules never reach for module-global
- * state that a caller cannot influence.
+ * Context threaded into every {@link Rule.check}: values a rule cannot read from the
+ * lines it is given, so it never reaches for module-global state a caller cannot
+ * influence.
  */
 export interface LintContext {
   /**
@@ -47,35 +44,47 @@ export interface LintContext {
    * project-specific cores supplied via {@link LintOptions.extraTokens}.
    */
   validTokenCores: ReadonlySet<string>;
+  /** Class names the linted file's own `<style>` declares: `.size-lg` makes `size-{size}` whole. */
+  localClasses: readonly string[];
+  /**
+   * The lines are strings that may not be classes at all (the `candidates` view of
+   * scope.ts). {@link lintDesign} caps what a rule reports there at a warning; a rule
+   * reads it only to skip a spelling that means nothing outside a class.
+   */
+  uncertain: boolean;
+  /** The document is plain HTML, where `<slot>` is the platform's element and no legacy syntax. */
+  plainHtml: boolean;
 }
 
 /**
- * Which slice of the source a deterministic rule scans.
+ * Which slice of the source a deterministic rule scans. See `scope.ts` for how the
+ * first two are cut.
  *
- * - `'code'` — the code view (see `scope.ts`): class-attribute values, string/
- *   template literals in script blocks and `{…}` expressions, and `@apply` lines —
- *   with prose text content, non-class string attributes (`style=`, `aria-label=`,
- *   …) and comments blanked. For rules whose patterns are class utilities or
- *   module specifiers, so a page *quoting* an anti-pattern in prose (linter docs,
- *   before/after migration guides) is not flagged as violating it.
- * - `'file'` — the whole comment-masked file (the default). For rules that do their
- *   own structural scoping (the markup rules) or genuinely need file scope.
+ * - `'code'` — the strings that are or may be class lists: class attributes, `tv()`,
+ *   literals in script blocks and `{…}` expressions, `@apply`. Prose, comments and
+ *   every string that cannot be a class are blanked, so a page *quoting* an
+ *   anti-pattern (linter docs, before/after migration guides) is not flagged as
+ *   violating it. The rule runs once over the certain strings and once over the
+ *   uncertain ones, where its findings are capped at `warning`.
+ * - `'modules'` — the module specifiers of static and dynamic imports.
+ * - `'markup'` — the raw source of a Svelte/HTML document, for rules that read whole
+ *   elements. Skipped for a script or a stylesheet, which has none.
  */
-export type RuleScope = 'code' | 'file';
+export type RuleScope = 'code' | 'modules' | 'markup';
 
 /** A deterministic rule: scans the source and emits findings. */
 export interface Rule {
   id: string;
+  /** The severity of a finding, unless the finding says otherwise (see {@link LintContext.uncertain}). */
   severity: Severity;
   /** One-line description of what the rule enforces, shown in rule listings. */
   description: string;
-  /** Which view of the source this rule scans. Default: `'file'`. See {@link RuleScope}. */
-  scope?: RuleScope;
+  /** Which view of the source this rule scans. See {@link RuleScope}. */
+  scope: RuleScope;
   /**
    * Run the rule over the already-prepared source lines.
-   * @param lines source split by `\n`, prepared per the rule's {@link RuleScope}
-   *   (comment-masked whole file, or the code view with prose blanked)
-   * @param raw the same prepared source unsplit (for rules that need cross-line context)
+   * @param lines the view the rule's {@link RuleScope} names, split by `\n`
+   * @param raw the same view unsplit (for rules that need cross-line context)
    * @param ctx per-run context (e.g. the effective token whitelist). Always supplied
    *   by {@link lintDesign}; optional so a rule stays callable standalone, in which
    *   case it falls back to its own built-in defaults.
@@ -138,21 +147,22 @@ export interface LintReport {
 }
 
 /**
- * How the source should be read when building the code view for the
+ * How the source should be read when building the code views for the
  * class-scoped rules (see {@link RuleScope}).
  *
  * - `'markup'` — a Svelte/HTML document: class values live in attributes,
  *   `{…}` expressions, `<script>` literals and `@apply`; element text content is
  *   prose and never scanned. The default.
- * - `'code'` — a plain TS/JS module (e.g. a `tv()` config file): every string/
- *   template literal in the file is a class-bearing candidate; there is no
- *   markup structure and no prose.
+ * - `'code'` — a plain TS/JS module (e.g. a `tv()` config file): its string/
+ *   template literals are candidates; there is no markup structure and no prose.
+ * - `'css'` — a stylesheet, read like the `<style>` block of a component: `@apply`
+ *   is the only place a class can stand.
  *
- * When omitted, the mode is inferred from the {@link LintOptions.filename}
- * extension (`.ts`/`.js`/`.mjs`/… → `'code'`), else `'markup'`. Pass it
- * explicitly for extension-less input (stdin) that is not Svelte markup.
+ * When omitted, the mode follows the {@link LintOptions.filename} extension (see
+ * {@link modeOfFile}), else it is `'markup'`. Pass it explicitly for
+ * extension-less input (stdin) that is not Svelte markup.
  */
-export type LintMode = 'markup' | 'code';
+export type LintMode = 'markup' | 'code' | 'css';
 
 /** Options for a lint run. */
 export interface LintOptions {
