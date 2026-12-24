@@ -96,8 +96,9 @@ export interface GuideProviderProps {
  */
 export interface GuidePanelProps
   // `id` and `title` are modelled below; the rest of an element's attributes reach the
-  // `<aside>`, which is a `region` in a dialog unless a `role` is given. Its accessible name stays the visible heading (`aria-labelledby`), which
-  // an `aria-label` does not override. The panel's own Escape runs on the window, after
+  // `<aside>`, which is a `region` in a dialog unless a `role` is given. Its accessible name
+  // stays the visible heading (`aria-labelledby`), which an `aria-label` does not override.
+  // The panel's own Escape runs on the window, after
   // whatever inside it claims Escape in a listener (Select, Combobox, a manual-mode
   // Popover), and disregards a `preventDefault` that came from a consumer `onkeydown`: that
   // cannot keep the panel open. The consumer's handler still
@@ -123,10 +124,11 @@ export interface GuidePanelProps
    */
   searchable?: boolean;
   /**
-   * Close the panel when Escape is pressed while focus is in it. In a Dialog or Drawer that
-   * Escape closes only the panel; with this off, it closes the dialog.
+   * Close the panel when Escape is pressed while focus is in it. In a Dialog or Drawer the
+   * panel closes first while it is in front, and the next Escape closes the dialog; with this
+   * off, each Escape closes the dialog.
    * @default true
-   * @summary Whether Escape closes the panel while focus is in it.
+   * @summary Whether Escape closes the panel.
    */
   closeOnEscape?: boolean;
   /** Optional footer content. */

@@ -60,9 +60,28 @@ export function nextModalHost(): HTMLDialogElement | null {
   return hosts.findLast((host) => !host.closing)?.dialog ?? null;
 }
 
-/** Whether `dialog` takes guests in: not one an app opens with `showModal()` itself. */
-export function isModalHost(dialog: HTMLDialogElement): boolean {
-  return hosts.some((host) => host.dialog === dialog);
+/** A guest that closes ahead of the dialog it is in. */
+export interface ClosableGuest {
+  /** Whether a request to close `dialog` is the guest's now. Asked at each request. */
+  isInFrontOf: (dialog: HTMLDialogElement) => boolean;
+  close: () => void;
+}
+
+const closableGuests = new Set<ClosableGuest>();
+
+/**
+ * The dialog leaves an Escape alone while `guest` is in front, so the guest has
+ * to claim the key. A close request that is no key goes to `close`. Returns the
+ * unregister.
+ */
+export function registerClosableGuest(guest: ClosableGuest): () => void {
+  closableGuests.add(guest);
+  return () => closableGuests.delete(guest);
+}
+
+/** The guest in front of `dialog`, which closes first. */
+export function guestInFront(dialog: HTMLDialogElement | undefined): ClosableGuest | undefined {
+  return dialog && [...closableGuests].find((guest) => guest.isInFrontOf(dialog));
 }
 
 /** Calls `follow` synchronously on every change. Returns the unsubscribe. */

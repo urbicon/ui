@@ -341,7 +341,35 @@ test.describe('Guide — panel with a modal surface open', () => {
     await expect.poll(slides).toBe(2);
   });
 
-  test('Escape closes what has focus: the panel, then the dialog', async ({ page }) => {
+  test('text can be selected past the edge without closing the dialog', async ({ page }) => {
+    await setup(page);
+    await openHelpIn(page, 'dialog');
+    const dialog = page.getByTestId('dialog');
+    const text = panelOf(page).getByText('Export from the toolbar.');
+    const field = await page.getByTestId('dialog-field').boundingBox();
+    if (!field) throw new Error('not laid out');
+    // The backdrop is at the corner of the window.
+    for (const end of [
+      { x: 5, y: 5 },
+      { x: field.x + 5, y: field.y + 5 }
+    ]) {
+      // A press on text that is selected already drags it.
+      await page.evaluate(() => getSelection()?.removeAllRanges());
+      // Waits until the panel has slid in.
+      await text.hover({ position: { x: 40, y: 8 } });
+      await page.mouse.down();
+      await page.mouse.move(end.x, end.y, { steps: 4 });
+      await page.mouse.up();
+      expect(await page.evaluate(() => getSelection()?.toString())).not.toBe('');
+      await expect(dialog).toHaveJSProperty('open', true);
+      await expect(dialog).toHaveAttribute('data-state', 'open');
+    }
+    // One that begins there still does.
+    await page.mouse.click(5, 5);
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test('Escape closes what is in front: the panel, then the dialog', async ({ page }) => {
     await setup(page);
     await openHelpIn(page, 'dialog');
     // Focus by a click on the text, which no control takes.
@@ -352,6 +380,13 @@ test.describe('Guide — panel with a modal surface open', () => {
     await expect(panelOf(page)).toHaveAttribute('data-state', 'closed');
     await expect(page.getByTestId('dialog')).toHaveJSProperty('open', true);
     await expect(page.getByTestId('dialog-marker')).toBeFocused();
+
+    // Focus stays on the marker, and the panel is what the reader looks at.
+    await page.keyboard.press('Enter');
+    await expect(panelOf(page)).toHaveAttribute('data-state', 'open');
+    await page.keyboard.press('Escape');
+    await expect(panelOf(page)).toHaveAttribute('data-state', 'closed');
+    await expect(page.getByTestId('dialog')).toHaveJSProperty('open', true);
 
     await page.keyboard.press('Enter');
     await expect(panelOf(page)).toHaveAttribute('data-state', 'open');

@@ -34,9 +34,10 @@ to check:
   `[data-in-dialog="back"]`.
 - **Its role in there is `region`**, under the same name. On the page it is still `complementary`.
 - **Events of the panel bubble through the dialog it is in.** `onclick`, `onkeydown` and `oninput` on the
-  Dialog, or on a `<form>` around it, see them too. An Escape with focus in the panel closes the panel
-  and leaves the dialog open. With `closeOnEscape={false}` on the panel it closes the dialog.
-- **In Safari an `<iframe>` in the article loads again** on each move. Chrome and Firefox keep it.
+  Dialog, or on a `<form>` around it, see them too. An Escape closes the panel while that is in front,
+  and the next one the dialog. With `closeOnEscape={false}` on the panel it closes the dialog.
+- **In Safari an `<iframe>` in the article loads again** on each move. Chrome and Firefox keep it,
+  except when the dialog around the panel is destroyed while open.
 
 A `<dialog>` you open yourself with `showModal()` does not take the panel in. A marker in one warns in
 DEV.

@@ -13,12 +13,19 @@
  */
 
 import { untrack } from 'svelte';
-import { followModalHosts, nextModalHost, topModalHost } from '#lib/internal/modal-hosts.js';
+import {
+  followModalHosts,
+  nextModalHost,
+  registerClosableGuest,
+  topModalHost
+} from '#lib/internal/modal-hosts.js';
 import { focusReturnPath, returnFocus, setFocusReturnPath } from '#lib/utils/overlay.js';
 
 export interface PanelPlacementOptions {
   panel: () => HTMLElement | undefined;
   open: () => boolean;
+  closeOnEscape: () => boolean;
+  close: () => void;
   /** Reads a signal that changes with every request to show the panel, also while it is open. */
   request: () => unknown;
 }
@@ -28,6 +35,11 @@ export interface PanelPlacement {
   readonly dialog: HTMLDialogElement | null;
   /** Of the panel and the dialog's surface, the one opened or focused last is in front. */
   readonly inFront: boolean;
+  /**
+   * Whether an Escape is the panel's: on the page while focus is in it, in a
+   * dialog while it is in front, which includes that.
+   */
+  takesEscape: () => boolean;
   /** For the `<svelte:document>`'s `onfocusin`. */
   handleFocusIn: (event: FocusEvent) => void;
   /** Gives focus back to where it was before the panel had it. */
@@ -54,6 +66,12 @@ export function createPanelPlacement(options: PanelPlacementOptions): PanelPlace
   function focusPath(): HTMLElement[] {
     const [opener, ...outwards] = returnPath;
     return [opener, focusedOutside, ...outwards].filter((el) => el !== undefined);
+  }
+
+  function takesEscape(): boolean {
+    const panel = options.panel();
+    if (!panel || !options.open() || !options.closeOnEscape()) return false;
+    return panel.closest('dialog') ? inFront : panel.contains(document.activeElement);
   }
 
   function handleFocusIn(event: FocusEvent) {
@@ -96,8 +114,12 @@ export function createPanelPlacement(options: PanelPlacementOptions): PanelPlace
     let next = stays ? current : options.open() ? nextModalHost() : null;
     if (next?.contains(home ?? panel)) next = null;
     // A dialog opened from inside the panel is above it already, and moving
-    // the panel would take it out of the top layer.
-    if (next && next !== current && panel.querySelector('dialog[open]')) return;
+    // the panel would take it out of the top layer. Only a panel that went with
+    // the dialog around it has to go home, with the one in it.
+    if (next && next !== current && (panel.contains(next) || panel.querySelector('dialog[open]'))) {
+      if (panel.isConnected) return;
+      next = null;
+    }
 
     if (next && next !== current) {
       if (!home) {
@@ -152,11 +174,16 @@ export function createPanelPlacement(options: PanelPlacementOptions): PanelPlace
     };
     panel.addEventListener('scroll', rememberScroll, { capture: true, passive: true });
     setFocusReturnPath(panel, focusPath);
+    const unregister = registerClosableGuest({
+      isInFrontOf: (host) => panel.closest('dialog') === host && takesEscape(),
+      close: options.close
+    });
     const unfollow = followModalHosts(place);
     untrack(place);
     inFront = true;
     return () => {
       panel.removeEventListener('scroll', rememberScroll, { capture: true });
+      unregister();
       unfollow();
       // Svelte removes what stands where the component was rendered.
       if (home) panel.remove();
@@ -171,6 +198,7 @@ export function createPanelPlacement(options: PanelPlacementOptions): PanelPlace
     get inFront() {
       return inFront;
     },
+    takesEscape,
     handleFocusIn,
     returnFocus: () => returnFocus(focusPath())
   };

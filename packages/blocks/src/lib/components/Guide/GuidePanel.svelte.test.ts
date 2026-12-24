@@ -45,13 +45,16 @@ function render(props: HarnessProps = {}) {
 const byTestId = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement;
 const popoverOpen = () => byTestId('pop-inner') !== null;
 
-function pressEscapeOn(id: string) {
-  const el = byTestId(id);
-  el.focus();
-  el.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+function pressEscape(init: KeyboardEventInit = {}) {
+  (document.activeElement ?? document.body).dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...init })
   );
   flushSync();
+}
+
+function pressEscapeOn(id: string) {
+  byTestId(id).focus();
+  pressEscape();
 }
 
 describe('GuidePanel (Escape layering)', () => {
@@ -251,6 +254,63 @@ describe('GuidePanel (with a Dialog or Drawer open)', () => {
     expect(page.getOpen('first')).toBe(false);
   });
 
+  it('takes the Escape after a click on the marker, which leaves focus in the form', async () => {
+    const page = renderPage();
+    await page.open('first');
+    await page.help();
+    expect(document.activeElement).toBe(marker());
+    pressEscape();
+    await settle();
+    expect(page.controller.panelOpen).toBe(false);
+    expect(page.getOpen('first')).toBe(true);
+    expect(document.activeElement).toBe(marker());
+
+    pressEscape();
+    expect(page.getOpen('first')).toBe(false);
+  });
+
+  it('opens from an effect without running that effect again', () => {
+    const { controller } = renderPage();
+    let runs = 0;
+    const stop = $effect.root(() => {
+      $effect(() => {
+        runs++;
+        controller.openPanel('a');
+      });
+    });
+    flushSync();
+    stop();
+    expect(runs).toBe(1);
+  });
+
+  // A back gesture, or an Escape that a consumer stopped at the dialog.
+  it('takes a native close request while it is in front', async () => {
+    const page = renderPage();
+    await page.open('first');
+    await page.help();
+    const request = () => {
+      const cancel = new Event('cancel', { cancelable: true });
+      byTestId('first').dispatchEvent(cancel);
+      return cancel.defaultPrevented;
+    };
+    expect(request()).toBe(true);
+    expect(page.controller.panelOpen).toBe(false);
+    expect(page.getOpen('first')).toBe(true);
+    await settle();
+    expect(request()).toBe(false);
+  });
+
+  it('leaves an Escape alone that an input method uses', async () => {
+    const page = renderPage();
+    page.controller.openPanel('a');
+    await settle();
+    byTestId('in-article').focus();
+    pressEscape({ isComposing: true });
+    expect(page.controller.panelOpen).toBe(true);
+    pressEscape();
+    expect(page.controller.panelOpen).toBe(false);
+  });
+
   it('leaves an Escape to the dialog when focus is there, or `closeOnEscape` is off', async () => {
     const page = renderPage();
     await page.open('first');
@@ -316,6 +376,10 @@ describe('GuidePanel (with a Dialog or Drawer open)', () => {
     page.setMounted('panel', false);
     await settle();
     expect(panel()).toBeNull();
+    // Nor does it come back with the next dialog.
+    await page.open('second');
+    expect(panel()).toBeNull();
+    await page.close('second');
     page.setMounted('panel', true);
     await settle();
     expect(host()).toBe('first');
@@ -341,6 +405,73 @@ describe('GuidePanel (with a Dialog or Drawer open)', () => {
     await page.close('second');
     await page.close('inArticle');
     expect(host()).toBe('first');
+  });
+
+  it('leaves an Escape to the dialog opened from inside it', async () => {
+    const page = renderPage();
+    await page.open('first');
+    await page.help();
+    byTestId('in-article').focus();
+    await page.open('inArticle');
+    byTestId('in-article-dialog').querySelector<HTMLElement>('button')?.focus();
+    pressEscape();
+    await settle();
+    expect(page.getOpen('inArticle')).toBe(false);
+    expect(page.controller.panelOpen).toBe(true);
+    expect(page.getOpen('first')).toBe(true);
+  });
+
+  it('goes home with the dialog opened from inside it when the one around it is destroyed', async () => {
+    const page = renderPage();
+    await page.open('first');
+    await page.help();
+    await page.open('inArticle');
+    page.setMounted('surface', false);
+    await settle();
+    expect(host()).toBeNull();
+    expect(panel().contains(byTestId('in-article-dialog'))).toBe(true);
+  });
+
+  it('is not moved into a dialog inside it whose `open` the browser has taken away', async () => {
+    const page = renderPage();
+    page.controller.openPanel('a');
+    await page.open('inArticle');
+    (byTestId('in-article-dialog') as HTMLDialogElement).close();
+    page.controller.openPanel('a');
+    await settle();
+    expect(host()).toBeNull();
+    expect(page.getOpen('inArticle')).toBe(false);
+  });
+
+  it('is not out yet when it opens again while it slides out', async () => {
+    const animations = manualAnimations();
+    const page = renderPage({ transitionDuration: 100 });
+    await page.open('first');
+    await animations.finish();
+    await page.help();
+    let slidOut = () => {};
+    const finished = new Promise<void>((resolve) => {
+      slidOut = resolve;
+    });
+    vi.stubGlobal('CSSTransition', class {});
+    panel().getAnimations = () => [Object.assign(new CSSTransition(), { finished })];
+    page.controller.closePanel();
+    await settle();
+    expect(host()).toBe('first');
+    page.controller.openPanel('a');
+    await settle();
+    slidOut();
+    await settle();
+
+    // Open, so it stays on top of a dialog that is closing.
+    page.setOpen('first', false);
+    await settle();
+    expect(host()).toBe('first');
+    await animations.finish();
+    await settle();
+    expect(host()).toBeNull();
+    vi.unstubAllGlobals();
+    animations.restore();
   });
 
   it('leaves its place in a dialog only for one over that', async () => {

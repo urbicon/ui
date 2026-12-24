@@ -16,6 +16,7 @@ import { manualAnimations } from './__fixtures__/manual-animations';
 import NestedSurfaceHarness from './__fixtures__/NestedSurfaceHarness.svelte';
 import StepSurfaceHarness from './__fixtures__/StepSurfaceHarness.svelte';
 import SurfaceHarness from './__fixtures__/SurfaceHarness.svelte';
+import { registerClosableGuest } from './modal-hosts';
 
 // The modal-surface contract, run against each component in SURFACES — a new
 // consumer of `createModalSurface` belongs in that list: lifecycle (deferred
@@ -272,45 +273,74 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(surface().getAttribute('data-state')).toBe('open');
     });
 
-    // An open GuidePanel sits in the `<dialog>`, next to the panel, and takes its
-    // Escape on the window, which the browser reaches after the `<dialog>`.
-    describe('of a guest', () => {
-      function pressIn(guestTakesIt: (event: KeyboardEvent) => void, when: 'before' | 'after') {
-        const listen = () => {
-          window.addEventListener('keydown', guestTakesIt);
-          disposers.push(() => window.removeEventListener('keydown', guestTakesIt));
-        };
-        return async (props: SurfaceProps) => {
-          if (when === 'before') listen();
-          render({ open: true, ...props });
-          if (when === 'after') listen();
-          await settleFocus();
-          const guest = document.createElement('button');
-          surface().append(guest);
-          guest.focus();
-          const event = escapeKeydown();
+    // Guests of the `<dialog>` sit in it next to the panel: the toasts, and an open
+    // GuidePanel, which takes its Escape on the window, after the `<dialog>` has seen it.
+    describe('in a guest', () => {
+      async function guestIn(dialog: HTMLElement) {
+        const guest = document.createElement('button');
+        dialog.append(guest);
+        guest.focus();
+        return (event = escapeKeydown()) => {
           guest.dispatchEvent(event);
           flushSync();
           return event;
         };
       }
 
-      it.each(['before', 'after'] as const)(
-        'goes to the guest first, whose listener was added %s the surface',
-        async (when) => {
-          const onClose = vi.fn();
-          await pressIn((event) => event.preventDefault(), when)({ onClose });
-          expect(onClose).not.toHaveBeenCalled();
-        }
-      );
+      it('closes the surface when the guest has not asked for it', async () => {
+        const onClose = vi.fn();
+        // Decided at the `<dialog>`: what a consumer stops there never gets to the window.
+        render({ open: true, onClose, onkeydown: (event) => event.stopPropagation() });
+        await settleFocus();
+        const event = (await guestIn(surface()))();
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(event.defaultPrevented).toBe(true);
+      });
 
-      it.each([true, false])(
-        'comes back when the guest leaves it, with closeOnEscape=%s',
-        async (closeOnEscape) => {
+      it('reaches nothing below a surface that is closing', async () => {
+        const animations = manualAnimations();
+        const [below, onTop] = [vi.fn(), vi.fn()];
+        render({ open: true, onClose: below });
+        await settleFocus();
+        render({ open: true, onClose: onTop });
+        await settleFocus();
+        const press = await guestIn(screen.getAllByRole('dialog', { hidden: true })[1]);
+        press();
+        expect(press().defaultPrevented).toBe(true);
+        // Nor does it go to the guest any more, which leaves with the surface.
+        disposers.push(registerClosableGuest({ isInFrontOf: () => true, close: vi.fn() }));
+        expect(press().defaultPrevented).toBe(true);
+        expect([onTop, below].map((spy) => spy.mock.calls.length)).toEqual([1, 0]);
+        animations.restore();
+      });
+
+      it.each(['in the guest', 'on the page body'])(
+        'is left to a guest that takes it, with focus %s',
+        async (where) => {
           const onClose = vi.fn();
-          const event = await pressIn(() => {}, 'after')({ onClose, closeOnEscape });
-          expect(onClose).toHaveBeenCalledTimes(closeOnEscape ? 1 : 0);
-          expect(event.defaultPrevented).toBe(true);
+          render({ open: true, onClose });
+          await settleFocus();
+          let inFront = true;
+          const close = vi.fn();
+          disposers.push(registerClosableGuest({ isInFrontOf: () => inFront, close }));
+          const pressInGuest = await guestIn(surface());
+          const press =
+            where === 'in the guest'
+              ? pressInGuest
+              : () => {
+                  const event = escapeKeydown();
+                  document.body.dispatchEvent(event);
+                  flushSync();
+                  return event;
+                };
+
+          expect(press().defaultPrevented).toBe(false);
+          expect(onClose).not.toHaveBeenCalled();
+          // It hears the key itself.
+          expect(close).not.toHaveBeenCalled();
+          inFront = false;
+          expect(press().defaultPrevented).toBe(true);
+          expect(onClose).toHaveBeenCalledOnce();
         }
       );
     });
@@ -402,6 +432,31 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(onClose).not.toHaveBeenCalled();
       expect(surface().getAttribute('data-state')).toBe('open');
     });
+
+    it.each([true, false])(
+      'hands the request to a guest in front, with closeOnEscape=%s',
+      async (closeOnEscape) => {
+        const onClose = vi.fn();
+        render({ open: true, closeOnEscape, onClose });
+        await tick();
+        const close = vi.fn();
+        disposers.push(
+          registerClosableGuest({ isInFrontOf: (dialog) => dialog === surface(), close })
+        );
+
+        // From a file input in the content, whose picker was cancelled.
+        const input = document.createElement('input');
+        panel().append(input);
+        input.dispatchEvent(new Event('cancel', { bubbles: true }));
+        expect(close).not.toHaveBeenCalled();
+
+        const cancel = new Event('cancel', { cancelable: true });
+        surface().dispatchEvent(cancel);
+        expect(cancel.defaultPrevented).toBe(true);
+        expect(close).toHaveBeenCalledOnce();
+        expect(onClose).not.toHaveBeenCalled();
+      }
+    );
 
     it('lets the native cancel request through when closeOnEscape is true', async () => {
       render({ open: true });

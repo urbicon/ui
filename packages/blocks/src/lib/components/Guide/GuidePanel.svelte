@@ -3,6 +3,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { useBlocksI18n } from '#lib/i18n/index.js';
   import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '#lib/icons/index.js';
+  import { isComposing } from '#lib/internal/composition.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import { getGuideContext } from './guide.context';
@@ -120,6 +121,8 @@
   const position = createPanelPlacement({
     panel: () => panelEl,
     open: () => open,
+    closeOnEscape: () => closeOnEscape,
+    close,
     request: () => guide?.panelRequests
   });
 
@@ -194,14 +197,13 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    // Non-modal: only claim Escape when focus is actually inside the panel, so an open
-    // Dialog/Combobox in the foreground keeps priority over the help panel.
+    // Non-modal: an Escape is the panel's only while focus is in it or while it is in front of
+    // the dialog it sits in, so whatever else is in the foreground keeps priority.
     if (
       e.key === 'Escape' &&
-      closeOnEscape &&
-      open &&
+      !isComposing(e) &&
       (!e.defaultPrevented || consumerPrevented.has(e)) &&
-      panelEl?.contains(document.activeElement)
+      position.takesEscape()
     ) {
       e.preventDefault();
       close();

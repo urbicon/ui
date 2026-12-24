@@ -2,7 +2,6 @@
   import { tick } from 'svelte';
   import { useBlocksI18n } from '#lib/i18n/index.js';
   import { InfoCircleIcon } from '#lib/icons/index.js';
-  import { isModalHost } from '#lib/internal/modal-hosts.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { isAnchoredInModalDialog } from '#lib/utils/overlay.js';
@@ -85,7 +84,7 @@
   // The panel follows into a Dialog or Drawer only. In a `<dialog>` the app opens itself this
   // marker can be clicked, so that dialog is the topmost, and a panel outside it is inert.
   function warnOutOfReach(dialog: HTMLDialogElement | null) {
-    if (!dialog || !isAnchoredInModalDialog(dialog) || isModalHost(dialog)) return;
+    if (!dialog || !isAnchoredInModalDialog(dialog)) return;
     tick().then(() => {
       const panel = guide?.panelId && document.getElementById(guide.panelId);
       if (!panel || dialog.contains(panel)) return;

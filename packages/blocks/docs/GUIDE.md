@@ -219,7 +219,8 @@ z-index would vanish _behind_ an open dialog. Therefore:
   otherwise. Outside a modal `<dialog>` everything is inert, so neither a z-index nor the top layer
   would make it readable from a `GuideMarker` in a form. It is moved, not rendered again; a closed
   panel stays at its place. Where the panel and the surface overlap, the one opened or focused last
-  is in front (`data-in-dialog="front"` / `"back"`). In there the `<aside>` is a `region`, because
+  is in front (`data-in-dialog="front"` / `"back"`), so a panel and a `Drawer` belong on different
+  sides. In there the `<aside>` is a `region`, because
   `complementary` is a part of the page. A `<dialog>` the app opens with `showModal()` does not
   take the panel in; a marker in one warns in DEV.
 - A `GuideMention` still highlights a target behind the open dialog, but the backdrop covers it.
@@ -266,7 +267,7 @@ The build deviated from the original plan in ways that are now the intended cont
 - **`createOptionalContext`** (not `createContext`): surfaces render inert without a provider.
 - **Controller-driven panel visibility** (`panelOpen`), not `bind:open` — single source of truth.
   The panel uses `inert` (not `aria-hidden`) when closed, and focus-sensitive Escape (non-modal
-  courtesy): in a dialog, an Escape with focus in the panel closes the panel, any other the dialog.
+  courtesy). In a dialog, an Escape goes to the panel while that is in front, otherwise to the dialog.
   Closing from _within_ returns focus to the opener (`aria-labelledby` on the header), or, when that
   is gone or behind a dialog, to where focus was last outside the panel.
 - **Native Popover API top-layer** (not `Portal`) for `GuideHint` and `Guide` — mirrors
