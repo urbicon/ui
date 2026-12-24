@@ -1181,7 +1181,7 @@ const KEEPERS: KeeperCase[] = [
     fields: { field: 'country' },
     props: { options: OPTIONS, value: 'de', label: 'Country' },
     edit: (form) => {
-      textInput(form).focus();
+      textInput(form).click();
       flushSync();
       form.querySelectorAll<HTMLElement>('[role="option"]')[1].click();
       flushSync();

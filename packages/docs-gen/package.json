@@ -24,9 +24,6 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "sideEffects": false,
-  "bin": {
-    "docs-gen": "./dist/cli/CLI.js"
-  },
   "exports": {
     ".": {
       "import": "./dist/index.js",

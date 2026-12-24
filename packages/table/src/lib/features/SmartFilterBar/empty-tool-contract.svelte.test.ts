@@ -110,11 +110,13 @@ const box = (testid: string) => within(screen.getByTestId(testid));
  * The wide bar's five triggers, scoped to the toolbar they live in — the sheet
  * panels below carry buttons of their own, and an unavailable trigger's name
  * grows the explanation, so the query matches on the tool name as a prefix.
+ * Three of them open a Select, which gives its trigger the role.
  */
 const barTrigger = (tool: string) =>
-  within(screen.getByRole('toolbar', { name: 'Filter bar' })).getByRole('button', {
-    name: new RegExp(`^${tool}`)
-  }) as HTMLButtonElement;
+  within(screen.getByRole('toolbar', { name: 'Filter bar' })).getByRole(
+    ['Sort', 'Grouping', 'Column visibility'].includes(tool) ? 'combobox' : 'button',
+    { name: new RegExp(`^${tool}`) }
+  ) as HTMLButtonElement;
 
 /**
  * What an unavailable trigger looks like, asserted the same way for all five:

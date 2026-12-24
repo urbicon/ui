@@ -126,12 +126,12 @@ rulers"), not for value picking.
 
 ### What a screen reader hears (why the split is not cosmetic)
 
-| Surface        | `Select`                                      | `Combobox`                                     | `Menu`                                                                                                       |
-| -------------- | --------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Trigger        | `role="combobox"` + `aria-haspopup="listbox"` | the `<input>` itself, `role="combobox"`        | Button + `aria-haspopup="menu"`                                                                              |
-| Panel          | `role="listbox"` (+ `role="group"` per group) | `role="listbox"` (+ `role="status"` for async) | `role="menu"` (+ `role="group"` per top-level array section; a submenu panel is its own `role="menu"` scope) |
-| Items          | `role="option"` + `aria-selected`             | `role="option"` + `aria-selected`              | `role="menuitem"`; `checked` items `role="menuitemradio"` + `aria-checked`                                   |
-| Keyboard focus | stays on the trigger, `aria-activedescendant` | stays on the input, `aria-activedescendant`    | roving focus across items                                                                                    |
+| Surface        | `Select`                                      | `Combobox`                                   | `Menu`                                                                                                       |
+| -------------- | --------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Trigger        | `role="combobox"` + `aria-haspopup="listbox"` | the `<input>` itself, `role="combobox"`      | Button + `aria-haspopup="menu"`                                                                              |
+| Panel          | `role="listbox"` (+ `role="group"` per group) | `role="listbox"` + `role="status"` beside it | `role="menu"` (+ `role="group"` per top-level array section; a submenu panel is its own `role="menu"` scope) |
+| Items          | `role="option"` + `aria-selected`             | `role="option"` + `aria-selected`            | `role="menuitem"`; `checked` items `role="menuitemradio"` + `aria-checked`                                   |
+| Keyboard focus | stays on the trigger, `aria-activedescendant` | stays on the input, `aria-activedescendant`  | roving focus across items                                                                                    |
 
 A screen reader user told "menu" expects verbs; told "listbox" expects a value commit. Using the
 wrong component isn't a styling nuance — it mis-announces the interaction contract.

@@ -253,8 +253,21 @@ interface SelectBaseProps<T extends SelectValue = string>
    * Replace the entire trigger button (chevron, label, clear control) with a
    * custom element. Receives the selected options, current open state, and a
    * `clear` callback. Use this for icon-only triggers, badge-counter triggers,
-   * or any non-standard chrome — the Select still owns open/close + selection
-   * state via the returned callbacks.
+   * or any non-standard chrome.
+   *
+   * The Select makes the first visible control in the snippet its trigger: a
+   * click, a tap and the keys of the default trigger open and close the list, and
+   * the control receives `role="combobox"` with its ARIA attributes. Draw it
+   * ahead of any other control, such as a button that removes a value; the others
+   * keep their own click. It is named by the Select's `label`, else by an
+   * `aria-label` of its own, the Select's `aria-label` or its text, in that
+   * order. A snippet without a control works too: the element around it takes
+   * the focus.
+   *
+   * The control needs no handler. An `onclick` that sets a bound `open` still
+   * works when it does so right away. One that sets it after an `await`, or a
+   * handler on `pointerdown`, is at odds with the click: one of the two undoes
+   * the other.
    *
    * Positional args: `(selected, open, clear)`.
    */
@@ -295,7 +308,7 @@ interface SelectBaseProps<T extends SelectValue = string>
   /**
    * Whether the listbox closes on outside click. Default `true`.
    * Set to `false` to pin the listbox open while the consumer manages
-   * dismissal explicitly.
+   * dismissal explicitly. Tab closes it either way.
    */
   closeOnClickOutside?: boolean;
   /**

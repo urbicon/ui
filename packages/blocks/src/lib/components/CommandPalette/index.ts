@@ -224,8 +224,8 @@ export interface CommandPaletteProps
 
   /**
    * Replace the default per-row rendering. Receives the item, whether its row
-   * is highlighted, the item's flat index into the filtered list, and a
-   * `select` callback (call it to run the same selection the row's click runs;
+   * is highlighted, the item's position in the list as shown, categories
+   * included (`0` is the top row), and a `select` callback (call it to run the same selection the row's click runs;
    * it is a no-op on a disabled item and on an `info` row). It draws `info`
    * rows too: `highlighted` is always `false` for them.
    *

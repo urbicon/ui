@@ -206,9 +206,6 @@
     "packages/docs-gen": {
       "name": "@urbicon-ui/docs-gen",
       "version": "8.49.0",
-      "bin": {
-        "docs-gen": "./dist/cli/CLI.js",
-      },
       "dependencies": {
         "@urbicon-ui/design-engine": "^8.0.0",
         "@urbicon-ui/shared-types": "^8.0.0",

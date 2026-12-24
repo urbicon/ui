@@ -252,7 +252,7 @@
         to open (configurable).
         <Kbd keys="↑" />
         <Kbd keys="↓" />
-        to navigate — the list wraps at both ends —
+        to navigate in the order shown — the list wraps at both ends —
         <Kbd keys="Home" />
         /
         <Kbd keys="End" />
