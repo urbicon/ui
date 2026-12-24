@@ -6,12 +6,12 @@
  * Paths default relative to the current working directory (the consumer's repo
  * when they run `urbicon` or a hook fires). The CLI trusts its `--manifest`/`--src`
  * flags rather than containment-checking them: the agent running the local CLI is
- * the consumer's own (the trust model of the package-centric architecture). The
- * only guard kept is the `.md` extension check at the call sites, so a typo never
- * clobbers a code file.
+ * the consumer's own (the trust model of the package-centric architecture). What
+ * `writableManifestPath` refuses is a typo: a path that would clobber a code file, that
+ * is a directory, or whose directory does not exist.
  */
 
-import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import type { ExemptEntry, ValidationHistoryEntry } from '@urbicon-ui/design-engine/manifest';
 import {
@@ -19,15 +19,36 @@ import {
   parseHistory,
   parseManifest
 } from '@urbicon-ui/design-engine/manifest';
+import { printError } from './output.js';
 
 /** Resolve the manifest path from `--manifest`, defaulting to ./design.manifest.md. */
 export function resolveManifestPath(flag: string | undefined): string {
   return resolve(flag ?? 'design.manifest.md');
 }
 
-/** Resolve the scan root from `--src`, defaulting to ./src. */
-export function resolveSourceDir(flag: string | undefined): string {
-  return resolve(flag ?? 'src');
+/**
+ * The manifest path for a command that writes it; null, with the reason printed, when it
+ * is no `.md` file, is a directory, or lies in a directory that does not exist. Call it
+ * before the first write.
+ */
+export async function writableManifestPath(flag: string | undefined): Promise<string | null> {
+  const path = resolveManifestPath(flag);
+  let reason: string;
+  if (!path.endsWith('.md')) reason = 'is not a .md file';
+  else if (await isDirectory(path)) reason = 'is a directory';
+  else if (!(await isDirectory(dirname(path)))) reason = 'is in a directory that does not exist';
+  else return path;
+  printError(`refusing to write: "${path}" ${reason}`);
+  return null;
+}
+
+/** Whether `path` is a directory — the only thing a source tree may be. */
+export async function isDirectory(path: string): Promise<boolean> {
+  try {
+    return (await stat(resolve(path))).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 /** The sidecar validation-history path for a manifest (`*.md` → `*.history.ndjson`). */

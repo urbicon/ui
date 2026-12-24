@@ -29,6 +29,7 @@ export interface StepperContext {
  * clickable navigation, and per-step state overrides (error, warning).
  *
  * @tag navigation
+ * @synonym steps
  * @related Tab
  * @related JourneyTimeline
  *

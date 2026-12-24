@@ -24,6 +24,7 @@ export type ConfirmIntent = DialogIntent;
  * re-enables and says that the action failed. Pass `onError` to say it yourself.
  *
  * @tag overlay
+ * @synonym alert dialog
  * @related Dialog
  *
  * @example

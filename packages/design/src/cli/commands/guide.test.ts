@@ -64,4 +64,15 @@ describe('runGuide', () => {
     const parsed = JSON.parse(stdout()) as { slug: string; title: string }[];
     expect(parsed.map((g) => g.slug)).toEqual(['auth', 'table-sticky']);
   });
+
+  it('emits one guide with its text as JSON, not as Markdown', async () => {
+    await runGuide(['auth'], {});
+    const text = stdout();
+    out.length = 0;
+    expect(await runGuide(['auth'], { json: true })).toBe(0);
+    const parsed = JSON.parse(stdout()) as { slug: string; title: string; content: string };
+    expect(parsed.slug).toBe('auth');
+    expect(parsed.title).not.toBe('');
+    expect(parsed.content.trim()).toBe(text);
+  });
 });

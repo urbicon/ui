@@ -16,6 +16,8 @@ import type { CollapsibleSlots, CollapsibleVariants } from './collapsible.varian
  * to spread. Collapsible itself is built on it.
  *
  * @tag layout
+ * @synonym collapse
+ * @synonym disclosure
  * @related Accordion
  * @related Card
  *

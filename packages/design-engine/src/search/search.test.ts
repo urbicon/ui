@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isBooleanAxis, matchComponents, searchComponents } from './match.js';
-import { extractSection } from './section.js';
-import type { ComponentCatalogEntry } from './types.js';
+import {
+  isBooleanAxis,
+  matchComponents,
+  matchRecipes,
+  scoreComponents,
+  searchComponents
+} from './match.js';
+import { extractSection, listSections } from './section.js';
+import type { ComponentCatalogEntry, RecipeEntry } from './types.js';
 
 function makeEntry(
   overrides: Partial<ComponentCatalogEntry> & Pick<ComponentCatalogEntry, 'name' | 'slug'>
@@ -280,6 +286,7 @@ describe('matchComponents — scores what the bundle ships', () => {
       name: 'Avatar',
       slug: 'avatar',
       description: 'User image with initials fallback.',
+      tags: ['display'],
       keyProps: ['src', 'alt'],
       propDocs: { src: { description: 'Image of the avatar.' } }
     });
@@ -297,7 +304,7 @@ describe('matchComponents — scores what the bundle ships', () => {
       'Avatar',
       'AvatarGroup'
     ]);
-    // With the tag too: 7 + 5 + 3 + 2 + 2 + 1 + 1 = 21 — still under 25.
+    // Both carry the tag, so filtering by it changes nothing.
     expect(matchComponents([AvatarGroup, Avatar], 'avatar', ['display'])[0]?.name).toBe('Avatar');
     // The bonus is for the whole query: the sibling's name, however spelled, wins
     // over the exact first word — this is where a per-word tier broke 22 slugs.
@@ -456,7 +463,7 @@ describe('searchComponents — the floor', () => {
   it('does not let an explicit tag filter stand in for a word that landed', () => {
     const { matches, closest } = searchComponents(catalog, 'zzzz', ['action']);
     expect(matches).toEqual([]);
-    expect(closest.map((c) => c.name)).toEqual(['Button']);
+    expect(closest).toEqual([]);
   });
 
   it('lands on an exact prop name, ranks a fragment of one', () => {
@@ -650,5 +657,169 @@ describe('extractSection', () => {
     expect(extractSection('Just a description, no sections.', 'overview')).toBe(
       'Just a description, no sections.'
     );
+  });
+});
+
+describe('synonyms', () => {
+  const Modal = makeEntry({
+    name: 'Dialog',
+    slug: 'dialog',
+    synonyms: ['modal', 'pop up'],
+    description: 'A window over the page'
+  });
+  // Everything a sibling can stack from one word that is not its whole name.
+  const Sibling = makeEntry({
+    name: 'ModalAside',
+    slug: 'modal-aside',
+    tags: ['modal'],
+    description: 'Not modal',
+    summary: 'modal',
+    keyProps: ['modal'],
+    propDocs: { modal: { description: 'Whether it is modal' } },
+    variants: [{ name: 'mode', values: ['modal', 'inline'] }]
+  });
+  const entries = [Sibling, Modal, Button, Input];
+  const first = (query: string) => searchComponents(entries, query).matches[0]?.name;
+
+  it('leads with the component another library calls that, singular or plural', () => {
+    expect(first('modal')).toBe('Dialog');
+    expect(first('modals')).toBe('Dialog');
+    expect(first('pop-up')).toBe('Dialog');
+    expect(first('popup')).toBe('Dialog');
+    const Steps = makeEntry({ name: 'Wizard', slug: 'wizard', synonyms: ['steps', 'flowchart'] });
+    expect(searchComponents([Steps], 'step').matches).toEqual([Steps]);
+    expect(searchComponents([Steps], 'flow chart').matches).toEqual([Steps]);
+    // Positive control: without the synonym the sibling leads.
+    const bare = [Sibling, { ...Modal, synonyms: undefined }];
+    expect(searchComponents(bare, 'modal').matches[0]?.name).toBe('ModalAside');
+  });
+
+  it('never beats the component whose own name was asked for', () => {
+    const Named = makeEntry({ name: 'Modal', slug: 'modal' });
+    expect(searchComponents([Modal, Sibling, Named], 'modal').matches[0]?.name).toBe('Modal');
+  });
+
+  it('weighs a synonym like a slug word inside a longer query', () => {
+    // Two entries that differ in nothing else score the same, whichever way they have the word.
+    const score = (query: string, overrides: Partial<ComponentCatalogEntry>) =>
+      scoreComponents([makeEntry({ name: 'Zz', slug: 'zz', ...overrides })], query)[0]?.score;
+    const slug = score('small modal', { name: 'ZzModal', slug: 'zz-modal' });
+    expect(slug).toBeGreaterThan(0);
+    expect(score('small modal', { synonyms: ['modal'] })).toBe(slug);
+    const Confirm = makeEntry({
+      name: 'ConfirmDialog',
+      slug: 'confirm-dialog',
+      description: 'A modal that asks'
+    });
+    expect(searchComponents([Modal, Confirm], 'confirm modal').matches[0]?.name).toBe(
+      'ConfirmDialog'
+    );
+  });
+});
+
+describe('synonyms of several words, or of several components', () => {
+  const Pin = makeEntry({ name: 'PinInput', slug: 'pin-input', synonyms: ['input otp'] });
+  const Chooser = makeEntry({ name: 'Chooser', slug: 'chooser', synonyms: ['dropdown'] });
+  const Actions = makeEntry({ name: 'Actions', slug: 'actions', synonyms: ['dropdown'] });
+  const Finder = makeEntry({ name: 'Finder', slug: 'finder', description: 'Has a search' });
+  const first = (entries: ComponentCatalogEntry[], query: string) =>
+    searchComponents(entries, query).matches[0]?.name;
+
+  it('are found in any word order, and next to other words in their own', () => {
+    expect(first([Input, Pin], 'input otp')).toBe('PinInput');
+    expect(first([Input, Pin], 'otp input')).toBe('PinInput');
+    const Time = makeEntry({ name: 'TimeInput', slug: 'time-input' });
+    const Code = makeEntry({ name: 'Code', slug: 'code', synonyms: ['one time password'] });
+    expect(first([Time, Code], 'one-time password field')).toBe('Code');
+    // Next to other words only as it is written: scattered, its words say something else.
+    const Zz = makeEntry({ name: 'Zz', slug: 'zz', synonyms: ['toggle group'] });
+    expect(first([Zz], 'group toggle')).toBe('Zz');
+    expect(first([Zz], 'small toggle group')).toBe('Zz');
+    expect(first([Zz], 'radio group toggle')).toBeUndefined();
+    // All of the words or none: `otp` alone is not the name.
+    expect(first([Pin], 'otp')).toBeUndefined();
+    // Written as one word next to others.
+    expect(first([Pin], 'small inputotp')).toBe('PinInput');
+  });
+
+  it('count once, by the longest, whatever their order', () => {
+    const score = (synonyms: string[], asked: string) =>
+      scoreComponents([makeEntry({ name: 'Zz', slug: 'zz', synonyms })], asked)[0]?.score;
+    const query = 'small modal alert dialog';
+    const longest = score(['alert dialog'], query);
+    expect(longest).toBeGreaterThan(score(['modal'], query) ?? 0);
+    expect(score(['alert dialog', 'modal'], query)).toBe(longest);
+    expect(score(['modal', 'alert dialog'], query)).toBe(longest);
+    // The whole query being one is worth the same, however many words it has.
+    expect(score(['alert dialog'], 'alert dialog')).toBe(score(['modal'], 'modal'));
+  });
+
+  it('leave the order to the other words when several components share one', () => {
+    const three = [Chooser, Actions, Finder];
+    expect(first(three, 'search dropdown')).toBe('Finder');
+    // It still lands, so without another match the owners are the answer.
+    const found = (query: string) => searchComponents(three, query).matches.map((c) => c.name);
+    expect(found('fancy dropdown')).toEqual(['Actions', 'Chooser']);
+    expect(found('dropdown')).toEqual(['Actions', 'Chooser']);
+    // Positive control: with one owner the synonym decides.
+    expect(first([Chooser, Finder], 'search dropdown')).toBe('Chooser');
+  });
+
+  it('add nothing to an entry the query already names', () => {
+    const Named = makeEntry({ name: 'Dialog', slug: 'dialog', synonyms: ['modal', 'popup'] });
+    const Other = makeEntry({ name: 'Other', slug: 'other', synonyms: ['modal', 'popup'] });
+    const score = (entry: ComponentCatalogEntry, query: string) =>
+      scoreComponents([entry], query)[0]?.score ?? 0;
+    expect(score(Named, 'modal dialog')).toBe(score(Named, 'small dialog'));
+    expect(score(Other, 'small modal popup')).toBe(score(Other, 'small modal'));
+  });
+});
+
+describe('the tags argument', () => {
+  it('leaves out what does not carry the tag, however well it matches', () => {
+    expect(matchComponents(catalog, 'button').map((c) => c.name)).toContain('Button');
+    const { matches, closest } = searchComponents(catalog, 'button', ['overlay']);
+    expect([...matches, ...closest].every((c) => c.tags.includes('overlay'))).toBe(true);
+    expect(matchComponents(catalog, 'dialog', ['Overlay']).map((c) => c.name)).toEqual(['Dialog']);
+  });
+});
+
+describe('matchRecipes', () => {
+  const recipe = (id: string, title: string, description: string): RecipeEntry => ({
+    id,
+    title,
+    description,
+    components: ['Card'],
+    code: '',
+    features: []
+  });
+  const recipes = [
+    recipe('clickable-card', 'Clickable Card', 'For a dashboard or a list'),
+    recipe('dashboard', 'Dashboard Layout', 'An app shell'),
+    recipe('stat-tile', 'Stat Tile', 'A KPI tile with a label')
+  ];
+  const ids = (query: string) => matchRecipes(recipes, query).map((r) => r.id);
+
+  it('finds a recipe through its description', () => {
+    expect(ids('kpi')).toEqual(['stat-tile']);
+  });
+
+  it('prefers the recipe named that over the ones that mention it', () => {
+    expect(ids('dashboard')).toEqual(['dashboard']);
+  });
+
+  it('needs every word, whole', () => {
+    expect(ids('kpi login')).toEqual([]);
+    expect(ids('dash')).toEqual([]);
+  });
+});
+
+describe('listSections', () => {
+  it('names the sections the file has and no other', () => {
+    expect(listSections('# X\n\n### Variants\n- a\n\n### Api\n| a |')).toEqual([
+      'overview',
+      'variants',
+      'api'
+    ]);
   });
 });

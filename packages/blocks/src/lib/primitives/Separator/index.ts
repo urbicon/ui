@@ -7,6 +7,7 @@ import type { SeparatorVariants } from './separator.variants';
  * vertical orientations with proper ARIA semantics.
  *
  * @tag layout
+ * @synonym divider
  *
  * @example
  * ```svelte

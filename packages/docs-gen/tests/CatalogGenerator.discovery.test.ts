@@ -25,6 +25,7 @@ const component: EnrichedComponentInfo = {
   description: 'Accessible switch control.',
   summary: 'On or off, with the switch to say which.',
   tags: ['form'],
+  synonyms: ['switch'],
   props: [],
   variants: [],
   inheritance: [],
@@ -126,6 +127,11 @@ describe('CatalogGenerator — what the entry carries for discovery', () => {
   it('carries the summary', async () => {
     const entry = await generateEntry(apiFor(PROPS, []));
     expect(entry.summary).toBe('On or off, with the switch to say which.');
+  });
+
+  it('carries the synonyms', async () => {
+    const entry = await generateEntry(apiFor(PROPS, []));
+    expect(entry.synonyms).toEqual(['switch']);
   });
 
   it("carries the direct props' JSDoc as propDocs, description and summary apart", async () => {

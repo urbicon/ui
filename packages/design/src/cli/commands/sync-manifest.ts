@@ -5,24 +5,31 @@
  * listed file. Creates the manifest if missing.
  */
 
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { scanMarkers, upsertUsagesSection } from '@urbicon-ui/design-engine/manifest';
 import { boolFlag, type Flags, stringFlag } from '../args.js';
 import {
+  isDirectory,
   readOrCreateManifest,
-  resolveManifestPath,
-  resolveSourceDir,
+  writableManifestPath,
   writeManifest
 } from '../manifest-io.js';
 import { EXIT, printError } from '../output.js';
 
 export async function runSyncManifest(_positionals: string[], flags: Flags): Promise<number> {
-  const path = resolveManifestPath(stringFlag(flags, 'manifest'));
-  if (!path.endsWith('.md')) {
-    printError(`refusing to write: "${path}" is not a .md file`);
+  const path = await writableManifestPath(stringFlag(flags, 'manifest'));
+  if (path === null) return EXIT.USAGE;
+
+  // The scan reads a missing directory as an empty one, and an empty scan replaces
+  // the recorded index.
+  const dir = stringFlag(flags, 'src') ?? 'src';
+  if (!(await isDirectory(dir))) {
+    printError(
+      `cannot scan "${dir}": no such directory. Name the source tree with \`--src <dir>\`.`
+    );
     return EXIT.USAGE;
   }
-  const src = resolveSourceDir(stringFlag(flags, 'src'));
+  const src = resolve(dir);
 
   // Files are recorded relative to the manifest's directory, so the index stays portable.
   const usages = await scanMarkers(src, dirname(path));

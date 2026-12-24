@@ -212,6 +212,7 @@ export class CatalogGenerator {
       ...(component.summary ? { summary: component.summary } : {}),
       ...(compApi.stability ? { stability: compApi.stability } : {}),
       tags,
+      ...(component.synonyms?.length ? { synonyms: component.synonyms } : {}),
       import: `import { ${exportName} } from '${this.packageName}';`,
       exports: [exportName, ...(compApi.subcomponents ?? []).map((part) => part.name)],
       llmTxtPath,

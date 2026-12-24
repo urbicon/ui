@@ -177,6 +177,8 @@ interface BadgeStandardProps extends BadgeBaseProps {
  * ("Remove badge").
  *
  * @tag feedback
+ * @synonym chip
+ * @synonym tag
  * @related Alert
  * @related Toast
  *

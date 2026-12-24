@@ -69,6 +69,11 @@ export async function loadCatalog(): Promise<ComponentCatalog> {
   return JSON.parse(raw) as ComponentCatalog;
 }
 
+/** The packages whose API the bundle documents. */
+export async function loadDescribedPackages(): Promise<string[]> {
+  return [...new Set((await loadCatalog()).components.map((c) => c.package))];
+}
+
 /**
  * Load a component's raw `llm.txt`, searching each catalog group in turn. `null` when
  * absent in every group *but the bundle is present* (a genuine "unknown component"); a

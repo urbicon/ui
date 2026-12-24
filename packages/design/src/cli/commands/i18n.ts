@@ -30,6 +30,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { boolFlag, type Flags, stringFlag } from '../args.js';
+import { isDirectory } from '../manifest-io.js';
 import { EXIT, printError } from '../output.js';
 
 type AuditModule = typeof import('@urbicon-ui/i18n/audit');
@@ -427,15 +428,6 @@ async function runHardcoded(
     }
   }
   return { lines, errors: scanErrors.length, warnings, json: { findings: all, scanErrors } };
-}
-
-/** Whether `path` is a directory (the only thing a source positional may be). */
-async function isDirectory(path: string): Promise<boolean> {
-  try {
-    return (await stat(resolve(path))).isDirectory();
-  } catch {
-    return false;
-  }
 }
 
 export async function runI18n(positionals: string[], flags: Flags): Promise<number> {

@@ -7,7 +7,8 @@
  * Returns `null` when the section is absent.
  */
 
-export type LlmTxtSection = 'overview' | 'examples' | 'variants' | 'api' | 'slots';
+export const LLM_TXT_SECTIONS = ['overview', 'examples', 'variants', 'api', 'slots'] as const;
+export type LlmTxtSection = (typeof LLM_TXT_SECTIONS)[number];
 
 const SECTION_HEADING_MAP: Record<string, LlmTxtSection> = {
   examples: 'examples',
@@ -38,4 +39,9 @@ export function extractSection(content: string, section: LlmTxtSection): string 
   }
 
   return result.length > 0 ? result.join('\n').trim() : null;
+}
+
+/** The sections this `llm.txt` has — what a surface may offer for it. */
+export function listSections(content: string): LlmTxtSection[] {
+  return LLM_TXT_SECTIONS.filter((section) => extractSection(content, section) !== null);
 }

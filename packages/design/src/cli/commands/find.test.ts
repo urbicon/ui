@@ -1,4 +1,6 @@
-import { dirname, resolve } from 'node:path';
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CLOSEST_NOTE } from '@urbicon-ui/design-engine/search';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -145,5 +147,54 @@ describe('runFind', () => {
     await runFind([], {});
     expect(stdout()).toContain('2 component(s)');
     expect(stdout()).not.toContain('--limit');
+  });
+
+  it('keeps --tag a filter when there is a query', async () => {
+    expect(await runFind(['button'], { tag: 'display' })).toBe(0);
+    expect(stdout()).toContain('No components tagged "display" match "button"');
+    expect(stdout()).not.toContain('@urbicon-ui/blocks');
+  });
+
+  it('points at `icons` when the query names one, matches or not', async () => {
+    await runFind(['MagnifierIcon'], {});
+    expect(stdout()).toContain('No components match');
+    expect(stdout()).toContain('→ Icons (SearchIcon): `urbicon icons magnifier`');
+  });
+
+  it('leaves `icons` out when the query is the name of a component', async () => {
+    for (const query of ['badge', 'Badge', 'BADGE']) await runFind([query], {});
+    expect(stdout()).not.toContain('→ Icons');
+    // `badge` is a keyword of that icon, so a query that is no name gets the pointer.
+    await runFind(['calendar', 'badge'], {});
+    expect(stdout()).toContain('→ Icons (CalendarIcon): `urbicon icons calendar badge`');
+  });
+
+  it('answers without the icon list', async () => {
+    const bundle = process.env.URBICON_CONTENT_DIR ?? '';
+    const bare = mkdtempSync(join(tmpdir(), 'urbicon-no-icons-'));
+    copyFileSync(join(bundle, 'component-catalog.json'), join(bare, 'component-catalog.json'));
+    process.env.URBICON_CONTENT_DIR = bare;
+    try {
+      expect(await runFind(['small', 'button'], {})).toBe(0);
+      expect(stdout()).toContain('Button  ·  button');
+    } finally {
+      process.env.URBICON_CONTENT_DIR = bundle;
+      rmSync(bare, { recursive: true, force: true });
+    }
+  });
+
+  it('points at a recipe when no component matches', async () => {
+    await runFind(['login'], {});
+    expect(stdout()).toContain('`urbicon recipe login`');
+    out.length = 0;
+    // The recipe mentions a button too, and there is a component for that.
+    await runFind(['button'], {});
+    expect(stdout()).not.toContain('urbicon recipe');
+  });
+
+  it('keeps the pointers off stdout with --json', async () => {
+    await runFind(['MagnifierIcon'], { json: true });
+    expect(JSON.parse(stdout())).toEqual([]);
+    expect(stderr()).toContain('`urbicon icons magnifier`');
   });
 });

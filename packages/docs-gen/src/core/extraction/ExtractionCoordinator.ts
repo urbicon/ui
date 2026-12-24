@@ -187,18 +187,17 @@ export class ExtractionCoordinator {
         );
 
         // The JSDoc of the *Props interface.
-        const [description, summary, tags, relatedComponents, stability] = await this.named(
-          'JSDoc',
-          componentName,
-          () =>
+        const [description, summary, tags, synonyms, relatedComponents, stability] =
+          await this.named('JSDoc', componentName, () =>
             Promise.all([
               propsExtractor.extractDescription(context),
               propsExtractor.extractSummary(context),
               propsExtractor.extractTags(context),
+              propsExtractor.extractSynonyms(context),
               propsExtractor.extractRelated(context),
               propsExtractor.extractStability(context)
             ])
-        );
+          );
 
         if (!description) {
           console.warn(
@@ -229,6 +228,7 @@ export class ExtractionCoordinator {
           ...(description ? { description } : {}),
           ...(summary ? { summary } : {}),
           ...(tags.length > 0 ? { tags } : {}),
+          ...(synonyms.length > 0 ? { synonyms } : {}),
           ...(relatedComponents.length > 0 ? { relatedComponents } : {}),
           ...(stability ? { stability } : {}),
           ...(exported && exported.name !== componentName ? { exportName: exported.name } : {}),

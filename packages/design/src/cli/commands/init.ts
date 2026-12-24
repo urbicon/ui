@@ -36,7 +36,7 @@ import {
 } from '../agents-block.js';
 import { boolFlag, type Flags, stringFlag } from '../args.js';
 import { readConsumerDependencies } from '../installed.js';
-import { resolveManifestPath } from '../manifest-io.js';
+import { writableManifestPath } from '../manifest-io.js';
 import { EXIT, printError } from '../output.js';
 import { readPackageVersion, readTemplate } from '../package-root.js';
 
@@ -448,6 +448,10 @@ export async function runInit(_positionals: string[], flags: Flags): Promise<num
     return EXIT.USAGE;
   }
 
+  // Before the first write: a refusal further down would leave a half-wired project.
+  const manifestPath = await writableManifestPath(stringFlag(flags, 'manifest'));
+  if (manifestPath === null) return EXIT.USAGE;
+
   // 1. Context block — idempotent upsert, stamped with the CLI version so
   // `urbicon context` can flag a stale block after an upgrade.
   //
@@ -586,7 +590,6 @@ export async function runInit(_positionals: string[], flags: Flags): Promise<num
   }
 
   // 2. design.manifest.md scaffold — never overwrite recorded intent.
-  const manifestPath = resolveManifestPath(stringFlag(flags, 'manifest'));
   if (await readOrNull(manifestPath)) {
     skipped.push(`${rel(manifestPath)} — already present (kept your intent)`);
   } else {

@@ -20,6 +20,8 @@ import type { PinInputSlots, PinInputVariants } from './pin-input.variants';
  * same call, made on mount and whenever it turns true.
  *
  * @tag form
+ * @synonym input otp
+ * @synonym one time password
  * @related Input
  * @related NumberInput
  *

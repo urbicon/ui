@@ -479,7 +479,8 @@ bunx urbicon init --hook`;
           >; by hand, add it once (<code
             class="bg-surface-elevated rounded-modify px-1.5 py-0.5 font-mono text-xs"
             >bun add -d @urbicon-ui/design</code
-          >) so the knowledge the CLI serves stays pinned to the library version you installed.
+          >) in the version of your library, because the CLI serves the knowledge of its own
+          release.
         </p>
         <div class="mt-6">
           <CodeExample

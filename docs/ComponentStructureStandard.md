@@ -290,6 +290,27 @@ error?: string;
 
 Props whose description comes exclusively from `tv()` (no JSDoc in `index.ts`) automatically show a "V" badge in the playground instead of an info tooltip.
 
+### `@synonym`: what other libraries call it
+
+`urbicon find` ranks by name, tags and text, so a component nobody here calls a "modal" is not
+found by someone who does. `@synonym` on the `*Props` interface, beside `@tag`, adds such a name:
+
+```typescript
+/**
+ * @tag overlay
+ * @synonym modal
+ */
+export interface DialogProps {}
+```
+
+It is optional, one name per tag, singular, and a phrase counts as one name in any word order
+(`@synonym alert dialog`). An empty tag or a comma in one fails `docs:gen`. It reaches the component
+catalog and nothing a person reads. Use the name another library documents for the same thing, and
+only when `find` does not already lead with the component; a category belongs in `@tag`, which is a
+closed list. A word that describes a different component better, or none we have, stays out: a wrong
+lead costs more than a miss. Where a synonym takes a phrase from the component it belongs to, that
+component gets the phrase: `switch` is Toggle, so LocaleSwitcher has `@synonym language switch`.
+
 ## Example Quality (Docs.svelte)
 
 Page content is not this document's subject — see **[DocsPageGuide.md](DocsPageGuide.md)** for

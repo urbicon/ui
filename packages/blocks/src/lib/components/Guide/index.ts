@@ -415,6 +415,7 @@ export interface GuideHintProps
  * renders centered over a full scrim. Renders inert without a `GuideProvider`.
  * @tag overlay
  * @tag feedback
+ * @synonym tour
  * @related GuideProvider
  * @related GuideBeacon
  * @related GuideHint

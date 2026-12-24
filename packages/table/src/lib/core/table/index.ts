@@ -279,6 +279,7 @@ export interface TableContext {
  * virtual scrolling, column reorder, server-side data, live updates, and custom cell components.
  *
  * @tag data
+ * @synonym data grid
  * @related Pagination
  *
  * @example Basic usage

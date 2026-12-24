@@ -146,6 +146,15 @@ describe('checkFlags', () => {
     expect(result.ok === false && result.message).toContain('--limit needs a value');
   });
 
+  it('rejects an empty value like a missing one', () => {
+    for (const value of ['', '  ']) {
+      const result = checkFlags('sync-manifest', { src: value }, []);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.message).toContain('--src needs a value');
+    }
+    expect(checkFlags('sync-manifest', { src: 'src' }, []).ok).toBe(true);
+  });
+
   it('leaves genuine boolean flags alone', () => {
     const validateFlags = COMMAND_FLAGS.validate ?? [];
     for (const flag of BOOLEAN_FLAGS) {
@@ -198,6 +207,13 @@ describe('checkPositionals', () => {
 
   it('lets get-component take a batch of slugs', () => {
     expect(checkPositionals('get-component', ['card', 'avatar', 'badge']).ok).toBe(true);
+  });
+
+  it('rejects an empty argument, which a command would read as none', () => {
+    for (const command of ['find', 'get-component', 'pattern', 'validate']) {
+      expect(checkPositionals(command, ['']).ok, command).toBe(false);
+      expect(checkPositionals(command, []).ok, command).toBe(true);
+    }
   });
 
   it('leaves variadic commands and in-budget calls alone', () => {

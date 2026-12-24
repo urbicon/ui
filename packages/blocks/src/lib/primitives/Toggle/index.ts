@@ -10,6 +10,7 @@ import type { ToggleSlots, ToggleVariants } from './toggle.variants';
  * Built on a hidden native input with semantic intents and Mint micro-interactions.
  *
  * @tag form
+ * @synonym switch
  * @related Checkbox
  *
  * @example

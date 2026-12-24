@@ -4,13 +4,16 @@
  * one part via the `@urbicon-ui/design-engine/search` parser.
  */
 
-import { extractSection, type LlmTxtSection } from '@urbicon-ui/design-engine/search';
+import {
+  extractSection,
+  LLM_TXT_SECTIONS,
+  type LlmTxtSection,
+  listSections
+} from '@urbicon-ui/design-engine/search';
 import { type Flags, stringFlag } from '../args.js';
 import { loadCatalog, loadComponentLlm } from '../content.js';
 import { installCommand, installStateFor, readConsumerDependencies } from '../installed.js';
 import { EXIT, printError } from '../output.js';
-
-const SECTIONS: LlmTxtSection[] = ['overview', 'examples', 'variants', 'api', 'slots'];
 
 /** The catalog's slug shape. Anything else has to be resolved through the catalog first. */
 const SLUG_SHAPE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -84,11 +87,12 @@ async function warnIfNotInstalled(slug: string): Promise<void> {
  */
 const SECTION_HINT_BYTES = 4000;
 
-function noteSectionFlag(slug: string, bytes: number): void {
+function noteSectionFlag(slug: string, content: string): void {
+  const bytes = content.length;
   if (bytes < SECTION_HINT_BYTES) return;
   console.error(
     `· ${slug}: ${(bytes / 1024).toFixed(1)} kB — for one part only, ` +
-      `\`urbicon get-component ${slug} --section ${SECTIONS.join('|')}\``
+      `\`urbicon get-component ${slug} --section ${listSections(content).join('|')}\``
   );
 }
 
@@ -99,8 +103,8 @@ export async function runGetComponent(positionals: string[], flags: Flags): Prom
   }
 
   const section = stringFlag(flags, 'section');
-  if (section && section !== 'full' && !SECTIONS.includes(section as LlmTxtSection)) {
-    printError(`--section must be one of: ${SECTIONS.join(', ')}, full`);
+  if (section && section !== 'full' && !LLM_TXT_SECTIONS.includes(section as LlmTxtSection)) {
+    printError(`--section must be one of: ${LLM_TXT_SECTIONS.join(', ')}, full`);
     return EXIT.USAGE;
   }
 
@@ -116,8 +120,9 @@ export async function runGetComponent(positionals: string[], flags: Flags): Prom
   // error is worth.
   const seen = new Set<string>();
   const wanted = positionals.filter((p) => {
-    const key = fold(p);
-    if (key === '' || seen.has(key)) return false;
+    // `...` folds to nothing but still has to be answered as not found.
+    const key = fold(p) || p;
+    if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
@@ -191,14 +196,14 @@ async function printComponent(
   if (!section || section === 'full') {
     const full = content.trim();
     console.log(full);
-    noteSectionFlag(slug, full.length);
+    noteSectionFlag(slug, full);
     return EXIT.OK;
   }
 
   const extracted = extractSection(content, section as LlmTxtSection);
   if (extracted === null) {
     printError(
-      `component "${slug}" has no "${section}" section. Try \`--section full\` or another of: ${SECTIONS.join(', ')}.`
+      `component "${slug}" has no "${section}" section. It has: ${listSections(content).join(', ')} — or \`--section full\`.`
     );
     return EXIT.FAIL;
   }
