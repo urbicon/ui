@@ -186,9 +186,10 @@ The secret and the base URL are environment variables, declared once in `src/env
 import { defineEnvVars } from '@sveltejs/kit/env';
 
 export const variables = defineEnvVars({
-  // Dynamic (Kit's default): a node server reads it at start, not at build.
+  // Dynamic (Kit's default): a node server uses the value it finds at start.
   // Rejecting the empty string makes a missing secret a startup failure — not
-  // an unauthenticated cron loop.
+  // an unauthenticated cron loop. Kit runs this check at build time too, so the
+  // build needs a value as well; any will do there.
   CRON_SECRET: {
     schema: (value) => {
       if (!value) throw new Error('CRON_SECRET is not set');

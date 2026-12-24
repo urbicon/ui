@@ -136,10 +136,8 @@ bunx urbicon init --hook`;
 @import 'tailwindcss';
 @import '@urbicon-ui/blocks/style/index.css';
 
-@theme {
-  /* Override the primary ramp — every component follows it */
-  --color-primary-500: oklch(0.64 0.16 40); /* warm terracotta */
-}`;
+/* also shipped: neutral, ocean, forest, rose */
+@import '@urbicon-ui/blocks/style/themes/sunset.css';`;
 </script>
 
 <!-- urbicon-ignore arbitrary-color — the ink literal belongs to the cream
@@ -434,12 +432,18 @@ bunx urbicon init --hook`;
             >@theme</code
           >
           — no component needs to know. The preview’s four paints are this site’s own room colours, one
-          per component family; flip one and watch every component follow. In your codebase it is a declaration
-          in your own stylesheet:
+          per component family; flip one and watch every component follow. In your codebase it is one
+          more import:
         </p>
         <div class="mt-6">
-          <CodeExample title="Custom theme" code={themeExample} language="css" preview={false} />
+          <CodeExample title="Theme import" code={themeExample} language="css" preview={false} />
         </div>
+        <p class="text-text-secondary mt-4 max-w-2xl leading-relaxed">
+          Your own theme is such a file with your values: every step of the primary ramp, and the
+          neutral ramp in a matching hue. The
+          <a href={resolve('/customization/themes')}>Themes page</a>
+          has the template.
+        </p>
       </section>
 
       <!-- 05 · Bring your agent — the landing's second install command,

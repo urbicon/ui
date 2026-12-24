@@ -187,15 +187,15 @@ Every structural subcomponent (`EmptyState`, `ErrorState`, `LoadingState`, `Grou
 
 Namespace: `table.*`. Resolve typed keys via the context hook `useTableI18n` — call it during component init and alias the result `tt`:
 
-```svelte
-<script>
-  import { useTableI18n } from '@urbicon-ui/table';
-  const tt = useTableI18n();
-</script>
+<!-- typecheck -->
 
-<span>{tt('data.loading')}</span>
-<!-- "Loading data…" -->
-<span>{tt('pagination.showing', { start: 1, end: 10, total: 100 })}</span>
+```ts
+import { useTableI18n } from '@urbicon-ui/table';
+
+const tt = useTableI18n();
+
+tt('data.loading'); // "Loading data..."
+tt('selection.selectPageRows', { count: 25 }); // "Select the 25 rows on this page"
 ```
 
 Resolves against the request-scoped locale from `<I18nProvider>` (or the base locale `en` without one). Add a locale: register a new package via `@urbicon-ui/i18n`'s `createPackageI18n`, or extend the existing bundles in `src/lib/translations/`.
