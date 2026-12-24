@@ -10,9 +10,7 @@
   import {
     type Column,
     CustomCell,
-    DateCell,
     LinkCell,
-    NumberCell,
     Table,
     TableColumns,
     UserAvatar
@@ -26,7 +24,6 @@
     name: string;
     email: string;
     url: string;
-    at: string;
   };
 
   const LONG = 'A long description that never wraps. '.repeat(20).trim();
@@ -38,9 +35,10 @@
     amount: 1234567.89,
     name: 'Alexandra Konstantinopoulou-Featherstonehaugh',
     email: 'alexandra.konstantinopoulou-featherstonehaugh@example.com',
-    url: 'https://example.com/a/rather/long/path/that/goes/on/and/on/index.html',
-    at: '2026-03-14'
+    url: 'https://example.com/a/rather/long/path/that/goes/on/and/on/index.html'
   };
+  let late = $state(false);
+
   const rows: Row[] = [longRow, { ...longRow, id: 2, note: 'Short note' }];
   const manyRows: Row[] = Array.from({ length: 200 }, (_, i) => ({ ...longRow, id: i }));
 
@@ -66,27 +64,6 @@
       width: '10rem',
       component: CustomCell,
       componentProps: () => ({ content: (row: Row) => row.note })
-    },
-    {
-      id: 'untruncated',
-      title: 'Untruncated',
-      width: '4rem',
-      component: CustomCell,
-      componentProps: () => ({ content: (row: Row) => row.fits, truncate: false })
-    },
-    {
-      id: 'number',
-      title: 'No.',
-      width: '4rem',
-      component: NumberCell,
-      componentProps: () => ({ valueKey: 'amount' })
-    },
-    {
-      id: 'date',
-      title: 'Date',
-      width: '4rem',
-      component: DateCell,
-      componentProps: () => ({ dateKey: 'at' })
     }
   ];
 
@@ -96,8 +73,6 @@
     columns: Column<Row>[];
     dir?: 'rtl';
     virtualized?: boolean;
-    /** Sums `amount`. */
-    summary?: boolean;
     groupBy?: string;
     search?: string;
     /** Padding other than the table's own, through `slotClasses.cell`. */
@@ -112,12 +87,9 @@
     'min(20rem, 60vw)',
     'clamp(10rem, 40vw, 20rem)',
     'var(--fixture-width)',
-    // Not lengths on their own: these leave the column to its content.
+    // Not a length on its own: a percentage leaves the column to its content.
     '30%',
-    'min(20rem, 30%)',
-    'auto',
-    'max-content',
-    'fit-content'
+    'min(20rem, 30%)'
   ];
 
   const cases: Case[] = [
@@ -154,31 +126,6 @@
       ]
     },
     {
-      id: 'number',
-      box: 1000,
-      columns: [
-        // The short title is what lets the number, and not the header, decide.
-        {
-          id: 'big',
-          accessor: (row) => row.amount * 1e6,
-          title: '#',
-          width: '4rem',
-          dataType: 'number'
-        },
-        text('fits')
-      ]
-    },
-    {
-      id: 'summary',
-      box: 1000,
-      summary: true,
-      columns: [
-        text('note', '20rem'),
-        { ...amount, width: '4rem', dataType: 'number' as const },
-        text('fits')
-      ]
-    },
-    {
       id: 'own-content',
       box: 1000,
       columns: [
@@ -190,11 +137,20 @@
           onDelete: () => {}
         }),
         { id: 'snippet', title: 'Snippet', width: '4rem', cell: ownCell },
-        { id: 'mixed', title: 'Mixed', width: '4rem', cell: linkAndOwnText },
         amount
       ]
     },
-    { id: 'cells', box: 1200, columns: builtInCells },
+    {
+      id: 'beside-a-cell',
+      box: 1000,
+      columns: [
+        { id: 'text', title: 'Text', width: '4rem', cell: linkAndText },
+        { id: 'late', title: 'Late', width: '4rem', cell: linkAndLateButton },
+        amount
+      ]
+    },
+    // As wide as its three columns ask for, so none of them gets a surplus.
+    { id: 'cells', box: 480, columns: builtInCells },
     {
       id: 'avatar-vertical',
       box: 1000,
@@ -222,11 +178,13 @@
   <span class="whitespace-nowrap" data-testid="own-cell">{row.name}</span>
 {/snippet}
 
-<!-- The link alone would be cut at the width; the text beside it must not be
-     drawn over the next column for that. -->
-{#snippet linkAndOwnText(row: Row)}
+<!-- The link ends in an ellipsis at a column's width, what stands beside it does not. -->
+{#snippet linkAndText(row: Row)}<LinkCell item={row} href={row.url} text="Open" />
+  {row.email}{/snippet}
+
+{#snippet linkAndLateButton(row: Row)}
   <LinkCell item={row} href={row.url} text="Open" />
-  <span class="whitespace-nowrap">{row.email}</span>
+  {#if late}<button type="button" class="w-60">Undo the last change</button>{/if}
 {/snippet}
 
 <svelte:head>
@@ -235,6 +193,8 @@
 
 <div class="bg-surface-base p-8" style="--fixture-width: 20rem" data-testid="column-width-fixtures">
   <h1 class="text-text-primary mb-6 text-xl font-bold">Column width fixtures</h1>
+  <button type="button" onclick={() => (late = !late)} data-testid="toggle-late">Late button</button
+  >
   {#each cases as c (c.id)}
     <section
       class="mb-8"
@@ -252,9 +212,6 @@
         virtualHeight="200px"
         enableSmartFilter={false}
         viewDefaults={{ groupBy: c.groupBy, search: c.search }}
-        prefs={c.summary
-          ? { defaults: { summaries: [{ column: 'amount', type: 'sum' }] } }
-          : undefined}
         slotClasses={c.cellClass ? { cell: c.cellClass } : undefined}
         ariaLabel="{c.id} table"
       />

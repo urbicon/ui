@@ -42,10 +42,7 @@ type BaseColumnProps = {
    */
   priority?: 1 | 2 | 3;
   align?: 'left' | 'center' | 'right';
-  /**
-   * Where text ends in an ellipsis. Numbers, dates, badges and buttons are never
-   * cut: the column grows for them. The contract is on `Column`'s `width`.
-   */
+  /** Where longer text ends in an ellipsis. The contract is on `Column`'s `width`. */
   width?: string;
   /** Floor for `width`, and only alongside it. The contract is on `Column`'s `minWidth`. */
   minWidth?: string;

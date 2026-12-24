@@ -1,6 +1,13 @@
+<script module lang="ts">
+  import { holdAtWidth } from './held-cells';
+  import Self from './LinkCell.svelte';
+
+  holdAtWidth(() => Self);
+</script>
+
 <script lang="ts" generics="Item">
   import { ExternalLinkIcon as ExternalLinkIconDefault, resolveIcon } from '@urbicon-ui/blocks';
-  import { getNestedValue, toText } from '#lib/utils/index.js';
+  import { getNestedValue, toLineTitle, toText } from '#lib/utils/index.js';
   import { linkCellVariants } from '#lib/variants/index.js';
   import { useTableI18n } from '../i18n';
   import type { LinkCellProps } from './cells.types';
@@ -114,25 +121,13 @@
     return `${label.substring(0, maxLength - 3)}...`;
   });
 
-  // Generate tooltip
-  const tooltipText = $derived.by(() => {
-    const url = computedHref();
+  // `maxLength` or the column's width may have cut the label, so the hover shows it whole
+  // above the address, unless the address contains it.
+  const hoverText = $derived.by(() => {
+    const url = computedHref() ?? '';
     const label = computedText();
-
-    if (!url) return undefined;
-
-    if (maxLength && label.length > maxLength) {
-      return `${label}\n${url}`;
-    }
-
-    if (label !== url) {
-      return url;
-    }
-
-    return undefined;
+    return url.includes(label) ? url : `${label}\n${url}`;
   });
-
-  const tooltipValue = $derived(tooltipText);
 
   // Generate test ID
   const computedTestId = $derived(() => {
@@ -170,23 +165,31 @@
   }
 </script>
 
-{#if isValidLink()}
-  <div class={styles.container()} data-cell-truncate>
+<!-- An invalid or disabled link takes no pointer events: the hover is that of the box. -->
+<div
+  class={styles.container()}
+  title={isValidLink() && !disabled ? undefined : toLineTitle(computedText())}
+>
+  {#if isValidLink()}
     <!-- `href` is consumer-provided at runtime; `resolve()` only applies to
          internal SvelteKit routes and would false-positive on any external
-         (mailto:/tel:/http) link the consumer configures. -->
+         (mailto:/tel:/http) link the consumer configures.
+         The link is named by its label, and the text hidden in its favour: a
+         `title` that repeats the label would be read out as a description, and
+         text cut by `maxLength` would be the name. -->
     <a
       href={computedHref()}
       {target}
       rel={computedRel()}
       download={download === true ? true : download || undefined}
       class="{styles.link()} {className}"
-      title={tooltipValue}
+      title={computedHref()}
+      aria-label={computedText()}
       data-testid={computedTestId}
       onclick={handleClick}
       onkeydown={handleKeyDown}
     >
-      <span class={styles.text()}>
+      <span class={styles.text()} title={hoverText} aria-hidden="true">
         {displayText}
       </span>
 
@@ -194,9 +197,7 @@
         <ExternalLinkIcon size={14} class={styles.icon()} />
       {/if}
     </a>
-  </div>
-{:else}
-  <div class={styles.container()} data-cell-truncate>
+  {:else}
     <span
       class="{styles.link()} {className}"
       title={tt('table.link.invalid')}
@@ -206,5 +207,5 @@
         {displayText}
       </span>
     </span>
-  </div>
-{/if}
+  {/if}
+</div>

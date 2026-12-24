@@ -19,6 +19,19 @@ export function toText(value: unknown): string {
 }
 
 /**
+ * The `title` of text that stands on one line and may be cut there: the text the way
+ * the line shows it. With its line breaks Chromium takes the title for a description
+ * that differs from the content, and a screen reader hears the whole text twice.
+ */
+export function toLineTitle(text: string): string | undefined {
+  // A `formatter` can hand out what its type rules out, `undefined` or a number.
+  const line = toText(text ?? '')
+    .replace(/[ \t\n\r\f]+/g, ' ')
+    .trim();
+  return line === '' || /^(\[object \w+\],?)+$/.test(line) ? undefined : line;
+}
+
+/**
  * Whether a row has no value here. Beside `undefined` and `null` that is `NaN`, an
  * invalid `Date`, and text or a list with nothing in it, which `Number()` would turn
  * into a zero nobody entered.

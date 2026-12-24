@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { screen } from '@testing-library/dom';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TableColumns } from '#lib/factories/index.js';
@@ -30,7 +31,7 @@ function renderCell(props: LinkCellProps<Row>) {
   return {
     anchor: document.body.querySelector('a'),
     text: document.body.textContent?.trim(),
-    title: document.body.querySelector('[title]')?.getAttribute('title')
+    title: document.body.querySelector('a, span')?.getAttribute('title')
   };
 }
 
@@ -119,11 +120,54 @@ describe('an invalid link', () => {
   it('answers to no click and no key', () => {
     const onClick = vi.fn();
     renderCell({ item: { url: 'data:,hello' }, urlKey: 'url', onClick });
-    const cell = document.body.querySelector('[title]') as HTMLElement;
+    const cell = document.body.querySelector('span[title]') as HTMLElement;
     cell.click();
     cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(onClick).not.toHaveBeenCalled();
     expect(cell.tabIndex).toBe(-1);
+  });
+});
+
+describe('a label that may be cut', () => {
+  const url = 'https://example.com/a/b';
+  const label = 'A label longer than its column';
+  /** What a pointer over the text shows: the nearest title from the text outwards. */
+  const hover = (shown: string) => {
+    let node: Element | null = screen.getByText(shown, { ignore: false });
+    // `pointer-events-none` on the link hands the pointer to the box around it.
+    if (node.closest('.pointer-events-none'))
+      node = node.closest('.pointer-events-none')!.parentElement;
+    return node?.closest('[title]')?.getAttribute('title');
+  };
+
+  it.each([
+    { what: 'whole', maxLength: undefined, shown: label },
+    { what: 'cut by maxLength', maxLength: 10, shown: 'A label...' }
+  ])('$what: the hover has label and address, the link says each once', ({ maxLength, shown }) => {
+    renderCell({ item: {}, href: url, text: label, maxLength });
+    expect(hover(shown)).toBe(`${label}\n${url}`);
+    expect(screen.getAllByRole('link', { name: label, description: url })).toHaveLength(1);
+    // The title with the label in it stays out of the accessibility tree.
+    expect(
+      document.querySelector('[title*="A label"]')?.closest('[aria-hidden="true"]')
+    ).not.toBeNull();
+  });
+
+  it.each([
+    { what: 'the address itself', props: { text: url }, shown: url },
+    { what: 'taken from the address', props: {}, shown: 'example.com/a/b' }
+  ])('$what: the hover has the address once', ({ props, shown }) => {
+    renderCell({ item: {}, href: url, ...props });
+    expect(hover(shown)).toBe(url);
+    expect(screen.getAllByRole('link', { name: shown })).toHaveLength(1);
+  });
+
+  it.each([
+    { what: 'invalid', props: { href: 'data:,x' } },
+    { what: 'disabled', props: { href: url, disabled: true } }
+  ])('a link that is $what shows the label on hover', ({ props }) => {
+    renderCell({ item: {}, text: label, ...props });
+    expect(hover(label)).toBe(label);
   });
 });
 

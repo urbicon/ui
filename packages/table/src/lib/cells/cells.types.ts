@@ -113,6 +113,7 @@ export type CustomCellProps<Item> = {
   size?: CustomCellVariantProps['size'];
   onClick?: (item: Item) => void;
   onDoubleClick?: (item: Item) => void;
+  /** What hovering shows, by default the text of `content`. */
   title?: string | ((item: Item) => string);
   testId?: string;
 };
@@ -173,6 +174,7 @@ export type LinkCellProps<Item> = {
   rel?: string;
   onClick?: (item: Item, event: MouseEvent) => void;
   fallback?: string;
+  /** Cuts a longer label to so many characters, while hover and screen readers get it whole. */
   maxLength?: number;
   showIcon?: boolean;
   className?: string;

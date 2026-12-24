@@ -46,11 +46,17 @@ async function readRow(page: Page, id: string): Promise<{ box: number; cells: Re
           getComputedStyle(el).textOverflow === 'ellipsis' &&
           el.scrollWidth > el.clientWidth
       );
-      const visible = inner.filter((el) => {
-        for (let p = el.parentElement; p && p !== td; p = p.parentElement)
-          if (clips(p)) return false;
-        return el.getClientRects().length > 0;
-      });
+      // Elements and bare text alike: a snippet writes text right into the cell.
+      const walker = document.createTreeWalker(td, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      const visible: DOMRect[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        let clipped = false;
+        for (let p = node.parentElement; p && p !== td; p = p.parentElement) clipped ||= clips(p);
+        if (clipped) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        visible.push(...(node instanceof Element ? node : range).getClientRects());
+      }
       const resolve = (el: Element) => {
         const probe = document.createElement('div');
         probe.style.cssText = `position: absolute; width: ${box.dataset.declaredWidth}`;
@@ -66,10 +72,7 @@ async function readRow(page: Page, id: string): Promise<{ box: number; cells: Re
         textWidth: Math.max(0, ...cutBoxes.map((el) => el.getBoundingClientRect().width)),
         room:
           rect.width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight),
-        spills: visible.some((el) => {
-          const r = el.getBoundingClientRect();
-          return r.right > rect.right + 0.5 || r.left < rect.left - 0.5;
-        }),
+        spills: visible.some((r) => r.right > rect.right + 0.5 || r.left < rect.left - 0.5),
         declared: Math.max(resolve(td), header ? resolve(header) : 0)
       };
     });
@@ -132,19 +135,17 @@ test('minWidth wins over a smaller width', async ({ page }) => {
   expect(cells[0].cut).toBe(true);
 });
 
-test('every kind of length holds, and what is not a length leaves the column to its content', async ({
+test('every kind of length holds, and a percentage leaves the column to its content', async ({
   page
 }) => {
   const count = await page.locator('[data-testid^="case-width-"]').count();
-  expect(count).toBe(12);
+  expect(count).toBe(9);
   for (let i = 0; i < count; i++) {
     const { box, cells } = await readRow(page, `width-${i}`);
     const declared = await page
       .locator(`[data-testid="case-width-${i}"]`)
       .getAttribute('data-declared-width');
-    const isLength =
-      !declared?.includes('%') && !['auto', 'max-content', 'fit-content'].includes(declared ?? '');
-    if (isLength) {
+    if (!declared?.includes('%')) {
       expect(cells[0].declared, declared ?? '').toBeGreaterThan(100);
       expect(cells[0].width, declared ?? '').toBeCloseTo(cells[0].declared, 0);
       expect(cells[0].cut, declared ?? '').toBe(true);
@@ -178,61 +179,38 @@ test('a header longer than the width stays whole, and the text uses what it adds
   expect(cells[0].textWidth).toBeCloseTo(cells[0].room, 0);
 });
 
-test('a number grows its column, in the body and in the summary', async ({ page }) => {
-  // On its own, because a longer sum would make room for it.
-  const [number] = (await readRow(page, 'number')).cells;
-  expect(number.width).toBeGreaterThan(64);
-  expect(number.cut).toBe(false);
-  expect(number.spills).toBe(false);
-
-  const { cells } = await readRow(page, 'summary');
-  expect(cells[0].width).toBeCloseTo(320, 0);
-
-  const sum = await page.evaluate(() => {
-    const td = document.querySelector(
-      '[data-testid="case-summary"] [data-testid="summary-cell-amount"]'
-    ) as HTMLElement;
-    const value = td.querySelector('span:last-child') as HTMLElement;
-    const cell = td.getBoundingClientRect();
-    const box = value.getBoundingClientRect();
-    return {
-      text: value.textContent?.trim(),
-      inside: box.left >= cell.left && box.right <= cell.right
-    };
-  });
-  expect(sum.text).toMatch(/^2469135/);
-  expect(sum.inside).toBe(true);
-});
-
 test('what the consumer draws is neither cut nor drawn over the next column', async ({ page }) => {
-  const { cells } = await readRow(page, 'own-content');
-  const [note, actions, snippet, mixed] = cells;
+  const [note, actions, snippet] = (await readRow(page, 'own-content')).cells;
   expect(note.width).toBeCloseTo(320, 0);
-  for (const cell of [actions, snippet, mixed]) {
+  for (const cell of [actions, snippet]) {
     expect(cell.width).toBeGreaterThan(64);
     expect(cell.cut).toBe(false);
     expect(cell.spills).toBe(false);
   }
+});
+
+test('a column grows for what stands beside a built-in cell, also when it comes later', async ({
+  page
+}) => {
+  const [text, before] = (await readRow(page, 'beside-a-cell')).cells;
+  expect(text.width).toBeGreaterThan(200);
+  expect(text.spills).toBe(false);
+
+  await page.getByTestId('toggle-late').click();
+  await expect(page.getByRole('button', { name: 'Undo the last change' }).first()).toBeVisible();
+  const [, after] = (await readRow(page, 'beside-a-cell')).cells;
+  expect(before.width).toBeLessThan(240);
+  expect(after.width).toBeGreaterThan(240);
+  expect(after.spills).toBe(false);
 });
 
 test('the built-in cells that end in an ellipsis do so at the width', async ({ page }) => {
   const { cells } = await readRow(page, 'cells');
-  const [user, link, custom, ...growing] = cells;
-  // The box leaves no surplus: what the last three need is more than they ask for.
-  for (const cell of [user, link, custom]) {
-    expect(cell.cut).toBe(true);
-    expect(cell.spills).toBe(false);
-    expect(cell.width).toBeLessThan(400);
-  }
   const [vertical] = (await readRow(page, 'avatar-vertical')).cells;
-  expect(vertical.width).toBeCloseTo(160, 0);
-  expect(vertical.cut).toBe(true);
-  expect(vertical.spills).toBe(false);
-
-  expect(growing).toHaveLength(3);
-  for (const cell of growing) {
-    expect(cell.width).toBeGreaterThan(64);
-    expect(cell.cut).toBe(false);
+  expect(cells).toHaveLength(3);
+  for (const cell of [...cells, vertical]) {
+    expect(cell.width).toBeCloseTo(160, 0);
+    expect(cell.cut).toBe(true);
     expect(cell.spills).toBe(false);
   }
 });

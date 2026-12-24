@@ -1,3 +1,10 @@
+<script module lang="ts">
+  import { holdAtWidth } from './held-cells';
+  import Self from './UserAvatar.svelte';
+
+  holdAtWidth(() => Self);
+</script>
+
 <script lang="ts" generics="Item">
   // Use our own Avatar component instead of Flowbite
   import { Avatar } from '@urbicon-ui/blocks';
@@ -52,7 +59,6 @@
 <!-- biome-ignore lint/a11y/noStaticElementInteractions: the role is an expression, which the rule reads as no role; it is set whenever the element needs it -->
 <div
   class={styles.container()}
-  data-cell-truncate
   onclick={handleClick}
   onkeydown={handleKeyDown}
   role={clickable ? 'button' : undefined}
