@@ -3,8 +3,13 @@ import type { Attachment } from 'svelte/attachments';
 const CONTROLS =
   'button, a[href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"]), [role="button"]';
 
-/** `undefined` leaves an attribute to the consumer, `null` takes it away. */
-type Attributes = Record<string, string | number | boolean | null | undefined>;
+/**
+ * `undefined` leaves an attribute to the consumer, `null` takes it away. The ids
+ * in `aria-describedby` join the ones the control has.
+ */
+type Attributes = Record<string, string | number | boolean | null | undefined> & {
+  'aria-describedby'?: string;
+};
 
 interface BorrowedControl {
   element: HTMLElement;
@@ -14,6 +19,16 @@ interface BorrowedControl {
   own(name: string): string | null;
   /** What it reads as, for a role that takes no name from its content. */
   text(): string;
+}
+
+/** Whether the element shows. jsdom cannot tell, and answers `undefined`. */
+const isShown = (element: Element) => element.checkVisibility?.({ visibilityProperty: true });
+
+const idsIn = (value: string | null | undefined) => value?.split(/\s+/).filter(Boolean) ?? [];
+
+/** The innermost control an event's target belongs to, a wrapper that stands in included. */
+export function controlAt(target: EventTarget | null): Element | null {
+  return target instanceof Element ? target.closest(CONTROLS) : null;
 }
 
 /** The words in an element, as its accessible name would have them. */
@@ -36,11 +51,13 @@ function write(element: HTMLElement, name: string, value: string | null) {
 
 /**
  * Puts a component's attributes on a control it does not render: the first one
- * a consumer's snippet draws inside the wrapper, or the wrapper when there is
- * none. The attributes have to sit on the element that takes the focus:
- * assistive technology follows `aria-activedescendant` nowhere else.
+ * that shows of those a consumer's snippet draws inside the wrapper, or the
+ * wrapper when there is none. The attributes have to sit on the element that
+ * takes the focus: assistive technology follows `aria-activedescendant` nowhere
+ * else.
  *
- * A control that another one replaces gets its own attributes back.
+ * A control that another one replaces gets its own attributes back, and hands
+ * on the focus if it had it.
  *
  * @param attributes - What the control should carry, tracked.
  * @param onControl - Receives the control, and every one that replaces it.
@@ -50,15 +67,55 @@ export function borrowControl(
   onControl: (element: HTMLElement) => void
 ): Attachment<HTMLElement> {
   return (wrapper) => {
-    const find = () => wrapper.querySelector<HTMLElement>(CONTROLS) ?? wrapper;
+    const doc = wrapper.ownerDocument;
+    const controls = () => [...wrapper.querySelectorAll<HTMLElement>(CONTROLS)];
+    const find = () => {
+      const all = controls();
+      return all.find(isShown) ?? all[0] ?? wrapper;
+    };
     let control = $state.raw(find());
     let changes = $state(0);
 
+    // What in the wrapper has the focus, or had it when it was removed or
+    // hidden: by the time an observer hears of that, the focus may be on the
+    // body. A `focusout` for it comes from some engines only, and ahead of it.
+    let focused = doc.activeElement;
+    let handOver = false;
+    const onFocusIn = (event: FocusEvent) => {
+      focused = event.target as Element;
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      const left = event.target as Element;
+      queueMicrotask(() => {
+        if (focused === left && left.isConnected && isShown(left) !== false) focused = null;
+      });
+    };
+    wrapper.addEventListener('focusin', onFocusIn);
+    wrapper.addEventListener('focusout', onFocusOut);
+
+    const update = () => {
+      const next = find();
+      if (next === control) return;
+      const lost = !doc.activeElement || doc.activeElement === doc.body;
+      handOver = focused === control && (lost || control.matches(':focus'));
+      control = next;
+    };
+
+    // A media query swaps two controls without touching the document.
+    const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    const watchSizes = () => {
+      resized?.disconnect();
+      const all = controls();
+      if (all.length > 1) for (const element of all) resized?.observe(element);
+    };
+    watchSizes();
+
     // Attributes too: a control that spreads its props drops what it did not
     // set itself whenever it renders again, `role={undefined}` included.
-    const observer = new MutationObserver(() => {
-      control = find();
+    const observer = new MutationObserver((records) => {
+      update();
       changes += 1;
+      if (records.some(({ type }) => type === 'childList')) watchSizes();
     });
     observer.observe(wrapper, {
       childList: true,
@@ -82,11 +139,21 @@ export function borrowControl(
         write(element, name, own(name));
         written.delete(name);
       };
+      // Someone else may write this list on from what it holds, as a Tooltip
+      // does, so only the ids that were added here are known to be ours.
+      let added: string[] = [];
+      const describe = (ids: string[]) => {
+        const kept = idsIn(element.getAttribute('aria-describedby')).filter(
+          (id) => !added.includes(id) || ids.includes(id)
+        );
+        added = ids.filter((id) => added.includes(id) || !kept.includes(id));
+        write(element, 'aria-describedby', [...new Set([...kept, ...ids])].join(' ') || null);
+      };
 
       onControl(element);
       $effect(() => {
         void changes;
-        const wanted = attributes({
+        const { 'aria-describedby': describedBy, ...wanted } = attributes({
           element,
           isWrapper: element === wrapper,
           own,
@@ -101,12 +168,24 @@ export function borrowControl(
           written.set(name, { own: own(name), value });
           write(element, name, value);
         }
+        describe(idsIn(describedBy));
+      });
+      // Last, when a wrapper that stands in has its `tabindex`.
+      $effect(() => {
+        if (handOver) element.focus();
+        handOver = false;
       });
       return () => {
         for (const name of [...written.keys()]) giveBack(name);
+        describe([]);
       };
     });
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      resized?.disconnect();
+      wrapper.removeEventListener('focusin', onFocusIn);
+      wrapper.removeEventListener('focusout', onFocusOut);
+    };
   };
 }

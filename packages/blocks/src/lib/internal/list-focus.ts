@@ -26,6 +26,21 @@ export function keepFocus(event: PointerEvent): void {
 }
 
 /**
+ * Whether a `mousemove` on a row comes from the pointer rather than from the
+ * list. Only then does the row take the highlight, or Enter would pick whatever
+ * opened or scrolled under a pointer at rest. `mouseenter` cannot tell: every
+ * engine sends it for both. WebKit sends a `mousemove` for a scrolled list as
+ * well, without a movement.
+ *
+ * The first one a page gets has no movement either, so the highlight waits for
+ * the next. One that a script dispatches is taken at its word: testing libraries
+ * leave the movement out.
+ */
+export function pointerMoved(event: MouseEvent): boolean {
+  return !event.isTrusted || event.movementX !== 0 || event.movementY !== 0;
+}
+
+/**
  * Runs `then` if the focus is still outside the element once the running code
  * is done. A Popover around it that changes its mode while open takes the focus
  * away and puts it back in one go, and that is no leaving.

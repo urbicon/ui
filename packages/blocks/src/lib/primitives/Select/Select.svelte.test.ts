@@ -44,6 +44,18 @@ function renderSelect(props: SelectProps<string | number | boolean>) {
   flushSync();
 }
 
+type HarnessProps = ComponentProps<typeof SelectTriggerHarness>;
+
+/** A Select whose trigger the consumer draws, of the given kind. */
+function renderTrigger(kind: HarnessProps['kind'], rest: Record<string, unknown> = {}) {
+  const onOpenChange = vi.fn();
+  const props = $state<HarnessProps>({ kind, options: OPTIONS, onOpenChange, ...rest });
+  const instance = mount(SelectTriggerHarness, { target: document.body, props });
+  dispose = () => unmount(instance);
+  flushSync();
+  return { onOpenChange, props };
+}
+
 const trigger = () => screen.getByRole('combobox');
 const option = (name: string) => screen.getByRole('option', { name });
 const expanded = () => trigger().getAttribute('aria-expanded');
@@ -448,8 +460,7 @@ describe('Select (active highlight)', () => {
 
     await user.click(trigger());
     // Pointer-open leaves the virtual cursor unset — no active descendant, so no
-    // option should carry the highlight. classList.contains is an exact-token
-    // match, so a `hover:bg-surface-hover` variant can't false-positive here.
+    // option should carry the highlight.
     expect(trigger().hasAttribute('aria-activedescendant')).toBe(false);
     expect(option('Germany').classList.contains('bg-surface-hover')).toBe(false);
     expect(option('France').classList.contains('bg-surface-hover')).toBe(false);
@@ -1178,6 +1189,23 @@ describe('Select (focus)', () => {
     expect(activeOption()).toBe('Germany');
   });
 
+  // Safari takes the focus off a focused button that is pressed, jsdom does not:
+  // what is left to see here is that the press is prevented.
+  it.each([
+    ['the default trigger', () => renderSelect({ options: OPTIONS })],
+    ['a custom one', () => renderTrigger('button')]
+  ])('prevents the press on %s that has the focus, and not without', (_, render) => {
+    render();
+    const press = () => {
+      const event = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+      trigger().dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press()).toBe(false);
+    trigger().focus();
+    expect(press()).toBe(true);
+  });
+
   it('keeps the focus on the trigger through picks in multi mode', async () => {
     const user = userEvent.setup();
     const focusout = vi.fn();
@@ -1284,6 +1312,35 @@ describe('Select (typing a label)', () => {
     expect(onValueChange.mock.calls).toEqual([['muc']]);
   });
 
+  it.each<[string, SelectProps<string | number | boolean>]>([
+    ['a flat list', { options: CITIES }],
+    ['groups', { groups: [{ label: 'Cities', options: CITIES }] }]
+  ])('is not undone in %s by a row that comes to lie under the pointer', async (_, props) => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    renderSelect({ ...props, onValueChange } as SelectProps<string | number | boolean>);
+    trigger().focus();
+    await user.keyboard('z');
+    // All that Chromium and Firefox send then.
+    option('Milan').dispatchEvent(new MouseEvent('mouseenter'));
+    flushSync();
+    expect(activeOption()).toBe('Zurich');
+
+    await user.hover(option('Milan'));
+    expect(activeOption()).toBe('Milan');
+    await user.keyboard('z{Enter}');
+    expect(onValueChange.mock.calls).toEqual([['zrh']]);
+  });
+
+  it('leaves a closed list closed when nothing matches', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    renderSelect({ options: CITIES, onOpenChange });
+    trigger().focus();
+    await user.keyboard('x');
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('stays where it is when nothing matches', async () => {
     const user = userEvent.setup();
     renderSelect({ options: CITIES, value: 'mil' });
@@ -1312,17 +1369,6 @@ describe('Select (typing a label)', () => {
 });
 
 describe('Select (customTrigger)', () => {
-  type HarnessProps = ComponentProps<typeof SelectTriggerHarness>;
-
-  function renderTrigger(kind: HarnessProps['kind'], rest: Record<string, unknown> = {}) {
-    const onOpenChange = vi.fn();
-    const props = $state<HarnessProps>({ kind, options: OPTIONS, onOpenChange, ...rest });
-    const instance = mount(SelectTriggerHarness, { target: document.body, props });
-    dispose = () => unmount(instance);
-    flushSync();
-    return { onOpenChange, props };
-  }
-
   it('opens and closes by click, and by Enter, Space and the arrows', async () => {
     const user = userEvent.setup();
     const { onOpenChange } = renderTrigger('button');
@@ -1413,6 +1459,67 @@ describe('Select (customTrigger)', () => {
     expect(document.activeElement).toBe(trigger());
   });
 
+  // Beside the trigger, and drawn into it.
+  it.each(['with-info', 'around-info'] as const)(
+    'does not open from another control (%s)',
+    async (kind) => {
+      const user = userEvent.setup();
+      const { onOpenChange } = renderTrigger(kind);
+      const info = screen.getByRole('button', { name: 'About' });
+      await user.click(info);
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(info);
+
+      await user.click(trigger());
+      expect(expanded()).toBe('true');
+    }
+  );
+
+  it('does not open for a click that took a value out of the bound array', async () => {
+    const user = userEvent.setup();
+    const { onOpenChange } = renderTrigger('with-remove', { closeOnSelect: true });
+    await user.click(trigger());
+    await user.click(option('Germany'));
+    onOpenChange.mockClear();
+
+    await user.click(screen.getByText('x'));
+    expect(trigger().textContent).toContain('Tags 0');
+    expect(onOpenChange).not.toHaveBeenCalled();
+    // Nothing left to take out, so this is a click on the trigger like any other.
+    await user.click(screen.getByText('x'));
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
+  });
+
+  it('adds each description once, whoever else writes the list on', async () => {
+    const { props } = renderTrigger('button', { helper: 'Pick some' });
+    const control = trigger();
+    const described = async () => {
+      await tick();
+      flushSync();
+      return (control.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent?.trim() ?? id);
+    };
+    expect(await described()).toEqual(['tip', 'Pick some']);
+
+    // A tooltip that adds its id to what it finds.
+    control.setAttribute('aria-describedby', `${control.getAttribute('aria-describedby')} other`);
+    expect(await described()).toEqual(['tip', 'Pick some', 'other']);
+    props.error = 'Wrong';
+    flushSync();
+    expect(await described()).toEqual(['tip', 'other', 'Wrong']);
+
+    // It takes the id back out.
+    control.setAttribute(
+      'aria-describedby',
+      (control.getAttribute('aria-describedby') ?? '').replace('other ', '')
+    );
+    expect(await described()).toEqual(['tip', 'Wrong']);
+    props.error = props.helper = undefined;
+    flushSync();
+    expect(await described()).toEqual(['tip']);
+  });
+
   it('stands in itself for a trigger without a control', async () => {
     const user = userEvent.setup();
     renderTrigger('text');
@@ -1459,8 +1566,65 @@ describe('Select (customTrigger)', () => {
     await user.click(screen.getByRole('combobox', { name: 'Open tags' }));
     await tick();
     flushSync();
-    expect(screen.getByRole('combobox', { name: 'Close tags' }).getAttribute('aria-expanded')).toBe(
-      'true'
-    );
+    const close = screen.getByRole('combobox', { name: 'Close tags' });
+    expect(close.getAttribute('aria-expanded')).toBe('true');
+    // The keys are handled there, Escape ahead of a dialog around it.
+    expect(document.activeElement).toBe(close);
+
+    await user.keyboard('{Escape}');
+    await tick();
+    flushSync();
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Open tags' }));
+  });
+
+  describe('with one control per width', () => {
+    // jsdom has no layout to tell which of them shows.
+    beforeEach(() => {
+      Element.prototype.checkVisibility = function (this: Element) {
+        return !this.hasAttribute('hidden');
+      };
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, 'checkVisibility');
+    });
+
+    const wide = () => screen.getByText('Wide');
+    const narrow = () => screen.getByText('Narrow');
+
+    async function turnNarrow(props: HarnessProps) {
+      props.narrow = true;
+      flushSync();
+      await tick();
+      flushSync();
+    }
+
+    it('is the one that shows, and leaves the other as the consumer drew it', async () => {
+      const { props } = renderTrigger('two-widths', { helper: 'Pick some' });
+      expect(trigger()).toBe(wide());
+      const drawn = ['aria-describedby', 'hidden', 'id', 'type'];
+
+      await turnNarrow(props);
+      expect(trigger()).toBe(narrow());
+      expect(wide().getAttributeNames().sort()).toEqual(drawn);
+      expect(wide().getAttribute('aria-describedby')).toBe('tip');
+      expect(wide().id).toBe('wide');
+      expect(narrow().getAttribute('aria-describedby')).not.toContain('tip');
+    });
+
+    it('hands the focus on, but only from a control that has it', async () => {
+      const first = renderTrigger('two-widths');
+      wide().focus();
+      await turnNarrow(first.props);
+      expect(document.activeElement).toBe(narrow());
+      dispose?.();
+
+      const second = renderTrigger('two-widths');
+      wide().focus();
+      wide().blur();
+      await tick();
+      await turnNarrow(second.props);
+      expect(trigger()).toBe(narrow());
+      expect(document.activeElement).toBe(document.body);
+    });
   });
 });

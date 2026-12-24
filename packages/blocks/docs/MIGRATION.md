@@ -18,12 +18,16 @@ for the v8 view-state rewrite.
 ### Select: a `customTrigger` opens the list by itself
 
 The list used to open from a `customTrigger` by key only, so a mouse or a finger needed a click
-handler of yours. The first control in the snippet is now the trigger: a click, a tap and the keys of
-the default trigger open and close the list.
+handler of yours. The first visible control in the snippet is now the trigger: a click, a tap and the
+keys of the default trigger open and close the list.
 
+- **Draw the trigger ahead of any other control.** With chips in front of an "Add" button, the "×" of
+  the first chip becomes the trigger, and "Add" opens nothing. Controls after the trigger keep their
+  own click.
 - **An `onclick` that toggles a bound `open` still works** and can go. The Select sees that `open`
   changed during the click and leaves it at that. A handler that changes `open` later, after an
-  `await` or in a timer, now closes what the click has just opened: remove it.
+  `await` or in a timer, now closes what the click has just opened, and the click undoes a toggle on
+  `pointerdown` or `mousedown`: remove both kinds.
 - **The control is a `role="combobox"`**, with `aria-expanded`, `aria-controls`,
   `aria-activedescendant` and the field's error and helper text. Your own `id` and `aria-describedby`
   stay, and so does an `aria-label`, which names the control unless the Select has a `label`. Tests
@@ -44,10 +48,11 @@ rg -n "ByRole\(\s*[\"']button[\"']" .
 ### Select: letters move to an option, and open the list
 
 A letter typed on a focused Select now goes to the first option that starts with it, as in a native
-`<select>`, and opens a closed list. It selects nothing. While you go on typing, a space belongs to
-the text; after a second without a letter it selects again. The Select keeps these keys to itself, so
-a single-letter shortcut of the page no longer runs while a Select has the focus, if it checks
-`event.defaultPrevented`; one that does not check now runs as well as the Select.
+`<select>`, and opens a closed list if there is such an option. It selects nothing. While you go on
+typing, a space belongs to the text; after a second without a letter it selects again. The Select
+keeps these keys to itself, so a single-letter shortcut of the page no longer runs while a Select has
+the focus, if it checks `event.defaultPrevented`; one that does not check now runs as well as the
+Select.
 
 ### Combobox: Tab leaves the field, and `focus()` does not open it
 
@@ -67,6 +72,22 @@ a single-letter shortcut of the page no longer runs while a Select has the focus
 rg -n "<Combobox" .
 rg -n "autofocus|\.focus\(\)" .
 rg -n "ByText\([^)]*(No results|Loading)" .
+```
+
+### Select, Combobox, CommandPalette: presses in the list, and a pointer at rest
+
+- **A press in the list sends no `mousedown` and no `mouseup`**, not even to a listener on the
+  `document`, unless it is on a text field of yours. Nor does a press on a Select trigger that has the
+  focus. An `onmousedown` in your `customItem` or `customOption` no longer runs: use `onpointerdown` or
+  `onclick`.
+- **`draggable="true"` in an option no longer starts a drag.** Chromium used to start one.
+- **The highlight follows the pointer only when it moves**, no longer when the list opens or scrolls
+  under it. A test that dispatches `mouseenter` on a row needs `mousemove`; `user.hover()` works as
+  before.
+
+```sh
+rg -n "onmousedown|draggable=" .
+rg -n "mouseEnter\(|['\"]mouse(enter|down|up)['\"]" .
 ```
 
 ### CommandPalette: `customItem` counts the rows as shown

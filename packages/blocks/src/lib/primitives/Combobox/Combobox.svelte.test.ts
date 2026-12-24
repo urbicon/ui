@@ -2306,6 +2306,42 @@ describe('Combobox (focus)', () => {
     expect(expanded(input)).toBe('true');
   });
 
+  it('stays closed under focus from code that follows a Tab, whose keyup may never arrive', () => {
+    const { before, input } = renderBetween({ options: OPTIONS });
+    const key = (type: string) =>
+      document.activeElement?.dispatchEvent(new KeyboardEvent(type, { key: 'Tab', bubbles: true }));
+    // Switching the window with a shortcut ends the page's keys without one.
+    for (const end of [() => key('keyup'), () => window.dispatchEvent(new Event('blur'))]) {
+      before.focus();
+      key('keydown');
+      end();
+      input.focus();
+      flushSync();
+      expect(expanded(input)).toBe('false');
+    }
+    before.focus();
+    key('keydown');
+    input.focus();
+    flushSync();
+    expect(expanded(input)).toBe('true');
+  });
+
+  it('highlights the row the pointer moves over, not one that comes to lie under it', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    const { input } = renderBetween({ options: OPTIONS, onValueChange });
+    await user.type(input, 'an');
+    // All that Chromium and Firefox send then.
+    option('Banana').dispatchEvent(new MouseEvent('mouseenter'));
+    flushSync();
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    await user.keyboard('{Enter}');
+    expect(onValueChange).not.toHaveBeenCalled();
+
+    await user.hover(option('Banana'));
+    expect(input.getAttribute('aria-activedescendant')).toBe(option('Banana').id);
+  });
+
   it('closes when the focus is moved to another element, not when it is only lost', async () => {
     const user = userEvent.setup();
     const { after, input } = renderBetween({ options: OPTIONS });
@@ -2315,6 +2351,7 @@ describe('Combobox (focus)', () => {
     expect(expanded(input)).toBe('true');
 
     // Away and back in one go: what a Popover around the field does to it.
+    input.focus();
     after.focus();
     input.focus();
     await tick();

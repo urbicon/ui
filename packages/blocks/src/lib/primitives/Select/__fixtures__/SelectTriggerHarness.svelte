@@ -10,11 +10,25 @@
     kind,
     options,
     active = false,
+    narrow = false,
     ...props
   }: {
-    kind: 'button' | 'own-toggle' | 'with-clear' | 'text' | 'input' | 'library-button' | 'swap';
+    kind:
+      | 'button'
+      | 'own-toggle'
+      | 'with-clear'
+      | 'with-info'
+      | 'around-info'
+      | 'with-remove'
+      | 'text'
+      | 'input'
+      | 'library-button'
+      | 'swap'
+      | 'two-widths';
     options: SelectOption<string>[];
     active?: boolean;
+    /** Which of the two controls of `two-widths` shows. */
+    narrow?: boolean;
     [prop: string]: unknown;
   } = $props();
 
@@ -31,6 +45,19 @@
     {:else if kind === 'with-clear'}
       <button type="button">Tags {selected.length}</button>
       <button type="button" onclick={clear}>Clear</button>
+    {:else if kind === 'with-info'}
+      <button type="button">Tags {selected.length}</button>
+      <button type="button">About</button>
+    {:else if kind === 'around-info'}
+      <!-- biome-ignore lint/a11y/useSemanticElements: a real button can hold no other -->
+      <div role="button" tabindex="0">
+        Tags {selected.length}
+        <button type="button">About</button>
+      </div>
+    {:else if kind === 'with-remove'}
+      <button type="button" onclick={(e) => (e.target as Element).id === 'x' && value.pop()}>
+        Tags {selected.length} <span id="x">x</span>
+      </button>
     {:else if kind === 'text'}
       <span>Tags {selected.length}</span>
     {:else if kind === 'input'}
@@ -41,6 +68,9 @@
       {:else}
         <button type="button" aria-label="Open tags">v</button>
       {/if}
+    {:else if kind === 'two-widths'}
+      <button type="button" id="wide" aria-describedby="tip" hidden={narrow}>Wide</button>
+      <button type="button" hidden={!narrow}>Narrow</button>
     {:else}
       <Button {active} aria-label="Tags">Tags</Button>
     {/if}

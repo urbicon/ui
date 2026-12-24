@@ -6,7 +6,7 @@
   import SearchIconDefault from '#lib/icons/SearchIcon.svelte';
   import { isComposing } from '#lib/internal/composition.js';
   import { eachKeys } from '#lib/internal/each-keys.js';
-  import { keepFocus } from '#lib/internal/list-focus.js';
+  import { keepFocus, pointerMoved } from '#lib/internal/list-focus.js';
   import { Dialog, Kbd, Separator } from '#lib/primitives/index.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { edgeEnabledIndex, nextEnabledIndex } from '#lib/utils/index.js';
@@ -498,8 +498,8 @@
                 data-command-palette-selected={isHighlighted}
                 class={rowClass}
                 onclick={select}
-                onmouseenter={() => {
-                  if (!isDisabled) selectedIndex = index;
+                onmousemove={(event) => {
+                  if (!isDisabled && pointerMoved(event)) selectedIndex = index;
                 }}
               >
                 {@render rowContent(item, isHighlighted, index, select)}

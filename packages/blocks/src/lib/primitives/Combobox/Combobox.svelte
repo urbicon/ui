@@ -8,7 +8,7 @@
   import { resolveIcon } from '#lib/icons/index.js';
   import { isComposing } from '#lib/internal/composition.js';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
-  import { keepFocus, onceFocusLeft } from '#lib/internal/list-focus.js';
+  import { keepFocus, onceFocusLeft, pointerMoved } from '#lib/internal/list-focus.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import {
@@ -1073,7 +1073,9 @@
     </div>
 
     <!-- In the DOM before its text, which is what gets a change announced. The
-         text stays the same from key to key, so typing on is not commented. -->
+         text stays the same from key to key over `options`, so typing on is not
+         commented. With `queryFn` a key says `loadingText` again whenever the
+         search before it has been answered. -->
     <div class="sr-only" role="status">{announcement}</div>
   </div>
 
@@ -1134,8 +1136,8 @@
           ]
         })}
     onclick={() => (multiple ? toggleValue(opt) : select(opt))}
-    onmouseenter={() => {
-      if (!optDisabled) activeIndex = i;
+    onmousemove={(event) => {
+      if (!optDisabled && pointerMoved(event)) activeIndex = i;
     }}
   >
     <!-- The synthetic row is in none of the consumer's arrays and its label is

@@ -363,7 +363,7 @@ describe('CommandPalette (keyboard navigation over disabled rows)', () => {
  * the component. The input's `aria-activedescendant` and the scroll-into-view
  * query (`[data-command-palette-selected="true"]`) both read that container, so
  * a snippet that had to draw it would carry the whole ARIA contract — and the
- * hover highlight, which lives on the container's `onmouseenter`.
+ * hover highlight, which lives on the container's `onmousemove`.
  */
 type CustomItemArgs = [CommandPaletteItem, boolean, number, () => void];
 
@@ -422,18 +422,29 @@ describe('CommandPalette (customItem draws content, not the container)', () => {
     await tick();
     expect(highlighted()).toBe(0);
 
-    screen.getAllByRole('option')[1].dispatchEvent(new MouseEvent('mouseenter'));
+    screen.getAllByRole('option')[1].dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
     flushSync();
 
     expect(highlighted()).toBe(1);
     expect(activeIndex()).toBe(1);
   });
 
+  it('keeps the highlight when a row comes to lie under a pointer at rest', async () => {
+    render({ items: ROW_STATES });
+    await tick();
+
+    // All that Chromium and Firefox send then.
+    screen.getAllByRole('option')[1].dispatchEvent(new MouseEvent('mouseenter'));
+    flushSync();
+
+    expect(highlighted()).toBe(0);
+  });
+
   it('hovering a disabled custom row leaves the highlight where it is', async () => {
     render({ items: ROW_STATES, customItem: customRow() });
     await tick();
 
-    screen.getAllByRole('option')[2].dispatchEvent(new MouseEvent('mouseenter'));
+    screen.getAllByRole('option')[2].dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
     flushSync();
 
     expect(highlighted()).toBe(0);
@@ -988,7 +999,7 @@ describe('CommandPalette (info rows)', () => {
     expect(activeIndex()).toBe(3);
 
     const info = infoRows()[1];
-    info.dispatchEvent(new MouseEvent('mouseenter'));
+    info.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
     info.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     flushSync();
 

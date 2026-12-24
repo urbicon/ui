@@ -5,11 +5,11 @@
   import ChevronDownIconDefault from '#lib/icons/ChevronDownIcon.svelte';
   import CloseIconDefault from '#lib/icons/CloseIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
-  import { borrowControl } from '#lib/internal/borrowed-control.svelte.js';
+  import { borrowControl, controlAt } from '#lib/internal/borrowed-control.svelte.js';
   import { isComposing } from '#lib/internal/composition.js';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { eachKeys } from '#lib/internal/each-keys.js';
-  import { isField, keepFocus, onceFocusLeft } from '#lib/internal/list-focus.js';
+  import { isField, keepFocus, onceFocusLeft, pointerMoved } from '#lib/internal/list-focus.js';
   import { createTypeahead, typesCharacter } from '#lib/internal/typeahead.js';
   import { warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
@@ -415,19 +415,26 @@
 
   // A click on a custom trigger opens and closes the list, unless it did
   // something to the Select already: a consumer that wires `bind:open` to its
-  // own button has toggled by the time the click arrives here, and a clear
-  // button beside it has emptied the value, or found it empty.
-  let beforeClick = { open: false, value: undefined as unknown, cleared: false };
+  // own button has toggled by the time the click arrives here, and a "×" drawn
+  // in the trigger has taken a value away. Written out rather than kept, since
+  // `value` may be an array the consumer changes in place.
+  const clickState = () => ({ open, value: JSON.stringify(value) });
+  let beforeClick = clickState();
 
-  function handleCustomTriggerClick() {
-    if (open === beforeClick.open) {
-      if (value === beforeClick.value && !beforeClick.cleared) toggle();
-    } else if (open) {
-      openedViaKeyboard = false;
-      focusTrigger();
-    } else {
-      forgetCursor();
+  function handleCustomTriggerClick(event: MouseEvent) {
+    const now = clickState();
+    if (now.open !== beforeClick.open) {
+      if (open) {
+        openedViaKeyboard = false;
+        focusTrigger();
+      } else {
+        forgetCursor();
+      }
+      return;
     }
+    // Any other control in the snippet has a click of its own.
+    if (controlAt(event.target) !== triggerControl) return;
+    if (now.value === beforeClick.value) toggle();
   }
 
   function isOptionSelected(option: SelectOption<T>): boolean {
@@ -465,7 +472,6 @@
 
   function clear(event?: MouseEvent) {
     event?.stopPropagation();
-    beforeClick.cleared = true;
     if (multiple) {
       value = [] as T[];
       dispatchValueChange?.([]);
@@ -502,6 +508,12 @@
     activeIndex = to;
   }
 
+  function highlightHovered(event: MouseEvent, cursor: number) {
+    if (cursor < 0 || !pointerMoved(event)) return;
+    cursorFromPointer = true;
+    activeIndex = cursor;
+  }
+
   function searchByLetter(letter: string) {
     const selected = multiple ? -1 : enabledOptions.findIndex((o) => o.value === value);
     const found = typeahead.find(
@@ -510,9 +522,10 @@
       open ? activeIndex : selected,
       resolveDateLocale(undefined, i18n.locale)
     );
+    if (found < 0) return;
     if (!open) openFromKey();
     // Still closed when the consumer vetoed the opening.
-    if (open && found >= 0) activeIndex = found;
+    if (open) activeIndex = found;
   }
 
   // The keyboard model sits on the trigger. The ARIA listbox pattern keeps DOM
@@ -647,8 +660,6 @@
         id: own('id') || triggerId,
         // A button is named by its text, a combobox is not.
         'aria-label': named ? undefined : ariaLabel || text() || undefined,
-        'aria-describedby':
-          describedBy && [own('aria-describedby'), describedBy].filter(Boolean).join(' '),
         'aria-disabled': disabled || undefined,
         // Not a state of a combobox. A Button that is `active` sets it.
         'aria-pressed': null,
@@ -733,7 +744,7 @@
         {@attach customTriggerAria}
         class="inline-flex"
         onpointerdown={handleTriggerPress}
-        onclickcapture={() => (beforeClick = { open, value, cleared: false })}
+        onclickcapture={() => (beforeClick = clickState())}
         onclick={handleCustomTriggerClick}
         onkeydown={handleTriggerKeydown}
       >
@@ -893,11 +904,7 @@
                         ]
                       })}
                   onclick={() => selectOption(option)}
-                  onmouseenter={() => {
-                    if (option.disabled) return;
-                    cursorFromPointer = true;
-                    activeIndex = cursor;
-                  }}
+                  onmousemove={(event) => highlightHovered(event, cursor)}
                 >
                   {@render optionBody(option, isSel)}
                 </div>
@@ -930,11 +937,7 @@
                     ]
                   })}
               onclick={() => selectOption(option)}
-              onmouseenter={() => {
-                if (option.disabled) return;
-                cursorFromPointer = true;
-                activeIndex = cursor;
-              }}
+              onmousemove={(event) => highlightHovered(event, cursor)}
             >
               {@render optionBody(option, isSel)}
             </div>

@@ -257,15 +257,15 @@
         <code class="text-text-primary">aria-describedby</code>, and an
         <code class="text-text-primary">error</code> sets
         <code class="text-text-primary">aria-invalid</code>. With a
-        <code class="text-text-primary">customTrigger</code>, all of this goes on the first control
-        in your snippet.
+        <code class="text-text-primary">customTrigger</code>, all of this goes on the first visible
+        control in your snippet, so draw the trigger ahead of any other control.
       </p>
     </Note>
     <Note title="Keyboard">
       <p>
-        <Kbd keys="Enter" />, <Kbd keys="Space" /> and both arrow keys open the listbox. So does a letter,
-        which also highlights the first option that starts with it: letters in quick succession spell
-        a longer beginning, and the same letter again goes on to the next match.
+        <Kbd keys="Enter" />, <Kbd keys="Space" /> and both arrow keys open the listbox. So does a letter
+        that an option starts with, and highlights the first such option: letters in quick succession
+        spell a longer beginning, and the same letter again goes on to the next match.
         <Kbd keys="↑" /> / <Kbd keys="↓" /> move through the selectable options, wrapping at the ends
         and passing over disabled rows. <Kbd keys="Home" /> / <Kbd keys="End" /> highlight the first and
         last of them, and <Kbd keys="Enter" /> / <Kbd keys="Space" /> select whatever is highlighted.

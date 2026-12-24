@@ -84,6 +84,108 @@ test('a dialog that closes hands the focus back to a Combobox without opening it
   await expect(option(page, 'Mango')).toBeVisible();
 });
 
+test.describe('under a pointer at rest', () => {
+  const highlighted = (page: Page, id: string) =>
+    expect(page.locator('[role="combobox"][aria-activedescendant]')).toHaveAttribute(
+      'aria-activedescendant',
+      id
+    );
+  const idOf = async (page: Page, name: string) =>
+    (await option(page, name).getAttribute('id')) ?? 'no such option';
+  /** Shows that the browser has noticed the row, which is when it would take the highlight. */
+  const underPointer = (page: Page) => page.locator('[role="option"]:hover');
+
+  /** Leaves the pointer where the row will be once the list opens again. */
+  async function restOn(page: Page, name: string, open: () => Promise<void>) {
+    await open();
+    await option(page, name).hover();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('option')).toHaveCount(0);
+  }
+
+  test('a letter highlights its match in a Select, and Enter picks it', async ({ page }) => {
+    const size = field(page, 'Size');
+    await restOn(page, 'Banana', () => size.click());
+    await page.keyboard.press('m');
+    await expect(underPointer(page)).toHaveText('Banana');
+    await highlighted(page, await idOf(page, 'Mango'));
+    // One row looks picked, not two.
+    await expect(option(page, 'Mango')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(underPointer(page)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+    await option(page, 'Banana').hover({ position: { x: 9, y: 9 } });
+    await highlighted(page, await idOf(page, 'Banana'));
+
+    // The arrows, from there on.
+    await page.keyboard.press('ArrowDown');
+    await highlighted(page, await idOf(page, 'Mango'));
+    await page.keyboard.press('Enter');
+    await expect(size).toHaveText('Mango');
+  });
+
+  test('a letter keeps its match when the list scrolls to it', async ({ page }) => {
+    const row = field(page, 'Row');
+    await row.click();
+    await option(page, 'A 2').hover();
+    await highlighted(page, await idOf(page, 'A 2'));
+    await page.keyboard.press('m');
+    await expect(option(page, 'M 1')).toBeInViewport();
+    await expect(underPointer(page)).not.toHaveText('A 2');
+    await highlighted(page, await idOf(page, 'M 1'));
+    await page.keyboard.press('Enter');
+    await expect(row).toHaveText('M 1');
+  });
+
+  test('typing in a Combobox highlights nothing, and the arrows start at the top', async ({
+    page
+  }) => {
+    const fruit = field(page, 'Fruit');
+    await restOn(page, 'Banana', () => fruit.click());
+    await page.keyboard.type('an');
+    // "Banana" and "Mango" are left, the second under the pointer.
+    await expect(underPointer(page)).toHaveText('Mango');
+    await expect(fruit).not.toHaveAttribute('aria-activedescendant');
+    await page.keyboard.press('ArrowDown');
+    await highlighted(page, await idOf(page, 'Banana'));
+    await page.keyboard.press('Enter');
+    await expect(fruit).toHaveValue('Banana');
+  });
+
+  test('a CommandPalette starts at its first command', async ({ page }) => {
+    const open = page.getByRole('button', { name: 'Commands' });
+    await restOn(page, 'Mango', () => open.click());
+    await open.press('Enter');
+    await expect(underPointer(page)).toHaveText('Mango');
+    await highlighted(page, await idOf(page, 'Apple'));
+  });
+});
+
+test('a trigger that the open list replaces hands on the focus', async ({ page }) => {
+  await page.getByRole('button', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit' });
+  await field(page, 'Show sizes').click();
+  await expect(field(page, 'Hide sizes')).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(field(page, 'Show sizes')).toBeFocused();
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+});
+
+test('the custom trigger is the control that shows at the width of the window', async ({
+  page
+}) => {
+  await field(page, 'Wide').focus();
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect(field(page, 'Narrow')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(option(page, 'Apple')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(field(page, 'Wide')).toBeFocused();
+});
+
 test.describe('by finger', () => {
   test.use({ hasTouch: true, viewport: devices['Pixel 7'].viewport });
 

@@ -55,11 +55,13 @@ export const selectVariants = tv({
       'bg-surface-elevated border-border-subtle shadow-[var(--blocks-shadow-md)]',
       'max-h-[min(15rem,var(--blocks-overlay-available-height,100dvh))] p-1 space-y-0.5'
     ],
+    // No `hover:` fill: the row the cursor is on gets it from the component, and
+    // a second one under a pointer at rest would hide which of them Enter picks.
     option: [
       'flex w-full items-center gap-2 rounded-modify px-3 cursor-pointer select-none',
       'text-text-primary',
       'transition-colors duration-[var(--blocks-duration-fast)]',
-      'hover:bg-surface-hover focus-visible:outline-none focus-visible:bg-surface-hover'
+      'focus-visible:outline-none focus-visible:bg-surface-hover'
     ],
     optionLabel: ['truncate text-left flex-1'],
     // Trailing secondary text on an option row — a facet count, a unit. It sits
