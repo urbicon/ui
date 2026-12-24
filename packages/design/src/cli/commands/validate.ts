@@ -4,15 +4,17 @@
  * `@urbicon-ui/design-engine` linter.
  *
  * Paths may be files, directories (recursively scanned for `.svelte`), or `-`
- * (stdin). Exit: 0 = clean / notes only, 1 = errors (or warnings under
- * `--strict`), 2 = unreadable input or nothing to lint.
+ * (stdin). A stylesheet or a script is linted when it is named; a file the linter
+ * has no reading of is refused, because "no issues" would claim a check that never
+ * ran. Exit: 0 = clean / notes only, 1 = errors (or warnings under `--strict`),
+ * 2 = unreadable input or nothing to lint.
  */
 
 import type { Dirent, Stats } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import type { LintReport } from '@urbicon-ui/design-engine/linter';
-import { lintDesign } from '@urbicon-ui/design-engine/linter';
+import { lintDesign, modeOfFile } from '@urbicon-ui/design-engine/linter';
 import type { ValidationHistoryEntry } from '@urbicon-ui/design-engine/manifest';
 import { serializeHistoryEntry } from '@urbicon-ui/design-engine/manifest';
 import { boolFlag, type Flags, stringFlag } from '../args.js';
@@ -119,6 +121,11 @@ async function gather(positionals: string[]): Promise<Unit[] | null> {
       for (const file of await collectSvelte(abs)) {
         units.push({ label: label(file), code: await readFile(file, 'utf-8'), abs: file });
       }
+    } else if (modeOfFile(abs) === null) {
+      printError(
+        `cannot lint "${p}" — validate reads .svelte, .svx, .md and .html markup, .css, .pcss and .postcss stylesheets, and .ts/.js modules. Leave the file out.`
+      );
+      return null;
     } else {
       units.push({ label: label(abs), code: await readFile(abs, 'utf-8'), abs });
     }

@@ -8,7 +8,7 @@
 import { runHeuristics } from './heuristics.js';
 import { maskBlockComments, maskHtmlComments } from './mask.js';
 import { RULES } from './rules.js';
-import { buildCodeView } from './scope.js';
+import { buildCodeViews, declaredInStyles } from './scope.js';
 import { applySuppressions, collectSuppressions } from './suppress.js';
 import { resolveValidTokenCores } from './tokens.js';
 import type {
@@ -18,6 +18,7 @@ import type {
   LintOptions,
   LintReport,
   LintScores,
+  Rule,
   Severity
 } from './types.js';
 
@@ -54,29 +55,34 @@ export function maskComments(code: string): string {
 
 const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
 
-/** File extensions read as plain TS/JS modules (`mode: 'code'`) rather than markup. */
-const CODE_EXTENSION_RE = /\.(?:[mc]?[jt]s|[jt]sx)$/i;
+const MODE_BY_EXTENSION: readonly (readonly [RegExp, LintMode])[] = [
+  [/\.(?:svelte|svx|md|html?)$/i, 'markup'],
+  [/\.(?:[mc]?[jt]s|[jt]sx)$/i, 'code'],
+  [/\.(?:css|pcss|postcss)$/i, 'css']
+];
 
-/** Explicit option first, then the filename extension, else markup. */
-function resolveMode(opts: LintOptions): LintMode {
-  if (opts.mode) return opts.mode;
-  return opts.filename !== undefined && CODE_EXTENSION_RE.test(opts.filename) ? 'code' : 'markup';
+/** How a file of this name is read, or `null` for one the linter has no reading of. */
+export function modeOfFile(filename: string): LintMode | null {
+  return MODE_BY_EXTENSION.find(([extension]) => extension.test(filename))?.[1] ?? null;
 }
+
+const UNCERTAIN_NOTE =
+  ' The linter cannot see whether this string becomes a class; if it does not, leave it.';
 
 /** Lint one code unit. Returns findings, a score, and severity counts. */
 export function lintDesign(code: string, opts: LintOptions = {}): LintReport {
-  const masked = maskComments(code);
-  const lines = masked.split('\n');
+  const { filename } = opts;
+  const mode = opts.mode ?? (filename === undefined ? null : modeOfFile(filename)) ?? 'markup';
+  const views = buildCodeViews(code, mode);
+  const declared = declaredInStyles(code, mode);
 
-  // The code view for the `'code'`-scoped rules: class attributes + code
-  // literals kept, prose text content blanked (see scope.ts). Same length and
-  // line structure as the source, so findings keep their real line numbers.
-  const codeView = buildCodeView(code, resolveMode(opts));
-  const codeViewLines = codeView.split('\n');
-
-  // Resolve the effective whitelist once per call (built-in cores + opts.extraTokens),
-  // then hand every rule the same context. Rules that need no context ignore it.
-  const ctx: LintContext = { validTokenCores: resolveValidTokenCores(opts.extraTokens) };
+  // The effective whitelist: built-in cores, opts.extraTokens and what the file declares itself.
+  const ctx: LintContext = {
+    validTokenCores: resolveValidTokenCores([...(opts.extraTokens ?? []), ...declared.tokens]),
+    localClasses: declared.classes,
+    uncertain: false,
+    plainHtml: /\.html?$/i.test(filename ?? '')
+  };
 
   // Exemptions: in-file `urbicon-ignore` pragmas (parsed from the raw source —
   // they live in comments) merged with caller-supplied suppressRules (the
@@ -84,12 +90,23 @@ export function lintDesign(code: string, opts: LintOptions = {}): LintReport {
   const suppression = collectSuppressions(code, opts.suppressRules);
 
   const findings: Finding[] = [];
+  const run = (rule: Rule, view: string, context = ctx): Finding[] =>
+    rule.check(view.split('\n'), view, context);
   for (const rule of RULES) {
-    const scoped = rule.scope === 'code';
-    findings.push(...rule.check(scoped ? codeViewLines : lines, scoped ? codeView : masked, ctx));
+    if (rule.scope === 'modules') findings.push(...run(rule, views.modules));
+    if (rule.scope === 'markup' && mode === 'markup') findings.push(...run(rule, code));
+    if (rule.scope !== 'code') continue;
+    findings.push(...run(rule, views.classes));
+    for (const f of run(rule, views.candidates, { ...ctx, uncertain: true })) {
+      findings.push({
+        ...f,
+        severity: f.severity === 'error' ? 'warning' : f.severity,
+        message: f.message + UNCERTAIN_NOTE
+      });
+    }
   }
   if (!opts.skipHeuristics) {
-    findings.push(...runHeuristics(masked, opts.shapeDecided ?? false));
+    findings.push(...runHeuristics(maskComments(code), opts.shapeDecided ?? false));
   }
   findings.push(...suppression.findings);
 

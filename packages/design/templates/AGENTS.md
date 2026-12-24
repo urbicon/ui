@@ -36,8 +36,7 @@ the narrowest one that fits.
 
 ### Hard rules
 
-The linter catches most of these, though not the last one, and they're cheaper to follow than to
-repair:
+The linter catches most of these, and they're cheaper to follow than to repair:
 
 - **Import from the package root only.** `import { Button } from '@urbicon-ui/blocks'` — never
   a deep path like `@urbicon-ui/blocks/primitives/Button/Button.svelte`.

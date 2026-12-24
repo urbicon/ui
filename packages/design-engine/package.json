@@ -44,6 +44,8 @@
     "test:watch": "bunx --bun vitest"
   },
   "devDependencies": {
+    "@tailwindcss/oxide": "catalog:",
+    "svelte": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "@types/node": "catalog:",

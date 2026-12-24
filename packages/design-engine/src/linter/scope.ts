@@ -1,189 +1,249 @@
 /**
- * The code view — the input slice the `'code'`-scoped deterministic rules scan
- * (see {@link RuleScope} in types.ts). It resolves the "quoting ≠ violating"
- * problem: a class-utility rule that regexes the whole file fails a docs or
- * marketing page that *shows* an anti-pattern in prose (`✗ [raw-tailwind-color]
- * \`bg-green-500\`` as rendered linter output, `focus:ring-2` in a paragraph)
- * exactly like a page that commits it.
+ * The code views — the input slices the scoped deterministic rules scan (see
+ * {@link RuleScope} in types.ts). They resolve two questions a regex over the
+ * whole file cannot: is this text code or prose ("quoting ≠ violating"), and does
+ * this string become a class at all?
  *
- * The view is a same-length string (offsets and line numbers identical to the
- * source) in which only class-bearing content survives:
+ * Every string and template literal, every class attribute and every `@apply` gets
+ * one of three verdicts, and each verdict its own view:
  *
- *  - `class="…"` string-attribute values (any attribute whose name contains
- *    "class": `class`, `slotClasses`, a consumer's `inputClass`, …) — verbatim,
- *    so Svelte's `class="gap-{x}"` interpolation stays visible;
- *  - `class:name` directive names (the part after `class:` is a real class);
- *  - string/template literals inside every `{…}` expression attribute
- *    (`class={cond ? 'a' : 'b'}`, `slotClasses={{ base: '…' }}`) — with their
- *    delimiters, so quote-anchored rules (deep-internal-import) keep matching;
- *  - string/template literals in `<script>` bodies (tv() configs, class maps,
- *    import specifiers);
- *  - string/template literals inside `{…}` template expressions in text position
- *    (`{const cls = $derived('…')}`, `{@const cls = '…'}`, `{#snippet row(cls = '…')}`);
- *  - `@apply …` declaration values in `<style>` blocks.
+ *  - **`classes`** — it is a class: the value of an attribute, variable or key named
+ *    for classes (`class`, `slotClasses`, `rowClass`), a `class:` directive, `@apply`,
+ *    what `tv()` or `cn()` takes, a variable such an expression reads
+ *    (`const cls = …; <div class={cls}>`), or a string no id would spell that way
+ *    ({@link classForm}). A rule may report an error here.
+ *  - **`candidates`** — it may be one: any other string whose form allows it, such as
+ *    a lone `'z-10'` in a script or the argument of `toneFor('…')`. What a rule finds
+ *    here is capped at a warning.
+ *  - **left out** — it cannot be one: what an attribute, key or variable that never
+ *    holds a class (`id`, `href`, `data-*`, `itemKey`) receives, any attribute of a
+ *    native element but `class`, an operand of a comparison, a path, prose, element
+ *    text, comments, `style=` and CSS outside `@apply`.
  *
- * Everything else — element text content (prose), comments, `style=` attributes
- * (CSS custom properties like `--room-accent-fg` are not class utilities),
- * non-class string attributes (`aria-label`, `placeholder`, `href`, …), and CSS
- * outside `@apply` — is blanked.
+ * Each view is a same-length string with everything else blanked, so offsets and
+ * line numbers are the source's. Inside a kept string the code of an interpolation
+ * is blanked too and only its delimiters stay: `gap-${   }`.
  *
- * Sensitivity contract: every place a class string can *actually take effect*
- * is kept, so no real violation found by the old whole-file scan in a
- * class-bearing position is lost (guarded by scope.test.ts's regression pair).
- * Like `markup.ts`, the builder is conservative: what it cannot parse it leaves
- * blanked, which can only silence, never invent, a finding.
+ * Sensitivity contract: every place a class string can *actually take effect* is in
+ * `classes` or, where the linter cannot see that it does, in `candidates` (guarded by
+ * scope.test.ts). Two lone utilities are left out although a class position in another
+ * file could read them: one that names a text (`{ 'z-10': 'Top' }`), and one under a key
+ * for text (`label: 'z-10'`). A string holding quoted markup is read as markup, by the
+ * same rules. What the builder cannot parse it leaves blanked, which can only silence,
+ * never invent, a finding.
  */
 
-import { readBraced, scanMarkup } from './markup.js';
-import { blankRegion, maskHtmlComments } from './mask.js';
+import {
+  CLASS,
+  classVariables,
+  holdsClasses,
+  INERT,
+  INERT_NAME,
+  isGlued,
+  type Literal,
+  namedSink,
+  OPEN,
+  patternOwners,
+  type Ref,
+  readsOf,
+  Scan,
+  scanCode,
+  walk
+} from './flow.js';
+import { type Span, type Token, tokenize } from './js.js';
+import { type Attr, attributeHoles, type Element, scanDocument } from './markup.js';
+import { blankRegion, maskBlockComments, maskHtmlComments } from './mask.js';
 import type { LintMode } from './types.js';
+import { classForm, HOLE } from './utilities.js';
 
-/** A kept [start, end) span of the source. */
-type Span = readonly [number, number];
-
-/** Attribute names whose string values carry classes. */
-function isClassAttrName(name: string): boolean {
-  return name.toLowerCase().includes('class');
+export interface CodeViews {
+  classes: string;
+  candidates: string;
+  /** Module specifiers with their quotes: `import … from '…'`, `import('…')`. */
+  modules: string;
 }
 
-/** `style` / `style:prop` — CSS values, never class utilities. */
-function isStyleAttrName(name: string): boolean {
-  return name === 'style' || name.startsWith('style:');
-}
+/** An attribute whose name mentions classes without saying that it carries one: `classPrefix`. */
+const CLASS_MENTION = /(?:^c|C)lass(?![a-z])/;
+/** A string that quotes markup: a tag, or a class attribute whose tag stands elsewhere. */
+const QUOTED_MARKUP = /<[A-Za-z][\w:.-]*(?:[\s/>]|$)|\bclass=["']/;
+/** Un-escapes quoted markup without moving a character: `\${` → ` ${`, `<\/script>` → `</script >`. */
+const unescapeMarkup = (text: string): string =>
+  text.replace(/<\\\/(script|style)>/g, '</$1 >').replace(/\\(?=[`$"'{])/g, ' ');
 
-/** After one of these, a `/` starts a regex literal, not division (heuristic). */
-function regexCanFollow(prev: string): boolean {
-  return prev === '' || !/[\w$)\]"'`]/.test(prev);
-}
+type Verdict = ReturnType<typeof classForm>;
 
-/** From the opening quote at `i`, index past the closing quote (or the newline/end on unterminated). */
-function scanString(src: string, i: number, end: number): number {
-  const quote = src[i];
-  let j = i + 1;
-  while (j < end) {
-    const c = src[j];
-    if (c === '\\') {
-      j += 2;
-      continue;
+class ViewBuilder {
+  readonly classes: Span[] = [];
+  readonly candidates: Span[] = [];
+  readonly modules: Span[] = [];
+
+  /** Gives every literal of one document its verdict; quoted markup included. */
+  settle(src: string, offset: number, scan: Scan): void {
+    const isMarkup = ({ token, frame }: Literal): boolean =>
+      frame.sink !== 'class' &&
+      frame.sink !== 'inert' &&
+      QUOTED_MARKUP.test(src.slice(token.start, token.end));
+    const quoted = new Set(scan.literals.filter(isMarkup));
+    // An HTML builder or a code sample is read like the real thing.
+    for (const { token } of quoted) {
+      const text = unescapeMarkup(src.slice(token.start + 1, token.end - 1));
+      scan.refs.push(...this.document(text, offset + token.start + 1, true));
     }
-    if (c === quote) return j + 1;
-    if (c === '\n') return j; // unterminated — stop at the line break, never swallow what follows
-    j++;
+
+    const reads = classVariables(scan.refs);
+    const verdicts = new Map<Literal, Verdict>();
+    const verdict = (literal: Literal): Verdict => {
+      const known = verdicts.get(literal) ?? (quoted.has(literal) ? 'foreign' : judge(literal));
+      verdicts.set(literal, known);
+      return known;
+    };
+    const judge = ({ token, frame, key, parent }: Literal): Verdict => {
+      const { sink } = frame;
+      if (sink === 'inert' || sink === 'axes') return 'foreign';
+      const read = readsOf(frame, reads);
+      if (key === undefined && (holdsClasses(sink) || read.length > 0)) return 'class';
+      const rendered = sink === 'class' || read.some((r) => r.exact && r.props.length === 0);
+      if (key === 'test' && rendered) return 'class';
+      // What an interpolation adds to a path or a paragraph is no class either.
+      if (parent && verdict(parent) === 'foreign') return 'foreign';
+      if (key === 'test' && sink === 'map') return 'maybe';
+      const text = literalText(src, token);
+      const form = classForm(text);
+      if (form === 'foreign' || (sink !== 'unlikely' && key !== 'entry')) return form;
+      // `label: 'z-10'` is a label, but `text: 'text-…'` names the utility it holds.
+      const names = (utility: string): boolean =>
+        frame.keys.some((k) => utility.startsWith(`${k}-`));
+      return form === 'class' || text.split(/[\s:!]+/).some(names) ? 'maybe' : 'none';
+    };
+
+    for (const literal of scan.literals) {
+      const settled = verdict(literal);
+      if (settled === 'class') this.keep(this.classes, literal.token, offset);
+      else if (settled === 'maybe') this.keep(this.candidates, literal.token, offset);
+    }
+    for (const token of scan.modules) this.keep(this.modules, token, offset);
   }
-  return end;
-}
 
-/** From the `{` at `i`, index past the matching `}`, skipping strings/templates inside. */
-function skipBraces(src: string, i: number, end: number): number {
-  let depth = 0;
-  let j = i;
-  while (j < end) {
-    const c = src[j];
-    if (c === '"' || c === "'") {
-      j = scanString(src, j, end);
-      continue;
+  /** Keeps a literal's own text and the delimiters of its interpolations. */
+  keep(view: Span[], token: Pick<Token, 'start' | 'end' | 'holes'>, offset: number): void {
+    let from = token.start;
+    for (const [s, e] of token.holes ?? []) {
+      view.push([offset + from, offset + s]);
+      from = e;
     }
-    if (c === '`') {
-      j = scanTemplate(src, j, end);
-      continue;
-    }
-    if (c === '{') depth++;
-    else if (c === '}') {
-      depth--;
-      if (depth === 0) return j + 1;
-    }
-    j++;
+    view.push([offset + from, offset + token.end]);
   }
-  return end;
-}
 
-/** From the opening backtick at `i`, index past the closing backtick, honouring `${…}` nesting. */
-function scanTemplate(src: string, i: number, end: number): number {
-  let j = i + 1;
-  while (j < end) {
-    const c = src[j];
-    if (c === '\\') {
-      j += 2;
-      continue;
-    }
-    if (c === '`') return j + 1;
-    if (c === '$' && src[j + 1] === '{') {
-      j = skipBraces(src, j + 1, end);
-      continue;
-    }
-    j++;
-  }
-  return end;
-}
+  /** Reads one document; returns the variables its code reads. */
+  document(src: string, offset: number, quoted = false): Ref[] {
+    const scan = new Scan();
+    const noComments = maskHtmlComments(src);
 
-/** From the `/` at `i`, index past the regex literal (or past the newline when it was division after all). */
-function scanRegex(src: string, i: number, end: number): number {
-  let j = i + 1;
-  let inClass = false;
-  while (j < end) {
-    const c = src[j];
-    if (c === '\\') {
-      j += 2;
-      continue;
+    // 1. Script bodies: tv() configs, class maps, imports.
+    for (const [s, e] of blockBodySpans(noComments, 'script')) scanCode(src, s, e, OPEN, scan);
+
+    // 2. Style bodies: only `@apply` is class-bearing.
+    for (const [s, e] of blockBodySpans(noComments, 'style')) {
+      this.stylesheet(src.slice(s, e), offset + s);
     }
-    if (c === '\n') return j; // no regex spans a line — misjudged division, bail
-    if (c === '[') inClass = true;
-    else if (c === ']') inClass = false;
-    else if (c === '/' && !inClass) return j + 1;
-    j++;
+
+    // 3. Attributes, and 4. the `{…}` expressions in text position.
+    const { elements, expressions } = scanDocument(src, { unclosed: quoted });
+    for (const el of elements)
+      for (const attr of el.attrs) this.attribute(src, offset, el, attr, scan);
+    for (const [s, e] of expressions) textExpression(src, s, e, scan);
+    // A builder's class attribute may stand on no tag we can read: `<${tag} class="p-4">`.
+    if (quoted) {
+      let next = 0;
+      for (const m of src.matchAll(/\bclass=(["'])/g)) {
+        const start = m.index + m[0].length;
+        while (m.index >= (elements[next]?.openEnd ?? Infinity)) next++;
+        if (m.index >= (elements[next]?.openStart ?? Infinity)) continue;
+        const close = src.indexOf(m[1] as string, start);
+        const end = close === -1 ? src.length : close;
+        const holes = attributeHoles(src, start, end);
+        this.keep(this.classes, { start, end, holes }, offset);
+        for (const [s, e] of holes) scanCode(src, s, e, CLASS, scan);
+      }
+    }
+
+    this.settle(src, offset, scan);
+    return scan.refs;
   }
-  return end;
+
+  private attribute(src: string, offset: number, el: Element, attr: Attr, scan: Scan): void {
+    const { name, nameStart, valueStart, valueEnd } = attr;
+    if (name.startsWith('class:') && nameStart !== undefined) {
+      // The directive's class lives in the attribute *name*.
+      this.classes.push([offset + nameStart + 'class:'.length, offset + nameStart + name.length]);
+      return;
+    }
+    if (valueStart === undefined || valueEnd === undefined) return;
+    if (name === 'style' || name.startsWith('style:')) return; // CSS values, not classes
+    const named = namedSink(name);
+    const carries = named !== null && holdsClasses(named);
+
+    if (attr.kind === 'string') {
+      const holes = attributeHoles(src, valueStart, valueEnd);
+      const value = { start: valueStart, end: valueEnd, holes };
+      if (carries) this.keep(this.classes, value, offset);
+      else if (CLASS_MENTION.test(name) && !INERT_NAME.test(name)) {
+        this.keep(this.candidates, value, offset);
+      }
+      for (const [s, e] of holes) {
+        const { length } = scan.refs;
+        scanCode(src, s, e, carries ? CLASS : INERT, scan);
+        if (isGlued(src, s - 2, e + 1)) scan.refs.length = length;
+      }
+      return;
+    }
+    // A native element renders a class from `class` alone. What a handler, a directive
+    // or a spread does with a string is up to the code in it.
+    const native = !el.isComponent && !el.tag.includes('-') && attr.kind === 'expression';
+    const inert = INERT_NAME.test(name) || (native && !carries && !/^on|:/.test(name));
+    const frame = { owner: [], keys: [name], sink: inert ? 'inert' : (named ?? 'open') } as const;
+    scanCode(src, valueStart, valueEnd, frame, scan);
+  }
+
+  stylesheet(css: string, offset: number): void {
+    for (const m of maskBlockComments(css).matchAll(/@apply\s+[^;{}]+/g)) {
+      this.classes.push([offset + m.index, offset + m.index + m[0].length]);
+    }
+  }
 }
 
 /**
- * Collect the spans of every string/template literal (delimiters included) in
- * the code region `[start, end)`. Skips line and block comments and regex
- * literals so a quote inside them never opens a phantom string (which could
- * swallow — and thereby hide — a real literal after it).
+ * A `{…}` in text position. A plain `{expr}` and the head of an `{#if}` render or test
+ * a value, so no string in them is a class; `{const …}`, `{@render …}`, `{@html …}` and
+ * `{#snippet …}` can hand one on. `{#each items as item}` binds `item` to `items`.
  */
-export function collectLiteralSpans(src: string, start: number, end: number, out: Span[]): void {
-  let i = start;
-  let prev = ''; // last significant char, for the regex-vs-division heuristic
-  while (i < end) {
-    const c = src[i];
-    if (c === undefined) break;
-    if (c === '"' || c === "'") {
-      const j = scanString(src, i, end);
-      out.push([i, j]);
-      prev = '"';
-      i = j;
-      continue;
-    }
-    if (c === '`') {
-      const j = scanTemplate(src, i, end);
-      out.push([i, j]);
-      prev = '`';
-      i = j;
-      continue;
-    }
-    if (c === '/') {
-      const n = src[i + 1];
-      if (n === '/') {
-        while (i < end && src[i] !== '\n') i++;
-        continue;
-      }
-      if (n === '*') {
-        const close = src.indexOf('*/', i + 2);
-        i = close === -1 || close + 2 > end ? end : close + 2;
-        continue;
-      }
-      if (regexCanFollow(prev)) {
-        i = scanRegex(src, i, end);
-        prev = '/';
-        continue;
-      }
-      prev = '/';
-      i++;
-      continue;
-    }
-    if (!/\s/.test(c)) prev = c;
-    i++;
+function textExpression(src: string, start: number, end: number, out: Scan): void {
+  const tokens = tokenize(src, start, end);
+  const head = tokens[0]?.text === '#' ? tokens[1]?.text : tokens[0]?.text;
+  if (head === 'each') {
+    const as = tokens.map((t) => t.text).lastIndexOf('as');
+    if (as === -1) return;
+    const pattern = tokens.slice(as + 1);
+    const owner = /^[{[]$/.test(pattern[0]?.text ?? '')
+      ? patternOwners(pattern)
+      : [{ name: pattern[0]?.text ?? '' }];
+    walk(src, tokens.slice(2, as), { ...OPEN, owner }, out);
+    return;
   }
+  const passesOn = /^(?:@|const|let|var|function|snippet)$/.test(head ?? '');
+  walk(src, tokens, passesOn ? OPEN : INERT, out);
+}
+
+/** The text of a literal with every interpolation folded to one {@link HOLE}. */
+function literalText(src: string, token: Token): string {
+  let text = '';
+  let from = token.start + 1;
+  for (const [s, e] of token.holes ?? []) {
+    text += src.slice(from, s - 2) + HOLE;
+    from = e + 1;
+  }
+  return text + src.slice(from, Math.max(from, token.end - 1));
 }
 
 /**
@@ -195,14 +255,60 @@ export function collectLiteralSpans(src: string, start: number, end: number, out
  * reader miss it — and a class literal inside that body silently stopped being
  * linted, which is a finding lost rather than one invented.
  */
-function blockBodySpans(src: string, tag: 'script' | 'style'): Span[] {
-  const re = new RegExp(`(<${tag}\\b[^>]*>)([\\s\\S]*?)</${tag}\\s*>`, 'gi');
+export function blockBodySpans(src: string, tag: 'script' | 'style'): Span[] {
+  const open = new RegExp(`<${tag}\\b[^>]*>`, 'gi');
+  const close = new RegExp(`</${tag}\\s*>`, 'gi');
   const spans: Span[] = [];
-  for (const m of src.matchAll(re)) {
-    const bodyStart = (m.index ?? 0) + (m[1] ?? '').length;
-    spans.push([bodyStart, bodyStart + (m[2] ?? '').length]);
+  while (open.test(src)) {
+    const start = open.lastIndex;
+    close.lastIndex = start;
+    const end = close.exec(src);
+    if (!end) break; // nor does a later opener find a closer
+    spans.push([start, end.index]);
+    open.lastIndex = close.lastIndex;
   }
   return spans;
+}
+
+/** The stylesheets of a source: its `<style>` blocks, or all of a CSS file. */
+function stylesOf(source: string, mode: LintMode): string {
+  if (mode === 'code') return '';
+  const css = mode === 'css' ? source : styleBodies(source).join('\n');
+  return maskBlockComments(css);
+}
+const styleBodies = (source: string): string[] =>
+  blockBodySpans(maskHtmlComments(source), 'style').map(([s, e]) => source.slice(s, e));
+
+/**
+ * The names a file's own styles make real: classes and `@utility` names, and the
+ * colour tokens of its `@theme` (`--color-surface-brand:`). The same property on a
+ * selector is only a variable; Tailwind makes no utility of it.
+ */
+export function declaredInStyles(
+  source: string,
+  mode: LintMode
+): { classes: string[]; tokens: string[] } {
+  const css = stylesOf(source, mode);
+  const classes: string[] = [];
+  const tokens: string[] = [];
+  /** What stands before the `{` of each block that is open. */
+  const open: string[] = [];
+  let from = 0;
+  for (const { 0: mark, index } of css.matchAll(/[{};]/g)) {
+    const text = css.slice(from, index).trim();
+    from = index + 1;
+    if (mark === '{') {
+      open.push(text);
+      for (const m of text.matchAll(/\.(-?[A-Za-z_][\w-]*)|^@utility\s+([\w-]+)/g)) {
+        classes.push(m[1] ?? m[2] ?? '');
+      }
+      continue;
+    }
+    const token = open.at(-1)?.startsWith('@theme') && /^--color-([\w-]+)\s*:/.exec(text);
+    if (token) tokens.push(token[1] ?? '');
+    if (mark === '}') open.pop();
+  }
+  return { classes, tokens };
 }
 
 /** Materialise kept spans over an all-blank canvas (newlines preserved → offsets/lines identical). */
@@ -217,85 +323,21 @@ function materialise(src: string, spans: Span[]): string {
   return out.join('');
 }
 
-/**
- * Build the code view for one source (see the module doc). `mode: 'code'` treats
- * the whole input as a TS/JS module (every literal kept); `mode: 'markup'`
- * applies the Svelte/HTML document semantics.
- */
-export function buildCodeView(source: string, mode: LintMode): string {
-  const spans: Span[] = [];
-  if (mode === 'code') {
-    collectLiteralSpans(source, 0, source.length, spans);
-    return materialise(source, spans);
+/** Build the views for one source (see the module doc). */
+export function buildCodeViews(source: string, mode: LintMode): CodeViews {
+  const views = new ViewBuilder();
+  if (mode === 'markup') {
+    views.document(source, 0);
+  } else if (mode === 'css') {
+    views.stylesheet(source, 0);
+  } else {
+    const scan = new Scan();
+    scanCode(source, 0, source.length, OPEN, scan);
+    views.settle(source, 0, scan);
   }
-
-  // Structure discovery on a comment-blanked copy so a commented-out `<script>`
-  // or a `{` inside `<!-- … -->` never opens a phantom region.
-  const noComments = maskHtmlComments(source);
-  const scriptBodies = blockBodySpans(noComments, 'script');
-  const styleBodies = blockBodySpans(noComments, 'style');
-
-  // 1. Script bodies: string/template literals (tv() configs, imports, class maps).
-  for (const [s, e] of scriptBodies) collectLiteralSpans(source, s, e, spans);
-
-  // 2. Style bodies: only `@apply` declaration values are class-bearing.
-  for (const [s, e] of styleBodies) {
-    const body = source.slice(s, e);
-    for (const m of body.matchAll(/@apply\s+[^;{}]+/g)) {
-      spans.push([s + (m.index ?? 0), s + (m.index ?? 0) + m[0].length]);
-    }
-  }
-
-  // 3. Element attributes (scanMarkup blanks comments/script/style itself, so its
-  //    offsets refer to the same coordinate space).
-  const elements = scanMarkup(source);
-  for (const el of elements) {
-    for (const attr of el.attrs) {
-      if (attr.valueStart === undefined || attr.valueEnd === undefined) continue;
-      if (isStyleAttrName(attr.name)) continue; // CSS values, not classes
-      if (attr.kind === 'string') {
-        if (isClassAttrName(attr.name)) spans.push([attr.valueStart, attr.valueEnd]);
-      } else {
-        // expression / spread / shorthand — JS code: keep its literals.
-        collectLiteralSpans(source, attr.valueStart, attr.valueEnd, spans);
-      }
-      if (attr.name.startsWith('class:') && attr.nameStart !== undefined) {
-        // The directive's class lives in the attribute *name*.
-        spans.push([attr.nameStart + 'class:'.length, attr.nameStart + attr.name.length]);
-      }
-    }
-  }
-
-  // 4. `{…}` template expressions in text position ({const cls = '…'}, snippet
-  //    params) are code too. Walk the markup area (comments/script/style blanked),
-  //    skipping the open-tag spans already handled above.
-  let markupMasked = noComments;
-  for (const [s, e] of [...scriptBodies, ...styleBodies]) {
-    markupMasked =
-      markupMasked.slice(0, s) + blankRegion(markupMasked.slice(s, e)) + markupMasked.slice(e);
-  }
-  const openSpans = elements
-    .map((el): Span => [el.openStart, el.openEnd])
-    .sort((a, b) => a[0] - b[0]);
-  let next = 0;
-  let i = 0;
-  while (i < markupMasked.length) {
-    while (next < openSpans.length && (openSpans[next]?.[1] ?? 0) <= i) next++;
-    const open = openSpans[next];
-    if (open && i >= open[0]) {
-      i = open[1]; // inside an opening tag — attrs handled structurally above
-      continue;
-    }
-    if (markupMasked[i] === '{') {
-      const { end } = readBraced(markupMasked, i);
-      if (end !== -1) {
-        collectLiteralSpans(source, i + 1, end - 1, spans);
-        i = end;
-        continue;
-      }
-    }
-    i++;
-  }
-
-  return materialise(source, spans);
+  return {
+    classes: materialise(source, views.classes),
+    candidates: materialise(source, views.candidates),
+    modules: materialise(source, views.modules)
+  };
 }

@@ -54,6 +54,25 @@ describe('api-hallucination', () => {
     expect(apiFindings('<Button variant={outline}>x</Button>')).toEqual([]);
   });
 
+  it('ignores a tag inside a string: rendered text, a condition, a script', () => {
+    expect(apiFindings(`<p>{"<Button tone='x' variant='outline'>"}</p>`)).toEqual([]);
+    expect(apiFindings(`{#if code === '<Button tone="x">'}<p>y</p>{/if}`)).toEqual([]);
+    expect(apiFindings(`<script>const code = '<Button tone="x">';</script>`)).toEqual([]);
+    expect(lintDesign(`const code = '<Button tone="x">';`, { mode: 'code' }).findings).toEqual([]);
+    // The control: the same tag next to such a string.
+    expect(apiFindings(`<p>{"<Button>"}</p><Button tone="x">y</Button>`)).toHaveLength(1);
+  });
+
+  it('goes by the import: an alias is ours, a namesake from elsewhere is not', () => {
+    const from = (clause: string, tag: string) =>
+      apiFindings(`<script>${clause}</script><${tag} tone="x" />`).length;
+    expect(from("import { Button } from '@urbicon-ui/blocks';", 'Button')).toBe(1);
+    expect(from("import { Button as B } from '@urbicon-ui/blocks';", 'B')).toBe(1);
+    expect(from("import * as UI from '@urbicon-ui/blocks';", 'UI.Button')).toBe(1);
+    expect(from("import Button from './Button.svelte';", 'Button')).toBe(0);
+    expect(from("import { Button } from 'other-ui';", 'Button')).toBe(0);
+  });
+
   it('ignores usages inside comments (masked before the scan)', () => {
     expect(ruleIds('<!-- <Button tone="x">y</Button> -->')).not.toContain('api-hallucination');
   });

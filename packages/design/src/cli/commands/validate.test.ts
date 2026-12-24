@@ -86,6 +86,49 @@ describe('urbicon validate', () => {
     expect(await runValidate([join(dir, 'nope.svelte')], {})).toBe(2);
   });
 
+  it('lints a stylesheet that is named, and leaves it out of a directory', async () => {
+    const file = join(dir, 'app.css');
+    await writeFile(file, '.card { @apply bg-white; }\n');
+    await writeFile(join(dir, 'Clean.svelte'), '<p class="p-4">x</p>\n');
+    expect(await runValidate([file], {})).toBe(1);
+    expect(await runValidate([dir], {})).toBe(0);
+
+    await writeFile(file, '/* no @apply bg-white; */\n.card { @apply p-4; background: white; }\n');
+    expect(await runValidate([file], {})).toBe(0);
+  });
+
+  it('lints the markup of a Markdown file that is named, not its code or prose', async () => {
+    const file = join(dir, 'notes.md');
+    await writeFile(file, 'Not `bg-white`:\n\n<div class="bg-white">x</div>\n');
+    expect(await runValidate([file], {})).toBe(1);
+    await writeFile(file, 'Not `bg-white`, nor focus:ring-2.\n\n<div class="p-4">x</div>\n');
+    expect(await runValidate([file], {})).toBe(0);
+  });
+
+  it.each(['notes.mdx', 'theme.scss', 'data.json', 'Makefile'])(
+    'refuses %s, which it has no reading of (exit 2)',
+    async (name) => {
+      await writeFile(join(dir, name), '.card { @apply bg-white; }\n');
+      await writeFile(join(dir, 'Clean.svelte'), '<p class="p-4">x</p>\n');
+      expect(await runValidate([join(dir, 'Clean.svelte'), join(dir, name)], {})).toBe(2);
+      expect(log).not.toHaveBeenCalled();
+      const said = vi.mocked(console.error).mock.calls.flat().join(' ');
+      expect(said).toContain('Leave the file out.');
+      // Piped in, a stylesheet would be read as Svelte and pass.
+      expect(said).not.toContain('validate -');
+    }
+  );
+
+  it('warns about a string that may not be a class, and passes', async () => {
+    const file = join(dir, 'Status.svelte');
+    await writeFile(
+      file,
+      "<script>const status = 'from-status-open';</script>\n<input id={`text-${n}`} />\n"
+    );
+    expect(await runValidate([file], {})).toBe(0);
+    expect(await runValidate([file], { strict: true })).toBe(1);
+  });
+
   it('refuses to pass on nothing — no path and empty stdin is a usage error (exit 2)', async () => {
     // The gate's worst failure mode: `urbicon validate` with no path in a
     // non-interactive shell (a CI step, a harness that closes stdin) linted the

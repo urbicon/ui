@@ -62,6 +62,33 @@ describe('urbicon hook (PostToolUse adapter)', () => {
     expect(out).toContain('design gate'); // the closing instruction
   });
 
+  it('lets correct code pass that only looks like a violation', async () => {
+    const file = join(dir, 'Fine.svelte');
+    await writeFile(
+      file,
+      [
+        "<script>import hero from './bg-primary-pattern.svg'; const url = `/api/p-${id}`;</script>",
+        '<label for={`text-${n}`}>x</label><input id={`text-${n}`} />',
+        `<option value={'from-status-open'}>x</option>`,
+        `<p>{"<Button tone='x'>"}</p>`
+      ].join('\n')
+    );
+    feedStdin(event(file));
+    expect(await runHook([], { strict: true })).toBe(0);
+    expect(err).not.toHaveBeenCalled();
+  });
+
+  it('blocks a handler a library component never calls', async () => {
+    const file = join(dir, 'Dead.svelte');
+    await writeFile(
+      file,
+      "<script>import { Button } from '@urbicon-ui/blocks';</script>\n<Button on:click={save}>x</Button>\n"
+    );
+    feedStdin(event(file));
+    expect(await runHook([], {})).toBe(2);
+    expect(err.mock.calls.join('\n')).toContain('svelte-4-syntax');
+  });
+
   it('ignores a non-svelte edit (exit 0)', async () => {
     const file = join(dir, 'script.ts');
     await writeFile(file, 'export const x = "bg-red-500";\n');

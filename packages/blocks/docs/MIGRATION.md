@@ -45,6 +45,44 @@ Search CI jobs, hooks and scripts for `urbicon` and check the ones that pass a v
 exit 0. The commands that print library knowledge, and `init`, also write one line to stderr when the
 installed library is another version than the CLI; stdout and the exit code do not change.
 
+### `urbicon validate` finds more broken classes and Svelte 4 handlers
+
+A run that was green, and the edit hook, can now fail on code the rules used to miss. New errors:
+
+| What                                        | For example                                                                                  | Write instead                                                         |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Interpolation inside brackets               | `w-[{pct}%]`, `bg-(--c-{n})`, `data-[state={s}]:p-4`                                         | `class="w-(--w)" style:--w="{pct}%"`                                  |
+| … in a colour, an opacity or a fraction     | `bg-red-{n}`, `bg-primary-{n}`, `bg-primary/{o}`, `w-1/{n}`                                  | the whole class per case: `{on ? 'bg-primary' : 'bg-primary-subtle'}` |
+| … next to a variant                         | `hover:{cls}`, `{bp}:p-4`                                                                    | `hover:p-4` written out                                               |
+| … of the side                               | `p{side}-4`                                                                                  | `{top ? 'pt-4' : 'pb-4'}`                                             |
+| … on a utility with a side or a second word | `border-t-{w}`, `rounded-t-{r}`, `inset-x-{n}`, `col-start-{n}`, `drop-shadow-{s}`, `ps-{n}` | the whole class per case                                              |
+| Concatenation                               | `'gap-' + n`                                                                                 | the whole class per case                                              |
+| `focus:` before anything but a letter       | `focus:!ring-2`, `focus:-m-1`, `focus:2xl:ring-2`, `focus:{cls}`                             | `focus-visible:`                                                      |
+| `focus:` as a selector or in a named group  | `[&:focus]:ring-2`, `group-focus/row:ring-2`                                                 | `[&:focus-visible]:`, `group-focus-visible/row:`                      |
+| `dark:` before a sign or a digit            | `dark:-mt-2`, `dark:2xl:p-4`, `dark:{cls}`                                                   | nothing: the tokens switch by themselves                              |
+| z-index and duration values                 | `z-[-1]`, `z-99999`, `duration-[.2s]`                                                        | `z-[var(--z-modal)]`, `duration-[var(--blocks-duration-fast)]`        |
+| Svelte 4 on a library component             | `<Button on:click={save}>`, `<Card><p slot="header">`                                        | `onclick={save}`, `{#snippet header()}…{/snippet}`                    |
+
+An element is also read in full now when an attribute holds a quote or a bracket inside a regex or a
+comment, or the same quotes again (`class="p-4 {open ? "z-50" : ""}"`), so an old violation can turn
+up there.
+
+Warnings are new for Svelte 4 syntax everywhere else and for an interpolated utility that is a word
+too (`from-{side}`, `shadow-{level}`). They fail a run only with `--strict`.
+
+Other findings are gone: an id, a path, a `data-*` attribute, a comparison or an option value that is
+spelled like a class is no longer an error. Remove the pragmas you wrote for those; `validate` marks a
+pragma that suppresses nothing with "matched nothing (stale?)".
+
+`validate` on a named file it has no reading of (`.mdx`, `.scss`, `.json`) ends with exit 2. It used
+to read every file as Svelte, so a stylesheet passed whatever it held. Leave such files out of the
+call. A named `.css` file has its `@apply` checked now, which can find an error too.
+
+A pragma, `<!-- urbicon-ignore dynamic-class-interpolation — reason -->`, is right where the finding
+is true and wanted, such as a page that shows the broken class, or where your own stylesheet defines
+the interpolated names. It is wrong for a class that should have an effect: Tailwind still generates
+nothing.
+
 ## 8.50.0
 
 ### Dialog and Drawer: focus starts on the first control, and Tab is the browser's

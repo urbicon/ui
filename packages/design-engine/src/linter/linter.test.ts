@@ -198,6 +198,70 @@ describe('focus-not-visible', () => {
   });
 });
 
+describe('a rule sees its violation behind any modifier', () => {
+  const matches = (ruleId: string, classes: string): (string | undefined)[] =>
+    lintDesign(`<p class="${classes}">x</p>`)
+      .findings.filter((f) => f.ruleId === ruleId)
+      .map((f) => f.match);
+
+  it.each([
+    'focus:!ring-2',
+    'focus:-outline-offset-1',
+    'focus:[&>svg]:ring-2',
+    'focus:2xl:ring-2',
+    'focus:*:ring-2',
+    'md:hover:focus:ring-2',
+    'focus:ring-2!',
+    'focus:{ring}'
+  ])('focus-not-visible: %s', (cls) => {
+    expect(matches('focus-not-visible', cls)).toEqual(['focus:']);
+  });
+  it('focus-not-visible: a named group, and the state as a selector', () => {
+    expect(matches('focus-not-visible', 'group-focus/row:ring-2')).toEqual(['focus/row:']);
+    expect(matches('focus-not-visible', '[&:focus]:ring-2')).toEqual(['[&:focus]:']);
+    // Taking the ring away from the mouse is the point of the rule, not a breach of it.
+    expect(matches('focus-not-visible', '[&:focus:not(:focus-visible)]:outline-none')).toEqual([]);
+    expect(matches('focus-not-visible', 'has-[:focus]:ring-2 [&:focus-visible]:ring-2')).toEqual(
+      []
+    );
+  });
+  it.each([
+    'dark:!p-4',
+    'dark:-mt-2',
+    'dark:2xl:p-4',
+    'dark:*:p-4',
+    'md:dark:hover:p-4',
+    'dark:{x}'
+  ])('dark-mode-override: %s', (cls) => {
+    expect(matches('dark-mode-override', cls)).toEqual(['dark:']);
+  });
+  it.each(['z-[-1]', '-z-10', 'z-99999', 'z-[99999]'])('hardcoded-z-index: %s', (cls) => {
+    for (const written of [cls, `md:${cls}`, `!${cls}`, `${cls}!`]) {
+      expect(matches('hardcoded-z-index', written), written).toEqual([cls]);
+    }
+  });
+  it.each(['duration-[.2s]', 'duration-[250ms]'])('hardcoded-motion: %s', (cls) => {
+    for (const written of [cls, `md:${cls}`, `!${cls}`]) {
+      expect(matches('hardcoded-motion', written), written).toEqual([cls]);
+    }
+  });
+  it.each(['bg-surface-raised', 'bg-surface-raised/50'])('token-hallucination: %s', (cls) => {
+    for (const written of [cls, `hover:${cls}`, `!${cls}`, `${cls}!`, `[&>p]:${cls}`]) {
+      expect(matches('token-hallucination', written), written).toEqual([cls]);
+    }
+  });
+  it('token-hallucination: not the start of an interpolated name, nor a class of the file', () => {
+    expect(matches('token-hallucination', 'bg-surface-{level}')).toEqual([]);
+    const own = '<p class="text-primary-sub">x</p><style>.text-primary-sub { top: 0 }</style>';
+    expect(has(lintDesign(own).findings, 'token-hallucination')).toBe(false);
+  });
+  it('a word that only contains the utility is none', () => {
+    for (const word of ['a-z-10', 'page/z-10', 'x-bg-status-danger', '/bg-status-danger']) {
+      expect(lintDesign(`<p class="${word}">x</p>`).findings, word).toEqual([]);
+    }
+  });
+});
+
 describe('hardcoded-z-index', () => {
   it('flags numeric and bracketed z-index', () => {
     expect(has(lintDesign('<div class="z-10">').findings, 'hardcoded-z-index')).toBe(true);
@@ -765,7 +829,7 @@ describe('teaching-code masking (heuristic path)', () => {
     // Only the craft axis is masked. `focus:` (deterministic) still fires inside the
     // example; `transition-all` (craft) does not — documenting the scope boundary.
     const { findings } = lintDesign(
-      'code={`<button class="focus:ring-2 transition-all">x</button>`}'
+      '<CodeExample code={`<button class="focus:ring-2 transition-all">x</button>`} />'
     );
     expect(has(findings, 'focus-not-visible')).toBe(true);
     expect(has(findings, 'transition-all')).toBe(false);

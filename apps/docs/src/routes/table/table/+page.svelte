@@ -92,12 +92,6 @@ ${scriptClose}
   ];
 </script>
 
-<!-- urbicon-ignore heading-skip — false positive. Rendered, the outline
-     reads h2 (section), then h3 (CodeExample title), then h4, with no skip; the
-     rule only knows `Section` as a heading-rendering component and cannot
-     see the h3 a CodeExample title emits between the two. Verified against
-     the served HTML, 2026-08. Tracked as issue #99. -->
-
 <SeoMeta
   title="Table Component"
   description="A data table that sorts, filters, groups and pages your rows, in the browser or against your backend. Becomes a card list when its own container gets too narrow for a grid."

@@ -108,6 +108,62 @@ describe('scanMarkup', () => {
   });
 });
 
+describe('scanMarkup — what hides a tag', () => {
+  it.each([
+    ['a regex holding a quote', '<C a={s.replace(/"/g, "")} b="1" />'],
+    ['a regex holding a brace', '<C a={s.replace(/[{]/, "")} b="1" />'],
+    ['a division', '<C a={w / 2 + "}" + h / 2} b="1" />'],
+    ['a template holding a quote', '<C a={`it\'s ${n > 1 ? `"}` : ""}`} b="1" />'],
+    ['a comment holding a quote', '<C a={/* don\'t */ n} b="1" />'],
+    ['a line comment', '<C a={n // don\'t\n} b="1" />'],
+    ['a comment between attributes', '<C // a="0" >\n /* c="}" */ a={n} b="1" />'],
+    ['the same quotes in an interpolation', '<C a="x {n ? "y" : "z"}" b="1" />'],
+    ['an unquoted interpolation', '<C a=x{n > 1} b="1" />']
+  ])('not %s', (_, source) => {
+    const els = scanMarkup(source);
+    expect(els.map((el) => el.tag)).toEqual(['C']);
+    expect(els[0]?.attrs.map((a) => a.name)).toEqual(['a', 'b']);
+    expect(els[0]?.attrs[1]?.value).toBe('1');
+  });
+
+  it('but an expression in text: a tag in a string is no element', () => {
+    const source = '<p>{"<A />"}{`<B>`}{#if x === "<C />"}<D />{/if}{/* <E /> */ n}</p>';
+    expect(scanMarkup(source).map((el) => el.tag)).toEqual(['p', 'D']);
+  });
+
+  it('stays linear on braces that never close', () => {
+    const started = performance.now();
+    expect(scanMarkup(`${'{'.repeat(20_000)}<A />`).map((el) => el.tag)).toEqual(['A']);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+});
+
+describe('Element.parent', () => {
+  const parents = (source: string): string[] =>
+    scanMarkup(source).map((el) => `${el.tag}<${el.parent?.tag ?? '-'}`);
+
+  it('is the enclosing element, blocks not counted', () => {
+    expect(parents('<A><b>x</b>{#if y}<c /><d>{y}</d>{/if}</A><e />')).toEqual([
+      'A<-',
+      'b<A',
+      'c<A',
+      'd<A',
+      'e<-'
+    ]);
+  });
+
+  it('is not a void element, nor one the source forgot to close', () => {
+    expect(parents('<A><br><input><li>x<li>y</A><b />')).toEqual([
+      'A<-',
+      'br<A',
+      'input<A',
+      'li<A',
+      'li<li',
+      'b<-'
+    ]);
+  });
+});
+
 describe('innerContent', () => {
   const only = (src: string): { el: Element; src: string } => ({ el: scanMarkup(src)[0]!, src });
 

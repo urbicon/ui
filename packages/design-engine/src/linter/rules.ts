@@ -5,12 +5,10 @@
  * `design-system/principles.md` plus the documented known failure modes
  * (token hallucination, dynamic Tailwind classes).
  *
- * All class-utility / module-specifier rules declare `scope: 'code'`: they scan
- * the code view (scope.ts) — class attributes, script/expression literals,
- * `@apply` — never prose text content, so a page that *quotes* an anti-pattern
- * (linter docs, before/after migration guides) is not flagged as committing it.
- * The markup rules (markup-rules.ts) stay file-scoped: they are structurally
- * scoped to elements already.
+ * The class rules declare `scope: 'code'` and see only strings that are or may be
+ * class lists (scope.ts), never prose, so a page that *quotes* an anti-pattern
+ * (linter docs, before/after migration guides) is not flagged as committing it. The
+ * rules that read whole elements are in markup-rules.ts.
  */
 
 import { MARKUP_RULES } from './markup-rules.js';
@@ -24,6 +22,17 @@ import {
   VALID_TOKEN_CORES
 } from './tokens.js';
 import type { Finding, Rule } from './types.js';
+import {
+  areVariants,
+  COLOR_FAMILIES,
+  COLOR_PREFIXES,
+  INTERPOLATED_ROOTS,
+  RAW_PALETTE,
+  RAW_PALETTE_STEP,
+  RAW_PALETTE_STEPLESS,
+  SIDED_ROOTS,
+  WORD_ROOTS
+} from './utilities.js';
 
 const SHADCN_FIX =
   'This is shadcn/ui vocabulary, not Urbicon UI. Use surface tokens (`bg-surface-base`/`-elevated`), text tokens (`text-text-primary`/`-secondary`), or intents (`bg-primary` as a fill, `text-success-text` as text).';
@@ -39,121 +48,34 @@ function isForeignVocab(core: string): boolean {
 }
 
 /**
- * Tailwind's default palette — the `--color-*` keys of `tailwindcss/theme.css` —
- * minus `neutral`, which Urbicon redefines as its own token scale. The stepped
- * families take a `-50`…`-950` step; `white` and `black` are step-less keys.
- * A copy because the engine ships without Tailwind; `linter.test.ts` lints every
- * key of the installed theme and fails on one this list misses.
+ * Where a utility can start: after whitespace, a quote, a variant's `:`, the `!`
+ * modifier or an interpolation. After a word character, `-`, `.` or `/` the text sits
+ * inside a longer name, a path or a CSS variable (`cover-w-3`, `./bg-white.png`,
+ * `--text-white`). `\b` would open there too.
  */
-const RAW_PALETTE =
-  'slate|gray|zinc|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
-const RAW_PALETTE_STEPLESS = 'white|black';
+const START = String.raw`(?<![\w./-])`;
 
-/**
- * Colour-bearing Tailwind prefixes (longest first so `border-l` wins over `border`).
- * A copy like the palette; `linter.test.ts` reads every root Tailwind's class list
- * feeds a theme colour into and fails on one missing here that its exception list
- * does not name.
- */
-const COLOR_PREFIXES = [
-  'scrollbar-thumb',
-  'scrollbar-track',
-  'inset-shadow',
-  'drop-shadow',
-  'text-shadow',
-  'ring-offset',
-  'inset-ring',
-  'border-bs',
-  'border-be',
-  'border-x',
-  'border-y',
-  'border-t',
-  'border-r',
-  'border-b',
-  'border-l',
-  'border-s',
-  'border-e',
-  'bg',
-  'text',
-  'border',
-  'shadow',
-  'ring',
-  'divide',
-  'outline',
-  'decoration',
-  'fill',
-  'stroke',
-  'from',
-  'via',
-  'to',
-  'accent',
-  'caret',
-  'placeholder'
-];
+/** An interpolation glued to what precedes it: `{x}` in Svelte, `${x}` in a template, escaped in a quoted one. */
+const INTERPOLATION = String.raw`\\?\$?\{`;
 
-/** Tailwind utility roots that take a scale/value — used to catch broken dynamic interpolation. */
-const DYNAMIC_UTILITY_ROOTS = [
-  'gap',
-  'gap-x',
-  'gap-y',
-  'space-x',
-  'space-y',
-  'p',
-  'px',
-  'py',
-  'pt',
-  'pb',
-  'pl',
-  'pr',
-  'm',
-  'mx',
-  'my',
-  'mt',
-  'mb',
-  'ml',
-  'mr',
-  'w',
-  'h',
-  'min-w',
-  'min-h',
-  'max-w',
-  'max-h',
-  'size',
-  'text',
-  'bg',
-  'border',
-  'rounded',
-  'grid-cols',
-  'grid-rows',
-  'col-span',
-  'row-span',
-  'top',
-  'left',
-  'right',
-  'bottom',
-  'inset',
-  'z',
-  'leading',
-  'tracking',
-  'opacity',
-  'scale',
-  'rotate',
-  'translate-x',
-  'translate-y',
-  'duration',
-  'delay'
-];
+type Hit = Pick<Finding, 'message' | 'fix' | 'match'> & Partial<Pick<Finding, 'severity'>>;
 
-function dedupeByLine(findings: Finding[]): Finding[] {
-  const seen = new Set<string>();
-  const out: Finding[] = [];
-  for (const f of findings) {
-    const key = `${f.ruleId}:${f.line}:${f.match}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(f);
-  }
-  return out;
+/** The findings of one rule, line by line; the same match twice on a line counts once. */
+function report(
+  { id, severity }: Rule,
+  lines: string[],
+  scan: (line: string, add: (hit: Hit) => void) => void
+): Finding[] {
+  const found = new Map<string, Finding>();
+  lines.forEach((text, i) => {
+    const line = i + 1;
+    scan(text, (hit) => {
+      const key = `${line}:${hit.match}`;
+      if (found.has(key)) return;
+      found.set(key, { ruleId: id, severity, kind: 'deterministic', line, ...hit });
+    });
+  });
+  return [...found.values()];
 }
 
 const rawTailwindColor: Rule = {
@@ -163,32 +85,22 @@ const rawTailwindColor: Rule = {
   description:
     'Raw Tailwind palette colour (e.g. `bg-blue-500`, `bg-white`) instead of a semantic token.',
   check(lines) {
-    // Leading `(?<![\w./-])` (not `\b`, which also opens after `-`, `.` and `/`): a
-    // utility follows whitespace, a quote, a variant's `:` or the `!` modifier; after
-    // those three it sits inside a kebab-case word, a path or a CSS variable
-    // (`fade-to-black`, `./bg-white.png`, `--text-white`). Trailing
-    // `(?![a-z0-9-])` (not `\b`) so an optional `/NN` opacity suffix stays in the match.
+    // Trailing `(?![a-z0-9-])` (not `\b`) so an optional `/NN` opacity suffix stays in the match.
     const re = new RegExp(
-      `(?<![\\w./-])(?:${COLOR_PREFIXES.join('|')})-(?:(?:${RAW_PALETTE})-(?:50|100|200|300|400|500|600|700|800|900|950)|(?<stepless>${RAW_PALETTE_STEPLESS}))(?:\\/\\d{1,3})?(?![a-z0-9-])`,
+      `${START}(?:${COLOR_PREFIXES.join('|')})-(?:(?:${RAW_PALETTE})-(?:${RAW_PALETTE_STEP})|(?<stepless>${RAW_PALETTE_STEPLESS}))(?:\\/\\d{1,3})?(?![a-z0-9-])`,
       'g'
     );
-    const findings: Finding[] = [];
-    lines.forEach((line, i) => {
+    return report(this, lines, (line, add) => {
       for (const m of line.matchAll(re)) {
-        findings.push({
-          ruleId: this.id,
-          severity: this.severity,
-          kind: 'deterministic',
+        add({
           message: `Raw Tailwind colour \`${m[0]}\` bypasses the token system (no dark-mode adaptation, no theming).`,
           fix: m.groups?.stepless
             ? 'Use a semantic token: `bg-surface-base`/`-elevated` for a white ground, `text-text-on-fill` for ink on a solid intent fill (`text-text-on-warning` on warning), `text-text-primary` for body ink. Where the colour must not flip with the mode — ink or a scrim over a photo, on a fixed-dark ground — the neutral scale ends are tokens too: `text-neutral-0`, `bg-neutral-950/50`.'
             : 'Use a semantic token: `bg-surface-*`, `text-text-*`, `border-border-*`, or an intent (`bg-primary` as a fill, `text-success-text` as text).',
-          line: i + 1,
           match: m[0]
         });
       }
     });
-    return dedupeByLine(findings);
   }
 };
 
@@ -198,24 +110,18 @@ const darkModeOverride: Rule = {
   severity: 'error',
   description: 'Manual `dark:` override instead of automatic `light-dark()` semantic tokens.',
   check(lines) {
-    // `!` covers the Tailwind important modifier (`dark:!bg-…`).
-    const re = /\bdark:[a-z[!]/g;
-    const findings: Finding[] = [];
-    lines.forEach((line, i) => {
+    // Any utility may follow: `dark:!p-4`, `dark:-mt-2`, `dark:2xl:p-4`, `dark:*:p-4`, `dark:{cls}`.
+    const re = /\bdark:(?=[^\s"'`:])/g;
+    return report(this, lines, (line, add) => {
       for (const m of line.matchAll(re)) {
-        findings.push({
-          ruleId: this.id,
-          severity: this.severity,
-          kind: 'deterministic',
+        add({
           message:
             'Manual `dark:` override. Dark mode resolves automatically via `light-dark()` semantic tokens.',
           fix: 'Remove the `dark:` variant and rely on semantic tokens (`bg-surface-elevated` etc.), which already switch.',
-          line: i + 1,
-          match: m[0].slice(0, -1)
+          match: m[0]
         });
       }
     });
-    return dedupeByLine(findings);
   }
 };
 
@@ -225,25 +131,25 @@ const focusNotVisible: Rule = {
   severity: 'error',
   description: 'Plain `focus:` ring instead of keyboard-only `focus-visible:`.',
   check(lines) {
-    // `focus:` followed by a utility start, but never `focus-visible:`/`focus-within:`
-    // (those contain `focus-`, not `focus:`). Catches `group-focus:` / `peer-focus:` too.
-    const re = /\bfocus:(?=[a-z[])/g;
-    const findings: Finding[] = [];
-    lines.forEach((line, i) => {
-      for (const _ of line.matchAll(re)) {
-        findings.push({
-          ruleId: this.id,
-          severity: this.severity,
-          kind: 'deterministic',
+    return report(this, lines, (line, add) => {
+      // The state as an arbitrary selector, `[&:focus]:ring-2`. One that names `:focus-visible`
+      // leaves the mouse out (`[&:focus:not(:focus-visible)]:`), which is the point.
+      const found: string[] = [];
+      const rest = line.replace(/\[[^\s[\]]*\]:?/g, (group) => {
+        if (/^\[&(?!.*:focus-visible)[^()]*:focus(?![\w-]).*:$/.test(group)) found.push(group);
+        return '[]';
+      });
+      // The variant, `group-focus:` / `peer-focus/name:` included, before any utility.
+      for (const m of rest.matchAll(/\bfocus(?:\/[\w-]+)?:(?=[^\s"'`:])/g)) found.push(m[0]);
+      for (const match of found) {
+        add({
           message:
             '`focus:` shows a focus ring on mouse clicks too. Keyboard-only rings are the house style.',
           fix: 'Use `focus-visible:` instead of `focus:`.',
-          line: i + 1,
-          match: 'focus:'
+          match
         });
       }
     });
-    return dedupeByLine(findings);
   }
 };
 
@@ -253,52 +159,83 @@ const hardcodedZIndex: Rule = {
   severity: 'error',
   description: 'Hardcoded z-index instead of a `z-[var(--z-*)]` token.',
   check(lines) {
-    // `z-10`, `z-50`, `z-[999]` — but not `z-[var(--z-modal)]` or `z-auto`.
+    // `z-10`, `-z-10`, `z-[999]`, `z-[-1]` — but not `z-[var(--z-modal)]` or `z-auto`.
     // Trailing `(?![\w-])` (not `\b`) so the bracket form terminates correctly after `]`.
-    const re = /\bz-(?:\d{1,4}|\[\d{1,4}\])(?![\w-])/g;
-    const findings: Finding[] = [];
-    lines.forEach((line, i) => {
+    const re = new RegExp(`${START}-?z-(?:\\d+|\\[-?\\d+\\])(?![\\w-])`, 'g');
+    return report(this, lines, (line, add) => {
       for (const m of line.matchAll(re)) {
-        findings.push({
-          ruleId: this.id,
-          severity: this.severity,
-          kind: 'deterministic',
+        add({
           message: `Hardcoded z-index \`${m[0]}\` collides with the layering scale and can sit behind/above the wrong overlay.`,
           fix: 'Use a z-index token: `z-[var(--z-modal)]`, `z-[var(--z-dropdown)]`, `z-[var(--z-tooltip)]`, …',
-          line: i + 1,
           match: m[0]
         });
       }
     });
-    return dedupeByLine(findings);
   }
 };
 
+const COLOR_ROOT = `(?:${COLOR_PREFIXES.join('|')})`;
+/** The static start of a utility whose value is missing: `gap-`, `w-1/`, `bg-red-`. */
+const OPEN_UTILITY = `(?:(?:${INTERPOLATED_ROOTS.join('|')})-(?:\\d+/)?|${COLOR_ROOT}-(?:${COLOR_FAMILIES.join('|')})-)`;
+/** An arbitrary value or variant left open: `w-[`, `grid-cols-[1fr_`, `[&:nth-child(`, `bg-(--c-`. */
+const OPEN_BRACKET = String.raw`(?:(?:[a-z@][\w-]*-)?\[[^\s[\]]*?|[a-z][\w-]*-\([^\s()]*?)`;
+
+/** Spellings that say "utility" even where the string might be something else. */
+const INTERPOLATED = `${START}-?(?:${OPEN_UTILITY}|${OPEN_BRACKET})${INTERPOLATION}`;
+/** Spellings that are only broken where the string is a class for certain. */
+const INTERPOLATED_CLASS = [
+  INTERPOLATED,
+  // An opacity: `bg-primary/{o}`.
+  `${START}${COLOR_ROOT}-[\\w-]+/${INTERPOLATION}`,
+  // An interpolated side: `p{side}-4`, but not a class like `m{month}-cell`.
+  `${START}-?(?:${SIDED_ROOTS.join('|')})${INTERPOLATION}[^{}]*\\}-(?=[\\d[(]|(?:px|auto|full)\\b)`,
+  // A variant and its utility apart: `hover:{cls}`, `{breakpoint}:flex`.
+  `(?<![^\\s"'\`])(?:[^\\s"'\`{}:]+:)+[!-]?${INTERPOLATION}`,
+  `${INTERPOLATION}[^{}]*\\}:(?=[\\w!@*[-])`,
+  // Concatenation, where the string ends in the middle of the utility: `'gap-' + n`.
+  `${START}-?(?:${OPEN_UTILITY}|${OPEN_BRACKET})(?=["'\`](?:\\s|$))`
+].join('|');
+
+/**
+ * Tailwind reads class names out of the source text, so a name that is only complete
+ * at runtime generates no CSS. That holds for every spelling here;
+ * `interpolation.test.ts` asks Tailwind about each.
+ *
+ * A root that is an ordinary word too is a warning ({@link WORD_ROOTS}).
+ *
+ * **Gate-breaking since 8.51.0** for all of these, which passed before: inside brackets
+ * (`w-[{pct}%]`), after a colour family (`bg-red-{step}`), as an opacity
+ * (`bg-primary/{o}`), a side (`p{side}-4`) or a fraction (`w-1/{n}`), across a variant
+ * (`hover:{cls}`), by concatenation (`'gap-' + n`), and on the roots the first version
+ * lacked (`rounded-t-{r}`, `inset-x-{n}`, `col-start-{n}`, `ps-{n}`).
+ */
 const dynamicClassInterpolation: Rule = {
   id: 'dynamic-class-interpolation',
   scope: 'code',
   severity: 'error',
   description:
-    'String-interpolated Tailwind class fragment (e.g. `gap-{x}`) — never compiled by Tailwind.',
-  check(lines) {
-    // A Tailwind utility root immediately glued to a `{` or `${` interpolation.
-    // Tailwind needs static class names; `gap-${x}` produces no CSS at all.
-    const re = new RegExp(`\\b(?:${DYNAMIC_UTILITY_ROOTS.join('|')})-(\\$\\{|\\{)`, 'g');
-    const findings: Finding[] = [];
-    lines.forEach((line, i) => {
+    'String-interpolated Tailwind class fragment (e.g. `gap-{x}`, `w-[{pct}%]`) — never compiled by Tailwind.',
+  check(lines, _raw, ctx) {
+    const re = new RegExp(ctx?.uncertain ? INTERPOLATED : INTERPOLATED_CLASS, 'g');
+    return report(this, lines, (line, add) => {
       for (const m of line.matchAll(re)) {
-        findings.push({
-          ruleId: this.id,
-          severity: this.severity,
-          kind: 'deterministic',
-          message: `Interpolated class fragment \`${m[0]}…\` — Tailwind only compiles static class names, so this utility is never generated.`,
-          fix: "Switch the whole class string per state: `class={isHero ? 'gap-4' : 'gap-3'}` — keep each utility a complete literal.",
-          line: i + 1,
-          match: m[0]
+        const fragment = m[0].replace(/\s+/g, '');
+        // `size-{size}` next to `.size-lg { … }` in the file's own <style> names that class.
+        const prefix = /^[\w-]+-(?=\\?\$?\{|$)/.exec(fragment)?.[0];
+        const variants = /^((?:[^[\]]|\[[^\]]*\])+):[!-]?\\?\$?\{$/.exec(fragment)?.[1];
+        if (variants && !areVariants(variants)) continue;
+        if (prefix && ctx?.localClasses.some((name) => name.startsWith(prefix))) continue;
+        const isWord = WORD_ROOTS.some((root) => prefix === `${root}-` || prefix === `-${root}-`);
+        // Neither a class for certain nor a utility for certain.
+        if (isWord && ctx?.uncertain) continue;
+        add({
+          severity: isWord ? 'warning' : this.severity,
+          message: `Interpolated class fragment \`${fragment}…\` — Tailwind only compiles static class names, so this utility is never generated.${isWord ? ` If a stylesheet of yours defines the \`${prefix}…\` classes, leave it.` : ''}`,
+          fix: 'Switch the whole class string per state: `class={isHero ? \'gap-4\' : \'gap-3\'}` — keep each utility a complete literal. A continuous value goes through a CSS variable: `style:--w="{pct}%"` with `class="w-(--w)"`.',
+          match: fragment
         });
       }
     });
-    return dedupeByLine(findings);
   }
 };
 
@@ -336,30 +273,24 @@ function isDeepInternalSubpath(subpath: string): boolean {
 
 const deepInternalImport: Rule = {
   id: 'deep-internal-import',
-  scope: 'code',
+  scope: 'modules',
   severity: 'error',
   description: 'Deep/internal import into an `@urbicon-ui` package instead of its public root.',
   check(lines) {
     // The module specifier of any import / export-from / @import / dynamic import.
     const re = /['"](@urbicon-ui\/[a-z-]+)\/([^'"]+)['"]/g;
-    const findings: Finding[] = [];
-    lines.forEach((line, i) => {
+    return report(this, lines, (line, add) => {
       for (const m of line.matchAll(re)) {
         const pkg = m[1] ?? '';
         const subpath = m[2] ?? '';
         if (!isDeepInternalSubpath(subpath)) continue;
-        findings.push({
-          ruleId: this.id,
-          severity: this.severity,
-          kind: 'deterministic',
+        add({
           message: `Deep import \`${pkg}/${subpath}\` reaches into ${pkg}'s internals — they can move between releases.`,
           fix: `Import from the package root: \`import { … } from '${pkg}'\`.`,
-          line: i + 1,
           match: `${pkg}/${subpath}`
         });
       }
     });
-    return dedupeByLine(findings);
   }
 };
 
@@ -370,36 +301,26 @@ const hardcodedMotion: Rule = {
   description:
     'Hardcoded transition duration or `cubic-bezier()` easing instead of a motion token.',
   check(lines) {
-    // `duration-[250ms]` / `duration-[0.2s]` — but not `duration-[var(--blocks-duration-fast)]`.
-    const duration = /\bduration-\[\d+(?:\.\d+)?m?s\]/g;
+    // `duration-[250ms]` / `duration-[.2s]` — but not `duration-[var(--blocks-duration-fast)]`.
+    const duration = /\bduration-\[\d*\.?\d+m?s\]/g;
     // `ease-[cubic-bezier(…)]` — but not `ease-[var(--blocks-ease-smooth)]` or named `ease-out`.
     const easing = /\bease-\[cubic-bezier\([^\]]*\)\]/g;
-    const findings: Finding[] = [];
-    lines.forEach((line, i) => {
+    return report(this, lines, (line, add) => {
       for (const m of line.matchAll(duration)) {
-        findings.push({
-          ruleId: this.id,
-          severity: this.severity,
-          kind: 'deterministic',
+        add({
           message: `Hardcoded transition duration \`${m[0]}\` bypasses the motion scale (no global speed / reduced-motion control).`,
           fix: 'Use a duration token: `duration-[var(--blocks-duration-fast)]` / `-normal` / `-slow`.',
-          line: i + 1,
           match: m[0]
         });
       }
       for (const m of line.matchAll(easing)) {
-        findings.push({
-          ruleId: this.id,
-          severity: this.severity,
-          kind: 'deterministic',
+        add({
           message: `Hardcoded \`cubic-bezier()\` easing \`${m[0]}\` bypasses the motion system's easing tokens.`,
           fix: 'Use an easing token: `ease-[var(--blocks-ease-smooth)]` / `-snappy` / `-gentle`, or a named Tailwind ease (`ease-out`).',
-          line: i + 1,
           match: m[0]
         });
       }
     });
-    return dedupeByLine(findings);
   }
 };
 
@@ -446,20 +367,16 @@ const tokenHallucination: Rule = {
     // lintDesign, or the built-in set when the rule is invoked standalone.
     const validCores = ctx?.validTokenCores ?? VALID_TOKEN_CORES;
     const prefixAlt = COLOR_PREFIXES.join('|');
-    // capture: prefix, then the core up to a class boundary / opacity / end.
-    // The lookbehind keeps CSS-variable *mentions* out: in `--color-text-on-fill`
-    // (a script literal reading a custom property, or an arbitrary-property
-    // class) the char before `text` is `-`, while every real utility sits after
-    // whitespace, a quote, or a variant's `:`. Without it, adding the `on-`
-    // root would have newly flagged such mentions — measured on the actual
-    // regex, previously invisible only because `--color-text-primary`'s core
-    // happens to be valid.
-    const re = new RegExp(`(?<!-)\\b(${prefixAlt})-([a-z][a-z0-9-]*)(?:\\/\\d{1,3})?\\b`, 'g');
-    const findings: Finding[] = [];
-
-    lines.forEach((line, i) => {
+    // capture: prefix, then the core up to a class boundary / opacity / end. A core cut
+    // short by an interpolation (`bg-surface-{level}`) is no name to judge.
+    const re = new RegExp(
+      `${START}(${prefixAlt})-([a-z](?:[a-z0-9-]*[a-z0-9])?)(?:\\/\\d{1,3})?(?![\\w-])`,
+      'g'
+    );
+    return report(this, lines, (line, add) => {
       for (const m of line.matchAll(re)) {
         const core = m[2] ?? '';
+        if (ctx?.localClasses.includes(`${m[1]}-${core}`)) continue;
         if (!looksSemantic(core)) {
           // Not in our vocabulary — but a bare core one edit from an intent is almost
           // certainly a misspelling (`bg-primay` → `bg-primary`), where the namespace
@@ -467,13 +384,9 @@ const tokenHallucination: Rule = {
           // `bg-brand`) are far from every intent and stay unflagged.
           const intended = suggestIntentTypo(core);
           if (intended) {
-            findings.push({
-              ruleId: this.id,
-              severity: this.severity,
-              kind: 'deterministic',
+            add({
               message: `\`${m[1]}-${core}\` looks like a typo of \`${m[1]}-${intended}\`.`,
               fix: `Did you mean \`${m[1]}-${intended}\`? Valid intents: ${INTENT_NAMES.join(', ')}.`,
-              line: i + 1,
               match: m[0]
             });
           }
@@ -481,18 +394,13 @@ const tokenHallucination: Rule = {
         }
         if (validCores.has(core)) continue;
 
-        findings.push({
-          ruleId: this.id,
-          severity: this.severity,
-          kind: 'deterministic',
+        add({
           message: `\`${m[1]}-${core}\` is not a real token — likely hallucinated.`,
           fix: suggestForBadCore(core, m[1], validCores),
-          line: i + 1,
           match: m[0] // full token incl. any `/NN` opacity suffix
         });
       }
     });
-    return dedupeByLine(findings);
   }
 };
 
@@ -559,7 +467,7 @@ function suggestForBadCore(core: string, prefix = 'text', validCores = VALID_TOK
 }
 
 /** All deterministic rules, in report order. The line-based regex rules first, then
- * the AST-pass rules (which read whole elements, not single lines). */
+ * the markup rules (which read whole elements, not single lines). */
 export const RULES: Rule[] = [
   rawTailwindColor,
   darkModeOverride,
