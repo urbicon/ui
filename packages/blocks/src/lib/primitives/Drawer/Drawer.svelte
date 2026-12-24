@@ -199,9 +199,11 @@
           </div>
         {/if}
 
+        <!-- biome-ignore lint/a11y/useSemanticElements: a fieldset would add its UA border, padding and min-inline-size for the same group role and name -->
         <div
           class={unstyled ? (slotClasses?.body ?? '') : styles.body({ class: slotClasses?.body })}
           id={bodyId}
+          role="group"
           {@attach (node) => scrollStop(node, labelledBy)}
         >
           {@render children()}

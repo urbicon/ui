@@ -38,6 +38,7 @@ afterEach(() => {
 
 function box(content: number, height: number, overflow = 'auto', labelledBy?: string) {
   const node = document.createElement('div');
+  node.setAttribute('role', 'group');
   node.style.overflowY = overflow;
   const size = { content, height };
   Object.defineProperty(node, 'scrollHeight', { get: () => size.content });
@@ -59,14 +60,13 @@ describe('scrollStop', () => {
     expect(isScrollStop(node)).toBe(false);
   });
 
-  it('is a named group while it is a stop, and a bare box while it is none', () => {
+  it('has a name while it is a stop, and leaves the role alone', () => {
     const { node, size } = box(900, 300, 'auto', 'terms-title');
-    expect(node.getAttribute('role')).toBe('group');
     expect(node.getAttribute('aria-labelledby')).toBe('terms-title');
 
     size.content = 300;
     resized();
-    expect(node.getAttributeNames()).toEqual(['style']);
+    expect(node.getAttributeNames()).toEqual(['role', 'style']);
   });
 
   it('takes a new name while it is a stop, focus included', () => {

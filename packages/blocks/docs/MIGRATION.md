@@ -33,14 +33,18 @@ classes. Nothing looks different, unless your CSS names the elements. What to ch
   dialog was open finds only the main region of the page now.
 - **CSS that names `main`, `header` or `footer`** no longer reaches the surface, neither a global rule nor
   a class such as `[&>main]:p-0` on the panel. Style the `body`, `header` and `footer` slots.
-- **A body that overflows is a `group`** named by the `title` or your `aria-labelledby`, for as long as
-  it is a Tab stop. That stop used to be announced as the main region, or, in a Dialog without a title,
-  without any role. A test that expects a single `group` in such a dialog finds one more.
-- **Firefox reads the body out when the surface opens**, as its description, which Chromium did before.
-  Firefox takes no description from a `<main>`.
+- **A `<header>` or `<footer>` you put into the body yourself** belonged to the `<main>` around it.
+  Directly in the body it now counts as the banner or the footer of the page, in Chromium always. Put it
+  into a `<section>` or an `<article>`, or make it a `<div>`.
+- **The body is a `group`.** While it overflows it is a Tab stop, as before, and has the `title` or your
+  `aria-labelledby` as its name. That stop used to be the main region, or, in a Dialog without a title,
+  had no role. A test that expects a single `group` in a dialog finds one more; give it a `name`.
+- **Firefox takes the body as the description of the surface**, all of it, ahead of an
+  `aria-describedby` of your own. Chromium did so before and cuts a long one short. Firefox takes none
+  from a `<main>`.
 
 ```sh
-rg -n "(querySelector|locator|closest|matches|waitForSelector)[^(]*\(['\"\`]([^'\"\`]*[ >])?(main|header|footer)\b|ByRole\(['\"](main|banner|contentinfo)" .
+rg -n "(querySelector|locator|closest|matches|waitForSelector)[^(]*\(['\"\`](.*[ >])?(main|header|footer)\b|ByRole\(['\"](main|banner|contentinfo)" .
 rg -n "^\s*([^/*]*[ >(])?(main|header|footer)\)?\s*([.: >][^;]*)?[,{]|\[&[^\]]*[>_](main|header|footer)\b" --glob '*.css' --glob '*.svelte' .
 ```
 

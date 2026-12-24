@@ -117,8 +117,9 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
     });
 
     // `<header>` and `<footer>` outside a sectioning element are the page's banner
-    // and contentinfo, and Chromium exposes them as such even in a `<main>`. What
-    // a browser builds from the markup is asserted in e2e/overlay-modal.spec.ts.
+    // and contentinfo, and in Chromium a `<main>` around the `<dialog>` does not
+    // change that. What a browser builds from the markup is asserted in
+    // e2e/overlay-modal.spec.ts.
     it('holds none of the elements a page has one of', async () => {
       const footer = createRawSnippet(() => ({ render: () => '<button>Apply</button>' }));
       render({ open: true, title: 'Filters', footer });
@@ -681,7 +682,9 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       await settleFocus();
 
       expect(surface().querySelectorAll('[tabindex="0"]')).toHaveLength(0);
-      expect(screen.queryByRole('group', { hidden: true })).toBeNull();
+      // The role is there all the same: it must not change while the box is open.
+      const box = screen.getByRole('group', { hidden: true });
+      expect(box.hasAttribute('aria-labelledby')).toBe(false);
     });
 
     it('names the scrolling box after the surface, by whatever heading that is named', async () => {

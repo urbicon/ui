@@ -35,18 +35,19 @@ function overflows(node: HTMLElement): boolean {
 
 /**
  * Attachment for the scrolling box:
- * `<div {@attach (node) => scrollStop(node, titleId)}>`.
+ * `<div role="group" {@attach (node) => scrollStop(node, titleId)}>`.
  *
- * A stop needs a role and a name for a screen reader to announce it. Both come
- * and go with the stop: ARIA allows no name on a box without a role, and a
- * permanent `group` would put every control in the box into a second container
- * named like the surface. The name is a reference: the box is also what
- * describes its surface, and Chromium and Firefox take an `aria-label` on it for
- * that description.
+ * A stop needs a role and a name for a screen reader to announce it. The role
+ * stays in the markup: when it changes, Firefox rebuilds everything in the box
+ * and reports the focused field as focused once more, in the middle of typing.
+ * The name comes and goes with the stop, because a permanent one would put every
+ * control in the box into a second container named like the surface. It is a
+ * reference: the box is also what describes its surface, and Chromium and
+ * Firefox take an `aria-label` on it for that description.
  */
 export function scrollStop(node: HTMLElement, labelledBy?: string | null): () => void {
   function mark(stop: boolean) {
-    const attributes = { tabindex: '0', role: 'group', 'aria-labelledby': labelledBy };
+    const attributes = { tabindex: '0', 'aria-labelledby': labelledBy };
     for (const [name, value] of Object.entries(attributes)) {
       if (stop && value) node.setAttribute(name, value);
       else node.removeAttribute(name);
