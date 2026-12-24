@@ -1,3 +1,4 @@
+import { keepEachKeys } from '#lib/internal/keep-each-keys.svelte.js';
 import { createOptionalContext } from '#lib/utils/optional-context.js';
 import { resolveClassChain } from '#lib/utils/variants.js';
 import type {
@@ -42,6 +43,11 @@ export interface CalendarContext {
   getEventsWithDayInfo: (date: Date) => EventDayInfo[];
   /** The events that touch any day from `start` to `end`, both inclusive. */
   getEventsBetween: (start: Date, end: Date) => CalendarEvent[];
+  /**
+   * The `{#each}` keys of a list of events, no two alike: an `id` can stand on
+   * several events. An event keeps its key when the list or `events` changes.
+   */
+  getEventKeys: (events: readonly CalendarEvent[]) => string[];
   getCategoryById: (id: string) => DateCategory | undefined;
 
   // Styling
@@ -160,6 +166,15 @@ export function getCalendarContext(): CalendarContext {
     throw new Error('Calendar sub-components must be used inside a <Calendar> parent.');
   }
   return ctx;
+}
+
+/** The keys of a list of events, and what recognises one after a reload. */
+export function keepEventKeys(events: () => readonly CalendarEvent[]): () => string[] {
+  return keepEachKeys(
+    events,
+    (event) => event.id,
+    (event) => `${+event.start} ${event.end && +event.end} ${event.title}`
+  );
 }
 
 /**

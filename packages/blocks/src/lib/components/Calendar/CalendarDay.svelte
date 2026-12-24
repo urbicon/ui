@@ -68,6 +68,7 @@
   const ariaLabel = $derived(formatDateFull(date, ctx.locale));
   const maxDots = 3;
   const visibleDots = $derived(events.slice(0, maxDots));
+  const dotKeys = $derived(ctx.getEventKeys(visibleDots));
 
   // Native tooltip for days with events
   const eventTooltip = $derived.by(() => {
@@ -240,7 +241,7 @@
     </span>
     {#if hasEvents && dayState !== 'outsideMonth'}
       <div class={daySlot('dotContainer')}>
-        {#each visibleDots as event (event.id)}
+        {#each visibleDots as event, i (dotKeys[i])}
           {const category = $derived(
             event.categoryId ? ctx.getCategoryById(event.categoryId) : undefined
           )}

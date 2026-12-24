@@ -199,6 +199,7 @@
   {#each dates as date (date.getTime())}
     {const key = $derived(toIso(date))}
     {const positioned = $derived(positionedByDate.get(key) ?? [])}
+    {const eventKeys = $derived(ctx.getEventKeys(positioned.map((pos) => pos.event)))}
     {const isToday = $derived(isSameDay(date, ctx.today))}
 
     <div data-day-column class={slot('timeDayColumn')}>
@@ -221,7 +222,7 @@
       {/each}
 
       <!-- Positioned events -->
-      {#each positioned as pos (pos.event.id)}
+      {#each positioned as pos, i (eventKeys[i])}
         {const category = $derived(
           pos.event.categoryId ? ctx.getCategoryById(pos.event.categoryId) : undefined
         )}

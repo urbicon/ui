@@ -17,7 +17,11 @@ export type { DateCategory, DateRange };
 
 /** A single calendar event/appointment. */
 export interface CalendarEvent {
-  /** Unique identifier. */
+  /**
+   * What names the event. Events that share one, as merged feeds can hand them over, are
+   * all shown. To find the one a callback passes, give each a key of its own in `meta`:
+   * an occurrence of a recurring event is a copy with another `id`, and keeps the `meta`.
+   */
   id: string;
   /** Event title. */
   title: string;
@@ -181,9 +185,9 @@ export interface PositionedEvent {
 }
 
 /** A segment of a multi-day event bar rendered within one week row. */
-export interface MultiDayBarSegment {
-  /** Event ID (resolved to full event object by the consumer). */
-  eventId: string;
+export interface MultiDayBarSegment<E = CalendarEvent> {
+  /** The event this is a segment of. */
+  event: E;
   /** 0-based start column in the 7-column grid. */
   startCol: number;
   /** Number of columns this segment spans. */

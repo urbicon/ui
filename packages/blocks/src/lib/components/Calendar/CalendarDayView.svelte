@@ -30,6 +30,7 @@
   // it and falls through to CalendarEventItem. The all-day band is this view's
   // own element, unlike the week view where the grid renders it.
   const allDayEvents = $derived(eventsWithInfo.filter((info) => info.event.allDay !== false));
+  const allDayKeys = $derived(ctx.getEventKeys(allDayEvents.map((info) => info.event)));
   const totalEventCount = $derived(eventsWithInfo.length);
 
   function handleKeydown(e: KeyboardEvent) {
@@ -103,7 +104,7 @@
         {#if allDayEvents.length > 0}
           <div class={slot('allDayArea')}>
             <div class="flex flex-col gap-1">
-              {#each allDayEvents as info (info.event.id)}
+              {#each allDayEvents as info, i (allDayKeys[i])}
                 <CalendarEventRenderer {info} {onEventClick} />
               {/each}
             </div>

@@ -2,6 +2,8 @@
   import ArrowDownIconDefault from '#lib/icons/ArrowDownIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
   import MessageSquareIconDefault from '#lib/icons/MessageSquareIcon.svelte';
+  import { keepEachKeys } from '#lib/internal/keep-each-keys.svelte.js';
+  import { repeatedIds, warnSharedIds } from '#lib/internal/warn-shared-ids.svelte.js';
   import { Badge } from '#lib/primitives/Badge/index.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
@@ -68,6 +70,22 @@
     if (unstyled) return overrides;
     return styles[name]({ class: overrides });
   }
+
+  // ── Identity ─────────────────────────────────────────────────────────────
+  // Everything below that follows a message from one list to the next goes by
+  // its key: a backend can number a question and its answer alike, and history
+  // loaded in front can repeat an id the list already holds.
+  const messageKeys = keepEachKeys<ChatMessageData>(
+    () => messages,
+    (msg) => msg.id,
+    (msg) => `${msg.role} ${msg.createdAt} ${messageText(msg)}`
+  );
+
+  warnSharedIds(
+    () => repeatedIds(messages.map((msg) => msg.id)),
+    '[ChatMessageList] messages share an id. Each is shown, and the callbacks get the one that ' +
+      'was used: find it by the message itself, since its id finds the others too'
+  );
 
   // ── Stick state ──────────────────────────────────────────────────────────
   // `stuck` = the list follows growing content. See chat-scroll.ts for the
@@ -148,20 +166,21 @@
   });
 
   // ── List transitions (append / prepend / replace) ────────────────────────
-  // Classified from the ids and corrected after the DOM has updated. Nothing
+  // Classified from the keys and corrected after the DOM has updated. Nothing
   // here may read the layout from before the update: under experimental.async
   // the `{#each}` has inserted the new messages before an `$effect.pre` runs
   // (SVELTE5-PATTERNS.md § Do not rely on effect order within one flush).
   let prevIds: ListIdSnapshot = { firstId: undefined, lastId: undefined, length: 0 };
 
   $effect(() => {
-    // Length and boundary ids rather than the array reference: an in-place
+    // Length and boundary keys rather than the array reference: an in-place
     // `messages.push(m)`, the idiomatic Svelte-5 stream append, changes the
     // length but not the reference.
+    const keys = messageKeys();
     const next: ListIdSnapshot = {
-      firstId: messages[0]?.id,
-      lastId: messages[messages.length - 1]?.id,
-      length: messages.length
+      firstId: keys[0],
+      lastId: keys[keys.length - 1],
+      length: keys.length
     };
     const transition = classifyTransition(prevIds, next);
     const appended = transition === 'append' ? appendedCount(prevIds.length, next.length) : 0;
@@ -208,11 +227,13 @@
   $effect(() => {
     const seen = new Set<string>();
     const announceable = announceSyncDone;
-    for (const msg of messages) {
-      seen.add(msg.id);
+    const keys = messageKeys();
+    for (const [i, msg] of messages.entries()) {
+      const key = keys[i];
+      seen.add(key);
       if (msg.role !== 'assistant') continue;
-      const prev = announcedStatus.get(msg.id);
-      const known = announcedStatus.has(msg.id);
+      const prev = announcedStatus.get(key);
+      const known = announcedStatus.has(key);
       if (msg.status === 'streaming' && prev !== 'streaming') {
         if (announceable || !known) announcement = generatingLabel;
       } else if (known && prev === 'streaming' && msg.status !== 'streaming') {
@@ -224,10 +245,10 @@
         // nothing) must still be announced (review finding).
         announcement = settledAnnouncement(msg) || announcement;
       }
-      announcedStatus.set(msg.id, msg.status);
+      announcedStatus.set(key, msg.status);
     }
-    for (const id of announcedStatus.keys()) {
-      if (!seen.has(id)) announcedStatus.delete(id);
+    for (const key of announcedStatus.keys()) {
+      if (!seen.has(key)) announcedStatus.delete(key);
     }
     announceSyncDone = true;
   });
@@ -267,7 +288,7 @@
       </div>
     {:else}
       <div bind:this={contentRef} class={slot('content')} role="log" aria-live="off">
-        {#each messages as msg, i (msg.id)}
+        {#each messages as msg, i (messageKeys()[i])}
           {const isLast = $derived(i === messages.length - 1)}
           {#if messageSnippet}
             {@render messageSnippet({ message: msg, index: i, isLast })}
