@@ -161,7 +161,7 @@ describe('#253 — a hidden column keeps its tool value on screen', () => {
     // the option, while the warning never fires, because SortMenu renders a
     // `customTrigger` and Svelte never evaluates the `selectedOptions` argument
     // it declines to read.
-    await user.click(trigger('Sort'));
+    await user.click(await screen.findByRole('combobox', { name: 'Sort' }));
     expect(screen.getByRole('option', { name: 'Location · Descending' })).toBeTruthy();
 
     // …and the grid is still sorted by it, not re-ordered by an undefined value.

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerBlocksLocale } from '#lib/i18n/index.js';
 import deTranslations from '#lib/translations/de.js';
@@ -299,7 +299,7 @@ describe('Combobox (async queryFn)', () => {
     d.resolve([{ value: 'x', label: 'X' }]);
     await settle();
     flushSync();
-    expect(screen.queryByRole('status', { hidden: true })).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
     expect(screen.getByRole('option', { name: 'X' })).toBeTruthy();
   });
 
@@ -447,8 +447,8 @@ describe('Combobox (async queryFn)', () => {
 
     expect(onError).toHaveBeenCalledOnce();
     expect(onError).toHaveBeenCalledWith(failure);
-    // Loading ended — the status row is gone, not stuck on "Loading…".
-    expect(screen.queryByRole('status', { hidden: true })).toBeNull();
+    // Loading ended — the row is gone and the status empty, not stuck on "Loading…".
+    expect(screen.getByRole('status').textContent).toBe('');
     // Stale-options decision: the previous result set stays in place (no
     // result-set clobber; a UI error slot is deliberately out of scope).
     expect(screen.getByRole('option', { name: 'Alpha' })).toBeTruthy();
@@ -1902,7 +1902,7 @@ describe('Combobox (a pick whose option leaves the list at once)', () => {
         host.passed.options = [];
       }
     });
-    host.input.focus();
+    host.input.click();
     flushSync();
     option('Banana').click();
     flushSync();
@@ -1929,7 +1929,7 @@ describe('Combobox (what queryFn is asked for)', () => {
       { value: 'apple', label: `Apple (${++answers} left)` }
     ]);
     const host = renderBound({ queryFn, debounceMs: 1, value: 'apple', seedOptions: [stock] });
-    host.input.focus();
+    await userEvent.click(host.input);
     await rounds();
 
     expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['Apple']);
@@ -1945,7 +1945,7 @@ describe('Combobox (what queryFn is asked for)', () => {
         .map((n) => ({ value: n.split(' ')[0].toLowerCase(), label: n }))
     );
     const host = renderBound({ queryFn, debounceMs: 1, value: 'apple', seedOptions: [stock] });
-    host.input.focus();
+    await userEvent.click(host.input);
     await rounds();
 
     expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['Apple']);
@@ -1956,7 +1956,7 @@ describe('Combobox (what queryFn is asked for)', () => {
   it('is asked once when the answer brings the label of the value, or lacks it', async () => {
     const queryFn = vi.fn(async (q: string) => (q === '' ? OPTIONS : []));
     const host = renderBound({ queryFn, debounceMs: 1, value: 'banana' });
-    host.input.focus();
+    await userEvent.click(host.input);
     await rounds();
 
     expect(host.input.value).toBe('Banana');
@@ -1967,7 +1967,7 @@ describe('Combobox (what queryFn is asked for)', () => {
   it('is asked for a query the parent writes beside a value without a label', async () => {
     const queryFn = vi.fn(async (q: string) => (q === 'ban' ? OPTIONS : []));
     const host = renderBound({ queryFn, debounceMs: 1, value: 'banana' });
-    host.input.focus();
+    await userEvent.click(host.input);
     await rounds();
     host.set({ query: 'ban' });
     expect(host.input.value).toBe('ban');
@@ -1980,7 +1980,7 @@ describe('Combobox (what queryFn is asked for)', () => {
   it('is not asked for a query that the label covers', async () => {
     const queryFn = vi.fn(async (_q: string) => OPTIONS);
     const host = renderBound({ queryFn, debounceMs: 1, value: 'apple', seedOptions: [stock] });
-    host.input.focus();
+    await userEvent.click(host.input);
     await rounds();
     host.set({ query: 'ban' });
     await rounds();
@@ -1993,7 +1993,7 @@ describe('Combobox (what queryFn is asked for)', () => {
   it('is asked for typed text, for a query the parent writes and for another value', async () => {
     const queryFn = vi.fn(async (_q: string) => OPTIONS);
     const host = renderBound({ queryFn, debounceMs: 1 });
-    host.input.focus();
+    await userEvent.click(host.input);
     await rounds();
     host.set({ query: 'che' });
     await rounds();
@@ -2001,6 +2001,7 @@ describe('Combobox (what queryFn is asked for)', () => {
     await rounds();
     host.leave();
     host.set({ value: 'cherry' });
+    await userEvent.click(host.input);
     await rounds();
     host.set({ value: null });
     await rounds();
@@ -2040,7 +2041,7 @@ describe('Combobox (what queryFn is asked for)', () => {
         return ['apple'];
       }
     });
-    screen.getByRole('combobox').focus();
+    await userEvent.click(screen.getByRole('combobox'));
     await rounds();
 
     expect(queryFn.mock.calls.map(([q]) => q)).toEqual(['']);
@@ -2226,5 +2227,280 @@ describe('Combobox (bind:query)', () => {
 
     expect(host.input.value).toBe('');
     expect(host.state.query).toBe('');
+  });
+});
+
+// Where the focus goes and what that does to the list. The keys work and Escape
+// reaches the list only while the focus is on the input.
+describe('Combobox (focus)', () => {
+  /** The Combobox between two buttons, so that Tab has somewhere to go. */
+  function renderBetween(props: ComboboxProps<string | number | boolean>) {
+    const [before, after] = ['before', 'after'].map((name) => {
+      const button = document.createElement('button');
+      button.textContent = name;
+      return button;
+    });
+    const field = document.createElement('div');
+    document.body.append(before, field, after);
+    const instance = mount(Combobox, { target: field, props });
+    dispose = () => unmount(instance);
+    flushSync();
+    return { before, after, input: screen.getByRole('combobox') as HTMLInputElement };
+  }
+
+  it('opens as Tab enters, closes as Tab leaves, and never stops on an option', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const onValueChange = vi.fn();
+    const { before, after, input } = renderBetween({
+      options: OPTIONS,
+      onOpenChange,
+      onValueChange
+    });
+    before.focus();
+
+    await user.tab();
+    expect(document.activeElement).toBe(input);
+    expect(expanded(input)).toBe('true');
+
+    // The highlighted option is not picked on the way out.
+    await user.keyboard('{ArrowDown}');
+    await user.tab();
+    expect(document.activeElement).toBe(after);
+    expect(expanded(input)).toBe('false');
+
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(before);
+    expect(expanded(input)).toBe('false');
+    expect(onOpenChange.mock.calls).toEqual([[true], [false], [true], [false]]);
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('closes as Tab leaves even where a click outside must not close it', async () => {
+    const user = userEvent.setup();
+    const { input } = renderBetween({ options: OPTIONS, closeOnClickOutside: false });
+    await user.click(input);
+    await user.tab();
+    expect(expanded(input)).toBe('false');
+  });
+
+  it('drops the search text of multi mode as Tab leaves', async () => {
+    const user = userEvent.setup();
+    const { input } = renderBetween({ options: OPTIONS, multiple: true });
+    await user.type(input, 'ban');
+    await user.tab();
+    expect(input.value).toBe('');
+    expect(expanded(input)).toBe('false');
+  });
+
+  it('stays closed under focus from code, and opens for a click on it', async () => {
+    const user = userEvent.setup();
+    const { input } = renderBetween({ options: OPTIONS });
+
+    input.focus();
+    flushSync();
+    expect(expanded(input)).toBe('false');
+
+    await user.click(input);
+    expect(expanded(input)).toBe('true');
+  });
+
+  it('stays closed under focus from code that follows a Tab, whose keyup may never arrive', () => {
+    const { before, input } = renderBetween({ options: OPTIONS });
+    const key = (type: string) =>
+      document.activeElement?.dispatchEvent(new KeyboardEvent(type, { key: 'Tab', bubbles: true }));
+    // Switching the window with a shortcut ends the page's keys without one.
+    for (const end of [() => key('keyup'), () => window.dispatchEvent(new Event('blur'))]) {
+      before.focus();
+      key('keydown');
+      end();
+      input.focus();
+      flushSync();
+      expect(expanded(input)).toBe('false');
+    }
+    before.focus();
+    key('keydown');
+    input.focus();
+    flushSync();
+    expect(expanded(input)).toBe('true');
+  });
+
+  it('highlights the row the pointer moves over, not one that comes to lie under it', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    const { input } = renderBetween({ options: OPTIONS, onValueChange });
+    await user.type(input, 'an');
+    // All that Chromium and Firefox send then.
+    option('Banana').dispatchEvent(new MouseEvent('mouseenter'));
+    flushSync();
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    await user.keyboard('{Enter}');
+    expect(onValueChange).not.toHaveBeenCalled();
+
+    await user.hover(option('Banana'));
+    expect(input.getAttribute('aria-activedescendant')).toBe(option('Banana').id);
+  });
+
+  it('closes when the focus is moved to another element, not when it is only lost', async () => {
+    const user = userEvent.setup();
+    const { after, input } = renderBetween({ options: OPTIONS });
+    await user.click(input);
+    input.blur();
+    flushSync();
+    expect(expanded(input)).toBe('true');
+
+    // Away and back in one go: what a Popover around the field does to it.
+    input.focus();
+    after.focus();
+    input.focus();
+    await tick();
+    expect(expanded(input)).toBe('true');
+
+    after.focus();
+    await tick();
+    expect(expanded(input)).toBe('false');
+  });
+
+  it('keeps the focus on the input through a press on an option', async () => {
+    const user = userEvent.setup();
+    const focusout = vi.fn();
+    const { input } = renderBetween({ options: OPTIONS, onfocusout: focusout });
+    await user.click(input);
+    await user.pointer({ keys: '[MouseLeft>]', target: option('Banana') });
+    expect(document.activeElement).toBe(input);
+    await user.pointer({ keys: '[/MouseLeft]' });
+    expect(input.value).toBe('Banana');
+    expect(focusout).not.toHaveBeenCalled();
+  });
+
+  it('toggles through its label without closing in between', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const { input } = renderBetween({ options: OPTIONS, label: 'Fruit', onOpenChange });
+    await user.click(screen.getByText('Fruit'));
+    await user.click(screen.getByText('Fruit'));
+    expect(expanded(input)).toBe('true');
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
+  });
+
+  it('closes on Escape with the focus on an option, where assistive technology can put it', async () => {
+    const user = userEvent.setup();
+    const { input } = renderBetween({ options: OPTIONS });
+    await user.click(input);
+    option('Banana').focus();
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true
+    });
+    option('Banana').dispatchEvent(event);
+    flushSync();
+    expect(expanded(input)).toBe('false');
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(input);
+  });
+});
+
+describe('Combobox (what assistive technology is told)', () => {
+  it('announces that nothing matches, from a region that was there before', async () => {
+    const user = userEvent.setup();
+    renderCombobox({ options: OPTIONS, noResultsText: 'Nothing' });
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('');
+
+    await user.type(screen.getByRole('combobox'), 'ap');
+    expect(status.textContent).toBe('');
+    await user.type(screen.getByRole('combobox'), 'x');
+    expect(status.textContent).toBe('Nothing');
+    expect(status.closest('[role="listbox"]')).toBeNull();
+
+    await user.keyboard('{Escape}');
+    expect(status.textContent).toBe('');
+  });
+
+  // `aria-activedescendant` naming an element that is not there reads as a list
+  // without a highlighted option, or as nothing at all.
+  const active = () => {
+    const id = screen.getByRole('combobox').getAttribute('aria-activedescendant');
+    return id === null ? null : (document.getElementById(id)?.textContent?.trim() ?? 'MISSING');
+  };
+
+  it('names no option once the list is closed, however it closes', async () => {
+    const user = userEvent.setup();
+    const closers: (() => Promise<void>)[] = [
+      () => user.keyboard('{Escape}'),
+      () => user.tab(),
+      () => user.click(document.body)
+    ];
+    renderCombobox({ options: OPTIONS });
+    for (const close of closers) {
+      await user.click(screen.getByRole('combobox'));
+      await user.keyboard('{ArrowDown}');
+      expect(active()).toBe('Apple');
+      await close();
+      expect(active()).toBeNull();
+    }
+  });
+
+  it('names no option and picks none while a request is in flight', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    let answer: (options: typeof OPTIONS) => void = () => {};
+    const queryFn = vi
+      .fn<(q: string) => Promise<typeof OPTIONS>>()
+      .mockResolvedValueOnce(OPTIONS)
+      .mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    renderCombobox({ queryFn, debounceMs: 1, onValueChange });
+    await user.click(screen.getByRole('combobox'));
+    await settle();
+    flushSync();
+    await user.keyboard('{ArrowDown}');
+    expect(active()).toBe('Apple');
+
+    await user.keyboard('b');
+    for (const key of ['{ArrowDown}', '{End}', '{Home}', '{Enter}']) {
+      await user.keyboard(key);
+      expect(active()).toBeNull();
+    }
+    expect(onValueChange).not.toHaveBeenCalled();
+
+    await settle();
+    answer(OPTIONS);
+    await settle();
+    flushSync();
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+  });
+});
+
+describe('Combobox (input method editor)', () => {
+  it.each([
+    ['during the composition', { isComposing: true }],
+    ['that ends it in Safari', { keyCode: 229 }]
+  ])('leaves an Enter %s to the editor', async (_, init) => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    renderCombobox({ options: OPTIONS, onValueChange });
+    const input = screen.getByRole('combobox');
+    await user.click(input);
+    await user.keyboard('{ArrowDown}');
+
+    const press = (extra: KeyboardEventInit) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        ...extra
+      });
+      input.dispatchEvent(event);
+      flushSync();
+      return event;
+    };
+    expect(press(init).defaultPrevented).toBe(false);
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(expanded(input)).toBe('true');
+
+    press({});
+    expect(onValueChange.mock.calls).toEqual([['apple']]);
   });
 });

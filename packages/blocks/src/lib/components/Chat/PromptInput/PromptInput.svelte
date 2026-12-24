@@ -7,6 +7,7 @@
   import PaperclipIconDefault from '#lib/icons/PaperclipIcon.svelte';
   import SendIconDefault from '#lib/icons/SendIcon.svelte';
   import SquareIconDefault from '#lib/icons/SquareIcon.svelte';
+  import { isComposing } from '#lib/internal/composition.js';
   import CoreIconButton from '#lib/internal/core/CoreIconButton.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import {
@@ -158,9 +159,7 @@
   }
 
   function handleKeydown(event: KeyboardEvent) {
-    if (event.key !== 'Enter') return;
-    // IME guard — never submit while a composition is in progress.
-    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key !== 'Enter' || isComposing(event)) return;
 
     const withMod = event.metaKey || event.ctrlKey;
     if (submitOn === 'enter') {

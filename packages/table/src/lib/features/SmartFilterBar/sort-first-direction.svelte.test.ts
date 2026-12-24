@@ -71,7 +71,7 @@ function renderTable(): { ctx: () => InternalTableContext } {
 
 const sortPanel = () => within(screen.getByTestId('sheet-sort'));
 const columnRadio = (name: string) => sortPanel().getByRole('radio', { name });
-const barTrigger = (name: string) => screen.getByRole('button', { name });
+const barTrigger = (name: string) => screen.getByRole('combobox', { name });
 const names = (rows: unknown[]) => rows.map((row) => (row as Row).name);
 
 describe('the sort panel starts a newly chosen column in its own first direction', () => {

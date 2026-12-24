@@ -82,8 +82,9 @@ function renderTable(props: Record<string, unknown>): { context: () => TableCont
 }
 
 // The filter-bar triggers carry their tool's name as `aria-label`
-// (MenuTrigger).
-const barButton = (name: string) => screen.getByRole('button', { name });
+// (MenuTrigger); the sort menu is a Select, which makes its trigger a combobox.
+const barButton = (name: string) =>
+  screen.getByRole(name === 'Sort' ? 'combobox' : 'button', { name });
 const option = (name: string) => screen.getByRole('option', { name });
 
 describe('prefs hydration: a stored aggregation type outside the vocabulary', () => {

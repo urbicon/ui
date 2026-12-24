@@ -189,13 +189,19 @@ interface ComboboxBaseProps<T extends SelectValue = string>
   name?: string;
   /** Text displayed when the filter produces no matches. @default 'No results found' */
   noResultsText?: string;
-  /** Controls the open state of the listbox. Supports `bind:open`. @default false */
+  /**
+   * Controls the open state of the listbox. Supports `bind:open`. A click or Tab
+   * into the field opens it, `focus()` from code does not: set `open` as well
+   * where it should.
+   * @default false
+   */
   open?: boolean;
   /**
-   * Fires when the listbox opens or closes from user interaction (focus,
-   * typing, chevron toggle, selection, Escape, outside click). Receives the
-   * new open state — use it e.g. to lazy-load options on first open. Not
-   * called when the consumer writes `bind:open` directly.
+   * Fires when the listbox opens or closes from user interaction (a click or
+   * Tab into the field, typing, chevron toggle, selection, Escape, Tab-out,
+   * outside click). Receives the new open state — use it e.g. to lazy-load
+   * options on first open. Not called when the consumer writes `bind:open`
+   * directly.
    */
   onOpenChange?: (open: boolean) => void;
   /** Custom option renderer. Receives the option and whether it is selected. */
@@ -209,9 +215,10 @@ interface ComboboxBaseProps<T extends SelectValue = string>
    */
   closeOnEscape?: boolean;
   /**
-   * Whether the listbox closes on outside click. Default `true`.
-   * Set to `false` to pin the listbox open while the consumer manages
-   * dismissal explicitly.
+   * Whether the listbox closes on outside click, and when focus moves to
+   * another element without a key. Default `true`. Set to `false` to pin the
+   * listbox open while the consumer manages dismissal explicitly. Tab closes
+   * it either way.
    */
   closeOnClickOutside?: boolean;
   /**

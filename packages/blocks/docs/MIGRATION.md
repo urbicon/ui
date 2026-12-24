@@ -13,6 +13,94 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.50.0
+
+### Select: a `customTrigger` opens the list by itself
+
+The list used to open from a `customTrigger` by key only, so a mouse or a finger needed a click
+handler of yours. The first visible control in the snippet is now the trigger: a click, a tap and the
+keys of the default trigger open and close the list.
+
+- **Draw the trigger ahead of any other control.** With chips in front of an "Add" button, the "×" of
+  the first chip becomes the trigger, and "Add" opens nothing. Controls after the trigger keep their
+  own click.
+- **An `onclick` that toggles a bound `open` still works** and can go. The Select sees that `open`
+  changed during the click and leaves it at that. A handler that changes `open` later, after an
+  `await` or in a timer, now closes what the click has just opened, and the click undoes a toggle on
+  `pointerdown` or `mousedown`: remove both kinds.
+- **The control is a `role="combobox"`**, with `aria-expanded`, `aria-controls`,
+  `aria-activedescendant` and the field's error and helper text. Your own `id` and `aria-describedby`
+  stay, and so does an `aria-label`, which names the control unless the Select has a `label`. Tests
+  that look for it with `getByRole('button', …)` no longer find it: use `'combobox'`.
+- `aria-pressed` is taken off the control, since a combobox has no such state. `<Button active>` sets
+  it; its look does not change.
+- Without a control in the snippet, the element around it becomes one: it takes the focus and opens
+  the list.
+
+The three menus of the table's filter bar (sorting, grouping, column visibility) are such triggers, so
+tests that click those need the new role too.
+
+```sh
+rg -n "customTrigger\b" .
+rg -n "ByRole\(\s*[\"']button[\"']" .
+```
+
+### Select: letters move to an option, and open the list
+
+A letter typed on a focused Select now goes to the first option that starts with it, as in a native
+`<select>`, and opens a closed list if there is such an option. It selects nothing. While you go on
+typing, a space belongs to the text; after a second without a letter it selects again. The Select
+keeps these keys to itself, so a single-letter shortcut of the page no longer runs while a Select has
+the focus, if it checks `event.defaultPrevented`; one that does not check now runs as well as the
+Select.
+
+### Combobox: Tab leaves the field, and `focus()` does not open it
+
+- **Tab closes the list and goes to the next field.** It used to stop on every option on the way. The
+  highlighted option is not selected, and with `multiple` the search text is dropped, as it is after a
+  click elsewhere.
+- **Focus from code no longer opens the list**: `focus()`, `autofocus`, and the focus a closing dialog
+  gives back. A click and Tab still do. Where the list should open with the field, set `open` too. With
+  `queryFn`, the first request goes out when the list opens, so it moves with it.
+- **In tests, open the list with a click**, not with `input.focus()`.
+- **The loading and the no-results text are in the document twice**: in the list, hidden from
+  assistive technology, and in a `role="status"` region that is always there. Tests that find the text
+  with `getByText` now match two elements: use `getByRole('status')`, and check its text rather than
+  whether it exists.
+
+```sh
+rg -n "<Combobox" .
+rg -n "autofocus|\.focus\(\)" .
+rg -n "ByText\([^)]*(No results|Loading)" .
+```
+
+### Select, Combobox, CommandPalette: presses in the list, and a pointer at rest
+
+- **A press in the list sends no `mousedown` and no `mouseup`**, not even to a listener on the
+  `document`, unless it is on a text field of yours. Nor does a press on a Select trigger that has the
+  focus. An `onmousedown` in your `customItem` or `customOption` no longer runs: use `onpointerdown` or
+  `onclick`.
+- **`draggable="true"` in an option no longer starts a drag.** Chromium used to start one.
+- **The highlight follows the pointer only when it moves**, no longer when the list opens or scrolls
+  under it. A test that dispatches `mouseenter` on a row needs `mousemove`; `user.hover()` works as
+  before. The row of a Select has no `hover:` background any more, so one you gave its own through
+  `slotClasses.option` needs a `hover:` of yours.
+
+```sh
+rg -n "onmousedown|draggable=" .
+rg -n "mouseEnter\(|['\"]mouse(enter|down|up)['\"]" .
+```
+
+### CommandPalette: `customItem` counts the rows as shown
+
+The arrow keys follow the order on screen, where a category collects its items from wherever they
+stand in `items`. The `index` your `customItem` snippet receives counts the same way. It differs from
+before only when the items of one category do not stand next to each other in `items`.
+
+```sh
+rg -nU "#snippet customItem\([^)]*,[^)]*,\s*\w+" .
+```
+
 ## 8.49.0
 
 ### Calendar: a recurring event falls on the same days in every view

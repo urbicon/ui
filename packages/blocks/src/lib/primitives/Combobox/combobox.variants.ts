@@ -88,11 +88,10 @@ export const comboboxVariants = tv({
       'transition-colors duration-[var(--blocks-duration-fast)]',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
     ],
-    // Chevron toggle button. The input opens on focus and can't "toggle
-    // closed" (re-clicking a focused field is a no-op), so the chevron is the
-    // discoverable open/close affordance. `tabindex={-1}` keeps it out of the
-    // tab order — the input is the single combobox tab stop — and an
-    // `onmousedown` preventDefault keeps focus on the input when it's clicked.
+    // Chevron toggle button. A click into the input only ever opens, so the
+    // chevron is the discoverable open/close affordance. `tabindex={-1}` keeps
+    // it out of the tab order — the input is the single combobox tab stop — and
+    // an `onmousedown` preventDefault keeps focus on the input when it's clicked.
     chevronButton: [
       'absolute right-1.5 top-1/2 -translate-y-1/2',
       'inline-flex items-center justify-center rounded-modify p-1',

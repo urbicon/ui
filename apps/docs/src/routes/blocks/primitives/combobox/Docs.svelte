@@ -439,11 +439,16 @@ ${asyncScriptClose}
         <code class="text-text-primary">role="listbox"</code>
         and each option uses
         <code class="text-text-primary">role="option"</code> with
-        <code class="text-text-primary">aria-selected</code>.
+        <code class="text-text-primary">aria-selected</code>. A
+        <code class="text-text-primary">role="status"</code> region announces that the options are loading
+        or that nothing matches.
       </p>
     </Note>
     <Note title="Keyboard">
       <p>
+        <Kbd keys="Tab" />
+        into the field opens the list, as a click does. <Kbd keys="Tab" /> again closes it and moves on
+        to the next field without picking the highlighted option.
         <Kbd keys="↓" />
         /
         <Kbd keys="↑" />
@@ -460,7 +465,8 @@ ${asyncScriptClose}
     </Note>
     <Note title="Active Descendant">
       <p>
-        Focus stays on the input at all times. The visually highlighted option is communicated via
+        Focus stays on the input at all times, also while an option is pressed. The visually
+        highlighted option is communicated via
         <code class="text-text-primary">aria-activedescendant</code>, keeping screen readers
         synchronized without moving DOM focus.
       </p>
