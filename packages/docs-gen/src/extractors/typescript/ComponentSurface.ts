@@ -25,12 +25,15 @@ export interface DocumentedComponent {
  * what a consumer can import. A component is a *part* of a documented one when its
  * `<Name>Props` type is exported beside it: that is what makes it something a
  * consumer writes (`TabItem`) and not a piece of the parent's markup that happens to
- * be reachable.
+ * be reachable. A part whose props type is shared but not exported under that name
+ * would be missing from its entry, so it ends the run.
  */
 export class ComponentSurface {
   private readonly exports = new Map<string, ComponentExport>();
   private readonly patterns = new Map<string, PropsPattern | null>();
   private readonly parts = new Map<string, ComponentExport[]>();
+  /** Exported beside a documented component, with props that no type of the package names. */
+  readonly undocumented: string[] = [];
   private readonly symbols: ReadonlyMap<string, ts.Symbol>;
   private readonly checker: ts.TypeChecker;
 
@@ -104,13 +107,30 @@ export class ComponentSurface {
   private assignParts(): void {
     const claimed = new Set(this.documented.map((c) => this.exportOf(c)?.name));
     for (const entry of this.exports.values()) {
-      if (claimed.has(entry.name) || !this.propsDeclaration(entry.name)) continue;
+      if (claimed.has(entry.name)) continue;
       const parent = this.parentOf(entry);
       if (!parent) continue;
+      if (!this.propsDeclaration(entry.name)) {
+        this.assertPrivate(entry);
+        this.undocumented.push(entry.name);
+        continue;
+      }
       const siblings = this.parts.get(parent.name);
       if (siblings) siblings.push(entry);
       else this.parts.set(parent.name, [entry]);
     }
+  }
+
+  /** Refuse a part whose props have a type that others can name, under a name we do not find. */
+  private assertPrivate({ name, file }: ComponentExport): void {
+    const pattern = this.patternOf(file);
+    const type = pattern?.typeName;
+    if (!type || pattern.isPrivateType) return;
+    if (type !== `${name}Props` && !this.symbols.has(type)) return;
+    throw new Error(
+      `${name} takes ${type}, and the package exports no ${name}Props. Export it, so that the ` +
+        `props of ${name} are listed. (${file})`
+    );
   }
 
   /**
@@ -133,7 +153,8 @@ export class ComponentSurface {
     );
   }
 
-  private propsDeclaration(name: string): ts.InterfaceDeclaration | ts.TypeAliasDeclaration | null {
+  /** The exported `<name>Props` type, null where the package has none. */
+  propsDeclaration(name: string): ts.InterfaceDeclaration | ts.TypeAliasDeclaration | null {
     const symbol = this.symbols.get(`${name}Props`);
     if (!symbol) return null;
     const target =
@@ -144,6 +165,24 @@ export class ComponentSurface {
           ts.isInterfaceDeclaration(d) || ts.isTypeAliasDeclaration(d)
       ) ?? null
     );
+  }
+
+  /**
+   * The keys `slotClasses` takes, as the props type has them. `configured` are the slots
+   * of the component's own tv() config: they give the order, and all of them where the
+   * type takes any string. A component may pass on slots of another, or keep some of its own.
+   */
+  slotNamesOf(name: string, configured: readonly string[]): string[] {
+    const declaration = this.propsDeclaration(name);
+    if (!declaration) return [...configured];
+    const props = this.checker.getTypeAtLocation(declaration.name);
+    const slotClasses = this.checker.getPropertyOfType(props, 'slotClasses');
+    if (!slotClasses) return [];
+    const type = this.checker.getNonNullableType(this.checker.getTypeOfSymbol(slotClasses));
+    if (this.checker.getIndexInfoOfType(type, ts.IndexKind.String)) return [...configured];
+    const names = new Set(this.checker.getPropertiesOfType(type).map((slot) => slot.name));
+    const known = configured.filter((slot) => names.has(slot));
+    return [...new Set([...known, ...names])];
   }
 
   /** The `export { default as X } from './X.svelte'` behind a public name, if it is one. */

@@ -1,11 +1,6 @@
 import * as ts from 'typescript';
-import type {
-  ExtractionResult,
-  PropArm,
-  PropCondition,
-  PropInfo,
-  TypeScriptExtractionConfig
-} from '../../types';
+import type { ExtractionResult, PropInfo, TypeScriptExtractionConfig } from '../../types';
+import { type ArmCondition, describeArms, joinTypes, type UnionArm } from '../../utils/props-union';
 import type { PatternProp } from '../svelte/props-pattern';
 import { type ResolvedMember, TypeScriptBaseExtractor } from './TypeScriptBaseExtractor';
 
@@ -47,14 +42,11 @@ type OwnAxes = Pick<ReadonlySet<string>, 'has'>;
 /** A DOM-attribute type the props take over: `Omit<HTMLAttributes<HTMLDivElement>, 'title'>`. */
 interface AttributeBag {
   name: string;
-  /** The omitted keys as written; `''` when the whole bag is taken. */
-  omitted: string;
+  /** Those of its members that every way to the bag omits. */
+  omitted: string[];
   /** The keys a `Pick` names; `null` when the clause does not pick. */
   picked: ReadonlySet<string> | null;
 }
-
-/** `boolean`, `string` … — where a type is spelled with no name to look up. */
-const isFunctionSpelling = (type: string): boolean => /^\(.*\)\s*=>/s.test(type);
 
 /**
  * Extracts a component's props from its resolved `*Props` type.
@@ -96,12 +88,10 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
       const sourceFile = this.bindSourceFile(input.filePath);
       const declaration = this.findPropsDeclaration(sourceFile, input.componentName);
       if (!declaration) {
-        const warning = this.addWarning(
-          'no_props_interface',
-          `No ${input.componentName}Props interface found`,
-          `Create a ${input.componentName}Props interface to document component properties`
+        throw new Error(
+          `${input.filePath} declares no ${input.componentName}Props. Declare it there; for a ` +
+            `component without props, \`export type ${input.componentName}Props = Record<string, never>\`.`
         );
-        return this.createSuccessResult([], [warning], input.filePath, Date.now() - startTime);
       }
       const props = this.extractDeclaration(declaration.node, input);
       console.log(`📝 Extracted ${props.length} props from ${declaration.name}`);
@@ -270,8 +260,8 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
     });
 
     this.assertDocumented(arms, name, own);
-    const props = arms.length === 1 ? this.rowsOf(arms[0]) : this.mergeArms(arms);
-    for (const prop of props) this.applyPattern(prop, input.pattern);
+    const props =
+      arms.length === 1 ? this.rowsOf(arms[0], input) : this.mergeArms(arms, name, input);
 
     const spread = bags.filter((bag) => !bag.picked);
     if (hidden > 0 && spread.length === 0) {
@@ -297,10 +287,21 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
     return [this.checker.getTypeAtLocation(node.name)];
   }
 
-  private rowsOf(arm: PropsArm | undefined): PropInfo[] {
+  private rowsOf(
+    arm: PropsArm | undefined,
+    { pattern }: Pick<PropsExtractionInput, 'pattern'>
+  ): PropInfo[] {
     return [...(arm?.rows.values() ?? [])]
       .filter((row) => !row.member.forbidden)
-      .map((row) => row.prop);
+      .map(({ prop }) => {
+        const written = pattern?.get(prop.name);
+        return {
+          ...prop,
+          ...(written?.bindable ? { bindable: true } : {}),
+          // What a caller gets, whatever a `@default` tag beside the type says.
+          ...(written?.defaultValue === undefined ? {} : { defaultValue: written.defaultValue })
+        };
+      });
   }
 
   // ==========================================
@@ -312,65 +313,78 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
    *
    * The type is the union of what the arms give the prop, and it is required only
    * when every arm requires it. The documentation and the default are those of the
-   * arm a caller lands in without naming a discriminator. `foo?: never` is how an
-   * arm rules a prop out, so it counts as not having it.
+   * arm a caller lands in without naming a discriminator; what the other arms make of
+   * the prop is the row's `condition`. `foo?: never` is how an arm rules a prop out,
+   * so it counts as not having it.
    */
-  private mergeArms(arms: PropsArm[]): PropInfo[] {
-    const selected = arms.map((arm) => ({ arm, when: this.armCondition(arm, arms) }));
-    const discriminators = new Set(selected.flatMap(({ when }) => when.map((c) => c.propName)));
-    const names = new Set(arms.flatMap((arm) => [...arm.rows.keys()]));
-    const named = (list: Array<{ when: PropCondition[] }>): boolean =>
-      list.every(({ when }) => when.length > 0);
-
+  private mergeArms(
+    arms: PropsArm[],
+    propsName: string,
+    { pattern }: Pick<PropsExtractionInput, 'pattern'>
+  ): PropInfo[] {
+    const conditions = this.armConditions(arms);
+    const split = TypeScriptBaseExtractor.splitUnion;
     const merged: PropInfo[] = [];
-    for (const name of names) {
-      const present: Array<{ when: PropCondition[]; prop: PropInfo }> = [];
-      const missing: Array<{ when: PropCondition[] }> = [];
-      for (const { arm, when } of selected) {
+    for (const name of new Set(arms.flatMap((arm) => [...arm.rows.keys()]))) {
+      const seen = arms.map((arm, index) => {
         const row = arm.rows.get(name);
-        if (row && !row.member.forbidden) present.push({ when, prop: row.prop });
-        else missing.push({ when });
-      }
+        return {
+          arm,
+          when: conditions[index] ?? [],
+          prop: row?.member.forbidden ? null : row?.prop
+        };
+      });
+      const present = seen.flatMap(({ when, prop }) => (prop ? [{ when, prop }] : []));
       // The arm without a condition is the one whose words describe the prop.
       const head = (present.find(({ when }) => when.length === 0) ?? present[0])?.prop;
       if (!head) continue; // ruled out by every arm
 
-      const type = this.joinTypes(present.map(({ prop }) => prop.type));
+      const written = pattern?.get(name);
+      // The code has one literal for all arms: the state the component starts from. Where
+      // the arms' tags differ, they say what that amounts to in each.
+      const tagsDiffer = new Set(present.map(({ prop }) => prop.defaultValue)).size > 1;
+      const defaultValue =
+        (tagsDiffer ? head.defaultValue : undefined) ?? written?.defaultValue ?? head.defaultValue;
+
+      const type = joinTypes(
+        present.map(({ prop }) => prop.type),
+        split
+      );
       const isFlag = type.split(' | ').includes('boolean');
       const values = [...new Set(present.flatMap(({ prop }) => prop.values ?? []))].filter(
         (value) => !(isFlag && /^(true|false)$/.test(value))
       );
-      const { values: _own, ...documentation } = head;
+      const { values: _own, defaultValue: _tag, ...documentation } = head;
       const row: PropInfo = {
         ...documentation,
         description:
           head.description || present.find(({ prop }) => prop.description)?.prop.description || '',
         type,
-        required: missing.length === 0 && present.every(({ prop }) => prop.required),
-        ...(values.length > 0 ? { values } : {})
+        required: present.length === arms.length && present.every(({ prop }) => prop.required),
+        ...(values.length > 0 ? { values } : {}),
+        ...(defaultValue === undefined ? {} : { defaultValue }),
+        ...(written?.bindable ? { bindable: true } : {})
       };
 
-      if (missing.length > 0 && named(present)) {
-        row.conditionalOn = { mode: 'only', when: present.flatMap(({ when }) => when) };
-      } else if (missing.length > 0 && named(missing)) {
-        row.conditionalOn = { mode: 'not', when: missing.flatMap(({ when }) => when) };
-      }
-
-      const differ = present.some(
-        ({ prop }) => prop.type !== head.type || prop.required !== row.required
+      const union = seen.map(
+        ({ arm, when, prop }): UnionArm => ({
+          when,
+          facts: prop
+            ? {
+                type: prop.type,
+                required: prop.required,
+                ...(tagsDiffer && prop.defaultValue ? { defaultValue: prop.defaultValue } : {})
+              }
+            : null,
+          allows: (condition) => PropsExtractor.allows(arm, condition),
+          implies: (condition) => PropsExtractor.implies(arm, condition)
+        })
       );
-      if (differ && !discriminators.has(name)) {
-        const varying = present
-          .filter(({ when }) => when.length > 0)
-          .map(
-            ({ when, prop }): PropArm => ({
-              when,
-              type: prop.type,
-              required: prop.required,
-              ...(prop.defaultValue ? { defaultValue: prop.defaultValue } : {})
-            })
-          );
-        if (varying.length > 0) row.arms = varying;
+      try {
+        const condition = describeArms(name, row, union, split);
+        if (condition) row.condition = condition;
+      } catch (error) {
+        throw new Error(`${propsName}: ${error instanceof Error ? error.message : error}`);
       }
       merged.push(row);
     }
@@ -378,41 +392,48 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
   }
 
   /**
-   * What a caller has to write to land in this arm: the props it requires with a
-   * literal no other arm shares in full — `purpose="dot"`, `multiple={true}`. Empty
-   * for the arm that asks for nothing.
+   * What a caller has to write to land in each arm: the props it requires with a literal
+   * that another arm does not take — `purpose="dot"`, `multiple={true}`. Empty for the
+   * arm that asks for nothing. Where that leaves several arms without a condition, one
+   * of them is told by a prop it requires and another rules out (`href` or `onclick`).
    */
-  private armCondition(arm: PropsArm, arms: PropsArm[]): PropCondition[] {
-    const conditions: PropCondition[] = [];
-    for (const [name, { member }] of arm.rows) {
-      const first = member.units[0];
-      if (member.optional || member.forbidden || !first) continue;
-      const own = new Set(member.units.map((unit) => unit.value));
-      const separates = arms.some((other) => {
-        if (other === arm) return false;
-        const theirs = other.rows.get(name)?.member;
-        if (!theirs || theirs.forbidden) return true;
-        return theirs.units.length > 0 && theirs.units.every((unit) => !own.has(unit.value));
-      });
-      if (separates) conditions.push({ propName: name, type: first.type, values: [...own] });
-    }
-    return conditions;
+  private armConditions(arms: PropsArm[]): ArmCondition[][] {
+    const separates = (condition: ArmCondition): boolean =>
+      arms.some((other) => !PropsExtractor.allows(other, condition));
+    const required = (arm: PropsArm) =>
+      [...arm.rows.values()].filter(({ member }) => !member.optional && !member.forbidden);
+
+    const byLiteral = arms.map((arm) =>
+      required(arm)
+        .flatMap(({ member: { name, units } }): ArmCondition[] =>
+          units[0]
+            ? [{ propName: name, type: units[0].type, values: units.map((unit) => unit.value) }]
+            : []
+        )
+        .filter(separates)
+    );
+    if (byLiteral.filter((when) => when.length === 0).length < 2) return byLiteral;
+    return byLiteral.map((when, index) => {
+      const arm = arms[index];
+      if (when.length > 0 || !arm) return when;
+      return required(arm)
+        .map(({ member }): ArmCondition => ({ propName: member.name, type: 'string', values: [] }))
+        .filter(separates);
+    });
   }
 
-  /** The arms' types as one union, each member once, in the order the arms list them. */
-  private joinTypes(types: string[]): string {
-    const distinct = [...new Set(types)];
-    if (distinct.length === 1) return distinct[0] ?? '';
-    const members = new Set(
-      distinct.flatMap((type) =>
-        isFunctionSpelling(type) ? [`(${type})`] : TypeScriptBaseExtractor.splitUnion(type)
-      )
-    );
-    if (members.has('boolean') || (members.has('true') && members.has('false'))) {
-      const joined = [...members].filter((m) => m !== 'true' && m !== 'false' && m !== 'boolean');
-      return ['boolean', ...joined].join(' | ');
-    }
-    return [...members].join(' | ');
+  private static allows(arm: PropsArm, { propName, values }: ArmCondition): boolean {
+    const member = arm.rows.get(propName)?.member;
+    if (values.length === 0) return !member?.forbidden;
+    if (!member || member.forbidden) return false;
+    return member.units.length === 0 || member.units.some((unit) => values.includes(unit.value));
+  }
+
+  private static implies(arm: PropsArm, { propName, values }: ArmCondition): boolean {
+    const member = arm.rows.get(propName)?.member;
+    if (!member || member.optional || member.forbidden) return false;
+    if (values.length === 0) return true;
+    return member.units.length > 0 && member.units.every((unit) => values.includes(unit.value));
   }
 
   // ==========================================
@@ -523,19 +544,6 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
     );
   }
 
-  /**
-   * The default the component's `$props()` pattern falls back to, where that is a
-   * literal: it is what a caller gets, whatever a `@default` tag beside the type says.
-   * A prop whose arms differ keeps its tags — the pattern knows only one default.
-   */
-  private applyPattern(prop: PropInfo, pattern: PropsExtractionInput['pattern']): void {
-    const written = pattern?.get(prop.name);
-    if (!written) return;
-    if (written.bindable) prop.bindable = true;
-    if (written.defaultValue === undefined) return;
-    if (!prop.arms || prop.defaultValue === undefined) prop.defaultValue = written.defaultValue;
-  }
-
   // ==========================================
   // DOM ATTRIBUTES
   // ==========================================
@@ -583,7 +591,7 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
       const [base, keys] = node.typeArguments ?? [];
       if (base && TypeScriptBaseExtractor.isUtilityTypeName(name)) {
         if (name === 'Omit' && keys) {
-          visit(base, [...omitted, keys.getText().replace(/\s+/g, ' ')], picked);
+          visit(base, [...omitted, ...this.resolveTypeNodeLiterals(keys)], picked);
           return;
         }
         if (name === 'Pick' && keys) {
@@ -607,9 +615,14 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
       );
       if (!isForeign) return;
       const key = node.getText().replace(/\s+/g, ' ');
-      if (!bags.has(key) || picked === null) {
-        bags.set(key, { name: key, omitted: omitted.join(' | '), picked });
-      }
+      const known = bags.get(key);
+      if (known && picked !== null) return;
+      const names = new Set(members.map((member) => member.name));
+      const dropped = [...new Set(omitted)].filter(
+        (drop) =>
+          names.has(drop) && (!known || known.picked !== null || known.omitted.includes(drop))
+      );
+      bags.set(key, { name: key, omitted: dropped, picked });
     };
     visit(root, [], null);
     return [...bags.values()];
@@ -620,7 +633,10 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
       name: `...${bag.name}`,
       type: 'HTMLAttributes',
       required: false,
-      description: bag.omitted ? `All of them except ${bag.omitted}.` : '',
+      description:
+        bag.omitted.length > 0
+          ? `All of them except ${bag.omitted.map((name) => `\`${name}\``).join(', ')}.`
+          : '',
       source: { type: 'inherited', name: bag.name, package: 'svelte/elements' }
     }));
   }

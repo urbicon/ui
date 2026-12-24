@@ -47,7 +47,7 @@ const PROPS: PropInfo[] = [
     name: '...HTMLInputAttributes',
     type: 'HTMLAttributes',
     required: false,
-    description: "All of them except 'size'.",
+    description: 'All of them except `size`.',
     source: { type: 'inherited', name: 'HTMLInputAttributes' }
   },
   direct('checked', 'Current on/off state.'),

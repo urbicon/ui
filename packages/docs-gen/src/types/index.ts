@@ -7,8 +7,6 @@ export type {
   CrossReference,
   InheritanceInfo,
   PackageInfo,
-  PropArm,
-  PropCondition,
   PropExample,
   PropInfo,
   PropSource,

@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ExtractionCoordinator } from '../src/core/extraction/ExtractionCoordinator';
 import { ErrorHandler } from '../src/core/pipeline/ErrorHandler';
+import { LocalTypesExtractor } from '../src/extractors/typescript/LocalTypesExtractor';
 import type { ComponentManifest, ProcessingConfig } from '../src/types';
 
 /**
@@ -74,5 +75,21 @@ describe('ExtractionCoordinator — a failed props extraction', () => {
     const { component, summary } = await extract('Chainy');
     expect(summary.totalErrors).toBe(0);
     expect(component?.props.map((p) => p.name)).toContain('tone');
+  });
+});
+
+describe('ExtractionCoordinator — a failed types extraction', () => {
+  it('reports an error and drops the component', async () => {
+    const spy = vi.spyOn(LocalTypesExtractor.prototype, 'extract').mockResolvedValue({
+      success: false,
+      data: [],
+      errors: [{ type: 'extraction_failed', message: 'no types' }],
+      warnings: [],
+      metadata: { duration: 0, extractorVersion: '', sourceFile: CHAINY, timestamp: '' }
+    });
+    const { component, report } = await extract('Chainy');
+    spy.mockRestore();
+    expect(component).toBeNull();
+    expect(report).toContain('Types extraction failed for Chainy: no types');
   });
 });

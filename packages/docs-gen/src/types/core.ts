@@ -142,12 +142,10 @@ export interface ComponentAPIData {
   /** Prop counts by source (direct/variant/inherited). */
   stats: ComponentStats;
   /**
-   * `slotClasses` slot names, lifted from the `slots:` keys of the
-   * component's tv() config by VariantsExtractor. Authoritative source for
-   * the slot list on both catalog surfaces (llm.txt + component catalog) — the
-   * public `XSlots` type is a `SlotNames<typeof xVariants>` alias the
-   * prop-type regex cannot resolve, so this is how real slots reach output.
-   * Omitted when the component declares no tv() `slots` block.
+   * The keys `slotClasses` takes (`ComponentSurface.slotNamesOf`). The source of
+   * the slot list on both catalog surfaces (llm.txt + component catalog): the cell
+   * of the prop names a type (`CardSlots`), not its members. Omitted when the
+   * component takes no `slotClasses`.
    */
   slots?: string[];
   /** Optional grouping for route placement, e.g., 'components' or 'primitives' */

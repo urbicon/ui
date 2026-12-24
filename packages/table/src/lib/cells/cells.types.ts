@@ -39,15 +39,14 @@ export type ActionButtonsProps<Item> = {
   canEdit?: (item: Item) => boolean;
   canDelete?: (item: Item) => boolean;
   /**
-   * Whether to render the button. Unset, each one follows its handler: pass
-   * `onEdit` and the edit button appears, leave it out and it does not. Set
-   * it explicitly only to render a button you handle elsewhere, or to hide
-   * one you do handle.
+   * Whether the edit button is shown; unset, it is shown when `onEdit` is passed.
+   * Set it only to render a button you handle elsewhere, or to hide one you do
+   * handle.
    */
   showEdit?: boolean;
-  /** See {@link ActionButtonsProps.showEdit} — follows `onDelete` when unset. */
+  /** Whether the delete button is shown; unset, it is shown when `onDelete` is passed. */
   showDelete?: boolean;
-  /** See {@link ActionButtonsProps.showEdit} — follows `onView` when unset. */
+  /** Whether the view button is shown; unset, it is shown when `onView` is passed. */
   showView?: boolean;
   /**
    * Extra actions rendered before the built-in view/edit/delete buttons.
@@ -203,6 +202,7 @@ export type NumberCellProps<Item> = {
   testId?: string;
 } & NumberCellVariantProps;
 
+/** What `StatusBadge` shows for one status: the badge's colour, its text, and whether a dot sits beside it. */
 export type StatusConfig = {
   intent: BadgeProps['intent'];
   text: string;

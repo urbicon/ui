@@ -15,7 +15,7 @@ import type {
   TypeDefinition,
   TypeUsedByRef
 } from '../../types';
-import { describeArms, typeSpellsValues } from '../../utils/prop-type';
+import { typeSpellsValues } from '../../utils/prop-type';
 import { repoRelativePackageDir, repoRelativePackagePath } from '../../utils/repo-path';
 import { toSlug } from '../../utils/slug';
 
@@ -37,15 +37,6 @@ const SHARED_AXIS_DOCS: Readonly<Record<string, string>> = {
     '(`--radius-commit`/`-modify`/`-contain`/`-bridge`). Shape is retuned per family in your ' +
     'theme, so this picks the family rather than a pixel value.'
 };
-
-/** Put what a union of props types makes of a prop into words, once for every surface. */
-function withCondition({ conditionalOn, arms, ...prop }: PropInfo): PropInfo {
-  const condition = describeArms({
-    ...(conditionalOn ? { conditionalOn } : {}),
-    ...(arms ? { arms } : {})
-  });
-  return condition ? { ...prop, condition } : prop;
-}
 
 /**
  * Generates structured API data from enriched component information
@@ -128,20 +119,12 @@ export class APIDataGenerator {
 
     // Process each component
     for (const component of richComponents) {
-      try {
-        console.log(`  🔍 Processing ${component.name}...`);
-
-        const apiData = await this.generateComponentAPIData(component);
-        components[component.name] = apiData;
-
-        console.log(
-          `  ✅ ${component.name}: ${apiData.props.length} props, ${apiData.variants.length} variants`
-        );
-      } catch (error) {
-        console.error(`  ❌ Failed to process ${component.name}:`, error);
-        // Continue with other components - create minimal API data
-        components[component.name] = this.createFallbackAPIData(component);
-      }
+      console.log(`  🔍 Processing ${component.name}...`);
+      const apiData = await this.generateComponentAPIData(component);
+      components[component.name] = apiData;
+      console.log(
+        `  ✅ ${component.name}: ${apiData.props.length} props, ${apiData.variants.length} variants`
+      );
     }
 
     // Generate metadata
@@ -271,10 +254,8 @@ export class APIDataGenerator {
       ? component.relatedComponents.filter((name) => name && name !== component.name)
       : [];
 
-    // Slot names lifted from the tv() `slots:` keys during extraction (attached
-    // to the rich component alongside interfaceExamples/localTypes). Carried
-    // onto the API surface so both catalog generators read one authoritative
-    // source instead of regex-guessing the slotClasses prop type.
+    // The keys `slotClasses` takes, attached to the rich component during extraction
+    // like interfaceExamples/localTypes: both catalog generators read them from here.
     const componentWithSlots = component as ComponentInfo & { slots?: string[] };
     const slots = Array.isArray(componentWithSlots.slots)
       ? componentWithSlots.slots.filter((s) => s?.trim())
@@ -290,14 +271,7 @@ export class APIDataGenerator {
       examples,
       stats,
       ...(component.exportName ? { exportName: component.exportName } : {}),
-      ...(component.subcomponents
-        ? {
-            subcomponents: component.subcomponents.map((part) => ({
-              ...part,
-              props: part.props.map(withCondition)
-            }))
-          }
-        : {}),
+      ...(component.subcomponents ? { subcomponents: component.subcomponents } : {}),
       ...(group !== undefined ? { group } : {}),
       stability,
       ...(slots.length > 0 ? { slots } : {}),
@@ -451,7 +425,7 @@ export class APIDataGenerator {
   }
 
   private async processProp(prop: PropInfo, component: ComponentInfo): Promise<PropInfo> {
-    const processedProp = withCondition(prop);
+    const processedProp = { ...prop };
 
     // Ensure source.name is set (required by ApiReference)
     if (!processedProp.source.name) {
@@ -934,21 +908,5 @@ export class APIDataGenerator {
       documentation: `Type definition for ${prop.name} property`
     });
     this.generatedTypes.add(aliasName);
-  }
-
-  private createFallbackAPIData(component: ComponentInfo): ComponentAPIData {
-    return {
-      name: component.name,
-      props: [],
-      variants: [],
-      inheritance: [],
-      examples: [],
-      stats: {
-        totalProps: 0,
-        directProps: 0,
-        variantProps: 0,
-        inheritedProps: 0
-      }
-    };
   }
 }

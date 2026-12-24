@@ -6,15 +6,12 @@ const INLINE_SLOT_RECORD_RE = /Record<['"]([\w\s|']+)['"],/;
 /**
  * Resolve the `slotClasses` slot names for a component.
  *
- * Authoritative source: the `slots:` keys of the component's tv() config,
- * lifted by `VariantsExtractor` onto `ComponentAPIData.slots`. The repo derives
- * the public `XSlots` type from those keys (`SlotNames<typeof xVariants>`) — a
- * type alias the older `slotClasses` prop-type regex could not resolve, so it
- * reported `[]` for nearly every slotted component (Card, Button, Alert …).
+ * Authoritative source: `ComponentAPIData.slots`, which the extraction reads off the
+ * type of the `slotClasses` prop.
  *
- * Falls back to two legacy heuristics only when no tv() slots were parsed (e.g.
- * a component with no variants file): a variant literally named `slot`/`slots`,
- * or an inline `Record<'a' | 'b', …>` on the `slotClasses` prop type.
+ * Falls back to two legacy heuristics only when that is empty: a variant literally
+ * named `slot`/`slots`, or an inline `Record<'a' | 'b', …>` on the `slotClasses` prop
+ * type.
  *
  * Shared by both catalog surfaces — the per-component `llm.txt`
  * (`LLMDocumentationGenerator`) and the component catalog
@@ -26,7 +23,7 @@ const INLINE_SLOT_RECORD_RE = /Record<['"]([\w\s|']+)['"],/;
 export function resolveSlotNames(compApi: ComponentAPIData): string[] {
   const names = new Set<string>();
 
-  // Primary: the tv() `slots:` keys, in source order (base, header, …).
+  // Primary: the keys `slotClasses` takes, in the order of the config (base, header, …).
   for (const slot of compApi.slots ?? []) {
     const trimmed = slot?.trim();
     if (trimmed) names.add(trimmed);

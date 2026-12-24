@@ -149,39 +149,10 @@ export interface PropInfo {
   /** The component declares the prop with `$bindable`, so `bind:<name>` writes back. */
   bindable?: boolean;
   /**
-   * The host type is a union (`type Foo = A | B`) and this prop exists in some of
-   * its arms only: `only` when the conditions name the arms that have it, `not`
-   * when they name the arms that rule it out. Absent on a prop every arm has.
-   */
-  conditionalOn?: { mode: 'only' | 'not'; when: PropCondition[] };
-  /**
-   * The arms of the host union give this prop different types or requirements.
-   * {@link PropInfo.type} joins them; these are the arms a condition selects. The
-   * arm without one is what {@link PropInfo.defaultValue} describes.
-   */
-  arms?: PropArm[];
-  /**
-   * `conditionalOn` and `arms` in words, as Markdown: "Only with `multiple`." What
-   * every renderer prints; the generator writes it once and drops the two fields.
+   * The props type is a union, and its arms treat this prop differently: when it can be
+   * passed, and what a condition makes of it. Markdown, "Only with `multiple`."
    */
   condition?: string;
-}
-
-/** A discriminating prop and the values that select an arm: `multiple` is `true`. */
-export interface PropCondition {
-  propName: string;
-  /** The type of the values: `purpose="dot"` against `multiple={true}`. */
-  type: 'string' | 'number' | 'boolean';
-  values: string[];
-}
-
-/** What one arm of a props union makes of a prop. */
-export interface PropArm {
-  /** All of them hold in this arm. */
-  when: PropCondition[];
-  type: string;
-  required: boolean;
-  defaultValue?: string;
 }
 
 /**

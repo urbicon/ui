@@ -45,7 +45,7 @@ graph TD
     SKU[sveltekit-utils]
     MCP[mcp-app<br/><i>MCP-App views</i>]
     DOCS[docs<br/><i>doc-site UI kit</i>]
-    DG[docs-gen<br/><i>AST doc generator</i>]
+    DG[docs-gen<br/><i>docs from the Props types</i>]
     DE[design-engine<br/><i>linter, manifest, rubric</i>]
     DC[design-content<br/><i>knowledge bundle</i>]
     DES[design<br/><i>urbicon CLI</i>]

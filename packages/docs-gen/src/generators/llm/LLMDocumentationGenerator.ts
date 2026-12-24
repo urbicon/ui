@@ -11,7 +11,8 @@ import type {
   APIData,
   ComponentAPIData,
   EnrichedComponentInfo,
-  GeneratedOutput
+  GeneratedOutput,
+  TypeDefinition
 } from '../../types';
 import type { LLMGuideConfig, LLMOutputConfig } from '../../types/configuration';
 import { firstSentence } from '../../utils/first-sentence';
@@ -25,6 +26,7 @@ import {
   shippedDeclarationPath,
   type TypeOutline
 } from './type-outline';
+import { writtenTypes } from './written-types';
 
 /**
  * The props whose row states the override precedence — no prop JSDoc says what
@@ -301,14 +303,12 @@ export class LLMDocumentationGenerator {
       });
     }
 
-    // Supporting type definitions (helper types local to the component or
-    // resolved from the package sources via the shared ts.Program) — the
-    // props interface and variant aliases are already covered by Api/Variants.
     const parts = this.renderSubcomponentsMarkdown(componentApiData, component.packageName);
     if (parts && apiAllowed) {
       sections.push({ id: 'subcomponents', type: 'api', content: parts });
     }
 
+    // The types the cells above name, and those these are made of.
     const typesContent = this.renderTypesMarkdown(componentApiData);
     if (typesContent && this.shouldIncludeInLLM('types', 'types', docsConfig)) {
       sections.push({ id: 'types', type: 'types', content: typesContent });
@@ -433,69 +433,63 @@ export class LLMDocumentationGenerator {
 
   /**
    * Render the component's supporting type definitions (category 'helper' —
-   * business types like `GuideTour` or `MenuItemType`). Props interfaces and
-   * variant aliases are excluded: the Api and Variants sections already carry
-   * that information. An oversized definition keeps its members and says where
-   * the full text is. Returns null when there is nothing worth
-   * printing.
+   * business types like `GuideTour` or `MenuItemType`). Variant aliases and the props
+   * types of the entry are excluded: the Api, Subcomponents and Variants sections
+   * already carry that information. An oversized definition keeps its members where a
+   * caller writes values of it; one a caller only receives, and the props type of
+   * another component, say where the full text is. Returns null when there is nothing
+   * worth printing.
    */
   private renderTypesMarkdown(componentApiData: APIData['components'][string]): string | null {
-    const typeDefs = (componentApiData.types ?? []) as Array<
-      NonNullable<APIData['components'][string]['types']>[number] & { category?: string }
-    >;
-    const helpers = typeDefs.filter((t) => (t.category ?? 'helper') === 'helper');
-    if (helpers.length === 0) return null;
+    const parts = componentApiData.subcomponents ?? [];
+    const cells = [...componentApiData.props, ...parts.flatMap((part) => part.props)].map(
+      (prop) => prop.type
+    );
+    const listedHere = new Set([componentApiData, ...parts].map(({ name }) => `${name}Props`));
+    const isNamed = (name: string): boolean =>
+      cells.some((cell) => new RegExp(`\\b${name}\\b`).test(cell));
+    const typeDefs = ((componentApiData.types ?? []) as TypeDefinition[]).filter(
+      ({ name, category = 'helper' }) =>
+        category === 'helper' || (category === 'props' && !listedHere.has(name) && isNamed(name))
+    );
+    if (typeDefs.length === 0) return null;
 
-    const reachable = this.typesReachableFromProps(componentApiData);
+    const codeOf = (t: TypeDefinition): string =>
+      t.type === 'type'
+        ? `type ${t.name} = ${t.definition}`
+        : `${t.type} ${t.name} {\n${t.definition}\n}`;
+    const written = writtenTypes(cells, new Map(typeDefs.map((t) => [t.name, codeOf(t)])));
     const outlines = new Map<string, TypeOutline>();
     const blocks: string[] = [];
-    for (const t of helpers) {
-      const code =
-        t.type === 'type'
-          ? `type ${t.name} = ${t.definition}`
-          : `${t.type} ${t.name} {\n${t.definition}\n}`;
-
+    for (const t of typeDefs) {
+      const code = codeOf(t);
       const lineCount = code.split('\n').length;
-      if (lineCount > LLMDocumentationGenerator.MAX_TYPE_DEFINITION_LINES) {
-        // A type no prop leads to is not one a caller writes a value of.
-        const outline = reachable.has(t.name) ? outlineDeclaration(code) : null;
-        const text = outline ? renderOutline(outline, outlines) : '';
-        if (outline) outlines.set(t.name, outline);
-        const shipped = shippedDeclarationPath(t.package, t.sourcePath);
-        const where = shipped ? `: \`${shipped}\`` : ' in the package';
-        blocks.push(
-          outline
-            ? `\`${t.name}\`, shortened to one line a member. In full${where}\n\`\`\`ts\n${text}\n\`\`\``
-            : `- \`${t.type} ${t.name}\` — ${t.members ? `${t.members} members` : `${lineCount} lines`}. In full${where}`
-        );
+      if (
+        t.category !== 'props' &&
+        lineCount <= LLMDocumentationGenerator.MAX_TYPE_DEFINITION_LINES
+      ) {
+        blocks.push(['```ts', code, '```'].join('\n'));
         continue;
       }
 
-      blocks.push(['```ts', code, '```'].join('\n'));
+      const shipped = shippedDeclarationPath(t.package, t.sourcePath);
+      const where = shipped ? `: \`${shipped}\`` : ' in the package';
+      const outline =
+        t.category !== 'props' && written.has(t.name) ? outlineDeclaration(code) : null;
+      if (outline) {
+        const text = renderOutline(outline, outlines);
+        outlines.set(t.name, outline);
+        blocks.push(
+          `\`${t.name}\`, shortened to one line a member. In full${where}\n\`\`\`ts\n${text}\n\`\`\``
+        );
+        continue;
+      }
+      const [count, unit] = t.members ? [t.members, 'member'] : [lineCount, 'line'];
+      blocks.push(
+        `- \`${t.type} ${t.name}\` — ${count} ${unit}${count === 1 ? '' : 's'}. In full${where}`
+      );
     }
     return blocks.join('\n\n');
-  }
-
-  /** The listed types a value for some prop is made of, followed through each other. */
-  private typesReachableFromProps(componentApiData: APIData['components'][string]): Set<string> {
-    const definitions = new Map((componentApiData.types ?? []).map((t) => [t.name, t.definition]));
-    const props = [
-      ...componentApiData.props,
-      ...(componentApiData.subcomponents ?? []).flatMap((part) => part.props)
-    ];
-    const reached = new Set<string>();
-    const queue = props.map((prop) => prop.type);
-    for (let text = queue.pop(); text !== undefined; text = queue.pop()) {
-      // Comments name types too; only the code uses them.
-      for (const name of text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').match(/\b[A-Z]\w*/g) ??
-        []) {
-        const definition = definitions.get(name);
-        if (definition === undefined || reached.has(name)) continue;
-        reached.add(name);
-        queue.push(definition);
-      }
-    }
-    return reached;
   }
 
   private renderExamplesMarkdown(componentApiData: APIData['components'][string]): string {
@@ -776,11 +770,13 @@ export class LLMDocumentationGenerator {
   }
 
   private extractSlotInfo(componentApiData: APIData['components'][string]): string | null {
-    // Shared resolver: tv() `slots:` keys first (authoritative), legacy regex
-    // fallbacks second — identical to the component catalog so the two never diverge.
     const slotNames = resolveSlotNames(componentApiData);
     if (slotNames.length === 0) return null;
-    return slotNames.map((s) => `\`${s}\``).join(', ');
+    const names = slotNames.map((s) => `\`${s}\``).join(', ');
+    // The name the cell has for them: most `*Slots` types are not exported.
+    const cell = componentApiData.props.find((prop) => prop.name === 'slotClasses')?.type;
+    const type = cell?.match(/\bRecord<(.*[A-Z].*), string>/)?.[1];
+    return type ? `\`${type}\`: ${names}` : names;
   }
 
   private capitalize(input: string): string {

@@ -16,9 +16,10 @@ import type {
 //
 // llm.txt is the token-efficiency surface: a helper type whose rendering exceeds
 // MAX_TYPE_DEFINITION_LINES (40) is shortened to one line a member where a caller
-// writes values of it, because a prop leads to it, and to one line in all where none
-// does. Small helpers keep their full fenced definition. api.ts / TypesReference stay
-// uncapped — the docs page renders definitions collapsed behind its row expansion.
+// writes values of it, and to one line in all where a caller only receives it, or no
+// prop leads to it. Small helpers keep their full fenced definition. api.ts /
+// TypesReference stay uncapped — the docs page renders definitions collapsed behind
+// its row expansion.
 // ---------------------------------------------------------------------------
 
 const NO_STATS = { totalProps: 0, directProps: 0, variantProps: 0, inheritedProps: 0 };
@@ -157,6 +158,25 @@ describe('LLMDocumentationGenerator — per-type size cap in the Types section',
     const content = await generateAndRead([holder, BIG_TYPE], [prop('Holder')]);
     expect(content).toContain('key0: string;');
     expect(content).toContain('key59: string;');
+  });
+
+  it('names one whose members are mostly too long to print', async () => {
+    const tree: TypeDefinition = {
+      name: 'Tree',
+      type: 'interface',
+      definition: [0, 1, 2, 3, 4, 5]
+        .map((i) => {
+          const leaves = Array.from({ length: 12 }, (_, k) => `    leaf${k}: string;`);
+          return [`  branch${i}: {`, ...leaves, '  };'].join('\n');
+        })
+        .join('\n'),
+      package: '@urbicon-ui/blocks',
+      members: 6,
+      sourcePath: 'packages/blocks/src/lib/locales/tree.ts'
+    };
+    const content = await generateAndRead([tree], [prop('Tree')]);
+    expect(content).toContain('- `interface Tree` — 6 members. In full: `node_modules/');
+    expect(content).not.toContain('branch0');
   });
 
   it('says what a second type shares with the first by name', async () => {

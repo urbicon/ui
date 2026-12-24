@@ -186,6 +186,12 @@ export interface PlannerProps<T = unknown>
   preset?: string;
 }
 
+/**
+ * The bar Planner shows without a `header` snippet: previous, title, today, next.
+ * It reads the planner around it, so it can stand inside that snippet as well.
+ */
+export type PlannerHeaderProps = Record<string, never>;
+
 export { default as Planner } from './Planner.svelte';
 export { default as PlannerHeader } from './PlannerHeader.svelte';
 export { bucketItemsByDate, type GetItemDate, toDateKey } from './planner.bucket';

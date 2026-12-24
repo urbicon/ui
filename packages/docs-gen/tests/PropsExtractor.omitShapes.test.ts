@@ -131,8 +131,12 @@ describe('PropsExtractor — a clause that adds no member of its own', () => {
   it('is one row where the platform declares its members, filtered or whole', async () => {
     expect(await rows('ForeignOmit')).toEqual(['...ARIAMixin: HTMLAttributes', 'own: string']);
     expect(await rows('ForeignPlain')).toEqual(['...ARIAMixin: HTMLAttributes', 'own: string']);
-    const spread = (await extract('ForeignOmit')).data?.find((p) => p.name === '...ARIAMixin');
-    expect(spread?.description).toBe("All of them except 'role'.");
+    const spread = async (name: string) =>
+      (await extract(name)).data?.find((p) => p.name.startsWith('...'))?.description;
+    expect(await spread('ForeignOmit')).toBe('All of them except `role`.');
+    expect(await spread('ForeignPicked')).toBe('');
+    // Each name once, and only those the platform type has.
+    expect(await spread('ForeignTwice')).toBe('All of them except `role`, `ariaLabel`.');
   });
 
   it('leaves nothing where the type has no members', async () => {

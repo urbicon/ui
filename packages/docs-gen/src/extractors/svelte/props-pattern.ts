@@ -12,6 +12,8 @@ export interface PatternProp {
 export interface PropsPattern {
   /** The type the pattern is annotated with, when that is a plain name: `TabItemProps`. */
   typeName?: string;
+  /** That type is declared in the component's own script, so nothing else can name it. */
+  isPrivateType?: boolean;
   props: ReadonlyMap<string, PatternProp>;
 }
 
@@ -39,10 +41,15 @@ export function readPropsPattern(source: string, fileName: string): PropsPattern
         declaration.type && ts.isTypeReferenceNode(declaration.type)
           ? declaration.type.typeName.getText()
           : undefined;
+      const isPrivateType = script.statements.some(
+        (s) =>
+          (ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s)) && s.name.text === typeName
+      );
+      const type = typeName ? { typeName, isPrivateType } : {};
       if (!ts.isObjectBindingPattern(declaration.name)) {
-        return typeName ? { typeName, props: new Map() } : null;
+        return typeName ? { ...type, props: new Map() } : null;
       }
-      return { ...(typeName ? { typeName } : {}), props: readElements(declaration.name) };
+      return { ...type, props: readElements(declaration.name) };
     }
   }
   return null;

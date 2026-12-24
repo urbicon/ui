@@ -109,6 +109,11 @@ export class ExtractionCoordinator {
           manifests.map((m) => m.component)
         )
       : null;
+    if (this.surface && this.surface.undocumented.length > 0) {
+      console.log(
+        `ℹ️  Exported without a props type, so in no entry: ${this.surface.undocumented.join(', ')}`
+      );
+    }
 
     // Parallel extraction with error isolation
     if (this.config.parallel?.enabled) {
@@ -150,7 +155,7 @@ export class ExtractionCoordinator {
           this.extractSlotNames(manifest)
         ]);
 
-        // Extract props with knowledge of variant keys (for Omit filtering)
+        // An axis of the component's own tv() config needs no JSDoc and no `@default`.
         const variantKeys = ((variantsResult.data || []) as VariantInfo[]).map((v) => v.name);
         const exported = this.surface?.exportOf(manifest.component) ?? null;
         const pattern = exported ? this.surface?.patternOf(exported.file)?.props : undefined;
@@ -182,7 +187,12 @@ export class ExtractionCoordinator {
         const subcomponents = this.surface?.partsOf(manifest.component, propsExtractor) ?? [];
 
         // Local types (type/interface definitions) from index.ts
-        const localTypes = await this.extractLocalTypes(manifest);
+        const props = (propsResult.data || []) as PropInfo[];
+        const localTypes = await this.extractLocalTypes(
+          manifest,
+          [componentName, ...subcomponents.map((part) => part.name)],
+          [...props, ...subcomponents.flatMap((part) => part.props)].map((prop) => prop.type)
+        );
 
         // Build rich component info
         const richComponent = {
@@ -194,12 +204,12 @@ export class ExtractionCoordinator {
           ...(stability ? { stability } : {}),
           ...(exported && exported.name !== componentName ? { exportName: exported.name } : {}),
           ...(subcomponents.length > 0 ? { subcomponents } : {}),
-          props: (propsResult.data || []) as PropInfo[],
+          props,
           variants: (variantsResult.data || []) as VariantInfo[],
           inheritance: (inheritanceResult.data || []) as InheritanceInfo[],
-          localTypes: (localTypes.data || []) as TypeDefinition[],
+          localTypes,
           interfaceExamples: (examplesResult.data || []) as string[],
-          slots: slotNames
+          slots: this.surface?.slotNamesOf(componentName, slotNames) ?? slotNames
         } as ComponentInfo & {
           localTypes?: TypeDefinition[];
           interfaceExamples?: string[];
@@ -362,7 +372,8 @@ export class ExtractionCoordinator {
   }
 
   /**
-   * Extract the tv() `slots:` keys (the real `slotClasses` slot names).
+   * Extract the tv() `slots:` keys, in order. Which of them `slotClasses` takes is for
+   * its type to say (`ComponentSurface.slotNamesOf`).
    * Reuses the cached VariantsExtractor instance; failure is non-fatal —
    * a component simply reports no slots rather than aborting extraction.
    */
@@ -417,34 +428,22 @@ export class ExtractionCoordinator {
   }
 
   private async extractLocalTypes(
-    manifest: ComponentManifest
-  ): Promise<ExtractionResult<TypeDefinition[]>> {
-    try {
-      const localTypesExtractor = await this.extractorFactory.createLocalTypesExtractor();
-      return (await localTypesExtractor.extract({
-        filePath: manifest.component.filePath,
-        componentName: manifest.component.name,
-        packageName: manifest.component.packageName
-      })) as ExtractionResult<TypeDefinition[]>;
-    } catch (error) {
-      return {
-        success: false,
-        data: [],
-        errors: [
-          {
-            type: 'local_types_extraction_failed',
-            message: error instanceof Error ? error.message : 'Unknown error'
-          }
-        ],
-        warnings: [],
-        metadata: {
-          duration: 0,
-          extractorVersion: '2.0.0',
-          sourceFile: manifest.component.filePath,
-          timestamp: new Date().toISOString()
-        }
-      } as unknown as ExtractionResult<TypeDefinition[]>;
-    }
+    manifest: ComponentManifest,
+    names: string[],
+    cells: string[]
+  ): Promise<TypeDefinition[]> {
+    const extractor = await this.extractorFactory.createLocalTypesExtractor();
+    const result = (await extractor.extract({
+      filePath: manifest.component.filePath,
+      componentName: manifest.component.name,
+      packageName: manifest.component.packageName,
+      propsTypes: names.flatMap((name) => this.surface?.propsDeclaration(name) ?? []),
+      cells
+    })) as ExtractionResult<TypeDefinition[]>;
+    if (result.success) return result.data ?? [];
+    // Without them a cell names types that the entry defines nowhere.
+    const reasons = result.errors.map((e) => e.message).join('; ');
+    throw new Error(`Types extraction failed for ${manifest.component.name}: ${reasons}`);
   }
 
   private async extractSummary(manifest: ComponentManifest): Promise<string | null> {

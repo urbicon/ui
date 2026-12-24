@@ -15,7 +15,8 @@ export interface TypeOutline {
  * too long for it — enough to write a value of the type without inventing a key.
  *
  * Returns null for a declaration with no members to list (a mapped or conditional
- * type, a union of names).
+ * type, a union of names), and for one whose members are mostly objects too long to
+ * print: counting them names no key.
  */
 export function outlineDeclaration(code: string): TypeOutline | null {
   const source = ts.createSourceFile('type.d.ts', code, ts.ScriptTarget.Latest, true);
@@ -41,7 +42,8 @@ export function outlineDeclaration(code: string): TypeOutline | null {
       line: `  ${signature}${sentence ? ` // ${sentence}` : ''}`
     };
   });
-  return { head, members: outlined };
+  const counted = outlined.filter(({ line }) => COUNTED_RE.test(line)).length;
+  return counted * 2 > outlined.length ? null : { head, members: outlined };
 }
 
 /** From this many shared members on, a type points at its sibling instead of repeating it. */
@@ -72,6 +74,7 @@ export function renderOutline(
 
 /** Past this a nested object is counted instead of printed. */
 const MAX_NESTED_LENGTH = 120;
+const COUNTED_RE = /\{ \/\* \d+ members \*\/ \};/;
 
 function signatureOf(member: ts.TypeElement | ts.ClassElement, source: ts.SourceFile): string {
   const text = printer
@@ -92,6 +95,6 @@ export function shippedDeclarationPath(
   packageName: string,
   sourcePath: string | undefined
 ): string | null {
-  const inLib = sourcePath?.match(/(?:^|\/)src\/lib\/(.+)\.ts$/)?.[1];
+  const inLib = sourcePath?.match(/(?:^|\/)(?:src\/lib|dist)\/(.+?)(?:\.d)?\.ts$/)?.[1];
   return inLib ? `node_modules/${packageName}/dist/${inLib}.d.ts` : null;
 }

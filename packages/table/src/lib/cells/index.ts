@@ -11,6 +11,7 @@ export type {
   LinkCellProps,
   NumberCellProps,
   StatusBadgeProps,
+  StatusConfig,
   UserAvatarProps
 } from './cells.types';
 export { default as DateCell } from './DateCell.svelte';

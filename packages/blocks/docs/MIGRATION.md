@@ -212,8 +212,12 @@ an attribute in the markup, and now the type checker reports it. Remove the prop
 - `CompositionBar`: `fill` and `dimmed`. The colour comes from the `intent` or the `color` of an item.
 - `Button`: `buttonGroupConnected`. The `ButtonGroup` around it sets that, with `connected`.
 
+`svelte-check` reports every tag that has one of them, one prop per tag and run. It does not see a prop
+that arrives in a spread object. The search below works without a type check; it misses a tag with a bare
+`>` in an expression before the prop.
+
 ```sh
-rg -nU "<(Accordion|Stepper|Calendar|CompositionBar|Button)\b[^>]*\b(expanded|optionalNote|stacksOnNarrow|navPlacement|showToday|fill|dimmed|buttonGroupConnected)\b" .
+rg -nU "<(Accordion|Stepper|Calendar|CompositionBar|Button)\b(=>|[^>])*?\s(expanded|optionalNote|stacksOnNarrow|navPlacement|showToday|fill|dimmed|buttonGroupConnected)\b" .
 ```
 
 ## 8.49.0

@@ -110,7 +110,12 @@ function enriched(name: string): EnrichedComponentInfo {
 function apiWithCardSlots(): APIData {
   return {
     components: {
-      Card: compApi({ name: 'Card', group: 'primitives', slots: CARD_SLOTS })
+      Card: compApi({
+        name: 'Card',
+        group: 'primitives',
+        slots: CARD_SLOTS,
+        props: [slotClassesProp('Partial<Record<CardSlots, string>>')]
+      })
     },
     types: [],
     metadata: {
@@ -152,9 +157,8 @@ describe('slot names reach both catalog surfaces', () => {
       'utf-8'
     );
     expect(cardLlm).toContain('### Slots (slotClasses keys)');
-    for (const slot of CARD_SLOTS) {
-      expect(cardLlm).toContain(`\`${slot}\``);
-    }
+    // With the name the cell of `slotClasses` has for them.
+    expect(cardLlm).toContain('`CardSlots`: `base`, `header`, `content`, `footer`');
   });
 
   it('writes the real slot names into the _catalog.json entry', async () => {

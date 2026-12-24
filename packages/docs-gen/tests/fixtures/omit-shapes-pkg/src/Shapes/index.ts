@@ -170,3 +170,14 @@ export interface WrapFieldProps extends Omit<FieldProps, 'label'> {
    */
   size?: FieldProps['size'];
 }
+
+/** The bag as a whole, and one of its members named besides. */
+export interface ForeignPickedProps extends Partial<ARIAMixin>, Pick<Partial<ARIAMixin>, 'role'> {
+  own: string;
+}
+
+type Dropped = 'role' | 'ariaLabel' | 'own';
+/** Dropped at two levels, by name and through a union; `own` is no member of the bag. */
+export interface ForeignTwiceProps extends Omit<Omit<Partial<ARIAMixin>, 'role'>, Dropped> {
+  own: string;
+}

@@ -1,5 +1,9 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes, HTMLInputAttributes } from 'svelte/elements';
+import type { GridProps } from '../Grid/index';
+import type { StripMark, RawSpan as StripSpan, StripState } from './strip.types';
+
+type StripStart = 'left' | 'right' | number;
 
 /**
  * @summary A strip of cells.
@@ -12,6 +16,16 @@ export interface StripProps extends HTMLInputAttributes {
   /** Whether the strip wraps. */
   wraps?: boolean;
   gap?: number;
+  /** The spans over the cells. */
+  spans?: StripSpan[];
+  /** The grid below the strip. */
+  grid?: GridProps;
+  /** Where the strip starts. */
+  start?: StripStart;
+  /** The first mark. */
+  first?: import('./strip.types').StripFirst;
+  /** The badge of the grid's cells. */
+  badge?: import('../Grid/index').GridCellProps['badge'];
   /** Classes by slot. */
   slotClasses?: Record<string, string>;
 }
@@ -27,6 +41,10 @@ export interface StripItemProps extends Omit<HTMLAttributes<HTMLButtonElement>, 
    * @default true
    */
   pressable?: boolean;
+  /** The marks on the cell. */
+  marks?: StripMark[];
+  /** Fires with what the strip shows. */
+  onMove?: (state: StripState) => void;
 }
 
 export { default as Strip } from './Strip.svelte';

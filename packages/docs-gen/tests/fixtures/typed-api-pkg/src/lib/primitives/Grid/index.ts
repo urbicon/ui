@@ -69,4 +69,6 @@ export interface GridColumn extends GridColumnBase {
   filler14?: string;
 }
 
+export type { GridCellProps } from './cell.types';
 export { default as Grid } from './Grid.svelte';
+export { default as GridCell } from './GridCell.svelte';

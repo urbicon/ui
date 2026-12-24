@@ -152,7 +152,7 @@ describe('a union of props types', () => {
     expect(names('Pill').filter((n) => n.startsWith('...'))).toEqual([
       '...HTMLAttributes<HTMLSpanElement>'
     ]);
-    expect(prop('Pill', '...HTMLAttributes<HTMLSpanElement>')?.description).toContain("'role'");
+    expect(prop('Pill', '...HTMLAttributes<HTMLSpanElement>')?.description).toContain('`role`');
     expect(names('Picker').filter((n) => n.startsWith('...'))).toEqual([
       '...HTMLAttributes<HTMLElement>'
     ]);
@@ -253,6 +253,42 @@ describe('the import line', () => {
     expect(notice?.import).toBe(`import { Noticer } from '${NAME}';`);
     expect(notice?.exports).toEqual(['Noticer']);
     expect(entries.Pill).toContain(`import { Pill } from '${NAME}';`);
+  });
+});
+
+describe('a type a cell names', () => {
+  const types = () => (entries.Strip ?? '').slice((entries.Strip ?? '').indexOf('### Types'));
+
+  it('is defined in the entry, for a prop of a part as well', () => {
+    expect(types()).toMatch(/interface StripMark \{[^}]*until\?: StripStop;/);
+    expect(types()).toContain('interface StripStop {');
+    // The part's props are declared in a file the component's own does not import.
+    expect(entries.Grid).toContain('interface CellBadge {');
+  });
+
+  it('is defined wherever the prop has it from', () => {
+    // Not exported, imported in place, and read off another component's prop.
+    expect(types()).toContain("type StripStart = 'left' | 'right' | number");
+    expect(types()).toContain('interface StripFirst {');
+    expect(types()).toContain('interface CellBadge {');
+  });
+
+  it('is defined under the name a consumer imports', () => {
+    expect(types()).toMatch(/interface StripSpan \{[^}]*stops: StripStop\[\];/);
+    // Where another type names it as well.
+    expect(types()).toMatch(/interface StripMark \{[^}]*within\?: StripSpan;/);
+    expect(types()).not.toContain('RawSpan');
+  });
+
+  it('has a path where it is the props type of another component', () => {
+    expect(types()).toContain(
+      '- `interface GridProps` — 1 member. In full: `node_modules/@fixture/typed-api/dist/primitives/Grid/index.d.ts`'
+    );
+  });
+
+  it('has a path where it is long, and a caller only receives it', () => {
+    expect(types()).toContain('- `interface StripState` — 14 members. In full: `node_modules/');
+    expect(types()).not.toContain('reading1');
   });
 });
 
