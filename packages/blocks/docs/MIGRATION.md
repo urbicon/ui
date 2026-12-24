@@ -212,7 +212,10 @@ still do. With repeated ids there is this to know:
   date, so `e === event` does not find the series, but the copy keeps the `meta`:
 
   ```ts
-  const events = merged.map((e, i) => ({ ...e, meta: { ...e.meta, key: i } }));
+  let nextKey = 0;
+  const withKey = (e: CalendarEvent) => ({ ...e, meta: { ...e.meta, key: nextKey++ } });
+
+  const events = merged.map(withKey); // an event you add later goes through it too
   // in onEventClick, onEventMove and onEventResize
   events.find((e) => e.meta?.key === event.meta?.key);
   ```
@@ -224,7 +227,8 @@ still do. With repeated ids there is this to know:
 
 With unique ids, Calendar and ChatMessageList behave as before. JourneyTimeline changes in three points:
 
-- A node whose `id` contains a quote or a backslash opens.
+- Opening a node whose `id` contains a quote or a backslash keeps its header in place, and a quote no
+  longer raises an error.
 - A timeline inside the detail of another one keeps its arrow keys.
 - The arrow keys start from the header that has the focus. They used to start from the one last used,
   which is another one after a `focus()` from your code.

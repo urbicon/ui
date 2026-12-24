@@ -361,7 +361,9 @@ describe('the event a callback passes is found by a key in `meta`', () => {
     ['series that share their rule too', { recurrence: rule }]
   ])('%s', (_kind, extra) => {
     const merged = three(['x', 'x', 'x', 'x'], true).map((event) => ({ ...event, ...extra }));
-    let events = $state(merged.map((e, i) => ({ ...e, meta: { ...e.meta, key: i } })));
+    let nextKey = 0;
+    const withKey = (e: CalendarEvent) => ({ ...e, meta: { ...e.meta, key: nextKey++ } });
+    let events = $state(merged.map(withKey));
     const find = (event: CalendarEvent) => events.filter((e) => e.meta?.key === event.meta?.key);
     const dropped: CalendarEvent[] = [];
     const instance = mount(Calendar, {
@@ -391,6 +393,8 @@ describe('the event a callback passes is found by a key in `meta`', () => {
     expect(find(dropped[0])).toEqual([events[1]]);
     events = events.map((event) => ({ ...event }));
     expect(find(dropped[0])).toEqual([events[1]]);
+    events = [...events.slice(1), withKey(merged[0])];
+    expect(find(dropped[0])).toEqual([events[0]]);
   });
 });
 
