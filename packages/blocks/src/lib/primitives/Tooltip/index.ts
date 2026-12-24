@@ -13,6 +13,11 @@ import type { TooltipSlots, TooltipVariants } from './tooltip.variants';
  * trigger children are yours, and a `<div>` there closes the paragraph again; and the trigger
  * wrapper is `inline-flex`, so it is atomic — a multi-word trigger will not break across lines.
  *
+ * The `label` is the accessible description of the first control among the children (of the wrapper
+ * when there is none), added to an `aria-describedby` that control already has. It does not name the
+ * control: an icon-only button still needs its own `aria-label`. A label that says the same as the
+ * name is shown, but not read a second time.
+ *
  * @tag display
  * @related Popover
  *
@@ -70,7 +75,10 @@ export interface TooltipProps
   /** Milliseconds before the tooltip appears after hover/focus. Prevents accidental activation. @default 200 */
   showDelay?: number;
 
-  /** Milliseconds before the tooltip disappears after leaving the trigger. @default 100 */
+  /**
+   * Milliseconds before the tooltip disappears after the pointer has left trigger and panel, or
+   * focus has left the trigger. @default 100
+   */
   hideDelay?: number;
 
   /**

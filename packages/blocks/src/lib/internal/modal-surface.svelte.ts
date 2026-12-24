@@ -1,9 +1,15 @@
 /**
  * The modal lifecycle and dismiss policy of a native-`<dialog>` surface —
  * Dialog and Drawer. `utils/overlay.ts` holds the mechanics (top-layer
- * promotion, focus trap, scroll lock); this module holds the decisions on top
- * of them: when to promote, which close requests to honour, who owns an
- * Escape, and when the close is finished.
+ * promotion, initial focus and focus return, scroll lock); this module holds
+ * the decisions on top of them: when to promote, which close requests to
+ * honour, who owns an Escape, and when the close is finished.
+ *
+ * There is no focus trap. `showModal()` makes everything outside the
+ * `<dialog>` inert, so the browser's own Tab never reaches the page: it walks
+ * the dialog, the browser's controls, and the dialog again. A trap would have
+ * to know the dialog's last Tab stop, and a selector does not: `summary`,
+ * `iframe`, media controls, scrolling boxes, a radio group.
  *
  * Call {@link createModalSurface} during component initialisation: it creates
  * the opener and overlay-stack effects and registers an `onDestroy`.
@@ -21,7 +27,13 @@
  */
 
 import { onDestroy, tick } from 'svelte';
-import { closeDialogModal, showDialogModal, trapFocus } from '#lib/utils/overlay.js';
+import { enterModalHosts, type ModalHostEntry } from '#lib/internal/modal-hosts.js';
+import {
+  closeDialogModal,
+  focusReturnPath,
+  setFocusReturnPath,
+  showDialogModal
+} from '#lib/utils/overlay.js';
 import { overlayStack } from '#lib/utils/overlay-stack.svelte.js';
 
 export interface ModalSurfaceOptions {
@@ -55,7 +67,7 @@ export interface ModalSurface {
    * surface open — except on the native-close path, see `handleNativeClose`.
    */
   requestClose: () => void;
-  /** For the `<dialog>`'s `onkeydown`: Escape and the Tab trap. */
+  /** For the `<dialog>`'s `onkeydown`: Escape. */
   handleKeydown: (event: KeyboardEvent) => void;
   /** For `<svelte:window onkeydown>`. */
   handleWindowKeydown: (event: KeyboardEvent) => void;
@@ -88,10 +100,11 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   }
 
   let visible = $state(false);
-  let previouslyFocused: HTMLElement | null = null;
-  // Release for the body-scroll lock this instance holds while modal — set by
-  // showDialogModal, idempotent, so both teardown paths below may call it.
-  let releaseScrollLock: (() => void) | undefined;
+  let returnPath: HTMLElement[] = [];
+  let hostEntry: ModalHostEntry | undefined;
+  // What this instance holds while modal: the body-scroll lock and its place
+  // among the modal hosts. Idempotent, so both teardown paths below may call it.
+  let release: (() => void) | undefined;
 
   function requestClose() {
     if (!visible || !options.open()) return;
@@ -100,36 +113,33 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   }
 
   function handleKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      // Honour an inner widget that already consumed this Escape — the same
-      // rule `handleWindowKeydown` below applies, and it has to hold here too
-      // or the two paths disagree about who owns the key. Select, Combobox and
-      // Menu `preventDefault()` when Escape dismisses them, and so does Popover
-      // with focus on its trigger or in its panel; without this guard the event
-      // goes on to close the whole surface, so dismissing an open dropdown
-      // tears down the surface it is sitting on.
-      if (event.defaultPrevented) return;
-      // An open surface below the top of the overlay stack leaves the key to
-      // the layer above it. A Popover open inside this surface is such a layer
-      // (it registers while anchored in a modal dialog) and takes Escape in a
-      // document listener, which runs after this handler — so with focus on
-      // another control of the surface, claiming here would close the surface
-      // in the Popover's place. A closing surface is already unregistered and
-      // still claims below, so an Escape during its outro reaches nothing else.
-      // A layer that leaves the key unclaimed hands it back: see
-      // `armEscapeFallback`.
-      if (options.open() && !overlayStack.isTop(overlayId)) {
-        armEscapeFallback(event);
-        return;
-      }
-      // Claimed whether or not it closes: a surface rendered inside another
-      // one's content has the outer `<dialog>` as an ancestor, which must not
-      // act on the same Escape.
-      event.preventDefault();
-      if (options.closeOnEscape()) requestClose();
+    if (event.key !== 'Escape') return;
+    // Honour an inner widget that already consumed this Escape — the same
+    // rule `handleWindowKeydown` below applies, and it has to hold here too
+    // or the two paths disagree about who owns the key. Select, Combobox and
+    // Menu `preventDefault()` when Escape dismisses them, and so does Popover
+    // with focus on its trigger or in its panel; without this guard the event
+    // goes on to close the whole surface, so dismissing an open dropdown
+    // tears down the surface it is sitting on.
+    if (event.defaultPrevented) return;
+    // An open surface below the top of the overlay stack leaves the key to
+    // the layer above it. A Popover open inside this surface is such a layer
+    // (it registers while anchored in a modal dialog) and takes Escape in a
+    // document listener, which runs after this handler — so with focus on
+    // another control of the surface, claiming here would close the surface
+    // in the Popover's place. A closing surface is already unregistered and
+    // still claims below, so an Escape during its outro reaches nothing else.
+    // A layer that leaves the key unclaimed hands it back: see
+    // `armEscapeFallback`.
+    if (options.open() && !overlayStack.isTop(overlayId)) {
+      armEscapeFallback(event);
       return;
     }
-    if (event.key === 'Tab') trapFocus(event, options.panel());
+    // Claimed whether or not it closes: a surface rendered inside another
+    // one's content has the outer `<dialog>` as an ancestor, which must not
+    // act on the same Escape.
+    event.preventDefault();
+    if (options.closeOnEscape()) requestClose();
   }
 
   // The other half of the yield in `handleKeydown`. Not every layer above the
@@ -232,17 +242,18 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   }
 
   // The end of a close: the `<dialog>` leaves the top layer, the lock and the
-  // stack entry are released and focus goes back to where it was before the
-  // open — and only then `onClosed`, so a focus move inside it is the last
-  // one. An outro that a reopen interrupts never ends (Svelte deactivates it),
-  // so neither runs for it. A destroy while open, or during the outro, never
-  // gets here either: onDestroy below releases the lock, focus is not returned
-  // and `onClosed` does not fire.
+  // stack entry are released and focus goes back along `returnPath` — and only
+  // then `onClosed`, so a focus move inside it is the last one. An outro that a
+  // reopen interrupts never ends (Svelte deactivates it), so neither runs for
+  // it. A destroy while open, or during the outro, never gets here either:
+  // onDestroy below releases the lock, focus is not returned and `onClosed`
+  // does not fire.
   function handleOutroEnd() {
-    closeDialogModal(options.dialog(), previouslyFocused, releaseScrollLock);
-    releaseScrollLock = undefined;
+    closeDialogModal(options.dialog(), returnPath, release);
+    release = undefined;
+    hostEntry = undefined;
     visible = false;
-    previouslyFocused = null;
+    returnPath = [];
     releaseStackEntry();
     options.onClosed()?.();
     // An `open = true` inside `onClosed` lands before the registration effect
@@ -255,7 +266,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   $effect(() => {
     if (options.open() && !visible) {
       visible = true;
-      previouslyFocused = document.activeElement as HTMLElement;
+      returnPath = focusReturnPath();
       // Defer until the block gated on `visible` has rendered so `bind:this` has
       // assigned the dialog and panel refs — showDialogModal captures the refs
       // by value, so promoting before the bind would silently no-op (never
@@ -265,7 +276,16 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
       // released.
       tick().then(() => {
         const dialog = options.dialog();
-        if (dialog) releaseScrollLock = showDialogModal(dialog, options.panel());
+        if (dialog) {
+          setFocusReturnPath(dialog, () => returnPath);
+          const releaseScrollLock = showDialogModal(dialog, options.panel());
+          const entry = enterModalHosts(dialog, !options.open());
+          hostEntry = entry;
+          release = () => {
+            entry.leave();
+            releaseScrollLock();
+          };
+        }
         options.afterShow?.();
       });
     }
@@ -298,15 +318,19 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   $effect(() => {
     if (!registered) return;
     holdStackEntry();
-    return releaseStackEntry;
+    hostEntry?.setClosing(false);
+    return () => {
+      releaseStackEntry();
+      hostEntry?.setClosing(true);
+    };
   });
 
   onDestroy(() => {
     // Safety net for destroy-while-open, where no outro runs. Releasing is
-    // idempotent and scoped to this instance's own lock, so a regular close
+    // idempotent and scoped to what this instance holds, so a regular close
     // (already released in handleOutroEnd) or a never-opened instance make
     // this a no-op — it can never free another overlay's lock.
-    releaseScrollLock?.();
+    release?.();
     releaseStackEntry();
     disarmEscapeFallback?.();
   });

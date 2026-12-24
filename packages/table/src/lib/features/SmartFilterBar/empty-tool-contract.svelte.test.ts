@@ -243,19 +243,16 @@ describe('#254 — an unavailable trigger refuses without leaving the keyboard b
     sort.focus();
     expect(document.activeElement).toBe(sort);
 
-    // What this proves: the Tooltip opened on `focusin` and is rendering the
-    // sentence. Not that the button is *described* by it — `aria-describedby`
-    // sits on the Tooltip's wrapper span, and a roleless span passes no
-    // description to its child. The screen reader gets the sentence from the
-    // trigger's `aria-label`, which the suite above pins; this is the sighted
-    // keyboard user's route, and it exists only because the trigger still takes
-    // focus. Read through the pairing to the text, because the tooltip element
-    // is mounted whether or not it is open.
+    // What this proves: the Tooltip opened on `focusin` and is showing the
+    // sentence. The screen reader gets it from the trigger's `aria-label`,
+    // which the suite above pins; this is the sighted keyboard user's route,
+    // and it exists only because the trigger still takes focus. Asked for by
+    // its open state, because the tooltip element is mounted either way.
+    const shown = () => document.querySelector('[role="tooltip"]:popover-open')?.textContent;
+    expect(shown()).toBeUndefined();
     vi.advanceTimersByTime(300);
     flushSync();
-    const describedBy = sort.parentElement?.getAttribute('aria-describedby');
-    expect(describedBy).toBeTruthy();
-    expect(document.getElementById(describedBy as string)?.textContent).toContain(EMPTY.Sort);
+    expect(shown()).toContain(EMPTY.Sort);
   });
 
   it('swallows the pointer, Enter/Space and the arrow keys on every axis', async () => {

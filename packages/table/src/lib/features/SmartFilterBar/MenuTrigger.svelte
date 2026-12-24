@@ -144,9 +144,9 @@
 </script>
 
 <!--
-  Der Tooltip liefert KEINEN zugänglichen Namen: er setzt `aria-describedby`, und das
-  auch nur solange er offen ist. Eine Beschreibung ist kein Name — der Button trägt
-  nur ein `aria-hidden`-SVG, und axe meldete hier bis 6.48.0 fünf `button-name`-Verstöße
+  Der Tooltip liefert KEINEN zugänglichen Namen, nur eine Beschreibung per
+  `aria-describedby`, und die lässt er weg, wenn sie wie hier den Namen wiederholt. Der
+  Button trägt nur ein `aria-hidden`-SVG, und axe meldete hier bis 6.48.0 fünf `button-name`-Verstöße
   pro Tabelle (WCAG 2.1 A / 4.1.2). Deshalb zusätzlich `aria-label`.
 
   Kein `title` daneben: die Erklärung steht schon im zugänglichen Namen, und ein

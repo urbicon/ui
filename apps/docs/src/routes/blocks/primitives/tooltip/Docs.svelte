@@ -145,24 +145,30 @@
   <NoteList>
     <Note title="Built-in ARIA">
       <p>
-        Renders with <code class="text-text-primary">role="tooltip"</code> and links the trigger to
-        it through <code class="text-text-primary">aria-describedby</code>. Each instance gets a
-        unique id automatically, so a screen reader reads the tooltip as the trigger's description.
+        Renders with <code class="text-text-primary">role="tooltip"</code> and links the first
+        control inside to it through <code class="text-text-primary">aria-describedby</code>, so a
+        screen reader reads the label as that control's description. An
+        <code class="text-text-primary">aria-describedby</code> you set yourself stays and is read
+        first. Without a control inside, the wrapper is described. The label does not name the
+        control: an icon-only button still needs its own
+        <code class="text-text-primary">aria-label</code>. A label that repeats that name is not
+        read a second time.
       </p>
     </Note>
     <Note title="Keyboard">
       <p>
-        Tooltips open on hover or focus and dismiss with
-        <Kbd keys="Escape" />. The panel itself is never focusable. It only supplements the
-        trigger's accessible description.
+        Tooltips open on hover or focus. <Kbd keys="Escape" /> closes an open one wherever focus is, and
+        only that: a dialog or popover around the trigger takes the next press. The panel itself is never
+        focusable.
       </p>
     </Note>
     <Note title="Timing">
       <p>
         A <code class="text-text-primary">showDelay</code> (default 200 ms) keeps the tooltip from
         flashing as the pointer passes over the trigger. A
-        <code class="text-text-primary">hideDelay</code> (default 100 ms) lets the pointer cross a small
-        gap without dismissing it.
+        <code class="text-text-primary">hideDelay</code> (default 100 ms) keeps it for a moment after
+        the pointer has left. The tooltip stays open while the pointer is on the panel, so its text can
+        be read under magnification.
       </p>
     </Note>
     <Note title="Reduced motion">

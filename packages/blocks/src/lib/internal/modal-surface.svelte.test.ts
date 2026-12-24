@@ -9,7 +9,7 @@ import type { DialogProps } from '../primitives/Dialog/index';
 import Drawer from '../primitives/Drawer/Drawer.svelte';
 import type { DrawerProps } from '../primitives/Drawer/index';
 import { GuideController } from '../utils/guide.svelte';
-import { lockBodyScroll } from '../utils/overlay';
+import { lockBodyScroll, setFocusReturnPath } from '../utils/overlay';
 import { overlayStack } from '../utils/overlay-stack.svelte';
 import ModalFieldHarness from './__fixtures__/ModalFieldHarness.svelte';
 import { manualAnimations } from './__fixtures__/manual-animations';
@@ -73,7 +73,7 @@ afterEach(() => {
 const escapeKeydown = () =>
   new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
 
-/** focusFirstElement defers one tick beyond the deferred showDialogModal. */
+/** The surface promotes itself in a microtask after mount; a second one covers a nested surface. */
 const settleFocus = async () => {
   await tick();
   await tick();
@@ -516,18 +516,25 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(cancel.defaultPrevented).toBe(true);
     });
 
-    it('keeps the focus trap intact with a consumer onkeydown present', async () => {
+    it('leaves Tab to the browser, from the first and the last control alike', async () => {
       const onkeydown = vi.fn();
-      render({ open: true, title: 'Trapped', onkeydown });
+      render({ open: true, title: 'Settings', onkeydown });
       await tick();
 
-      const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
-      const notPrevented = surface().dispatchEvent(event);
-
-      // trapFocus preventDefaults when it wraps focus — the signal that the
-      // trap engaged rather than leaving the browser to Tab out of the modal.
-      expect(notPrevented).toBe(false);
-      expect(onkeydown).toHaveBeenCalledOnce();
+      // One focusable control, so it is the first and the last. `showModal()`
+      // keeps Tab off the page behind; a selector in the way loses whatever it
+      // does not list.
+      for (const shiftKey of [false, true]) {
+        const event = new KeyboardEvent('keydown', {
+          key: 'Tab',
+          shiftKey,
+          bubbles: true,
+          cancelable: true
+        });
+        screen.getByRole('button', { hidden: true }).dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+      }
+      expect(onkeydown).toHaveBeenCalledTimes(2);
     });
 
     it('does not let a consumer preventDefault veto the Escape dismiss', async () => {
@@ -543,14 +550,28 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
     });
   });
 
-  // Initial focus — the WCAG 2.1.2 contract. showDialogModal → focusFirstElement
-  // moves focus into the panel a tick after showModal(): to the first focusable
-  // child when there is one, otherwise to the panel itself, which carries
-  // tabindex="-1" for exactly this fallback. jsdom's showModal stub performs no
-  // native dialog focusing steps, so everything asserted here is our own focus
-  // management.
+  // Initial focus: the first control when there is one, otherwise the panel
+  // itself, which carries tabindex="-1" for exactly this fallback. jsdom's
+  // showModal stub performs no native dialog focusing steps, so everything
+  // asserted here is our own focus management.
   describe('initial focus', () => {
     it('focuses the first focusable child when one exists (titled: the close button)', async () => {
+      render({ open: true, title: 'Settings' });
+      await settleFocus();
+
+      expect(document.activeElement).toBe(screen.getByRole('button', { hidden: true }));
+    });
+
+    it('goes on to the first control when showModal() stops at the panel', async () => {
+      // What Chromium and WebKit do: the panel's tabindex="-1" makes it the
+      // first focusable element in the dialog.
+      const native = HTMLDialogElement.prototype.showModal;
+      vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (
+        this: HTMLDialogElement
+      ) {
+        native.call(this);
+        this.querySelector<HTMLElement>('[tabindex="-1"]')?.focus();
+      });
       render({ open: true, title: 'Settings' });
       await settleFocus();
 
@@ -580,16 +601,48 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(onkeydown).toHaveBeenCalledOnce();
       expect(onClose).toHaveBeenCalledOnce();
     });
+  });
 
-    it('traps Tab on the panel when nothing inside is focusable', async () => {
-      render({ open: true, ...noFocusable });
+  describe('overflowing content', () => {
+    function overflowing() {
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+      // The library's stylesheet is not in jsdom, so the box says it itself.
+      return { body: '[overflow-y:auto]', content: '[overflow-y:auto]' };
+    }
+    const computed = window.getComputedStyle;
+    beforeEach(() => {
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+        const style = computed.call(window, el, pseudo);
+        if (!el.classList.contains('[overflow-y:auto]')) return style;
+        return new Proxy(style, {
+          get: (target, key) => (key === 'overflowY' ? 'auto' : Reflect.get(target, key, target))
+        });
+      });
+    });
+
+    it('makes the scrolling box a Tab stop, without taking initial focus from a control', async () => {
+      render({ open: true, title: 'Terms', slotClasses: overflowing() });
       await settleFocus();
 
-      const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
-      const notPrevented = panel().dispatchEvent(event);
+      const box = surface().querySelector('main') as HTMLElement;
+      expect(box.tabIndex).toBe(0);
+      expect(document.activeElement).toBe(screen.getByRole('button', { hidden: true }));
+    });
 
-      expect(notPrevented).toBe(false);
-      expect(document.activeElement).toBe(panel());
+    it('starts on the scrolling box when there is no control', async () => {
+      render({ open: true, ...noFocusable, slotClasses: overflowing() });
+      await settleFocus();
+
+      expect(panel().contains(document.activeElement)).toBe(true);
+      expect((document.activeElement as HTMLElement).tabIndex).toBe(0);
+    });
+
+    it('adds no Tab stop to content that fits', async () => {
+      render({ open: true, title: 'Terms' });
+      await settleFocus();
+
+      expect(surface().querySelectorAll('[tabindex="0"]')).toHaveLength(0);
     });
   });
 
@@ -762,6 +815,40 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
         active: opener,
         depth: depthBefore
       });
+    });
+
+    it('gives focus back to the trigger of the Popover whose panel held the opener', async () => {
+      const trigger = document.createElement('button');
+      const popover = document.createElement('div');
+      const opener = document.createElement('button');
+      popover.append(opener);
+      document.body.append(trigger, popover);
+      setFocusReturnPath(popover, () => [trigger]);
+      opener.focus();
+      renderHarness({ transitionDuration: 0 });
+      await settleFocus();
+
+      // showModal() closes the Popover, which unmounts its content.
+      popover.remove();
+      await userEvent.setup().keyboard('{Escape}');
+
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('gives focus back past a surface that has closed in the meantime', async () => {
+      const opener = placeOpener();
+      const first = renderHarness({ transitionDuration: 0 });
+      await settleFocus();
+      renderHarness({ transitionDuration: 0, title: 'Next step' });
+      first.setOpen(false);
+      flushSync();
+      await settleFocus();
+      expect(document.activeElement).not.toBe(opener);
+
+      await userEvent.setup().keyboard('{Escape}');
+
+      expect(document.querySelector('dialog')).toBeNull();
+      expect(document.activeElement).toBe(opener);
     });
 
     it('fires at outro end, not at the close request', async () => {

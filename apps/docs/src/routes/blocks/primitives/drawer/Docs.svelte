@@ -18,10 +18,10 @@
 
 <Section marker id="usage" title="When to use">
   <p class="text-text-secondary text-sm leading-relaxed">
-    <strong>Drawer</strong> is a <code>&lt;dialog&gt;</code>: always modal, with a backdrop and a
-    focus trap. Use it for a transient panel that opens on user action, pulls focus, and closes when
-    the action is done. The four <code>placement</code> values (left / right / top / bottom) cover side
-    sheets, top notification bars, and mobile bottom-sheets.
+    <strong>Drawer</strong> is a <code>&lt;dialog&gt;</code>: always modal, with a backdrop and an
+    inert page behind it. Use it for a transient panel that opens on user action, pulls focus, and
+    closes when the action is done. The four <code>placement</code> values (left / right / top / bottom)
+    cover side sheets, top notification bars, and mobile bottom-sheets.
   </p>
   <p class="text-text-secondary mt-3 text-sm leading-relaxed">
     Pick a different overlay if you need:
@@ -191,8 +191,8 @@
     <Note title="Stack order is LIFO">
       <p>
         The most recently opened Drawer renders on top.
-        <Kbd keys="Escape" /> closes that topmost panel and leaves the ones beneath it open. Each Drawer
-        keeps its own focus trap, so keyboard focus stays inside the top panel.
+        <Kbd keys="Escape" /> closes that topmost panel and leaves the ones beneath it open. Everything
+        below the topmost one is inert, so keyboard focus stays inside the top panel.
       </p>
     </Note>
     <Note title="Backdrop and body scroll">
@@ -254,11 +254,13 @@ overlayStack.topId; // string | null`}
 
 <Section marker id="accessibility" title="Accessibility">
   <NoteList>
-    <Note title="Focus Trap">
+    <Note title="Focus">
       <p>
-        When open, focus is trapped inside the drawer panel.
-        <Kbd keys="Tab" />
-        cycles through focusable elements. On close, focus returns to the element that triggered the drawer.
+        On open, focus moves to the first control in the panel, or to the one with
+        <code class="text-text-primary">autofocus</code>.
+        <Kbd keys="Tab" /> walks the drawer and then the browser's own controls, never the page behind.
+        A body that scrolls is a stop of its own, for the arrow keys. On close, focus returns to the element
+        that opened the drawer, or to what stood behind it if that one is gone.
       </p>
     </Note>
     <Note title="ARIA">
@@ -278,7 +280,7 @@ overlayStack.topId; // string | null`}
         close, before the panel slides out; set <code class="text-text-primary">open</code> back to
         <code class="text-text-primary">true</code> inside it to keep the drawer.
         <code class="text-text-primary">onClosed</code> fires once it is gone and focus is back on the
-        trigger; when stacked surfaces close together, focus can end on the page body instead.
+        trigger.
       </p>
     </Note>
     <Note title="Reduced Motion">

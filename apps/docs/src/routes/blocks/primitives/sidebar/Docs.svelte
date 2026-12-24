@@ -33,7 +33,7 @@
       <a href={r('/blocks/components/sidebar-layout')}>SidebarLayout</a>.
     </li>
     <li>
-      A transient detail panel that pulls focus (backdrop + focus-trap, opens on click, closes after
+      A transient detail panel that pulls focus (modal with a backdrop, opens on click, closes after
       action) →
       <a href={r('/blocks/primitives/drawer')}>Drawer</a>.
     </li>
@@ -296,8 +296,9 @@
       <p>
         <Kbd keys="Escape" />
         closes the mobile overlay (configurable via
-        <code class="text-text-primary">closeOnEscape</code>). Backdrop click dismiss is
-        configurable via <code class="text-text-primary">closeOnBackdropClick</code>.
+        <code class="text-text-primary">closeOnEscape</code>). A popover open inside it takes the
+        first press. Backdrop click dismiss is configurable via
+        <code class="text-text-primary">closeOnBackdropClick</code>.
       </p>
     </Note>
     <Note title="Responsive Behavior">

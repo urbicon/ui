@@ -102,11 +102,15 @@
     return overlayStack.register(overlayId, requestClose);
   });
 
+  // An `auto` popover open in the panel is the layer above it. The browser
+  // closes that one after this handler, unless the key is claimed here. A
+  // `manual` popover takes Escape itself, before it gets here, or never.
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && closeOnEscape && open && isMobile && !e.defaultPrevented) {
-      e.preventDefault();
-      requestClose();
-    }
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (!closeOnEscape || !open || !isMobile) return;
+    if (panel?.querySelector(':popover-open:not([popover="manual"])')) return;
+    e.preventDefault();
+    requestClose();
   }
 
   // The panel is out of sight in exactly two situations, and they use different

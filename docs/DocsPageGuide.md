@@ -397,7 +397,7 @@ note never means fixing the spacing of its neighbours. A heading that carries ma
 Keyboard keys are `<Kbd>` from `@urbicon-ui/blocks`. The primitive exists precisely to end the
 ad-hoc `<kbd class="…">` spans; a hand-styled one is a bug, not a shortcut.
 
-Typical subsections: Built-in ARIA, Keyboard, Reduced Motion. Add component-specific items (e.g. screen reader hints for Menu, focus trap for Dialog).
+Typical subsections: Built-in ARIA, Keyboard, Reduced Motion. Add component-specific items (e.g. screen reader hints for Menu, focus return for Dialog).
 
 ## Design Philosophy
 

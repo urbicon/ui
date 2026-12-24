@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import {
     autoUpdate,
     computePosition,
@@ -34,6 +35,10 @@
     class: className,
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
+    // Pulled out of restProps so the panel's own hover handlers compose with
+    // them instead of replacing them.
+    onmouseenter: onmouseenterProp,
+    onmouseleave: onmouseleaveProp,
     ...restProps
   }: TooltipProps = $props();
 
@@ -51,6 +56,10 @@
   let tooltipElement = $state<HTMLElement>();
   let arrowElement = $state<HTMLElement>();
   let arrowStyleString = $state('');
+  let side = $state<string>();
+
+  /** Gap between trigger and panel, in px. */
+  const GAP = 8;
 
   const propsId = $props.id();
   const tooltipId = `tooltip-${propsId}`;
@@ -75,6 +84,61 @@
   // opacity `open` variant + pointer-events-none) within the dialog's own
   // top-layer subtree, no showPopover() needed.
   const topLayer = $derived(open ? !isAnchoredInModalDialog(triggerElement) : true);
+
+  const shown = $derived(open && !disabled && !!label);
+
+  // The description belongs to the element that takes focus, which is the
+  // consumer's, so it is set from outside. It is there from the start, not only
+  // while the panel shows: a screen reader reads an element's description when
+  // the element gets focus, `showDelay` before the panel opens, and a closed
+  // panel is still a valid target. A `disabled` control counts, a reader comes
+  // across it without focus. A label that only repeats the control's name (the
+  // tooltip of an icon-only button) stays out, or it would be read twice. The
+  // observer covers what the consumer does later: another trigger, another
+  // name, or an `aria-describedby` of its own written over this one.
+  const CONTROL =
+    'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex], ' +
+    '[contenteditable]:not([contenteditable="false"])';
+
+  $effect(() => {
+    const wrapper = triggerElement;
+    if (!wrapper || disabled || !label) return;
+    let described: Element | null = null;
+    const idsOf = (el: Element) =>
+      (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+
+    function describe(next: Element | null) {
+      if (described && described !== next) {
+        const rest = idsOf(described).filter((id) => id !== tooltipId);
+        if (rest.length) described.setAttribute('aria-describedby', rest.join(' '));
+        else described.removeAttribute('aria-describedby');
+      }
+      described = next;
+      if (!next) return;
+      const ids = idsOf(next);
+      if (!ids.includes(tooltipId)) {
+        next.setAttribute('aria-describedby', [...ids, tooltipId].join(' '));
+      }
+    }
+
+    function sync() {
+      const target = wrapper?.querySelector(CONTROL) ?? wrapper;
+      const name = target?.getAttribute('aria-label') ?? target?.textContent;
+      describe(target && name?.trim() !== label.trim() ? target : null);
+    }
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(wrapper, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributeFilter: ['aria-describedby', 'aria-label', 'href', 'tabindex']
+    });
+    return () => {
+      observer.disconnect();
+      describe(null);
+    };
+  });
 
   let showTimeout: number;
   let hideTimeout: number;
@@ -123,12 +187,41 @@
     }, hideDelay);
   }
 
-  function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && open) {
+  // The panel holds itself open while the pointer is on it, also when the press
+  // that put the pointer to use there takes focus off the trigger.
+  let pointerOnPanel = false;
+
+  function enterPanel() {
+    if (!open) return;
+    pointerOnPanel = true;
+    clearTimeout(hideTimeout);
+  }
+
+  function leavePanel() {
+    pointerOnPanel = false;
+    hide();
+  }
+
+  function blurTrigger() {
+    if (!pointerOnPanel) hide();
+  }
+
+  // Escape closes a shown tooltip wherever focus is: one opened by hover has
+  // none. The tooltip is the topmost layer, so it takes the key ahead of the
+  // Dialog, Popover or listbox around its trigger: on `window`, in the capture
+  // phase, and claimed so that neither they nor the browser act on it.
+  $effect(() => {
+    if (!shown) return;
+    function dismissOnEscape(e: KeyboardEvent) {
+      if (e.key !== 'Escape' || !open) return;
+      e.preventDefault();
       clearTimeout(showTimeout);
+      clearTimeout(hideTimeout);
       setOpen(false);
     }
-  }
+    window.addEventListener('keydown', dismissOnEscape, true);
+    return () => window.removeEventListener('keydown', dismissOnEscape, true);
+  });
 
   function updatePosition() {
     if (!triggerElement || !tooltipElement) return;
@@ -142,7 +235,7 @@
       // well) would chop the tooltip.
       strategy: 'fixed',
       middleware: [
-        offset(8),
+        offset(GAP),
         flip(),
         shift({ padding: 8 }),
         ...(arrow && arrowElement ? [floatingArrow({ element: arrowElement, padding: 4 })] : [])
@@ -157,6 +250,7 @@
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         tooltipElement.style.left = `${x}px`;
         tooltipElement.style.top = `${y}px`;
+        side = resolvedPlacement.split('-')[0];
 
         const arrowData = middlewareData.arrow as { x?: number; y?: number } | undefined;
         if (arrowData && arrowElement) {
@@ -167,7 +261,7 @@
               right: 'left',
               bottom: 'top',
               left: 'right'
-            }[resolvedPlacement.split('-')[0]] ?? 'bottom';
+            }[side] ?? 'bottom';
 
           arrowStyleString = `
             position: absolute;
@@ -199,9 +293,8 @@
   $effect(() => {
     if (!triggerElement || !tooltipElement) return;
 
-    const shouldShow = !disabled && open && !!label;
-
-    if (!shouldShow) {
+    if (!shown) {
+      pointerOnPanel = false;
       // Force-clear `open` so a stale show timeout that fired right
       // before `disabled` flipped doesn't immediately re-trigger this
       // effect into the show branch on the next mouse event.
@@ -262,9 +355,7 @@
   onmouseenter={show}
   onmouseleave={hide}
   onfocusin={show}
-  onfocusout={hide}
-  onkeydown={handleKeydown}
-  aria-describedby={!disabled && label && open ? tooltipId : undefined}
+  onfocusout={blurTrigger}
 >
   {@render children()}
 </span>
@@ -319,10 +410,14 @@
     ? resolveClassChain(slotClasses?.base, className)
     : styles.base({ class: [slotClasses?.base, className] })}
   {...restProps}
+  onmouseenter={composeHandlers(enterPanel, onmouseenterProp)}
+  onmouseleave={composeHandlers(leavePanel, onmouseleaveProp)}
   popover={topLayer ? 'manual' : null}
   style="position: fixed; margin: 0; inset: auto; overflow: visible;"
   style:--blocks-tooltip-duration={tooltipDuration}
   style:--blocks-tooltip-easing={transitionEasing}
+  style:--_tooltip-gap="{GAP}px"
+  data-side={side}
   role="tooltip"
   id={tooltipId}
 >

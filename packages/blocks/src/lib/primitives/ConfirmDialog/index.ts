@@ -15,8 +15,8 @@ export type ConfirmIntent = DialogIntent;
  * @summary The "are you sure" that replaces the browser's own — styleable, focused, dismissible.
  * @description Pre-configured Dialog for confirming a single, often
  * destructive action. Replaces the native `window.confirm()` with a
- * styleable, focus-trapped, keyboard-accessible modal that matches the
- * design system's intent palette.
+ * styleable, keyboard-accessible modal that matches the design system's
+ * intent palette.
  *
  * `onConfirm` may be `async`; while the returned promise is pending the
  * dialog locks itself (no backdrop dismiss, no escape, confirm button
@@ -102,10 +102,10 @@ export interface ConfirmDialogProps
   /**
    * Fires once the dialog has finished closing, after either exit:
    * `onConfirm` resolved, or `onCancel`. The exit animation has ended and
-   * focus is back on the element that had it before the dialog opened, unless
-   * that element is gone or still inert: when stacked surfaces close together,
-   * focus can end on the page body. Never while an `onConfirm` is pending: should the browser close
-   * the dialog in that window (a close request it does not let the page
+   * focus is back on the element that had it before the dialog opened, or on
+   * what stood behind it if that one is gone (the trigger of the Popover it was
+   * in, or the opener of the surface it was in). Never while an `onConfirm` is
+   * pending: should the browser close the dialog in that window (a close request it does not let the page
    * refuse), `onClosed` waits until `onConfirm` settles. Not for a close
    * interrupted by reopening before the animation ends, nor when the dialog
    * is destroyed while open or mid-close. The place to move focus elsewhere

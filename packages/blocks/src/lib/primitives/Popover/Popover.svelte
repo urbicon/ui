@@ -7,6 +7,7 @@
     maxTransitionDurationMs,
     useFloatingPanel
   } from '#lib/utils/index.js';
+  import { enclosingReturnPath, setFocusReturnPath } from '#lib/utils/overlay.js';
   import { overlayStack } from '#lib/utils/overlay-stack.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { PopoverProps } from './index';
@@ -249,22 +250,29 @@
   // Track if the dismiss was caused by clicking the trigger (pointerdown → light dismiss).
   // This prevents the click handler from re-opening the popover after light dismiss closed it.
   let dismissedByTrigger = false;
-  // Whether focus was inside the panel when that press began. Read at the
-  // press: by the dismiss's `beforetoggle`, WebKit's press has moved focus to
-  // the document and Chromium's and Firefox's to the trigger.
-  let triggerPressedFromInside = false;
 
-  // Track Escape key to distinguish from click-outside in the toggle handler,
-  // so we fire onEscape vs onClickOutside correctly.
-  let escapePending = false;
+  // The Escape the user's latest key or press was, if it was one. The browser
+  // hides an `auto` popover as the default action of that keydown, so the
+  // hide's `beforetoggle` can ask it whether something else took the key
+  // (`defaultPrevented`), and an Escape that closed a layer above this one is
+  // forgotten with the next key or press.
+  let latestEscape: KeyboardEvent | null = null;
 
   $effect(() => {
     if (!open || popoverMode !== 'auto') return;
-    function handleEscape(e: KeyboardEvent) {
-      if (e.key === 'Escape') escapePending = true;
-    }
-    document.addEventListener('keydown', handleEscape, true);
-    return () => document.removeEventListener('keydown', handleEscape, true);
+    const trackKey = (e: KeyboardEvent) => {
+      latestEscape = e.key === 'Escape' ? e : null;
+    };
+    const trackPress = () => {
+      latestEscape = null;
+    };
+    document.addEventListener('keydown', trackKey, true);
+    document.addEventListener('pointerdown', trackPress, true);
+    return () => {
+      document.removeEventListener('keydown', trackKey, true);
+      document.removeEventListener('pointerdown', trackPress, true);
+      latestEscape = null;
+    };
   });
 
   // Listen for native popover toggle events (light dismiss, Escape, programmatic).
@@ -280,19 +288,24 @@
   // makes when the anchor is gone (the panel stays open, hidden, and shows
   // again when an anchor returns, as in manual mode), and a close that began
   // before this listener existed, while the panel was manual. A press on the
-  // trigger reports no click outside, and moves focus to the trigger only when
-  // the press began with focus inside the panel.
+  // trigger reports no click outside.
+  //
+  // Escape gives focus back to the trigger. Any other dismiss leaves it where
+  // the user has put it, and only picks it up where the dismiss would lose it:
+  // in the panel that is going away, or on `<body>` after a press on something
+  // that takes no focus. That one must not scroll, the user is looking at the
+  // place they pressed.
   $effect(() => {
     if (!popoverElement || popoverMode !== 'auto') return;
     const el = popoverElement;
-    let pendingClose: { withoutAnchor: boolean; byTrigger: boolean; fromInside: boolean } | null =
+    let pendingClose: { withoutAnchor: boolean; byTrigger: boolean; byEscape: boolean } | null =
       null;
     function handleBeforeToggle(e: Event) {
       if ((e as ToggleEvent).newState !== 'closed') return;
       pendingClose = {
         withoutAnchor: !effectiveTriggerElement,
         byTrigger: dismissedByTrigger,
-        fromInside: dismissedByTrigger && triggerPressedFromInside
+        byEscape: !!latestEscape && !latestEscape.defaultPrevented
       };
     }
     function handleToggle(e: Event) {
@@ -301,20 +314,19 @@
       if ((e as ToggleEvent).newState !== 'closed' || !open || !cause || cause.withoutAnchor) {
         return;
       }
-      const wasEscape = escapePending;
-      escapePending = false;
 
       open = false;
       onOpenChange?.(false);
 
-      if (wasEscape) {
+      if (cause.byEscape) {
         onEscapeProp?.();
-      } else if (!cause.byTrigger) {
-        onClickOutsideProp?.();
-      }
-
-      if (!cause.byTrigger || cause.fromInside) {
         focusTrigger();
+        return;
+      }
+      if (!cause.byTrigger) onClickOutsideProp?.();
+      const active = document.activeElement;
+      if (!active || active === document.body || el.contains(active)) {
+        focusTrigger({ preventScroll: true });
       }
     }
     el.addEventListener('beforetoggle', handleBeforeToggle);
@@ -527,15 +539,31 @@
   // so target the interactive descendant instead (same query as the
   // aria-expanded effect). An external `triggerElement` is the consumer's
   // real control: focus it directly.
-  function focusTrigger() {
-    const target =
+  function focusTarget(): HTMLElement | null {
+    return (
       triggerElement ??
       internalTriggerElement?.querySelector<HTMLElement>(
         'button, a[href], [role="button"], [tabindex]'
       ) ??
-      internalTriggerElement;
-    target?.focus();
+      internalTriggerElement
+    );
   }
+
+  function focusTrigger(options?: FocusOptions) {
+    focusTarget()?.focus(options);
+  }
+
+  // A Dialog opened from inside the panel closes this Popover, and its opener
+  // goes with it. The trigger is what focus can still go back to then.
+  $effect(() => {
+    const el = popoverElement;
+    if (!el) return;
+    setFocusReturnPath(el, () => {
+      const target = focusTarget();
+      const outer = enclosingReturnPath(el.parentElement);
+      return target ? [target, ...outer] : outer;
+    });
+  });
 
   // Un-arm `dismissedByTrigger` at the start of the NEXT pointer gesture,
   // wherever it lands. Registered as a one-shot capture listener when the
@@ -565,7 +593,6 @@
     // unable to close its own popover.
     if (open && popoverMode === 'auto') {
       dismissedByTrigger = true;
-      triggerPressedFromInside = !!popoverElement?.contains(document.activeElement);
       // This event has already passed the document's capture phase, so the
       // listener can only fire on a LATER pointerdown.
       document.addEventListener('pointerdown', disarmDismissedByTrigger, {

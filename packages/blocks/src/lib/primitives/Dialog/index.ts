@@ -157,9 +157,9 @@ export interface DialogProps extends Omit<HTMLDialogAttributes, 'children' | 'op
   /**
    * Fires once a close has finished: the exit animation has ended, the
    * `<dialog>` is closed, the scroll lock is released and focus is back on the
-   * element that had it before the dialog opened — unless that element is gone
-   * or still inert: when stacked surfaces close together, focus can end on the
-   * page body.
+   * element that had it before the dialog opened. If that one is gone, focus
+   * goes to what stood behind it: the trigger of the Popover it was in, or the
+   * opener of the surface it was in.
    * Fires once for every close that finishes, including one you started with
    * `open = false`. Not for a close vetoed in `onClose`, nor for one
    * interrupted by reopening before the animation ends, nor when the dialog

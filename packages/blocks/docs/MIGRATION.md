@@ -13,6 +13,98 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.50.0
+
+### Dialog and Drawer: focus starts on the first control, and Tab is the browser's
+
+This applies to everything built on the two, `ConfirmDialog` and `CommandPalette` included.
+
+**On open, focus goes to the first control in the panel** in every browser, or to the one with
+`autofocus`. In Chromium and Safari it used to stop at the panel itself, so typing into a dialog with
+one field went nowhere. With a `title`, the first control is the close button. A control that acts on
+focus now does so as the dialog opens: a Combobox that comes first shows its list. If that is not what
+you want, put `autofocus` on another control.
+
+**Tab no longer wraps inside the dialog.** From the last control it goes to the browser's own controls
+and from there back into the dialog, as in a plain `<dialog>`. It never reaches the page behind, which
+is inert. The wrap skipped whatever its list did not know: `<summary>`, `<iframe>`, media controls,
+scrolling text. A test that presses Tab on the last control and expects the first one fails now.
+
+**A body whose text overflows is a Tab stop** (`tabindex="0"`), so the arrow keys, Page Down and End
+scroll it. It has a `focus-visible` ring, in the `body` slot or, for a Dialog without title and footer,
+in the `content` slot. With `unstyled` the browser draws its own. A body that fits is no
+stop.
+
+**Focus returns past an opener that is gone.** A dialog opened from a Popover, or by one that closed in
+the same step, used to leave focus on `<body>`. It now goes to the trigger of that Popover, or to the
+opener of the first dialog. If you put focus back yourself in `onClosed`, that still wins, and you may
+not need it any more.
+
+```sh
+rg -n "autofocus|onClosed" --glob '*.svelte' .
+rg -n "press\(['\"](Shift\+)?Tab|keyboard\(['\"]\{(Shift>\}\{)?Tab" .
+```
+
+### Toaster: toasts move into an open Dialog or Drawer
+
+While one is open the page is inert, so a toast raised from it could not be clicked and no screen
+reader read it out. The `<Toaster>` now moves its region into the topmost open Dialog or Drawer and
+back when that closes. Position, timers, the pause on hover and focus carry over. Three things to
+check:
+
+- **The region is no longer always where you rendered it.** It sits in a `<div>` with
+  `display: contents`, and while a dialog is open it is a child of that `<dialog>`. A CSS rule or a test
+  that reaches it through its parent has to go by the region itself. What you style with `class`,
+  `slotClasses` or a preset is not affected, a CSS variable set on an ancestor of the Toaster is: set
+  it on `:root`.
+- **A toast that has been announced loses `role="alert"` when it moves**, or it would be announced
+  again. A test that looks for the alert after a dialog has opened or closed should look for the text.
+- **Events of a toast bubble through the dialog it is in.** `onclick` and `onkeydown` on the Dialog
+  see them too.
+
+A `<dialog>` you open yourself with `showModal()` does not take the toasts in.
+
+```sh
+rg -n "data-toast-id|getByRole\(['\"]alert" .
+```
+
+### Tooltip: the description is on the control, and the panel can be hovered
+
+**`aria-describedby` is now on the first control inside the Tooltip**, where a screen reader looks for
+it, and on the wrapper only when there is no control. It is there all the time, not just while the
+tooltip shows, and is added to an `aria-describedby` you have set. A `label` that only repeats the
+control's `aria-label` or text is shown but not added. A Tooltip still gives no name: an icon-only
+button without an `aria-label` stays unnamed.
+
+**The panel takes the pointer.** It stays open while the pointer is on it, so what lies under it cannot
+be clicked until the pointer has left. It used to let clicks through.
+
+**Escape closes a shown tooltip wherever focus is, and nothing else.** The key arrives at your own
+handlers with `defaultPrevented` set, and a Dialog around the tooltip closes on the second press.
+
+```sh
+rg -nU "<Tooltip[^>]*>" --glob '*.svelte' .
+```
+
+### Popover: an outside click leaves focus where it landed
+
+A click into a field closes the Popover and keeps the field focused. Focus used to jump back to the
+trigger and scroll the page there. It still goes back to the trigger after Escape, and after a click on
+something that takes no focus, then without scrolling.
+
+`onEscape` and `onClickOutside` each report their own dismiss now. An Escape that had closed a layer
+inside the Popover used to turn the next outside click into an `onEscape`. If you worked around that by
+doing the same in both, you can stop.
+
+```sh
+rg -n "onEscape|onClickOutside" --glob '*.svelte' .
+```
+
+### Sidebar: Escape closes an open Popover inside it first
+
+On a phone, one press used to close the Sidebar and leave the Popover open over the page. It takes two
+now, one for each.
+
 ## 8.49.0
 
 ### Calendar: a recurring event falls on the same days in every view

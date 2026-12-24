@@ -217,6 +217,45 @@ describe('Sidebar (hidden panel is inert, per mode)', () => {
   });
 });
 
+describe('Sidebar (Escape on mobile)', () => {
+  const nav = (popover: string): Snippet =>
+    createRawSnippet(() => ({
+      render: () => `<nav><div popover="${popover}"><button>In</button></div></nav>`
+    }));
+
+  function pressEscape() {
+    const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(key);
+    flushSync();
+    return key.defaultPrevented;
+  }
+
+  it('leaves the key to an auto popover open in the panel, then takes the next one', () => {
+    stubViewport(true);
+    renderSidebar({ open: true, children: nav('auto') });
+    const popover = document.querySelector('[popover]') as HTMLElement;
+    const state = () => document.querySelector('aside')?.getAttribute('data-state');
+    popover.showPopover();
+
+    // Not claimed either: the browser closes the popover on an unclaimed key.
+    expect(pressEscape()).toBe(false);
+    expect(state()).toBe('open');
+
+    popover.hidePopover();
+    expect(pressEscape()).toBe(true);
+    expect(state()).toBe('closed');
+  });
+
+  it('closes over a manual popover, which the browser never closes on Escape', () => {
+    stubViewport(true);
+    renderSidebar({ open: true, children: nav('manual') });
+    (document.querySelector('[popover]') as HTMLElement).showPopover();
+
+    expect(pressEscape()).toBe(true);
+    expect(document.querySelector('aside')?.getAttribute('data-state')).toBe('closed');
+  });
+});
+
 // #138 follow-up: making a subtree inert while focus is inside it makes the
 // browser drop focus to <body>. The mobile path always restored it; the
 // desktop-collapsible path — the one the fix is about — never captured anything
