@@ -474,9 +474,8 @@
   // and top-layer elements outside the panel shown after it, such as a Guide
   // step. A nested `auto` Popover is lost on auto → manual: the write itself
   // closes it, and it reports a click outside. The control focus is put back
-  // on has seen a blur and now sees a focus, and a Combobox reopens its
-  // listbox on that focus. A change to `null` renders the panel in place, and
-  // focus is put back there too.
+  // on has seen a blur and now sees a focus. A change to `null` renders the
+  // panel in place, and focus is put back there too.
   const popoverAttribute = $derived(panel.topLayer ? popoverMode : null);
   let prevPopoverAttribute = untrack(() => popoverAttribute);
   let beforeAttributeChange: { focused: HTMLElement | null; running: Set<Animation> } | null = null;

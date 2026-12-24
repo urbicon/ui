@@ -208,8 +208,9 @@ export interface CommandPaletteProps
   /**
    * Fires once the palette has finished closing — the exit animation has
    * ended and focus is back on the element that had it before the palette
-   * opened, unless that element is gone or still inert: when stacked surfaces
-   * close together, focus can end on the page body. Fires once for every close that finishes:
+   * opened. If that one is gone, focus goes to what stood behind it: the
+   * trigger of the Popover it was in, or the opener of the surface it was in.
+   * With neither it is on the page body. Fires once for every close that finishes:
    * Escape, a backdrop click, a selection, or `open = false` from you. Not
    * for a close interrupted by reopening before the animation ends, nor when
    * the palette is destroyed while open or mid-close. `onOpenChange(false)`
@@ -230,7 +231,7 @@ export interface CommandPaletteProps
    *
    * **Render visible content only — nothing focusable, nothing interactive.**
    * A `<button>` or `<a>` inside the row is nested-interactive HTML on the
-   * `role="option"` container, a tab stop inside the Dialog's focus trap that
+   * `role="option"` container, a tab stop inside the Dialog that
    * the input's keyboard handling never reaches, and a click that bubbles into
    * the row's own, so `onSelect` fires twice. `select` is for a snippet that
    * dispatches from its own non-interactive logic — a pointer gesture on the

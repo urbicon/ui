@@ -26,10 +26,11 @@
  * `internal/`, so it is never exported.
  */
 
-import { onDestroy, tick } from 'svelte';
+import { onDestroy, tick, untrack } from 'svelte';
 import { enterModalHosts, type ModalHostEntry } from '#lib/internal/modal-hosts.js';
 import {
   closeDialogModal,
+  focusFirstControl,
   focusReturnPath,
   setFocusReturnPath,
   showDialogModal
@@ -214,12 +215,15 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   // who is trying to leave. A write-back is undone instead, so `open` never
   // reports a closed `<dialog>` as open.
   function handleNativeClose() {
-    // A `close` while the `<dialog>` this surface renders is open is not about
-    // it: the `.close()` at outro end fires one a task later, by when
-    // `onClosed` may have reopened the surface — on a new element, or on the
+    // The event arrives a task after the `.close()` that caused it, and by then
+    // it may not be about this surface any more. After its own outro-end
+    // `.close()`, `onClosed` may have reopened it — on a new element, or on the
     // same one after a zero-duration outro (measured, Chromium and WebKit;
-    // without this check the reopened surface closes again).
-    if (options.dialog()?.open) return;
+    // without this check the reopened surface closes again). And a surface
+    // around this one that has closed takes its `<dialog>` along
+    // (`closeDialogModal`) and is gone with it: nobody dismissed this one.
+    const dialog = options.dialog();
+    if (!dialog || dialog.open) return;
     if (!options.open()) return;
     requestClose();
     if (!options.open()) return;
@@ -291,6 +295,13 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     }
   });
 
+  // For a reopen that interrupts the exit: the panel is inert while it plays,
+  // which has dropped focus to `<body>`.
+  function refocus() {
+    if (options.dialog()?.contains(document.activeElement)) return;
+    focusFirstControl(options.panel());
+  }
+
   // The instance's one stack entry, released on three paths. `handleOutroEnd`
   // releases it itself rather than leaving that to the effect cleanup below: a
   // zero-duration outro ends, `onClosed` included, inside the flush that
@@ -318,7 +329,10 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   $effect(() => {
     if (!registered) return;
     holdStackEntry();
-    hostEntry?.setClosing(false);
+    if (hostEntry) {
+      hostEntry.setClosing(false);
+      untrack(refocus);
+    }
     return () => {
       releaseStackEntry();
       hostEntry?.setClosing(true);

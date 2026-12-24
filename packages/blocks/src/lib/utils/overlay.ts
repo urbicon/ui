@@ -36,6 +36,12 @@ export function lockBodyScroll(): () => void {
   };
 }
 
+/** How far each scrolling box in `panel` is scrolled. */
+function scrollPositions(panel: HTMLElement | undefined): Map<Element, number> {
+  const boxes = [...(panel?.querySelectorAll('*') ?? [])].filter(isScrollStop);
+  return new Map(boxes.map((box) => [box, box.scrollTop]));
+}
+
 /**
  * The initial focus of a modal surface: its first control, as a plain
  * `<dialog>` does it. Runs right after `showModal()`, whose own focusing steps
@@ -46,28 +52,54 @@ export function lockBodyScroll(): () => void {
  * Which element is a control is the browser's answer, not a selector's:
  * `tabIndex` is 0 for everything that is a Tab stop by default, and `focus()`
  * does nothing on what is disabled, hidden or inert. An editing host is the
- * exception, it reports -1.
+ * exception, it reports -1. A control inside a shadow root is not found.
  *
- * Without a control, a panel whose text scrolls puts focus on the scrolling
- * part, so the arrow keys work at once, and one that does not takes it itself.
+ * The scrolling part of the panel takes focus itself when there is no control,
+ * so the arrow keys work at once, and when the first one is out of its sight:
+ * going there would open the surface at the end of its text. `positions` is how
+ * far things were scrolled before a browser went there on its own. Only
+ * `autofocus` scrolls. A panel without either takes focus itself.
  */
-export function focusFirstControl(panel: HTMLElement | undefined): void {
+export function focusFirstControl(
+  panel: HTMLElement | undefined,
+  positions = scrollPositions(panel)
+): void {
   if (!isBrowser || !panel) return;
   const active = document.activeElement;
-  if (active && active !== panel && panel.contains(active) && !isScrollStop(active)) return;
+  let control: Element | undefined;
   let fallback = panel;
-  for (const el of panel.querySelectorAll<HTMLElement>('*')) {
-    if (isScrollStop(el)) {
-      if (fallback === panel) fallback = el;
-      continue;
+  if (active && active !== panel && panel.contains(active) && !isScrollStop(active)) {
+    if (active.closest('[autofocus]')) return;
+    control = active;
+  } else {
+    for (const el of panel.querySelectorAll<HTMLElement>('*')) {
+      if (isScrollStop(el)) {
+        if (fallback === panel) fallback = el;
+        continue;
+      }
+      if (el.tabIndex < 0 && !el.matches('[contenteditable]:not([contenteditable="false"])')) {
+        continue;
+      }
+      el.focus();
+      if (document.activeElement !== el) continue;
+      control = el;
+      break;
     }
-    if (el.tabIndex < 0 && !el.matches('[contenteditable]:not([contenteditable="false"])')) {
-      continue;
-    }
-    el.focus();
-    if (document.activeElement === el) return;
   }
-  fallback.focus();
+  if (!control) {
+    fallback.focus();
+    return;
+  }
+
+  let box = control.parentElement;
+  while (box && box !== panel && !isScrollStop(box)) box = box.parentElement;
+  if (!box || box === panel) return;
+  const revealed = box.scrollTop;
+  box.scrollTop = positions.get(box) ?? 0;
+  const { top, bottom } = control.getBoundingClientRect();
+  const view = box.getBoundingClientRect();
+  if (top < view.bottom && bottom > view.top) box.scrollTop = revealed;
+  else box.focus({ preventScroll: true });
 }
 
 /** For the root element of a layer: where focus goes once that layer has closed. */
@@ -150,8 +182,9 @@ export function showDialogModal(
     return () => {};
   }
   const releaseScrollLock = lockBodyScroll();
+  const positions = scrollPositions(panelEl);
   dialogEl.showModal();
-  focusFirstControl(panelEl);
+  focusFirstControl(panelEl, positions);
   return releaseScrollLock;
 }
 

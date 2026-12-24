@@ -104,9 +104,11 @@ export interface ConfirmDialogProps
    * `onConfirm` resolved, or `onCancel`. The exit animation has ended and
    * focus is back on the element that had it before the dialog opened, or on
    * what stood behind it if that one is gone (the trigger of the Popover it was
-   * in, or the opener of the surface it was in). Never while an `onConfirm` is
-   * pending: should the browser close the dialog in that window (a close request it does not let the page
-   * refuse), `onClosed` waits until `onConfirm` settles. Not for a close
+   * in, or the opener of the surface it was in). With neither, as when
+   * `onConfirm` deletes the row the opener was in, it is on the page body, and
+   * yours to set here. Never while an `onConfirm` is pending: should the
+   * browser close the dialog in that window (a close request it does not let
+   * the page refuse), `onClosed` waits until `onConfirm` settles. Not for a close
    * interrupted by reopening before the animation ends, nor when the dialog
    * is destroyed while open or mid-close. The place to move focus elsewhere
    * or open a follow-up surface.

@@ -1,6 +1,6 @@
 <!-- urbicon-ignore raw-tailwind-color — the Customization demo tints the drawer panel into a
      frosted-glass sheet with `class` + `slotClasses`: it keeps the drawer's contain radius tier,
-     slide animation, focus trap and scroll lock, and only the fill, borders and blur are raw — a
+     slide animation and scroll lock, and only the fill, borders and blur are raw — a
      glass look the token palette has no equivalent for. Every other section on this page stays
      under the rule. -->
 <script lang="ts">
@@ -112,7 +112,7 @@
   <div class="space-y-6">
     <CodeExample
       title="Frosted glass sheet"
-      description="Tint the panel into frosted glass with `class`, wash the backdrop in colour, and neutralise the header and footer hairlines with `slotClasses`. The contain radius tier, slide animation, focus trap and scroll lock all stay. Raw colours because glass has no token equivalent."
+      description="Tint the panel into frosted glass with `class`, wash the backdrop in colour, and neutralise the header and footer hairlines with `slotClasses`. The contain radius tier, slide animation and scroll lock all stay. Raw colours because glass has no token equivalent."
       code={`<Drawer
   bind:open
   title="Filters"

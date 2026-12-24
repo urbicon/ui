@@ -1,6 +1,6 @@
 <!-- urbicon-ignore raw-tailwind-color — the Customization demo restyles the dialog panel into a
-     terminal with `slotClasses`: it keeps the panel's radius tier, centering, focus trap and
-     scroll lock, and only the fill, border and neon glow are raw — a terminal green the token
+     terminal with `slotClasses`: it keeps the panel's radius tier, centering and scroll
+     lock, and only the fill, border and neon glow are raw — a terminal green the token
      palette has no equivalent for. Every other section on this page stays under the rule. -->
 <script lang="ts">
   import { Button, Dialog, Input, Kbd, SearchIcon, TrashIcon } from '@urbicon-ui/blocks';
@@ -193,7 +193,7 @@
   <div class="space-y-8">
     <CodeExample
       title="Neon terminal"
-      description="Restyle the panel with slotClasses. It keeps the dialog's radius tier, centering, focus trap and scroll lock. Only the fill, border and neon glow are raw (a terminal green the token palette has no equivalent for)."
+      description="Restyle the panel with slotClasses. It keeps the dialog's radius tier, centering and scroll lock. Only the fill, border and neon glow are raw (a terminal green the token palette has no equivalent for)."
       code={`<Dialog
   bind:open
   slotClasses={{

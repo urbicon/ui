@@ -21,16 +21,7 @@ export const tooltipVariants = tv({
     base: [
       'z-[var(--z-tooltip)] overflow-visible',
       'font-medium text-center whitespace-normal max-w-xs',
-      'rounded-contain',
-      // The pointer has to reach the panel without the tooltip closing on the
-      // way (WCAG 1.4.13), however slowly it moves. This strip fills the gap
-      // on the side facing the trigger; both hover areas then touch. Behind the
-      // text (`-z-10`), which stays what the pointer hits.
-      "before:absolute before:inset-0 before:-z-10 before:content-['']",
-      'data-[side=top]:before:bottom-[calc(var(--_tooltip-gap)*-1)]',
-      'data-[side=bottom]:before:top-[calc(var(--_tooltip-gap)*-1)]',
-      'data-[side=left]:before:right-[calc(var(--_tooltip-gap)*-1)]',
-      'data-[side=right]:before:left-[calc(var(--_tooltip-gap)*-1)]',
+      'rounded-contain pointer-events-none',
       // Tooltip fade tokens so `transitionDuration`/`transitionEasing` can retune the
       // opacity fade per instance. `motion-reduce` guards the inline-override path (an
       // inline duration bypasses the token that reduced-motion collapses to 1ms). The
@@ -56,9 +47,7 @@ export const tooltipVariants = tv({
       // `starting:` supplies the @starting-style before-state for the frame
       // showPopover() first renders the chip — the enter half of the fade.
       true: { base: 'opacity-100 starting:opacity-0' },
-      // The panel keeps its box until the fade-out has run, over whatever is
-      // under it: by then the pointer belongs to that.
-      false: { base: 'opacity-0 pointer-events-none' }
+      false: { base: 'opacity-0' }
     },
     // The standard six-value palette. `info` is deliberately absent: it belongs
     // to the feedback family (Alert, Toast), where it means "informational, and

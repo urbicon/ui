@@ -87,7 +87,8 @@ export interface DrawerProps extends Omit<HTMLDialogAttributes, 'children' | 'op
    * `<dialog>` is closed, the scroll lock is released and focus is back on the
    * element that had it before the drawer opened. If that one is gone, focus
    * goes to what stood behind it: the trigger of the Popover it was in, or the
-   * opener of the surface it was in.
+   * opener of the surface it was in. With neither, as after deleting the row
+   * the opener was in, it is on the page body, and yours to set here.
    * Fires once for every close that finishes, including one you started with
    * `open = false`. Not for a close vetoed in `onClose`, nor for one
    * interrupted by reopening before the animation ends, nor when the drawer

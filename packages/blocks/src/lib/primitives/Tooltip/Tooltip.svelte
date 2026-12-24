@@ -1,6 +1,11 @@
+<script module lang="ts">
+  /** `letGo` of every tooltip on the page that is following the pointer. */
+  const followers = new Set<() => void>();
+</script>
+
 <script lang="ts">
+  import { inHoverPath } from '#lib/internal/hover-path.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
-  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import {
     autoUpdate,
     computePosition,
@@ -35,10 +40,6 @@
     class: className,
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
-    // Pulled out of restProps so the panel's own hover handlers compose with
-    // them instead of replacing them.
-    onmouseenter: onmouseenterProp,
-    onmouseleave: onmouseleaveProp,
     ...restProps
   }: TooltipProps = $props();
 
@@ -56,10 +57,6 @@
   let tooltipElement = $state<HTMLElement>();
   let arrowElement = $state<HTMLElement>();
   let arrowStyleString = $state('');
-  let side = $state<string>();
-
-  /** Gap between trigger and panel, in px. */
-  const GAP = 8;
 
   const propsId = $props.id();
   const tooltipId = `tooltip-${propsId}`;
@@ -182,34 +179,93 @@
 
   function hide() {
     clearTimeout(showTimeout);
+    if (held) return;
+    clearTimeout(hideTimeout);
     hideTimeout = window.setTimeout(() => {
       setOpen(false);
     }, hideDelay);
   }
 
-  // The panel holds itself open while the pointer is on it, also when the press
-  // that put the pointer to use there takes focus off the trigger.
-  let pointerOnPanel = false;
+  // ── Open while the pointer is on the panel (WCAG 1.4.13) ───
+  //
+  // The panel takes no pointer events, it only knows where the pointer is. A
+  // click on it goes to what lies under it: the panel is a DOM neighbour of the
+  // trigger, so a click it took would bubble into the table row, the `<label>` or
+  // the Popover trigger around the Tooltip, whatever the user was aiming at.
+  //
+  // The pointer is followed from where it leaves the trigger, on `document` and
+  // only until the tooltip closes. Following ends early when the pointer has
+  // other business: a press, or the trigger of another tooltip. Touch is never
+  // followed, a finger does not rest anywhere.
+  let held = false;
+  let follower: AbortController | undefined;
+  let pointerX = 0;
+  let pointerY = 0;
 
-  function enterPanel() {
-    if (!open) return;
-    pointerOnPanel = true;
-    clearTimeout(hideTimeout);
+  function hold(next: boolean) {
+    if (next === held) return;
+    held = next;
+    if (held) clearTimeout(hideTimeout);
+    else hide();
   }
 
-  function leavePanel() {
-    pointerOnPanel = false;
+  const onPanel = () =>
+    !!triggerElement &&
+    !!tooltipElement &&
+    inHoverPath(
+      pointerX,
+      pointerY,
+      tooltipElement.getBoundingClientRect(),
+      triggerElement.getBoundingClientRect()
+    );
+
+  function track(e: PointerEvent) {
+    pointerX = e.clientX;
+    pointerY = e.clientY;
+    // An iframe under the panel keeps the pointer's moves to itself, and one that
+    // leaves the window sends none: neither says when it has left the panel.
+    const lost =
+      e.type === 'pointerout' || e.type === 'pointerleave'
+        ? e.relatedTarget === null
+        : e.composedPath()[0] instanceof HTMLIFrameElement;
+    hold(!lost && onPanel());
+  }
+
+  function follow(e: PointerEvent) {
+    if (!open || e.pointerType === 'touch') return;
+    unfollow();
+    follower = new AbortController();
+    const options = { capture: true, signal: follower.signal };
+    for (const type of ['pointermove', 'pointerover', 'pointerout'] as const) {
+      document.addEventListener(type, track, options);
+    }
+    document.addEventListener('pointerdown', letGo, options);
+    followers.add(letGo);
+    track(e);
+  }
+
+  function unfollow() {
+    follower?.abort();
+    follower = undefined;
+    followers.delete(letGo);
+    held = false;
+  }
+
+  function letGo() {
+    unfollow();
     hide();
   }
 
-  function blurTrigger() {
-    if (!pointerOnPanel) hide();
+  function enterTrigger() {
+    if (!disabled && label) for (const letOtherGo of followers) letOtherGo();
+    show();
   }
 
   // Escape closes a shown tooltip wherever focus is: one opened by hover has
   // none. The tooltip is the topmost layer, so it takes the key ahead of the
-  // Dialog, Popover or listbox around its trigger: on `window`, in the capture
-  // phase, and claimed so that neither they nor the browser act on it.
+  // Dialog or Popover around its trigger: on `window`, in the capture phase, and
+  // claimed, which they and the browser respect. An open listbox or Menu does
+  // not, and closes with it.
   $effect(() => {
     if (!shown) return;
     function dismissOnEscape(e: KeyboardEvent) {
@@ -235,7 +291,7 @@
       // well) would chop the tooltip.
       strategy: 'fixed',
       middleware: [
-        offset(GAP),
+        offset(8),
         flip(),
         shift({ padding: 8 }),
         ...(arrow && arrowElement ? [floatingArrow({ element: arrowElement, padding: 4 })] : [])
@@ -250,7 +306,8 @@
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         tooltipElement.style.left = `${x}px`;
         tooltipElement.style.top = `${y}px`;
-        side = resolvedPlacement.split('-')[0];
+        // Scrolled or flipped away under a pointer that rests.
+        if (held) hold(onPanel());
 
         const arrowData = middlewareData.arrow as { x?: number; y?: number } | undefined;
         if (arrowData && arrowElement) {
@@ -261,7 +318,7 @@
               right: 'left',
               bottom: 'top',
               left: 'right'
-            }[side] ?? 'bottom';
+            }[resolvedPlacement.split('-')[0]] ?? 'bottom';
 
           arrowStyleString = `
             position: absolute;
@@ -294,7 +351,7 @@
     if (!triggerElement || !tooltipElement) return;
 
     if (!shown) {
-      pointerOnPanel = false;
+      unfollow();
       // Force-clear `open` so a stale show timeout that fired right
       // before `disabled` flipped doesn't immediately re-trigger this
       // effect into the show branch on the next mouse event.
@@ -352,10 +409,11 @@
 <span
   class="inline-flex"
   bind:this={triggerElement}
-  onmouseenter={show}
+  onmouseenter={enterTrigger}
+  onpointerleave={follow}
   onmouseleave={hide}
   onfocusin={show}
-  onfocusout={blurTrigger}
+  onfocusout={hide}
 >
   {@render children()}
 </span>
@@ -410,14 +468,10 @@
     ? resolveClassChain(slotClasses?.base, className)
     : styles.base({ class: [slotClasses?.base, className] })}
   {...restProps}
-  onmouseenter={composeHandlers(enterPanel, onmouseenterProp)}
-  onmouseleave={composeHandlers(leavePanel, onmouseleaveProp)}
   popover={topLayer ? 'manual' : null}
-  style="position: fixed; margin: 0; inset: auto; overflow: visible;"
+  style="position: fixed; margin: 0; inset: auto; overflow: visible; pointer-events: none;"
   style:--blocks-tooltip-duration={tooltipDuration}
   style:--blocks-tooltip-easing={transitionEasing}
-  style:--_tooltip-gap="{GAP}px"
-  data-side={side}
   role="tooltip"
   id={tooltipId}
 >

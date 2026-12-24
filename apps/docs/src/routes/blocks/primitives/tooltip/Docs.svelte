@@ -157,9 +157,8 @@
     </Note>
     <Note title="Keyboard">
       <p>
-        Tooltips open on hover or focus. <Kbd keys="Escape" /> closes an open one wherever focus is, and
-        only that: a dialog or popover around the trigger takes the next press. The panel itself is never
-        focusable.
+        Tooltips open on hover or focus. <Kbd keys="Escape" /> closes an open one wherever focus is; a
+        dialog or popover around the trigger takes the next press. The panel itself is never focusable.
       </p>
     </Note>
     <Note title="Timing">
@@ -168,7 +167,7 @@
         flashing as the pointer passes over the trigger. A
         <code class="text-text-primary">hideDelay</code> (default 100 ms) keeps it for a moment after
         the pointer has left. The tooltip stays open while the pointer is on the panel, so its text can
-        be read under magnification.
+        be read under magnification. A click there goes to what lies under the panel.
       </p>
     </Note>
     <Note title="Reduced motion">

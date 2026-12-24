@@ -2,7 +2,8 @@
 import { fireEvent, screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { flushSync, mount, tick, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { manualAnimations } from '../../internal/__fixtures__/manual-animations';
 import SurfaceHarness from '../../internal/__fixtures__/SurfaceHarness.svelte';
 import type { ToastProps } from './index';
 import Toaster from './Toaster.svelte';
@@ -299,10 +300,10 @@ describe('Toaster — with a Dialog or Drawer open', () => {
     while (surfaces.length) surfaces.pop()?.();
   });
 
-  async function openSurface(surface: 'Dialog' | 'Drawer', title: string) {
+  async function openSurface(surface: 'Dialog' | 'Drawer', title: string, transitionDuration = 0) {
     const instance = mount(SurfaceHarness, {
       target: document.body,
-      props: { surface, title, transitionDuration: 0 }
+      props: { surface, title, transitionDuration }
     });
     const destroy = () => {
       surfaces.splice(surfaces.indexOf(destroy), 1);
@@ -409,6 +410,69 @@ describe('Toaster — with a Dialog or Drawer open', () => {
     expect(toaster.paused).toBe(false);
     vi.advanceTimersByTime(2000);
     expect(toaster.toasts).toHaveLength(0);
+  });
+
+  it('counts on when it loses focus with a dialog that is destroyed', async () => {
+    renderToaster();
+    const dialog = await openSurface('Dialog', 'First');
+    toaster.info('Timed', { duration: 5000, action: { label: 'Undo' } });
+    flushSync();
+    screen.getByRole('button', { name: 'Undo', hidden: true }).focus();
+    flushSync();
+    expect(toaster.paused).toBe(true);
+
+    // No `focusout` comes from an element that is moved.
+    dialog.destroy();
+    flushSync();
+    expect(host()).toBeNull();
+    expect(toastRegion().contains(document.activeElement)).toBe(false);
+    expect(toaster.paused).toBe(false);
+  });
+
+  // While the exit of a dialog plays, it is still modal and the page inert.
+  describe('and one that is closing', () => {
+    let animations: ReturnType<typeof manualAnimations>;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      animations = manualAnimations();
+    });
+    afterEach(() => animations.restore());
+
+    const announced = () =>
+      screen.queryAllByRole('alert', { hidden: true }).map((toast) => toast.textContent?.trim());
+
+    it('keeps a toast being read on top until it has closed', async () => {
+      renderToaster();
+      const dialog = await openSurface('Dialog', 'First', 100);
+      toaster.info('Being read', { duration: 0 });
+      flushSync();
+      vi.advanceTimersByTime(1000);
+
+      dialog.setOpen(false);
+      flushSync();
+      expect(host()).toBe(dialog.el);
+      await animations.finish();
+      flushSync();
+      expect(host()).toBeNull();
+      expect(announced()).toEqual([]);
+    });
+
+    it('sends a toast raised with the close ahead, and takes it back on a reopen', async () => {
+      renderToaster();
+      const dialog = await openSurface('Dialog', 'First', 100);
+      toaster.info('Saved', { duration: 0 });
+      dialog.setOpen(false);
+      flushSync();
+      expect(host()).toBeNull();
+
+      // Out there it is inert, however long it takes, so nobody has heard it.
+      vi.advanceTimersByTime(1000);
+      dialog.setOpen(true);
+      flushSync();
+      expect(host()).toBe(dialog.el);
+      expect(announced()).toEqual(['Saved']);
+    });
   });
 
   it('two regions on one page do not answer each other’s pause', () => {

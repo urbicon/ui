@@ -46,6 +46,44 @@ test.describe('inside a modal', () => {
     await expect(page.getByTestId('form-first')).toBeFocused();
   });
 
+  test('starts on an editing host, ahead of the text that scrolls around it', async ({ page }) => {
+    const note = await openModal(page, 'open-note', 'note');
+    await expect(note.locator('[tabindex="0"]')).toHaveCount(1);
+    await expect(page.getByTestId('note-text')).toBeFocused();
+  });
+
+  test('opens long text at its beginning, unless `autofocus` is further down', async ({ page }) => {
+    const agree = await openModal(page, 'open-agree', 'agree');
+    const text = agree.locator('[tabindex="0"]');
+    await expect(text).toBeFocused();
+    expect(await text.evaluate((n) => n.scrollTop)).toBe(0);
+    await page.keyboard.press('Tab');
+    await expect(agree.getByRole('button', { name: 'Accept' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await closed(page);
+
+    const later = await openModal(page, 'open-later', 'later');
+    await expect(later.getByRole('button', { name: 'Accept' })).toBeFocused();
+    await expect(later.getByRole('button', { name: 'Accept' })).toBeInViewport();
+  });
+
+  test('has focus again after it was reopened while it closed', async ({ page }) => {
+    const blink = await openModal(page, 'open-blink', 'blink');
+    await page.getByTestId('reopen').press('Enter');
+    await expect(blink).toHaveAttribute('data-state', 'closed');
+    await expect(blink).toHaveAttribute('data-state', 'open');
+    await expect(blink.locator('header button')).toBeFocused();
+  });
+
+  test('a dialog around it that closes takes it along, which is no cancel', async ({ page }) => {
+    await openModal(page, 'open-edit', 'edit');
+    await openModal(page, 'discard', 'confirm');
+    await page.getByTestId('end-edit').press('Enter');
+    await closed(page);
+    await expect(page.getByTestId('open-edit')).toBeFocused();
+    await expect(page.getByTestId('dismissals')).toHaveText('');
+  });
+
   test('Tab reaches every control and never the page behind', async ({ page }) => {
     const form = await openModal(page, 'open-form', 'form');
     const reached = new Set<string>();
@@ -174,6 +212,31 @@ test.describe('Tooltip', () => {
     await expect(tip).toBeHidden();
   });
 
+  test('a click on it goes to what lies under it, never to the row around its trigger', async ({
+    page
+  }) => {
+    const clicks = page.getByTestId('clicks');
+    const centre = async (el: Locator) => {
+      const box = (await el.boundingBox())!;
+      return [box.x + box.width / 2, box.y + box.height / 2] as const;
+    };
+    await page.getByTestId('delete-two').hover();
+    const tip = page.getByRole('tooltip', { name: 'Deletes two' });
+    await expect(tip).toBeVisible();
+    const under = await centre(page.getByTestId('delete-one'));
+    const panel = (await tip.boundingBox())!;
+    expect(under[1]).toBeGreaterThan(panel.y);
+    expect(under[1]).toBeLessThan(panel.y + panel.height);
+    await page.mouse.click(...under);
+    await expect(clicks).toHaveText('delete one');
+
+    // The tooltip of the row above has the page under it, and no action.
+    const first = page.getByRole('tooltip', { name: 'Deletes one' });
+    await expect(first).toBeVisible();
+    await page.mouse.click(...(await centre(first)));
+    await expect(clicks).toHaveText('delete one');
+  });
+
   test('Escape closes one opened by hover, and only that', async ({ page }) => {
     const form = await openModal(page, 'open-form', 'form');
     await page.getByTestId('form-name').focus();
@@ -208,6 +271,19 @@ test('Sidebar: Escape closes the Popover in it first', async ({ page }) => {
 });
 
 test.describe('Toaster', () => {
+  test('the progress bar goes on where it was when a Dialog opens', async ({ page }) => {
+    const elapsed = () =>
+      page
+        .locator('.blocks-toast-progress-bar')
+        .evaluate((bar) => Number(bar.getAnimations()[0].currentTime));
+    await page.getByTestId('timed-toast').press('Enter');
+    await expect.poll(elapsed).toBeGreaterThan(2000);
+    const before = await elapsed();
+    await openModal(page, 'open-form', 'form');
+    await expect(page.locator('dialog .blocks-toast-progress-bar')).toHaveCount(1);
+    expect(await elapsed()).toBeGreaterThanOrEqual(before);
+  });
+
   test('a toast raised from a Dialog is announced, operable and outlives it', async ({ page }) => {
     await openModal(page, 'open-save', 'save');
     await page.getByTestId('save-fails').press('Enter');

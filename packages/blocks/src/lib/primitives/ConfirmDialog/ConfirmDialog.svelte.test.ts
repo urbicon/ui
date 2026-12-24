@@ -112,7 +112,7 @@ describe('ConfirmDialog (component interaction)', () => {
     // the confirm button is busy but not `disabled`, so it stays the first
     // focusable and the opener lands there (focus never leaks to <body>).
     renderConfirm({ ...base, open: true, loading: true });
-    // focusFirstElement defers one tick beyond the deferred showDialogModal.
+    // showDialogModal is deferred by a tick and focuses the first control itself.
     await tick();
     await tick();
 

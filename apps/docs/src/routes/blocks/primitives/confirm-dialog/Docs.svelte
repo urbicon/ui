@@ -91,7 +91,7 @@
   <div class="space-y-6">
     <CodeExample
       title="Accented panel"
-      description="slotClasses reaches through to the inner Dialog. Giving the panel slot an opaque surface token plus a primary border keeps the body text at full contrast, while the primary intent already tints the title and confirm button. The panel's radius tier, centering and focus trap stay intact."
+      description="slotClasses reaches through to the inner Dialog. Giving the panel slot an opaque surface token plus a primary border keeps the body text at full contrast, while the primary intent already tints the title and confirm button. The panel's radius tier and centering stay intact."
       code={`<ConfirmDialog
   bind:open
   title="Publish release?"
@@ -162,7 +162,8 @@
         fires once the dialog has closed and focus is back on the element that opened it, after
         <code class="text-text-primary">onConfirm</code> resolved or
         <code class="text-text-primary">onCancel</code> ran, and never while
-        <code class="text-text-primary">onConfirm</code> is still pending.
+        <code class="text-text-primary">onConfirm</code> is still pending. When the confirmed action has
+        removed that element, as deleting a table row does, focus is on the page body: set it there.
       </p>
     </Note>
     <Note title="Real buttons">

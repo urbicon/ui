@@ -925,6 +925,53 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(onClosed).toHaveBeenCalledOnce();
     });
 
+    it('takes focus again when a reopen interrupts the exit', async () => {
+      const animations = manualAnimations();
+      disposers.push(animations.restore);
+      const opener = placeOpener();
+      const harness = renderHarness({ transitionDuration: 100 });
+      await animations.finish();
+      await settleFocus();
+      expect(document.activeElement).toBe(closeButton());
+
+      harness.setOpen(false);
+      flushSync();
+      // What a browser does about the inert panel.
+      (document.activeElement as HTMLElement).blur();
+      const inertOnFocus: boolean[] = [];
+      surface().addEventListener('focusin', () => inertOnFocus.push(panel().inert === true));
+      harness.setOpen(true);
+      flushSync();
+      await animations.finish();
+
+      expect(document.activeElement).toBe(closeButton());
+      // Focus on something inert does not take, which jsdom would not tell.
+      expect(inertOnFocus).toEqual([false]);
+
+      harness.setOpen(false);
+      flushSync();
+      await animations.finish();
+      expect(document.activeElement).toBe(opener);
+    });
+
+    it('leaves focus that has stayed in the surface through such a reopen', async () => {
+      const animations = manualAnimations();
+      disposers.push(animations.restore);
+      const harness = renderHarness({ transitionDuration: 100 });
+      await animations.finish();
+      await settleFocus();
+      // Where a toast is while the surface is open: in it, but not in the panel.
+      const guest = document.createElement('button');
+      surface().append(guest);
+      guest.focus();
+
+      harness.setOpen(false);
+      flushSync();
+      harness.setOpen(true);
+      flushSync();
+      expect(document.activeElement).toBe(guest);
+    });
+
     it('does not fire when the surface is destroyed while open', async () => {
       const onClosed = vi.fn();
       const instance = mount(SurfaceHarness, {
@@ -1345,6 +1392,40 @@ describe.each(
     expect(innerSurface.getAttribute('data-state')).toBe('open');
     expect(onOuterClose).not.toHaveBeenCalled();
     expect(outerSurface.getAttribute('data-state')).toBe('open');
+  });
+
+  it('goes with the outer surface without reporting a dismiss of its own', async () => {
+    // A browser queues the `close` event of `.close()` as a task, so it arrives
+    // when the inner surface is gone. jsdom's stub fires it inside the call.
+    vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (
+      this: HTMLDialogElement
+    ) {
+      this.removeAttribute('open');
+      setTimeout(() => this.dispatchEvent(new Event('close')));
+    });
+    const onInnerClose = vi.fn();
+    const onOuterClosed = vi.fn();
+    const harness = mount(NestedSurfaceHarness, {
+      target: document.body,
+      props: { outer, inner, transitionDuration: 0, onInnerClose, onOuterClosed }
+    }) as unknown as { closeOuter: () => void; getInnerOpen: () => boolean };
+    disposers.push(() => unmount(harness));
+    flushSync();
+    await settleFocus();
+    const innerSurface = screen.getByRole('dialog', { name: 'Inner', hidden: true });
+    expect((innerSurface as HTMLDialogElement).open).toBe(true);
+    const closed = vi.fn();
+    innerSurface.addEventListener('close', closed);
+
+    harness.closeOuter();
+    flushSync();
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+    flushSync();
+
+    expect(document.querySelector('dialog')).toBeNull();
+    expect(onOuterClosed).toHaveBeenCalledOnce();
+    expect(onInnerClose).not.toHaveBeenCalled();
+    expect(harness.getInnerOpen()).toBe(true);
   });
 });
 

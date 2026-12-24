@@ -22,8 +22,10 @@ This applies to everything built on the two, `ConfirmDialog` and `CommandPalette
 **On open, focus goes to the first control in the panel** in every browser, or to the one with
 `autofocus`. In Chromium and Safari it used to stop at the panel itself, so typing into a dialog with
 one field went nowhere. With a `title`, the first control is the close button. A control that acts on
-focus now does so as the dialog opens: a Combobox that comes first shows its list. If that is not what
-you want, put `autofocus` on another control.
+focus now does so as the dialog opens: one with a Tooltip shows it. If that is not what you want, put
+`autofocus` on another control. When the first control is below the visible part of a long text, as it
+can be with `hideCloseButton`, focus goes to the scrolling text instead, and the dialog opens at the
+top. `autofocus` still goes to its control and scrolls there.
 
 **Tab no longer wraps inside the dialog.** From the last control it goes to the browser's own controls
 and from there back into the dialog, as in a plain `<dialog>`. It never reaches the page behind, which
@@ -38,10 +40,11 @@ stop.
 **Focus returns past an opener that is gone.** A dialog opened from a Popover, or by one that closed in
 the same step, used to leave focus on `<body>`. It now goes to the trigger of that Popover, or to the
 opener of the first dialog. If you put focus back yourself in `onClosed`, that still wins, and you may
-not need it any more.
+not need it any more. You do where nothing is behind the opener: after a dialog that deletes the row its
+button was in, focus is on `<body>` as before.
 
 ```sh
-rg -n "autofocus|onClosed" --glob '*.svelte' .
+rg -n "autofocus|onClosed|hideCloseButton" --glob '*.svelte' .
 rg -n "press\(['\"](Shift\+)?Tab|keyboard\(['\"]\{(Shift>\}\{)?Tab" .
 ```
 
@@ -49,7 +52,7 @@ rg -n "press\(['\"](Shift\+)?Tab|keyboard\(['\"]\{(Shift>\}\{)?Tab" .
 
 While one is open the page is inert, so a toast raised from it could not be clicked and no screen
 reader read it out. The `<Toaster>` now moves its region into the topmost open Dialog or Drawer and
-back when that closes. Position, timers, the pause on hover and focus carry over. Three things to
+back when that closes. Position, timers, the pause on hover and focus carry over. Four things to
 check:
 
 - **The region is no longer always where you rendered it.** It sits in a `<div>` with
@@ -61,14 +64,16 @@ check:
   again. A test that looks for the alert after a dialog has opened or closed should look for the text.
 - **Events of a toast bubble through the dialog it is in.** `onclick` and `onkeydown` on the Dialog
   see them too.
+- **On a phone, a toast at the bottom covers the buttons in the dialog's footer** until it goes. The
+  default `placement` is `bottom-right`; `top-right`, `top-left` and `top-center` keep them free.
 
 A `<dialog>` you open yourself with `showModal()` does not take the toasts in.
 
 ```sh
-rg -n "data-toast-id|getByRole\(['\"]alert" .
+rg -n "<Toaster|data-toast-id|getByRole\(['\"]alert" .
 ```
 
-### Tooltip: the description is on the control, and the panel can be hovered
+### Tooltip: the description is on the control, and Escape closes it from anywhere
 
 **`aria-describedby` is now on the first control inside the Tooltip**, where a screen reader looks for
 it, and on the wrapper only when there is no control. It is there all the time, not just while the
@@ -76,11 +81,12 @@ tooltip shows, and is added to an `aria-describedby` you have set. A `label` tha
 control's `aria-label` or text is shown but not added. A Tooltip still gives no name: an icon-only
 button without an `aria-label` stays unnamed.
 
-**The panel takes the pointer.** It stays open while the pointer is on it, so what lies under it cannot
-be clicked until the pointer has left. It used to let clicks through.
+**Escape closes a shown tooltip wherever focus is.** The key arrives at your own handlers with
+`defaultPrevented` set, and a Dialog, Drawer or Popover around the tooltip closes on the second press. An
+open listbox or Menu closes with the first.
 
-**Escape closes a shown tooltip wherever focus is, and nothing else.** The key arrives at your own
-handlers with `defaultPrevented` set, and a Dialog around the tooltip closes on the second press.
+A tooltip also stays open while the pointer is on its panel. Clicks go through the panel to what lies
+under it, as before.
 
 ```sh
 rg -nU "<Tooltip[^>]*>" --glob '*.svelte' .
@@ -89,8 +95,9 @@ rg -nU "<Tooltip[^>]*>" --glob '*.svelte' .
 ### Popover: an outside click leaves focus where it landed
 
 A click into a field closes the Popover and keeps the field focused. Focus used to jump back to the
-trigger and scroll the page there. It still goes back to the trigger after Escape, and after a click on
-something that takes no focus, then without scrolling.
+trigger and scroll the page there. It still goes back to the trigger after Escape. After a click on
+something that takes no focus it does too, now without scrolling, unless `closeOnEscape` or `autoTrigger`
+is `false`: then it stays on the page, as before.
 
 `onEscape` and `onClickOutside` each report their own dismiss now. An Escape that had closed a layer
 inside the Popover used to turn the next outside click into an `onEscape`. If you worked around that by

@@ -15,8 +15,8 @@ import type { TooltipSlots, TooltipVariants } from './tooltip.variants';
  *
  * The `label` is the accessible description of the first control among the children (of the wrapper
  * when there is none), added to an `aria-describedby` that control already has. It does not name the
- * control: an icon-only button still needs its own `aria-label`. A label that says the same as the
- * name is shown, but not read a second time.
+ * control: an icon-only button still needs its own `aria-label`. A label that repeats the control's
+ * `aria-label` or text is shown, but not added as its description.
  *
  * @tag display
  * @related Popover

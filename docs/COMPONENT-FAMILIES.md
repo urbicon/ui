@@ -214,7 +214,7 @@ Some surfaces sit close to each other and consumers regularly ask "which one". T
 | `Menu` vs `Select`              | Menu for one-off actions, Select for value pickers                | Different ARIA pattern (`menu`/`menuitem` vs `listbox`/`option`), different border family.                                |
 | `ButtonGroup` vs `SegmentGroup` | ButtonGroup for action triggers, SegmentGroup for value selection | Holds value → Navigation family. Dispatches actions → Action family.                                                      |
 | `Sidebar` vs `Drawer`           | Sidebar for persistent layout, Drawer for transient modal         | See [COMPONENT-DECISION-MATRICES.md §Overlay & Layout Surfaces](COMPONENT-DECISION-MATRICES.md#overlay--layout-surfaces). |
-| `Popover` vs `Tooltip`          | Popover for click-interactions, Tooltip for hover-descriptions    | Tooltip is non-focusable; Popover hosts a focus-trapped panel.                                                            |
+| `Popover` vs `Tooltip`          | Popover for click-interactions, Tooltip for hover-descriptions    | Tooltip is non-focusable; Popover hosts controls.                                                                         |
 | `Alert` vs `Toast`              | Alert for in-page banners, Toast for ephemeral notifications      | Alert announces in place, at the urgency its `intent` implies; Toast is system-level + stacking.                          |
 | `Badge` vs `Chip`               | Badge today does both via `purpose` patterns                      | A dedicated `Chip` for filter/removable use cases is possible but not planned.                                            |
 

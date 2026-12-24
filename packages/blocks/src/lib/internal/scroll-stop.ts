@@ -9,9 +9,15 @@
  */
 
 const stops = new WeakSet<Element>();
+const syncs = new WeakMap<Element, () => void>();
 
-/** Whether `el` is a Tab stop only because it scrolls, so not a control. */
+/**
+ * Whether `el` is a Tab stop only because it scrolls, so not a control. Asks the
+ * layout as it is now: the observers below report a box that has just been laid
+ * out, in a `<dialog>` shown in this task, no sooner than the next frame.
+ */
 export function isScrollStop(el: Element): boolean {
+  syncs.get(el)?.();
   return stops.has(el);
 }
 
@@ -66,6 +72,7 @@ export function scrollStop(node: HTMLElement): () => void {
   });
   content.observe(node, { childList: true, characterData: true, subtree: true });
   node.addEventListener('blur', sync);
+  syncs.set(node, sync);
   sync();
 
   return () => {
@@ -73,5 +80,6 @@ export function scrollStop(node: HTMLElement): () => void {
     content.disconnect();
     cancelAnimationFrame(frame);
     node.removeEventListener('blur', sync);
+    syncs.delete(node);
   };
 }

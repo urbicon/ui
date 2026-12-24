@@ -220,24 +220,173 @@ describe('Tooltip (WCAG 1.4.13)', () => {
     expect(key.defaultPrevented).toBe(false);
   });
 
-  it('stays open while the pointer is on the panel, a press there included', async () => {
-    const consumer = vi.fn();
-    const onOpenChange = await openByHover({ onmouseenter: consumer });
-    const wrapper = trigger().parentElement as HTMLElement;
+  it.each([false, true])('takes no pointer events (unstyled: %s)', (unstyled) => {
+    renderTooltip({ label: 'Hint', unstyled });
+    // Inline, so that a class cannot turn them on: a click on the panel would
+    // bubble into the row, label or Popover trigger around the Tooltip.
+    expect(tooltip().style.pointerEvents).toBe('none');
+  });
+});
 
-    fireEvent.mouseLeave(wrapper);
-    fireEvent.mouseEnter(tooltip());
-    await flushTimeouts();
-    expect(consumer).toHaveBeenCalledOnce();
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
+// jsdom has no layout, so the trigger and the panel above it get their boxes
+// here. That a click goes to what lies under the panel, and what each browser
+// reports while the pointer moves, is e2e/overlay-focus.spec.ts.
+describe('Tooltip (pointer on the panel)', () => {
+  const place = (el: Element, [left, top, right, bottom]: number[]) =>
+    vi
+      .spyOn(el, 'getBoundingClientRect')
+      .mockReturnValue({ left, top, right, bottom, width: right - left } as DOMRect);
 
-    fireEvent.focusOut(wrapper);
-    await flushTimeouts();
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-
-    fireEvent.mouseLeave(tooltip());
+  /** Lets the pending `hideDelay` of 0 run out, if there is one. */
+  const settle = async () => {
     await flushTimeouts();
     flushSync();
-    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  };
+
+  function pointer(type: string, x: number, y: number, init: PointerEventInit = {}) {
+    return new PointerEvent(type, {
+      bubbles: !type.endsWith('leave'),
+      clientX: x,
+      clientY: y,
+      pointerType: 'mouse',
+      relatedTarget: document.body,
+      ...init
+    });
+  }
+  const move = (x: number, y: number, init?: PointerEventInit) =>
+    document.body.dispatchEvent(pointer('pointermove', x, y, init));
+
+  /** Shown by hover; the trigger is at y 100 to 130, the panel at 60 to 92. */
+  async function shown(props: Partial<TooltipProps> = {}) {
+    const onOpenChange = vi.fn();
+    renderTooltip({ label: 'Hint', onOpenChange, ...props });
+    const wrapper = trigger().parentElement as HTMLElement;
+    place(wrapper, [100, 100, 200, 130]);
+    place(tooltip(), [110, 60, 190, 92]);
+    fireEvent.mouseEnter(wrapper);
+    await settle();
+    const isOpen = () => onOpenChange.mock.lastCall?.[0] === true;
+    expect(isOpen()).toBe(true);
+    const leave = (x: number, y: number, init?: PointerEventInit) => {
+      wrapper.dispatchEvent(pointer('pointerleave', x, y, init));
+      fireEvent.mouseLeave(wrapper);
+    };
+    return { wrapper, isOpen, leave };
+  }
+
+  it('stays open in the gap and on the panel, and closes when the pointer has left', async () => {
+    const { isOpen, leave } = await shown();
+    leave(150, 98);
+    await settle();
+    expect(isOpen()).toBe(true);
+    move(150, 75);
+    await settle();
+    expect(isOpen()).toBe(true);
+
+    move(300, 75);
+    await settle();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('closes when the pointer leaves the trigger to another side, unless it then gets there', async () => {
+    const { isOpen, leave } = await shown();
+    leave(150, 132);
+    move(150, 75);
+    await settle();
+    expect(isOpen()).toBe(true);
+    dispose?.();
+
+    const away = await shown();
+    away.leave(150, 132);
+    await settle();
+    expect(away.isOpen()).toBe(false);
+  });
+
+  it('forgets the pointer when it closes on Escape', async () => {
+    const { wrapper, isOpen, leave } = await shown();
+    leave(150, 75);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    flushSync();
+    expect(isOpen()).toBe(false);
+
+    fireEvent.focusIn(wrapper);
+    await settle();
+    expect(isOpen()).toBe(true);
+    fireEvent.focusOut(wrapper);
+    await settle();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('comes back from the panel to the trigger without closing', async () => {
+    const { wrapper, isOpen, leave } = await shown();
+    leave(150, 98);
+    move(150, 110);
+    fireEvent.mouseEnter(wrapper);
+    await settle();
+    expect(isOpen()).toBe(true);
+  });
+
+  it('closes when the page moves it from under a resting pointer', async () => {
+    const { isOpen, leave } = await shown();
+    leave(150, 75);
+    await settle();
+    expect(isOpen()).toBe(true);
+
+    place(tooltip(), [110, 138, 190, 170]);
+    window.dispatchEvent(new Event('scroll'));
+    await settle();
+    await settle();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('closes once the pointer is where it cannot be followed', async () => {
+    const outside = await shown();
+    outside.leave(150, 98);
+    document.body.dispatchEvent(pointer('pointerout', 150, 75, { relatedTarget: null }));
+    await settle();
+    expect(outside.isOpen()).toBe(false);
+    dispose?.();
+
+    const overFrame = await shown();
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    overFrame.leave(150, 98);
+    frame.dispatchEvent(pointer('pointerover', 150, 75));
+    await settle();
+    expect(overFrame.isOpen()).toBe(false);
+  });
+
+  it('closes after a press, which is meant for what lies under it', async () => {
+    const { isOpen, leave } = await shown();
+    leave(150, 75);
+    document.body.dispatchEvent(pointer('pointerdown', 150, 75));
+    move(151, 75);
+    await settle();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('makes way for the tooltip of a trigger under it', async () => {
+    const { isOpen, leave } = await shown();
+    const other = mount(Tooltip, {
+      target: document.body,
+      props: { label: 'Other', children: triggerContent('<button>Other</button>'), showDelay: 0 }
+    });
+    flushSync();
+    leave(150, 75);
+    fireEvent.mouseEnter(
+      screen.getByRole('button', { name: 'Other' }).parentElement as HTMLElement
+    );
+    move(151, 75);
+    await settle();
+    expect(isOpen()).toBe(false);
+    expect(document.querySelector('[role="tooltip"]:popover-open')?.textContent).toContain('Other');
+    unmount(other);
+  });
+
+  it('does not follow a finger', async () => {
+    const { isOpen, leave } = await shown();
+    leave(150, 75, { pointerType: 'touch' });
+    await settle();
+    expect(isOpen()).toBe(false);
   });
 });

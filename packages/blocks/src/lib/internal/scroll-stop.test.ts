@@ -7,6 +7,7 @@ import { isScrollStop, scrollStop } from './scroll-stop';
 // e2e/overlay-focus.spec.ts.
 
 let resized: () => void = () => {};
+let observed = new Set<Element>();
 let detach: (() => void) | undefined;
 
 beforeEach(() => {
@@ -15,9 +16,14 @@ beforeEach(() => {
     class {
       constructor(callback: () => void) {
         resized = callback;
+        observed = new Set();
       }
-      observe() {}
-      unobserve() {}
+      observe(el: Element) {
+        observed.add(el);
+      }
+      unobserve(el: Element) {
+        observed.delete(el);
+      }
       disconnect() {}
     }
   );
@@ -66,11 +72,33 @@ describe('scrollStop', () => {
     expect(node.getAttribute('tabindex')).toBe('0');
   });
 
+  it('watches the size of content that is added later', async () => {
+    const { node } = box(300, 300);
+    const late = document.createElement('details');
+    node.append(late);
+    await Promise.resolve();
+    expect(observed.has(late)).toBe(true);
+
+    late.remove();
+    await Promise.resolve();
+    expect(observed.has(late)).toBe(false);
+  });
+
+  it('is asked for its layout now, before an observer has reported it', () => {
+    const { node, size } = box(0, 0);
+    size.content = 900;
+    size.height = 300;
+    expect(isScrollStop(node)).toBe(true);
+    expect(node.getAttribute('tabindex')).toBe('0');
+  });
+
   it('keeps the attribute while the box has focus and drops it on the way out', () => {
     const { node, size } = box(900, 300);
     node.focus();
     size.content = 300;
     resized();
+    // jsdom leaves focus on an element that loses its `tabindex`, a browser does not.
+    expect(node.getAttribute('tabindex')).toBe('0');
     expect(document.activeElement).toBe(node);
 
     node.blur();

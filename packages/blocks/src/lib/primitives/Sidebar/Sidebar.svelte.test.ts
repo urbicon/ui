@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { Snippet } from 'svelte';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { enterModalHosts } from '../../internal/modal-hosts';
 import { lockBodyScroll } from '../../utils/overlay';
 import type { SidebarProps } from './index';
 import Sidebar from './Sidebar.svelte';
@@ -244,6 +245,25 @@ describe('Sidebar (Escape on mobile)', () => {
     popover.hidePopover();
     expect(pressEscape()).toBe(true);
     expect(state()).toBe('closed');
+  });
+
+  it('leaves the key to a modal dialog over it, not to one it is in', () => {
+    stubViewport(true);
+    renderSidebar({ open: true });
+    const panel = document.querySelector('aside') as HTMLElement;
+    const above = enterModalHosts(document.createElement('dialog'));
+    expect(pressEscape()).toBe(false);
+    expect(panel.getAttribute('data-state')).toBe('open');
+    above.leave();
+
+    const around = document.createElement('dialog');
+    panel.replaceWith(around);
+    around.append(panel);
+    const entry = enterModalHosts(around);
+    expect(pressEscape()).toBe(true);
+    expect(panel.getAttribute('data-state')).toBe('closed');
+    entry.leave();
+    around.replaceWith(panel);
   });
 
   it('closes over a manual popover, which the browser never closes on Escape', () => {

@@ -267,7 +267,9 @@
       <p>
         Clicking outside dismisses the popover automatically. Focus stays on the control that was
         clicked; when the click was on something that takes no focus, the trigger gets it back, and
-        the page does not scroll. Set
+        the page does not scroll. With <code class="text-text-primary">closeOnEscape</code> or
+        <code class="text-text-primary">autoTrigger</code> set to
+        <code class="text-text-primary">false</code>, focus is left on the page then. Set
         <code class="text-text-primary">closeOnClickOutside</code> to
         <code class="text-text-primary">false</code> to pin it open until you toggle
         <code class="text-text-primary">open</code> yourself. For a flow that must hold focus until
