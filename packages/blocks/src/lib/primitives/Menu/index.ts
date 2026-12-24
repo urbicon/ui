@@ -99,9 +99,10 @@ export interface MenuSpecificProps<TItem extends MenuItemType = MenuItemType> {
   preset?: string;
 
   /**
-   * Placeholder text shown on the default trigger. Acts as the trigger's
-   * accessible name unless `aria-label` is supplied. Typical values: "Actions",
-   * "More", "Options". Ignored when `customTrigger` is provided.
+   * Placeholder text shown on the default trigger. Acts as the accessible name
+   * of the trigger and of the menu unless `aria-label` is supplied. Typical
+   * values: "Actions", "More", "Options". Ignored when `customTrigger` is
+   * provided.
    * @summary Text on the default trigger, which doubles as its accessible name.
    */
   placeholder?: string;
@@ -385,7 +386,8 @@ export interface MenuCustomSlots<TItem extends MenuItemType = MenuItemType> {
    * browser context menu is suppressed. Keyboard navigation, dismissal and
    * item selection behave exactly as in the dropdown menu; on dismiss, focus
    * returns to wherever it was. Mutually exclusive with `customTrigger`/the
-   * default trigger button (when set, no trigger button renders).
+   * default trigger button (when set, no trigger button renders). Without a
+   * trigger to read its name from, the menu needs an `aria-label`.
    *
    * @example
    * ```svelte
@@ -413,11 +415,20 @@ export interface MenuCustomSlots<TItem extends MenuItemType = MenuItemType> {
 
   /**
    * Optional custom header rendered above the items list.
+   *
+   * Controls in it are part of the menu's keyboard order: ArrowUp and ArrowDown
+   * reach them before the first item, in document order, and Home goes to the
+   * first one. Tab still closes the menu. A text field keeps the keys it edits
+   * with, and with `autofocus` the menu opens on it. A control that uses the
+   * arrows itself, such as a `Select` or a `SegmentGroup`, keeps them. A press
+   * on a control does not close the menu; set `open` for that.
    */
   customHeader?: Snippet;
 
   /**
-   * Optional custom footer rendered below the items list.
+   * Optional custom footer rendered below the items list. Controls in it follow
+   * the last item in the keyboard order, as those of `customHeader` precede the
+   * first.
    */
   customFooter?: Snippet;
 }

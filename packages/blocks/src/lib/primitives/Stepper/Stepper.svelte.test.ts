@@ -107,3 +107,32 @@ describe('Stepper (component interaction)', () => {
     expect(onStepChange).not.toHaveBeenCalled();
   });
 });
+
+// jsdom keeps the focus of an element that loses its `tabindex`, so what is
+// asserted is the attribute. e2e/composite-keyboard.spec.ts has the focus.
+describe('Stepper (the step that was pressed)', () => {
+  it('stays a focusable, inert button until the focus moves on', async () => {
+    const user = userEvent.setup();
+    const onStepChange = vi.fn();
+    renderStepper({ clickable: true, onStepChange });
+    const step = screen.getByRole('button', { name: /Profile/ });
+    step.focus();
+    await user.keyboard('{Enter}');
+    expect(onStepChange.mock.calls).toEqual([[1]]);
+
+    expect(step.getAttribute('tabindex')).toBe('-1');
+    expect(step.getAttribute('role')).toBe('button');
+    expect(step.getAttribute('aria-disabled')).toBe('true');
+    const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    step.dispatchEvent(space);
+    expect(space.defaultPrevented, 'Space does not scroll the page').toBe(true);
+    step.click();
+    expect(onStepChange).toHaveBeenCalledTimes(1);
+
+    screen.getByRole('button', { name: /Review/ }).focus();
+    flushSync();
+    for (const name of ['tabindex', 'role', 'aria-disabled']) {
+      expect(step.hasAttribute(name), name).toBe(false);
+    }
+  });
+});

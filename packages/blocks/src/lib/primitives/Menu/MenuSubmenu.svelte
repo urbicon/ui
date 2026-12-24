@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { onDestroy, tick } from 'svelte';
   import { mintAttachment } from '#lib';
   import CheckIconDefault from '#lib/icons/CheckIcon.svelte';
   import ChevronRightIconDefault from '#lib/icons/ChevronRightIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
+  import { isField } from '#lib/internal/list-focus.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { MenuItemType, MenuObjectOption, MenuSubmenuProps } from './index';
   import MenuDivider from './MenuDivider.svelte';
@@ -53,16 +55,37 @@
   // it. ArrowUp/Down are deliberately NOT handled here — they fall through
   // to the panel handler, which consumes them.
   function onKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleOpen();
-    } else if (e.key === 'ArrowLeft' && isOpen) {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleOpen();
-    }
+    const activates = e.key === 'Enter' || e.key === ' ';
+    if (e.key === 'ArrowRight' || (activates && !isOpen)) enter();
+    else if (isOpen && (e.key === 'ArrowLeft' || activates)) toggleOpen();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
   }
+
+  let rowRef = $state<HTMLButtonElement>();
+  let submenuRef = $state<HTMLElement>();
+
+  async function enter() {
+    if (!isOpen) toggleOpen();
+    await tick();
+    if (submenuRef) ctx.focusInto(submenuRef);
+  }
+
+  // Back to the row, one level up, also when it has been disabled since. The
+  // focus moves before the rows go, which would drop it on `<body>`.
+  function onSubmenuKeydown(e: KeyboardEvent) {
+    if (!ctx.takesKey(e)) return;
+    if (e.key !== 'Escape' && (e.key !== 'ArrowLeft' || isField(e.target))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (submenuRef && rowRef) ctx.focusOutOf(submenuRef, rowRef);
+    ctx.toggleSubMenu(propsId);
+  }
+
+  onDestroy(() => {
+    if (ctx.isSubMenuOpen(propsId)) ctx.submenuRemoved();
+  });
 
   // Field access runs through the context's mapper-honoring resolvers — the
   // same pipeline as Menu's top level. Reading the object fields directly
@@ -97,6 +120,7 @@
 </script>
 
 <button
+  bind:this={rowRef}
   id={`${ctx.rootId}-submenu-${submenuId}`}
   type="button"
   {disabled}
@@ -156,7 +180,11 @@
 
 {#if isOpen}
   <div
+    bind:this={submenuRef}
     role="menu"
+    tabindex={-1}
+    aria-label={label}
+    onkeydown={onSubmenuKeydown}
     class={ctx.unstyled
       ? (ctx.slotClasses?.submenu ?? '')
       : ctx.styles.submenu({ class: ctx.slotClasses?.submenu })}

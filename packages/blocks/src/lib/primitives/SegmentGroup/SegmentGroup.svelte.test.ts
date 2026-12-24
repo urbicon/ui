@@ -283,3 +283,42 @@ describe('SegmentGroup (restProps-first contract)', () => {
     expect(seen).toEqual([true]);
   });
 });
+
+describe('SegmentGroup (document order)', () => {
+  it('without a value, the Tab stop is the first segment on screen', () => {
+    const itemsOf = (values: string[]) => values.map((value) => ({ value, label: value }));
+    const props = $state({ items: itemsOf(['a', 'c']) });
+    const instance = mount(SegmentHarness, { target: document.body, props });
+    dispose = () => unmount(instance);
+    flushSync();
+    expect(tabIndex('a')).toBe('0');
+    props.items = itemsOf(['b', 'a', 'c']);
+    flushSync();
+    expect(['b', 'a', 'c'].map(tabIndex)).toEqual(['0', '-1', '-1']);
+  });
+
+  it.each([
+    ['an insert', ['a', 'b', 'c']],
+    ['a reorder', ['c', 'a']]
+  ])('the arrows follow the document after %s', async (_, order) => {
+    const user = userEvent.setup();
+    const itemsOf = (values: string[]) => values.map((value) => ({ value, label: value }));
+    const props = $state({ value: 'a', items: itemsOf(['a', 'c']) });
+    const instance = mount(SegmentHarness, { target: document.body, props });
+    dispose = () => unmount(instance);
+    flushSync();
+    props.items = itemsOf(order);
+    flushSync();
+
+    screen.getByRole('radio', { name: 'a' }).focus();
+    const start = order.indexOf('a');
+    for (let step = 1; step <= order.length; step++) {
+      await user.keyboard('{ArrowRight}');
+      expect(document.activeElement?.textContent?.trim()).toBe(
+        order[(start + step) % order.length]
+      );
+    }
+    await user.keyboard('{Home}');
+    expect(document.activeElement?.textContent?.trim()).toBe(order[0]);
+  });
+});

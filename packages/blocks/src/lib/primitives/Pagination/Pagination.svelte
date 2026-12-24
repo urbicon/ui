@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { useBlocksI18n } from '#lib';
+  import { ownFocus } from '#lib/internal/own-focus.svelte.js';
   import { paginationVariants } from '#lib/primitives/index.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext } from '#lib/utils/tier-context.js';
@@ -164,12 +166,32 @@
       return;
     }
 
+    pressedEdge = null;
     onPageChange?.(page);
   }
 
+  // First and Last leave with the ellipsis, which the press on one of them is
+  // what takes away. That one stays, as inert as Previous or Next at the same
+  // edge: gone under the focus, the next Tab would start at the top of the page.
+  // It stays until another page is asked for or the pages change from outside,
+  // and through such a change if it has the focus. Whether it has is read only
+  // as they change. The bar would move otherwise when the focus leaves, and a
+  // mouse takes it away between press and release.
+  let pressedEdge = $state.raw<{ edge: 'first' | 'last'; totalPages: number } | null>(null);
+  const edgeFocus = { first: ownFocus(), last: ownFocus() };
+  const keptEdge = $derived.by(() => {
+    if (!pressedEdge) return null;
+    const { edge } = pressedEdge;
+    const atEdge = edge === 'first' ? !hasPreviousPage : !hasNextPage;
+    if (atEdge && totalPages === pressedEdge.totalPages) return edge;
+    return untrack(() => edgeFocus[edge].current) ? edge : null;
+  });
+
   // Navigation handlers
   function goToFirst() {
+    const pressed = { edge: 'first', totalPages } as const;
     handlePageChange(1);
+    pressedEdge = pressed;
   }
 
   function goToPrevious() {
@@ -181,7 +203,9 @@
   }
 
   function goToLast() {
+    const pressed = { edge: 'last', totalPages } as const;
     handlePageChange(totalPages);
+    pressedEdge = pressed;
   }
 
   function goToPage(page: number) {
@@ -190,8 +214,8 @@
 
   // Computed state helpers. Edge policy across all layouts is disabled-but-visible:
   // Previous/Next stay mounted and go `disabled` at page 1 / N (never unmounted),
-  // so the arrow can't vanish from under the pointer (no layout shift, no focus
-  // loss). First/Last are a separate, redundancy-driven concern — see the markup.
+  // so the arrow can't vanish from under the pointer or the focus. First/Last are
+  // a separate, redundancy-driven concern — see the markup.
   const hasPreviousPage = $derived(currentPage > 1);
   const hasNextPage = $derived(currentPage < totalPages);
 
@@ -341,20 +365,20 @@
       <!-- First / Last are gated by the ellipsis — by REDUNDANCY, not by the page
            edge. `showStartEllipsis` is true only when page 1 sits OUTSIDE the visible
            window; the moment it re-enters, page 1 is a directly-clickable number and
-           a "First" jump button would merely duplicate it. That predicate already
-           implies currentPage > 1, so (unlike Previous/Next) First/Last are never a
-           dead-end control needing disabled-but-visible: hiding one drops a duplicate,
-           not an edge stepper — no layout-shift/focus trap. -->
-      {#if showFirstLast && showStartEllipsis}
+           a "First" jump button would merely duplicate it, so hiding it drops a
+           duplicate, not an edge stepper. The exception is the one just pressed,
+           see `keptEdge`. -->
+      {#if showFirstLast && (showStartEllipsis || keptEdge === 'first')}
         <PaginationItem
           {unstyled}
           {size}
           {variant}
           {intent}
           {tier}
-          disabled={disabled || loading}
+          disabled={disabled || loading || !hasPreviousPage}
           onPageClick={goToFirst}
           {mint}
+          {@attach edgeFocus.first.follow}
           aria-label={firstIcon ? firstLabel : undefined}
         >
           {#if firstIcon}
@@ -459,16 +483,17 @@
       {/if}
 
       <!-- See the First-button note above: ellipsis-gated (redundancy), not edge-gated. -->
-      {#if showFirstLast && showEndEllipsis}
+      {#if showFirstLast && (showEndEllipsis || keptEdge === 'last')}
         <PaginationItem
           {unstyled}
           {size}
           {variant}
           {intent}
           {tier}
-          disabled={disabled || loading}
+          disabled={disabled || loading || !hasNextPage}
           onPageClick={goToLast}
           {mint}
+          {@attach edgeFocus.last.follow}
           aria-label={lastIcon ? lastLabel : undefined}
         >
           {#if lastIcon}

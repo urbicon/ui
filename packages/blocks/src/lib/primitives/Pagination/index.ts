@@ -89,9 +89,11 @@ export interface PaginationProps
   /**
    * Show "First" / "Last" boundary buttons when the current page is far from
    * the edges. Deliberately redundancy-gated to the number window: the buttons
-   * render only beside a start/end ellipsis, so without `showNumbers` there is
-   * no number window, no ellipsis — and no First/Last buttons. That coupling is
-   * intentional (a compact prev/next-only bar stays compact), not a bug.
+   * render only beside a start/end ellipsis, or, once pressed, until the page
+   * changes again, so that the press does not lose the focus. Without
+   * `showNumbers` there is no number window, no ellipsis — and no First/Last
+   * buttons. That coupling is intentional (a compact prev/next-only bar stays
+   * compact), not a bug.
    * Setting `showFirstLast` explicitly while `showNumbers` is `false` warns
    * once per instance in dev. @default true
    * @summary Adds First / Last buttons when the current page is far from either end.
@@ -218,8 +220,10 @@ export interface PaginationItemProps
    */
   active?: boolean;
   /**
-   * Prevents interaction and dims the button. On the link form: `aria-disabled`,
-   * out of the tab order, and activation is cancelled.
+   * Prevents interaction and dims the button. A button that has the focus as it
+   * is disabled keeps it, and is `aria-disabled` until the focus moves on. On
+   * the link form: `aria-disabled`, out of the tab order, and activation is
+   * cancelled.
    */
   disabled?: boolean;
   /**

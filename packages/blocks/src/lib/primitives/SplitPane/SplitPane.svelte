@@ -111,7 +111,8 @@
   // move/up listeners live on the divider itself — no window listeners, nothing
   // to leak. Cancel restores the resting state.
   function onHandlePointerDown(event: PointerEvent) {
-    if (disabled) return;
+    // The other buttons are the context menu's and autoscroll's.
+    if (disabled || event.button !== 0) return;
     event.preventDefault();
     handleRef?.focus();
     handleRef?.setPointerCapture?.(event.pointerId);

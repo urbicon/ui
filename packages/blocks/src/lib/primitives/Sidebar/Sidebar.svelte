@@ -2,6 +2,7 @@
   import { quintOut } from 'svelte/easing';
   import { MediaQuery } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';
+  import { asksToClose } from '#lib/internal/composition.js';
   import { topModalHost } from '#lib/internal/modal-hosts.js';
   import { getBlocksConfig, resolveSlotClasses } from '#lib/provider/index.js';
   import { overlayStack } from '#lib/utils/index.js';
@@ -109,7 +110,7 @@
   // Dialog or Drawer opened over the Sidebar listens on `window` as well, but
   // was mounted in either order, so the key is left to it.
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (!asksToClose(e)) return;
     if (!closeOnEscape || !open || !isMobile) return;
     const modal = topModalHost();
     if (modal && !modal.contains(panel)) return;

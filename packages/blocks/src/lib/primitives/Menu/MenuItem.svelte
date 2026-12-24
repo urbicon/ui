@@ -34,7 +34,6 @@
   const itemId = $derived(idProp ?? `item-${propsId}`);
 
   let labelSpanRef = $state<HTMLSpanElement>();
-  let buttonRef = $state<HTMLButtonElement>();
 
   $effect(() => {
     const textLabel = labelSpanRef?.textContent?.trim();
@@ -79,29 +78,11 @@
     ctx.onItemActivated(keepOpen);
   }
 
-  // Handled keys are consumed (stopPropagation): the row's arrows would
-  // otherwise ALSO run through the panel handler (a second, idempotent
-  // focus move) and then bubble on into the menu's host — see the panel
-  // handler in Menu.svelte for the measured grid regression. Enter/Space
-  // stop inside `activate()`.
+  // Enter and Space stop inside `activate()`; the arrows are the panel's.
   function onKeydown(e: KeyboardEvent) {
-    switch (e.key) {
-      case 'Enter':
-      case ' ':
-        e.preventDefault();
-        activate(e);
-        break;
-      case 'ArrowDown':
-        e.preventDefault();
-        e.stopPropagation();
-        if (buttonRef) ctx.focusNextItem(buttonRef);
-        break;
-      case 'ArrowUp':
-        e.preventDefault();
-        e.stopPropagation();
-        if (buttonRef) ctx.focusPrevItem(buttonRef);
-        break;
-    }
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    activate(e);
   }
 
   const itemSizeVariant = $derived<'sm' | 'md' | 'lg'>(ctx.itemSizeForDepth(parentId ? 1 : 0));
@@ -109,7 +90,6 @@
 
 <!-- biome-ignore lint/a11y/useAriaPropsSupportedByRole: the role is an expression, which the rule reads as no role; the attribute comes only with the role that supports it -->
 <button
-  bind:this={buttonRef}
   id={`${ctx.rootId}-item-${itemId}`}
   type="button"
   {disabled}

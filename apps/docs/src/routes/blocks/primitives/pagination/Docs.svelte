@@ -232,7 +232,10 @@
         /
         <Kbd keys="Space" />
         activates the focused one. Every enabled control (first / last, prev / next, and the numbered
-        buttons) is reachable this way, and a disabled boundary button is skipped.
+        buttons) is reachable this way, and a disabled boundary button is skipped. The button you press
+        keeps the focus, also when that takes it to the last page or while
+        <code class="text-text-primary">loading</code> is set: it does nothing then, and drops out of
+        the tab order once you leave it.
       </p>
     </Note>
   </NoteList>

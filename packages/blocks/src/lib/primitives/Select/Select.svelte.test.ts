@@ -1671,3 +1671,72 @@ describe('Select (customTrigger)', () => {
     });
   });
 });
+
+describe('Select (autofocus)', () => {
+  it.each([
+    ['its trigger', undefined],
+    [
+      'the control of a customTrigger',
+      createRawSnippet(() => ({ render: () => '<button>Pick</button>' }))
+    ]
+  ])(
+    'is on %s, where the browser and a Dialog look for it, and opens no list',
+    async (_, customTrigger) => {
+      renderSelect({
+        options: [{ label: 'Apple', value: 'a' }],
+        label: 'Fruit',
+        autofocus: true,
+        customTrigger
+      });
+      await tick();
+      expect(document.querySelectorAll('[autofocus]')).toHaveLength(1);
+      expect(trigger().matches('[autofocus]')).toBe(true);
+      expect(document.activeElement).toBe(trigger());
+      expect(expanded()).toBe('false');
+    }
+  );
+
+  it('is not on the control of a customTrigger while disabled, which `aria-disabled` lets focus', async () => {
+    const props = $state<SelectProps>({
+      options: [{ label: 'Apple', value: 'a' }],
+      label: 'Fruit',
+      autofocus: true,
+      disabled: true,
+      customTrigger: createRawSnippet(() => ({ render: () => '<button>Pick</button>' }))
+    });
+    renderSelect(props as SelectProps<string | number | boolean>);
+    await tick();
+    expect(document.activeElement).toBe(document.body);
+    expect(document.querySelector('[autofocus]')).toBeNull();
+    props.disabled = false;
+    await tick();
+    expect(trigger().matches('[autofocus]')).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  // A Popover goes to it in the same flush, by the browser's own steps. That it
+  // does is asserted in e2e/composite-keyboard.spec.ts.
+  it('is on the control of a customTrigger before the effects around it run', () => {
+    const wrapper = document.createElement('div');
+    document.body.append(wrapper);
+    let marked: boolean | undefined;
+    const cleanup = $effect.root(() => {
+      const instance = mount(Select, {
+        target: wrapper,
+        props: {
+          options: [{ label: 'Apple', value: 'a' }],
+          label: 'Fruit',
+          autofocus: true,
+          customTrigger: createRawSnippet(() => ({ render: () => '<button>Pick</button>' }))
+        }
+      });
+      $effect(() => {
+        marked = wrapper.querySelector('button')?.hasAttribute('autofocus');
+      });
+      return () => unmount(instance);
+    });
+    flushSync();
+    expect(marked).toBe(true);
+    cleanup();
+  });
+});

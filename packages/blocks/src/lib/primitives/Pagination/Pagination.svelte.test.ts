@@ -417,3 +417,117 @@ describe('PaginationItem link form', () => {
     expect(anchor?.classList.contains('inline-flex')).toBe(true);
   });
 });
+
+describe('Pagination (the button that was pressed)', () => {
+  const find = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+
+  function renderPaged(start: number, loads = false) {
+    const pages: number[] = [];
+    const props = $state({
+      currentPage: start,
+      totalPages: 20,
+      loading: false,
+      onPageChange: (page: number) => {
+        pages.push(page);
+        props.currentPage = page;
+        props.loading = loads;
+      }
+    });
+    const instance = mount(Pagination, { target: document.body, props });
+    dispose = () => unmount(instance);
+    flushSync();
+    return { pages, props };
+  }
+
+  it.each([
+    ['Previous', 2, false],
+    ['Next', 19, false],
+    ['First', 10, false],
+    ['Last', 10, false],
+    ['Next', 5, true],
+    ['Last', 5, true]
+  ])(
+    '%s from page %i (loads: %s) is aria-disabled while it has the focus, then disabled',
+    async (name, start, loads) => {
+      const user = userEvent.setup();
+      const { pages } = renderPaged(start, loads);
+      const pressed = find(name);
+      pressed.focus();
+      await user.keyboard('{Enter}');
+      expect(pages).toHaveLength(1);
+      expect(pressed.isConnected).toBe(true);
+      expect(pressed.disabled).toBe(false);
+      expect(pressed.getAttribute('aria-disabled')).toBe('true');
+
+      await user.keyboard('{Enter} ');
+      pressed.click();
+      expect(pages, 'aria-disabled does nothing').toHaveLength(1);
+
+      // The window goes to the background: `blur`, and the focus stays.
+      pressed.dispatchEvent(new FocusEvent('blur'));
+      flushSync();
+      expect(pressed.disabled).toBe(false);
+
+      pressed.blur();
+      flushSync();
+      expect(pressed.disabled).toBe(true);
+    }
+  );
+
+  it('is enabled again, and unmarked, once the page has loaded', async () => {
+    const user = userEvent.setup();
+    const { props } = renderPaged(5, true);
+    find('Next').focus();
+    await user.keyboard('{Enter}');
+    props.loading = false;
+    flushSync();
+    expect(find('Next').getAttribute('aria-disabled')).toBe('false');
+    expect(document.activeElement).toBe(find('Next'));
+  });
+
+  // The focus is elsewhere when a filter or a poll changes the pages, or on the
+  // very button.
+  it.each([
+    ['Last', { currentPage: 1, totalPages: 3 }],
+    ['Last', { currentPage: 1, totalPages: 1 }],
+    ['Last', { currentPage: 19, totalPages: 19 }],
+    ['First', { currentPage: 1, totalPages: 3 }],
+    ['First', { currentPage: 2, totalPages: 20 }]
+  ])(
+    '%s goes when the pages change from outside to %o, unless it has the focus',
+    async (name, to) => {
+      const user = userEvent.setup();
+      for (const focused of [false, true]) {
+        const { props } = renderPaged(10);
+        await user.click(find(name));
+        if (!focused) find(name).blur();
+        flushSync();
+        expect(find(name).isConnected).toBe(true);
+
+        Object.assign(props, to);
+        flushSync();
+        const stays = screen.queryByRole('button', { name });
+        expect(stays !== null, `focused: ${focused}`).toBe(focused);
+        expect(document.activeElement).toBe(stays ?? document.body);
+
+        // A mouse takes the focus away with its press, and the click has to land
+        // where that was.
+        stays?.blur();
+        flushSync();
+        expect(stays?.isConnected ?? true).toBe(true);
+        dispose?.();
+        dispose = undefined;
+      }
+    }
+  );
+
+  it('Last stays until another page is asked for', async () => {
+    const user = userEvent.setup();
+    renderPaged(10);
+    await user.click(find('Last'));
+    await user.click(document.body);
+    expect(find('Last').disabled).toBe(true);
+    await user.click(find('Previous'));
+    expect(screen.queryByRole('button', { name: 'Last' })).toBeNull();
+  });
+});

@@ -57,6 +57,7 @@
     size = theme.size ?? 'md',
     clearable = false,
     disabled = false,
+    autofocus = false,
     name: nameProp,
     field,
     noResultsText = 'No results found',
@@ -1186,6 +1187,8 @@
   visible label. Gating on `label` keeps the visible label authoritative.
 -->
 {#snippet searchField(cls: string)}
+  <!-- svelte-ignore a11y_autofocus -->
+  <!-- biome-ignore-start lint/a11y/noAutofocus: false unless the consumer asks for it -->
   <input
     bind:this={inputEl}
     {@attach mintAttachment(mint, { enabled: !disabled })}
@@ -1203,6 +1206,7 @@
     class={cls}
     placeholder={effectivePlaceholder}
     {disabled}
+    {autofocus}
     required={(!multiple && ff.required) || undefined}
     bind:value={() => text, acceptText}
     defaultValue={selectedOption?.label ?? ''}
@@ -1211,4 +1215,5 @@
     onclick={() => setOpen(true)}
     onkeydown={handleKeydown}
   />
+  <!-- biome-ignore-end lint/a11y/noAutofocus: false unless the consumer asks for it -->
 {/snippet}

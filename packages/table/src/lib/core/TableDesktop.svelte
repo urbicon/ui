@@ -519,8 +519,9 @@
     // future in-cell overlay) renders inside the `<th>`/`<td>` DOM —
     // `usePortal` promotes to the top layer without reparenting — so its
     // keydowns bubble through here, including keys a menu leaves unhandled
-    // on purpose. Both keydown hosts route through this one handler.
-    if (target.closest('[role="menu"]')) return;
+    // on purpose. Both keydown hosts route through this one handler. The
+    // header and footer of a Menu are in its panel, outside its `role="menu"`.
+    if (target.closest('[role="menu"], [data-menu-panel]')) return;
     const isInsideInteractive = target.closest(
       'button, input, select, textarea, a[href], [contenteditable]'
     );

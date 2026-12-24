@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { flushSync, mount, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TablePage } from '#lib/types/tableTypes.js';
 import { createTableView, type TableViewSnapshot } from '#lib/view/view.svelte.js';
@@ -731,41 +731,83 @@ describe('the pager stays in the DOM while loading', () => {
     return false;
   }
 
-  it('goes inert during a page fetch instead of unmounting', async () => {
-    let resolveFetch: ((page: TablePage) => void) | undefined;
+  function mountPaged(props: Record<string, unknown> = {}) {
+    let answer: ((page: TablePage) => void) | undefined;
+    const calls: number[] = [];
     const query = (q: TableViewSnapshot): Promise<TablePage> =>
-      new Promise<TablePage>((res) => {
-        resolveFetch = (page) => res(page);
-        void q;
+      new Promise<TablePage>((resolve) => {
+        calls.push(q.page);
+        answer = resolve;
       });
-    const t = mountTable({ source: { processing: 'server', query, debounceMs: 50 } });
-
-    vi.advanceTimersByTime(0);
-    await flushMicrotasks();
-    resolveFetch?.({ items: ALL_ROWS.slice(0, PAGE_SIZE), total: TOTAL });
-    await flushMicrotasks();
-
-    // First page settled: pager present and interactive.
-    expect(t.ctx.state.loading).toBe(false);
+    const t = mountTable({ source: { processing: 'server', query, debounceMs: 50 }, ...props });
+    const settle = async (ms: number) => {
+      flushSync();
+      vi.advanceTimersByTime(ms);
+      await flushMicrotasks();
+    };
+    const respond = async (page: number) => {
+      answer?.({ items: ALL_ROWS.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: TOTAL });
+      await flushMicrotasks();
+    };
     const nav = () => t.target.querySelector('nav');
-    expect(nav()).not.toBeNull();
-    expect(underInert(nav())).toBe(false);
+    return { t, calls, settle, respond, nav };
+  }
 
-    // A page change fetches; while the query is pending the nav must stay in
-    // the DOM (removing it made the second "next" click land on nothing) but
-    // be dead to input.
-    t.ctx.goToPage(2);
-    flushSync();
-    vi.advanceTimersByTime(60);
-    await flushMicrotasks();
-    expect(t.ctx.state.loading).toBe(true);
-    expect(nav()).not.toBeNull();
-    expect(underInert(nav())).toBe(true);
-
-    resolveFetch?.({ items: ALL_ROWS.slice(PAGE_SIZE, PAGE_SIZE * 2), total: TOTAL });
-    await flushMicrotasks();
+  // Removing it made the second "next" click land on nothing.
+  it('is dead to clicks and keys during a page fetch, and keeps the button that was pressed', async () => {
+    const { t, calls, settle, respond, nav } = mountPaged();
+    await settle(0);
+    await respond(1);
     expect(t.ctx.state.loading).toBe(false);
+    const next = nav()?.querySelectorAll('button')[1] as HTMLButtonElement;
+    expect(next.disabled).toBe(false);
+
+    next.focus();
+    next.click();
+    await settle(60);
+    expect(t.ctx.state.loading).toBe(true);
+    expect(calls).toEqual([1, 2]);
+
+    // `inert` or `disabled` would take the focus of the button away.
     expect(underInert(nav())).toBe(false);
+    expect(next.isConnected).toBe(true);
+    expect(next.disabled).toBe(false);
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    const controls = [...(nav()?.querySelectorAll<HTMLElement>('button, a, input, select') ?? [])];
+    expect(controls).toHaveLength(2);
+    for (const control of controls) {
+      for (const key of ['Enter', ' ']) {
+        control.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      }
+      control.click();
+    }
+    await settle(1000);
+    expect(calls).toEqual([1, 2]);
+    expect(t.ctx.view.page).toBe(2);
+
+    await respond(2);
+    expect(t.ctx.state.loading).toBe(false);
+    expect(document.activeElement).toBe(next);
+    next.click();
+    await settle(60);
+    expect(calls).toEqual([1, 2, 3]);
+  });
+
+  // What a consumer draws there does not know that the table is loading.
+  it('is inert during a page fetch when it is a `pagination` snippet', async () => {
+    const { t, settle, respond } = mountPaged({
+      pagination: createRawSnippet(() => ({ render: () => '<button data-mine>Mine</button>' }))
+    });
+    await settle(0);
+    await respond(1);
+    const mine = () => t.target.querySelector('[data-mine]');
+    expect(underInert(mine())).toBe(false);
+    t.ctx.goToPage(2);
+    await settle(60);
+    expect(t.ctx.state.loading).toBe(true);
+    expect(underInert(mine())).toBe(true);
+    await respond(2);
+    expect(underInert(mine())).toBe(false);
   });
 
   it('an error still removes the pager', async () => {

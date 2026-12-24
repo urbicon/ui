@@ -198,6 +198,11 @@ interface SelectBaseProps<T extends SelectValue = string>
 
   /** @default false */
   disabled?: boolean;
+  /**
+   * Focus the trigger as it mounts, and in a `Dialog` or `Drawer` as that
+   * opens. The list stays closed until a click or a key.
+   */
+  autofocus?: boolean;
 
   /**
    * Marks the field as mandatory: adds the asterisk to the label and sets

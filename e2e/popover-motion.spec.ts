@@ -61,7 +61,7 @@ test.describe('Popover motion', () => {
   }) => {
     await gotoHydrated(page);
     await page.getByRole('button', { name: 'Menu' }).click();
-    const wrapper = page.locator('[role="menu"]');
+    const wrapper = page.locator('[data-menu-panel]');
     await expect(wrapper).toBeVisible();
     // Menu strips Popover's variants (unstyled) and re-applies exactly the
     // motion fragment via `class` — the transparent wrapper animates, which
@@ -162,7 +162,7 @@ test.describe('Popover anchoring', () => {
     await gotoHydrated(page);
     await page.getByRole('button', { name: 'Menu' }).click();
 
-    const panel = page.locator('[role="menu"]');
+    const panel = page.locator('[data-menu-panel]');
     await expect(panel).toBeVisible();
     // Long past the 150ms enter — the position is written once, so a wrong
     // first measurement stays wrong.
@@ -170,7 +170,7 @@ test.describe('Popover anchoring', () => {
 
     const geometry = await page.evaluate(() => {
       const trigger = document.querySelector('button[aria-haspopup="menu"]') as HTMLElement;
-      const wrapper = (document.querySelector('[role="menu"]') as HTMLElement)
+      const wrapper = (document.querySelector('[data-menu-panel]') as HTMLElement)
         .parentElement as HTMLElement;
       const t = trigger.getBoundingClientRect();
       const p = wrapper.getBoundingClientRect();
@@ -197,10 +197,10 @@ test.describe('Popover anchoring', () => {
   }) => {
     await gotoHydrated(page);
     await page.getByRole('button', { name: 'Menu' }).click();
-    await expect(page.locator('[role="menu"]')).toBeVisible();
+    await expect(page.locator('[data-menu-panel]')).toBeVisible();
 
     const paint = await page.evaluate(() => {
-      const menu = document.querySelector('[role="menu"]') as HTMLElement;
+      const menu = document.querySelector('[data-menu-panel]') as HTMLElement;
       const unstyledWrapper = menu.parentElement as HTMLElement;
       const styledPanel = document.querySelector('[data-testid="pop-default"]') as HTMLElement;
       return {

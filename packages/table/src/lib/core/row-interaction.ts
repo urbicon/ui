@@ -66,8 +66,9 @@ const WIDGET_ROLES = [
 
 /**
  * What takes a click of its own: the native controls, a `label` (it forwards
- * its click to its control), and an element in a widget role — the clickable
- * cells are `role="button"`. A `tabindex` alone does not count: a tooltip
+ * its click to its control), an element in a widget role — the clickable
+ * cells are `role="button"` — and the panel of a Menu, whose header and footer
+ * lie outside its `role="menu"`. A `tabindex` alone does not count: a tooltip
  * trigger, a scrolling viewport or a `<pre>` is focusable and still leaves
  * its click to the row around it.
  */
@@ -81,6 +82,7 @@ const CLICK_OWNER = [
   'summary',
   '[contenteditable]:not([contenteditable="false"])',
   '[role="separator"][tabindex]',
+  '[data-menu-panel]',
   ...WIDGET_ROLES.map((role) => `[role="${role}"]`)
 ].join(', ');
 

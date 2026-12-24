@@ -63,6 +63,16 @@ export const paginationVariants = tv({
   }
 });
 
+/** The look of `disabled:` on a Button, for an item that can only say `aria-disabled`. */
+const INERT =
+  'aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:pointer-events-none';
+
+/**
+ * The button form of a pagination item, on top of the Button it renders: while
+ * it has the focus it is `aria-disabled` and not `disabled`.
+ */
+export const paginationButtonVariants = tv({ base: INERT });
+
 /**
  * The anchor form of a pagination item, which wears `buttonVariants` — this
  * config carries only what a `<button>`'s config cannot say about an `<a>`:
@@ -79,10 +89,7 @@ export const paginationVariants = tv({
  */
 export const paginationLinkVariants = tv({
   slots: {
-    base: [
-      'no-underline',
-      'aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:pointer-events-none'
-    ],
+    base: ['no-underline', INERT],
     content: ''
   },
   variants: {

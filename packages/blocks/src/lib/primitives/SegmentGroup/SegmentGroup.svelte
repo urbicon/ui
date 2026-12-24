@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
+  import { inDocumentOrder } from '#lib/internal/document-order.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { edgeEnabledIndex, getTierContext, nextEnabledIndex } from '#lib/utils/index.js';
@@ -63,6 +64,9 @@
   // tracked at all: disabling the segment that held the tab stop left it there,
   // unfocusable, and the group fell out of the tab order — the very #205 state.
   const registeredItems = new SvelteMap<string, RegisteredSegment>();
+
+  const orderedValues = () =>
+    inDocumentOrder(registeredItems, ([, entry]) => entry.element).map(([itemValue]) => itemValue);
 
   const variantProps: SegmentGroupVariants = $derived({
     size,
@@ -142,7 +146,7 @@
       const selected = value !== undefined ? registeredItems.get(value) : undefined;
       if (selected && !selected.isDisabled()) return value === itemValue;
 
-      const itemValues = Array.from(registeredItems.keys());
+      const itemValues = orderedValues();
       const firstEnabled = edgeEnabledIndex(itemValues.length, 1, (i) => {
         const entry = registeredItems.get(itemValues[i]);
         return !entry || entry.isDisabled();
@@ -262,7 +266,7 @@
   function handleKeyDown(event: KeyboardEvent) {
     if (disabled) return;
 
-    const itemValues = Array.from(registeredItems.keys());
+    const itemValues = orderedValues();
     const currentIndex = value ? itemValues.indexOf(value) : -1;
     // Same source as `isTabStop`, not the DOM: one answer to "can this segment
     // take focus" keeps navigation and the tab stop from disagreeing.
