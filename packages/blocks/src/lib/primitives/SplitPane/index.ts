@@ -24,7 +24,7 @@ import type { SplitPaneSlots, SplitPaneVariants } from './split-pane.variants';
  * ```svelte
  * <SplitPane bind:ratio={split} min="20%" max="80%">
  *   {#snippet start()}<nav class="p-4">…</nav>{/snippet}
- *   {#snippet end()}<main class="p-4">…</main>{/snippet}
+ *   {#snippet end()}<div class="p-4">…</div>{/snippet}
  * </SplitPane>
  * ```
  *

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/dom';
+import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import type { Component, ComponentProps, Snippet } from 'svelte';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
@@ -114,6 +114,18 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       // ref by value, so a call before bind:this assigned it is a silent no-op
       // that leaves the surface never modal.
       expect(el.open).toBe(true);
+    });
+
+    // `<header>` and `<footer>` outside a sectioning element are the page's banner
+    // and contentinfo, and Chromium exposes them as such even in a `<main>`. What
+    // a browser builds from the markup is asserted in e2e/overlay-modal.spec.ts.
+    it('holds none of the elements a page has one of', async () => {
+      const footer = createRawSnippet(() => ({ render: () => '<button>Apply</button>' }));
+      render({ open: true, title: 'Filters', footer });
+      await tick();
+
+      expect(screen.getByRole('button', { name: 'Apply', hidden: true })).toBeTruthy();
+      expect(surface().querySelectorAll('main, header, footer')).toHaveLength(0);
     });
 
     it('opens when `open` flips to true after mount', async () => {
@@ -638,7 +650,11 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
         const style = computed.call(window, el, pseudo);
         if (!el.classList.contains('[overflow-y:auto]')) return style;
         return new Proxy(style, {
-          get: (target, key) => (key === 'overflowY' ? 'auto' : Reflect.get(target, key, target))
+          get: (target, key) => {
+            if (key === 'overflowY') return 'auto';
+            const value = Reflect.get(target, key, target);
+            return typeof value === 'function' ? value.bind(target) : value;
+          }
         });
       });
     });
@@ -647,7 +663,7 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       render({ open: true, title: 'Terms', slotClasses: overflowing() });
       await settleFocus();
 
-      const box = surface().querySelector('main') as HTMLElement;
+      const box = screen.getByRole('group', { name: 'Terms', hidden: true });
       expect(box.tabIndex).toBe(0);
       expect(document.activeElement).toBe(screen.getByRole('button', { hidden: true }));
     });
@@ -665,6 +681,32 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       await settleFocus();
 
       expect(surface().querySelectorAll('[tabindex="0"]')).toHaveLength(0);
+      expect(screen.queryByRole('group', { hidden: true })).toBeNull();
+    });
+
+    it('names the scrolling box after the surface, by whatever heading that is named', async () => {
+      const heading = (id: string, text: string) => {
+        const el = document.createElement('h2');
+        el.id = id;
+        el.textContent = text;
+        document.body.append(el);
+      };
+      heading('terms', 'Terms');
+      heading('conditions', 'Conditions');
+      const props = $state<SurfaceProps>({
+        open: true,
+        'aria-labelledby': 'terms',
+        slotClasses: overflowing(),
+        children: body()
+      });
+      render(props);
+      await settleFocus();
+      const group = (text: string) => screen.queryByRole('group', { name: text, hidden: true });
+      expect(group('Terms')?.tabIndex).toBe(0);
+
+      props['aria-labelledby'] = 'conditions';
+      flushSync();
+      expect(group('Conditions')?.tabIndex).toBe(0);
     });
   });
 
@@ -682,7 +724,8 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
     return instance as unknown as Harness;
   }
 
-  const closeButton = () => surface().querySelector('header button') as HTMLButtonElement;
+  const closeButton = () =>
+    within(surface()).getByRole('button', { name: /^Close/, hidden: true }) as HTMLButtonElement;
 
   // The optimistic contract of the open-state family on these two surfaces:
   // `onClose` runs with `open` already false, and `open = true` written back
@@ -1387,7 +1430,7 @@ describe.each(
     expect(outerSurface.contains(innerSurface)).toBe(true);
     // The inner close button: focus inside the inner surface, whichever of the
     // two opener ticks moved focus last.
-    const innerControl = innerSurface.querySelector('header button') as HTMLElement;
+    const innerControl = within(innerSurface).getByRole('button', { name: /^Close/, hidden: true });
     innerControl.focus();
     return { onOuterClose, onInnerClose, innerSurface, outerSurface };
   }

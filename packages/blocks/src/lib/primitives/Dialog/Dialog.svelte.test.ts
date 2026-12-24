@@ -76,7 +76,7 @@ describe('Dialog (<dialog>-level backdrop click)', () => {
 // these assert the offset bookkeeping, not visual position.
 describe('Dialog (draggable)', () => {
   const panel = () => screen.getByRole('document', { hidden: true });
-  const header = () => panel().querySelector('header') as HTMLElement;
+  const header = () => panel().firstElementChild as HTMLElement;
 
   // jsdom's PointerEvent ignores clientX/clientY from init, so fireEvent.pointer*
   // dispatches coordinate-less events. A MouseEvent carries the coords reliably;

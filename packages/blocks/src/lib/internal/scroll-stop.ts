@@ -1,6 +1,6 @@
 /**
- * Keyboard access to a scrolling box: `tabindex="0"` while its content
- * overflows, and no Tab stop while it does not.
+ * Keyboard access to a scrolling box: a named Tab stop while its content
+ * overflows, and none while it does not.
  *
  * WebKit gives a scrolling box no Tab stop of its own, and Chromium only one
  * without a control inside, so text in a Dialog is out of the keyboard's reach
@@ -33,21 +33,35 @@ function overflows(node: HTMLElement): boolean {
   return (down && scrolls(style.overflowY)) || (across && scrolls(style.overflowX));
 }
 
-/** Attachment for the scrolling box: `<main {@attach scrollStop}>`. */
-export function scrollStop(node: HTMLElement): () => void {
+/**
+ * Attachment for the scrolling box:
+ * `<div {@attach (node) => scrollStop(node, titleId)}>`.
+ *
+ * A stop needs a role and a name for a screen reader to announce it. Both come
+ * and go with the stop: ARIA allows no name on a box without a role, and a
+ * permanent `group` would put every control in the box into a second container
+ * named like the surface. The name is a reference: the box is also what
+ * describes its surface, and Chromium and Firefox take an `aria-label` on it for
+ * that description.
+ */
+export function scrollStop(node: HTMLElement, labelledBy?: string | null): () => void {
+  function mark(stop: boolean) {
+    const attributes = { tabindex: '0', role: 'group', 'aria-labelledby': labelledBy };
+    for (const [name, value] of Object.entries(attributes)) {
+      if (stop && value) node.setAttribute(name, value);
+      else node.removeAttribute(name);
+    }
+  }
+
   function sync() {
     const stop = overflows(node);
     if (stop === stops.has(node)) return;
-    if (stop) {
-      stops.add(node);
-      node.tabIndex = 0;
-      return;
-    }
-    // Taking the attribute off the focused box would drop focus to `<body>`:
-    // the `blur` below comes back for it.
-    if (document.activeElement === node) return;
-    stops.delete(node);
-    node.removeAttribute('tabindex');
+    // Taking `tabindex` off the focused box would drop focus to `<body>`: the
+    // `blur` below comes back for it.
+    if (!stop && document.activeElement === node) return;
+    if (stop) stops.add(node);
+    else stops.delete(node);
+    mark(stop);
   }
 
   // A box at its maximum height keeps its size while its content grows, so its
@@ -73,6 +87,8 @@ export function scrollStop(node: HTMLElement): () => void {
   content.observe(node, { childList: true, characterData: true, subtree: true });
   node.addEventListener('blur', sync);
   syncs.set(node, sync);
+  // Attached again with another name, the box is a stop already.
+  if (stops.has(node)) mark(true);
   sync();
 
   return () => {

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 /**
@@ -97,8 +98,9 @@ test.describe('Dialog modal promotion', () => {
     const confirm = page.locator('dialog').filter({ hasText: 'Delete item?' });
     await expect(confirm).toBeVisible();
 
-    // Footer order is cancel, confirm — click by position, not i18n label.
-    await confirm.locator('footer button').nth(1).click();
+    // The footer comes last, and in it confirm after cancel — click by position,
+    // not i18n label.
+    await confirm.getByRole('button').last().click();
     await expect(confirm).toBeHidden();
     await expect(page.getByTestId('confirm-count')).toHaveText('1');
 
@@ -127,4 +129,58 @@ test.describe('Drawer modal promotion', () => {
     await expect(drawer).toBeHidden();
     await expect(trigger).toBeFocused();
   });
+});
+
+test.describe('landmarks', () => {
+  const LANDMARKS = [
+    'banner',
+    'complementary',
+    'contentinfo',
+    'form',
+    'main',
+    'navigation',
+    'region',
+    'search'
+  ];
+
+  /**
+   * The landmarks in the browser's own accessibility tree. A `<header>` or a
+   * `<footer>` is one or is none depending on what surrounds it, so markup alone
+   * does not answer this.
+   */
+  async function landmarks(page: Page) {
+    const cdp = await page.context().newCDPSession(page);
+    const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+    return nodes
+      .filter((node) => !node.ignored && LANDMARKS.includes(node.role?.value))
+      .map((node) => node.role?.value);
+  }
+
+  for (const surface of ['dialog', 'drawer']) {
+    test(`an open ${surface} adds none to those of the page`, async ({ page }) => {
+      await setupPage(page);
+      expect(await landmarks(page)).toContain('main');
+
+      await page.getByTestId(`${surface}-trigger`).click();
+      const el = page.getByTestId(`${surface}-el`);
+      await expect.poll(() => isModal(el)).toBe(true);
+      await expect(el.getByTestId(`${surface}-close`)).toBeVisible();
+
+      // The page behind is inert, so its own landmarks are out of the tree.
+      expect(await landmarks(page)).toEqual([]);
+
+      // Best-practice rules, which the WCAG tags of the route scans leave out.
+      const { violations } = await new AxeBuilder({ page })
+        .withRules([
+          'landmark-banner-is-top-level',
+          'landmark-contentinfo-is-top-level',
+          'landmark-main-is-top-level',
+          'landmark-no-duplicate-banner',
+          'landmark-no-duplicate-contentinfo',
+          'landmark-no-duplicate-main'
+        ])
+        .analyze();
+      expect(violations.map((violation) => violation.id)).toEqual([]);
+    });
+  }
 });
