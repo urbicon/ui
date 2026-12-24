@@ -331,7 +331,11 @@ export const userCellVariants = tv({
       },
       vertical: {
         container: 'flex-col text-center',
-        content: 'items-center'
+        // Centred, a box is as wide as its text: without a cap the lines would
+        // run past both edges of the cell and never truncate.
+        content: 'items-center max-w-full',
+        name: 'max-w-full',
+        email: 'max-w-full'
       },
       compact: {
         container: 'flex-row gap-2',
@@ -458,7 +462,9 @@ export const linkCellVariants = tv({
   slots: {
     container: CELL_BASE,
     link: [
-      'inline-flex items-center gap-1.5',
+      // `min-w-0`: a flex item is not narrower than its content by default, so
+      // the link would run past the cell and the text inside it never truncate.
+      'inline-flex min-w-0 items-center gap-1.5',
       // Rest and hover must differ, and `-hover` no longer can: `-text`
       // resolves to the SAME stops as `-hover` (700/400 — semantic.css), so
       // `hover:text-primary-hover` became a no-op in both modes. `-emphasis`

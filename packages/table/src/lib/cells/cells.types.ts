@@ -104,11 +104,16 @@ export type CustomCellProps<Item> = {
   style?: string;
   align?: CustomCellVariantProps['align'];
   wrap?: CustomCellVariantProps['wrap'];
+  /**
+   * Ends the `content` text in an ellipsis at the column's `width`. With `false`, or with
+   * `wrap`, the column grows for what does not fit.
+   */
   truncate?: CustomCellVariantProps['truncate'];
   interactive?: CustomCellVariantProps['interactive'];
   size?: CustomCellVariantProps['size'];
   onClick?: (item: Item) => void;
   onDoubleClick?: (item: Item) => void;
+  /** What hovering shows, by default the text of `content`. */
   title?: string | ((item: Item) => string);
   testId?: string;
 };
@@ -169,6 +174,7 @@ export type LinkCellProps<Item> = {
   rel?: string;
   onClick?: (item: Item, event: MouseEvent) => void;
   fallback?: string;
+  /** Cuts a longer label to so many characters, while hover and screen readers get it whole. */
   maxLength?: number;
   showIcon?: boolean;
   className?: string;

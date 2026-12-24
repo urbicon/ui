@@ -1,3 +1,10 @@
+<script module lang="ts">
+  import { holdAtWidth } from './held-cells';
+  import Self from './UserAvatar.svelte';
+
+  holdAtWidth(() => Self);
+</script>
+
 <script lang="ts" generics="Item">
   // Use our own Avatar component instead of Flowbite
   import { Avatar } from '@urbicon-ui/blocks';

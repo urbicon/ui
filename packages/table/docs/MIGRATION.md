@@ -12,6 +12,46 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.52.0
+
+### A column's `width` holds its text
+
+Text longer than the `width` of its column ends in an ellipsis now. Before, the column grew to the
+longest text on one line and pushed the ones after it out of view, except in a `virtualized` table. If
+the table has room to spare, a column still gets wider than its `width`, and the text uses the room.
+
+You are affected where a column with a `width` holds text longer than it. Your columns with a `width`:
+
+```sh
+rg -l0 '@urbicon-ui/table' --glob '*.{svelte,ts,js}' . | xargs -0 rg -n '\bwidth: '
+```
+
+- **The text should be whole:** leave `width` out, or set a larger one.
+- **It should wrap:** draw it in a `cell` of your own.
+- **It is a number or an amount:** set `dataType: 'number'`, and the column grows for it. The column's
+  filter then compares numbers instead of text, numbers that arrive as strings sort by value, and the
+  menus offer totals unless you set `summable: false`.
+- **`width: '1px'` was there to fit the column to its content:** write `'1%'`.
+
+This is about text the table writes, and about `LinkCell`, `UserAvatar` and a `CustomCell` with
+`content` as the column's `component` (`TableColumns` sets them for you). The column grows as before
+for the header, the summary, the other built-in cells and whatever your own `cell` or `component`
+draws, a `LinkCell` inside it included. A percentage, `auto` and `max-content` hold no text, as before.
+
+`LinkCell` and the vertical `UserAvatar` also stay inside the cards on a phone and the columns of a
+`virtualized` table now. They were drawn over the edge there.
+
+### Hovering a cell shows the text in it
+
+The `title` of a cell is its text as the `formatter` wrote it, no longer the raw value. If your
+`formatter` rounds ("1.2 M"), the exact number is gone from the hover; put it in the text or draw the
+cell yourself. A cell drawn by your own `cell` or `component` keeps the value as its `title`, but a
+`Date` or a boolean in it reads as the table writes it, and an object has none.
+
+`LinkCell` shows its label and the address on hover, and its accessible name is the whole label also
+where `maxLength` cuts it. `CustomCell` shows its `content` unless you give it a `title`. A test that
+finds a cell or a link by its title may need the new text, or `exact: true`.
+
 ## 8.50.0
 
 ### The pager keeps the focus while a page loads

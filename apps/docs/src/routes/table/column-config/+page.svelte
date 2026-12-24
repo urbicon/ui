@@ -84,8 +84,8 @@ const columns: Column<Employee>[] = [
     title: 'Name',
     sortable: true,
     searchable: true,
-    width: '200px',        // any CSS length
-    minWidth: '120px',     // floor for that width; takes effect only alongside it
+    width: '200px',        // longer text ends in an ellipsis
+    minWidth: '120px',     // floor for it in a narrow table
     priority: 1            // 1 or unset: primary, and reaches the mobile card
   },
   {
@@ -134,6 +134,19 @@ const columns: Column<Employee>[] = [
           searchPlaceholder="Try grouping, summaries..."
         />
       </CodeExample>
+
+      <p class="text-text-secondary text-sm">
+        Text longer than the column's <code class="text-text-primary">width</code> ends in an
+        ellipsis, and hovering shows it whole. When the table has room to spare, the column gets
+        wider and the text uses it. Columns with
+        <code class="text-text-primary">dataType: 'number'</code>, dates from
+        <code class="text-text-primary">TableColumns.date()</code>, buttons, the header and whatever
+        your own cell draws are never cut: the column grows for them. To let a text column grow as
+        well, leave <code class="text-text-primary">width</code> out. Use a length such as
+        <code class="text-text-primary">'20rem'</code>: a column with a percentage still grows to
+        its longest text. In a <a href={resolve('/table/virtual-scrolling')}>virtualized table</a> columns
+        are fixed and never grow.
+      </p>
 
       <p class="text-text-secondary text-sm">
         A column takes one of three shapes, discriminated by <code class="text-text-primary"

@@ -184,7 +184,15 @@ export function formatCellValue<T extends TableItem>(
     if (formatted !== null) return formatted;
   }
 
-  // Default formatting based on data type
+  return formatValue(value, column, locale);
+}
+
+/** What the table writes for a value when no `formatter` does. */
+export function formatValue<T extends TableItem>(
+  value: unknown,
+  column: Column<T>,
+  locale: string
+): string {
   if (value === undefined || value === null) return '';
 
   if (typeof value === 'boolean') {
@@ -524,4 +532,4 @@ export function createPersistentSelection(config: PersistenceKeyConfig) {
 
 // Sticky-pinning measurement helpers
 export { measureToCssVar, measureViewportOffsetTop, observeStuck } from './sticky-measure';
-export { toText } from './values.js';
+export { toLineTitle, toText } from './values.js';
