@@ -102,7 +102,10 @@ describe('GuidePanel (with a Dialog or Drawer open)', () => {
   const host = () => {
     const dialog = panel().closest('dialog');
     if (dialog) return dialog.dataset.testid;
-    expect(byTestId('home').innerHTML.replace(/<!--.*?-->|\s/g, '')).toMatch(/^<i><\/i><aside/);
+    expect([...byTestId('home').children].slice(0, 2).map((el) => el.localName)).toEqual([
+      'i',
+      'aside'
+    ]);
     return null;
   };
 
