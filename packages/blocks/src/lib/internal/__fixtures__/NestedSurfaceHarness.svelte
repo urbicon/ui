@@ -11,15 +11,30 @@
     outer,
     inner,
     innerCloseOnEscape = true,
+    transitionDuration,
     onOuterClose,
+    onOuterClosed,
     onInnerClose
   }: {
     outer: 'Dialog' | 'Drawer';
     inner: 'Dialog' | 'Drawer';
     innerCloseOnEscape?: boolean;
+    transitionDuration?: number;
     onOuterClose?: () => void;
+    onOuterClosed?: () => void;
     onInnerClose?: () => void;
   } = $props();
+
+  let outerOpen = $state(true);
+  let innerOpen = $state(true);
+
+  export function closeOuter() {
+    outerOpen = false;
+  }
+
+  export function getInnerOpen() {
+    return innerOpen;
+  }
 </script>
 
 {#snippet innerBody()}
@@ -29,7 +44,7 @@
 {#snippet innerSurface()}
   {#if inner === 'Dialog'}
     <Dialog
-      open
+      bind:open={innerOpen}
       title="Inner"
       closeOnEscape={innerCloseOnEscape}
       onClose={onInnerClose}
@@ -37,7 +52,7 @@
     />
   {:else}
     <Drawer
-      open
+      bind:open={innerOpen}
       title="Inner"
       closeOnEscape={innerCloseOnEscape}
       onClose={onInnerClose}
@@ -47,7 +62,21 @@
 {/snippet}
 
 {#if outer === 'Dialog'}
-  <Dialog open title="Outer" onClose={onOuterClose} children={innerSurface} />
+  <Dialog
+    bind:open={outerOpen}
+    title="Outer"
+    {transitionDuration}
+    onClose={onOuterClose}
+    onClosed={onOuterClosed}
+    children={innerSurface}
+  />
 {:else}
-  <Drawer open title="Outer" onClose={onOuterClose} children={innerSurface} />
+  <Drawer
+    bind:open={outerOpen}
+    title="Outer"
+    {transitionDuration}
+    onClose={onOuterClose}
+    onClosed={onOuterClosed}
+    children={innerSurface}
+  />
 {/if}

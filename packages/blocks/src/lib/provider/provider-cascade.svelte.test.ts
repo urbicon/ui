@@ -42,7 +42,7 @@ import LadderFoldProbe from './__fixtures__/LadderFoldProbe.svelte';
  *   axes it carries to `{ size }` alone still arrives, and the 67 passing B
  *   rows have 1 572 non-empty proper subsets between them that no assertion
  *   here separates. An axis that is individually unmatchable stays invisible.
- * - **A and C speak for one element only** — the root, or for the seven
+ * - **A and C speak for one element only** — the root, or for the
  *   `ROOT_IS_A_WRAPPER` components the outermost element the probes reach. A
  *   slot deeper in the tree that stops reading its `slotClasses`, or keeps its
  *   library classes under `unstyled`, passes both routes.
@@ -364,6 +364,8 @@ const ROOT_IS_A_WRAPPER: Record<string, string> = {
   // turns into an error the moment it does.
   CopyButton: 'wraps button + live region in a `<span class="contents">`',
   Guide: 'announces the tour step through an `<span class="sr-only" aria-live>` first',
+  Toaster:
+    'keeps its place with a `<div style="display: contents">` while the region is in a Dialog',
   Tooltip: 'wraps the trigger in a `<span class="inline-flex">`',
   // Outermost element belongs to a component this one composes, so the slot
   // that owns it is that component's, addressable under *its* provider name.

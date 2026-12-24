@@ -262,6 +262,19 @@ toaster.clear();      // remove all`}
         the notification promptly.
       </p>
     </Note>
+    <Note title="With a Dialog open">
+      <p>
+        An open <a href={resolve('/blocks/primitives/dialog')}>Dialog</a> or
+        <a href={resolve('/blocks/primitives/drawer')}>Drawer</a> makes the page inert, so the
+        toasts move into the topmost one and back out when it closes. There they can be clicked and
+        are read out like anywhere else, their timers run on, and one that has been announced
+        already is not announced again. A native
+        <code class="text-text-primary">&lt;dialog&gt;</code> of your own does not take them in. On
+        a phone, a toast at the bottom covers the buttons in the dialog's footer until it goes. If
+        your dialogs have some, use a <code class="text-text-primary">top-…</code>
+        <code class="text-text-primary">placement</code>.
+      </p>
+    </Note>
     <Note title="Keyboard">
       <p>
         Dismiss buttons are focusable via

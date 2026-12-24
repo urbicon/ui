@@ -237,6 +237,18 @@ describe('toaster store — hover-to-pause (pause/resume)', () => {
     expect(byId(id)).toBeUndefined();
   });
 
+  it('remaining() reads the time left, running or frozen, and nothing for a toast that stays', () => {
+    vi.useFakeTimers();
+    const id = toaster.add({ title: 'a', duration: 3000 });
+    const sticky = toaster.add({ title: 'b', duration: 0 });
+    vi.advanceTimersByTime(1000);
+    expect(toaster.remaining(id)).toBe(2000);
+    toaster.pause();
+    vi.advanceTimersByTime(5000);
+    expect(toaster.remaining(id)).toBe(2000);
+    expect(toaster.remaining(sticky)).toBeUndefined();
+  });
+
   it('pause()/resume() toggle the reactive `paused` flag the progress bar binds to', () => {
     expect(toaster.paused).toBe(false);
     toaster.pause();

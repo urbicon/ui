@@ -40,7 +40,7 @@ test.describe('Dialog modal promotion', () => {
     // Top-layer promotion happens a tick after render (deferred showModal) — poll it.
     await expect.poll(() => isModal(dialog)).toBe(true);
 
-    // Initial focus moved into the panel (focusFirstElement after showModal).
+    // Initial focus moved into the panel (focusFirstControl after showModal).
     expect(await containsFocus(dialog)).toBe(true);
 
     await page.keyboard.press('Escape');

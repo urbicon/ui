@@ -137,7 +137,7 @@ Every new component must address before merge:
 - [ ] **Overflow**: Handles content exceeding container (truncate, scroll, wrap, or collapse)
 - [ ] **Stacking**: Horizontal layouts verify mobile stacking behavior
 - [ ] **Viewport clipping**: Overlays use flip/shift or viewport-relative max-height
-- [ ] **Focus management**: Focus trap works on mobile; focus returns after keyboard dismissal
+- [ ] **Focus management**: Focus stays in a modal surface on mobile; it returns after keyboard dismissal
 - [ ] **Content reduction**: Consider what to hide or condense on narrow viewports
 - [ ] **`min-w-0`**: Flex children with text have `min-w-0` for proper shrinking
 

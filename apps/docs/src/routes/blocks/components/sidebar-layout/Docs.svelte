@@ -26,7 +26,7 @@
       primitive directly.
     </li>
     <li>
-      A transient detail panel that pulls focus (backdrop + focus-trap) →
+      A transient detail panel that takes focus and blocks the page behind it →
       <a href={r('/blocks/primitives/drawer')}>Drawer</a>.
     </li>
     <li>

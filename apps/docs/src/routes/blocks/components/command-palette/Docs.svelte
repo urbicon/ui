@@ -265,14 +265,15 @@
     </Note>
     <Note title="Focus Management">
       <p>
-        Inherits focus trap from Dialog. The search input receives focus automatically when the
-        palette opens. Disabled items and info rows are skipped during keyboard navigation; disabled
-        items have <code class="text-text-primary">aria-disabled="true"</code>.
+        Built on Dialog, so the page behind is inert while the palette is open. The search input
+        receives focus automatically when it opens. Disabled items and info rows are skipped during
+        keyboard navigation; disabled items have <code class="text-text-primary"
+          >aria-disabled="true"</code
+        >.
         <code class="text-text-primary">onOpenChange(false)</code>
         fires as the palette starts to close, with focus still inside it;
         <code class="text-text-primary">onClosed</code> fires once it has closed and focus is back where
-        it was, which is the moment to move focus on or open what the selection asked for. When stacked
-        surfaces close together, focus can end on the page body instead.
+        it was, which is the moment to move focus on or open what the selection asked for.
       </p>
     </Note>
   </NoteList>

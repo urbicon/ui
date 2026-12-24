@@ -199,9 +199,8 @@ describe('Tooltip — phrasing content', () => {
 
   it('keeps the panel in the server render, with its id and role', () => {
     // The half Popover's `inline` mode gives up. Not for `aria-describedby`'s
-    // sake — that is gated on `open`, so a hover tooltip never carries it in
-    // the server output at all (a claim this file made in an earlier round and
-    // had already retracted elsewhere). The panel stays because it is mounted
+    // sake — that is set in the browser, on the consumer's own control, so the
+    // server output never carries it. The panel stays because it is mounted
     // for `bind:this` stability and the arrow middleware, and because a
     // `<span>` costs nothing to keep.
     const html = renderTooltip();
