@@ -106,10 +106,10 @@
   // the live demo framed on /table/sticky-pinning and its e2e fixture — answer
   // it differently from the landings: they keep the docs palette but cannot
   // keep the docs chrome. `fit="viewport"` sizes the table to `100dvh` minus
-  // how much viewport sits above it, and never re-measures that on page scroll,
-  // so the model only holds where the table IS the page. In an article column
-  // it reads a number that is either discarded (below the fold) or stale one
-  // scroll later; both pages bring the app-shell bar the cap subtracts instead.
+  // what sits above it, so the model only holds where the table IS the page.
+  // Thousands of pixels down an article column nothing is left of the viewport,
+  // and the box is as low as it gets; both pages bring the app-shell bar the cap
+  // subtracts instead.
   const CONTAINED_SCROLL_PAGES = [
     '/table/sticky-pinning/contained',
     '/test-fixtures/table-contained'

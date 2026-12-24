@@ -531,5 +531,5 @@ export function createPersistentSelection(config: PersistenceKeyConfig) {
 }
 
 // Sticky-pinning measurement helpers
-export { measureToCssVar, measureViewportOffsetTop, observeStuck } from './sticky-measure';
+export { measureContainedBox, measureToCssVar, observeStuck } from './sticky-measure';
 export { toLineTitle, toText } from './values.js';

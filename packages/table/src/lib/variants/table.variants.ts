@@ -383,8 +383,12 @@ export type HeaderIndicatorVariantProps = VariantProps<typeof headerIndicatorVar
  *   --blocks-table-sticky-top (consumer, default 0)
  *   --blocks-table-toolbar-h  (set internally via ResizeObserver)
  *   --blocks-table-thead-h    (set internally via ResizeObserver)
- *   --blocks-table-avail-top  (set internally; the viewport space reserved above
- *                              the container, consumed by the `contained` cap)
+ *   --blocks-table-avail-top  (set internally; the space above the container,
+ *                              consumed by the `contained` cap)
+ *   --blocks-table-chrome-h   (set internally; what the container needs around
+ *                              its rows, consumed by the `contained` cap)
+ *   --blocks-table-rows-shrink (set internally to 0 where nothing around the
+ *                              container scrolls and the rows have no room)
  */
 
 /**
@@ -609,13 +613,24 @@ const rawTableContainerVariants = tv({
     // `fit="viewport"` — the table becomes its own scroll container so wide/long
     // lists scroll *within* the box (both axes) instead of pushing horizontal
     // overflow onto the page. The container is height-capped to the viewport,
-    // minus what sits above it and cannot scroll away (--blocks-table-avail-top:
-    // its place in the document or in its scroll pane, a pinned app bar's pin
-    // line — so a heading plus the box is one viewport and the page stays
-    // still), and flexbox keeps the toolbar + pagination (shrink-0) outside the scrolling
-    // `scrollArea`. The scrollArea is `flex-auto` (NOT `flex-1`/basis-0, which
-    // would collapse the box for short tables) + `min-h-0` so only the rows
-    // scroll.
+    // minus what sits above it (--blocks-table-avail-top: its place in the
+    // document or in its scroll pane, a pinned app bar's pin line — so a heading
+    // plus the box is one viewport and the page stays still), and flexbox keeps
+    // the toolbar + pagination (shrink-0) outside the scrolling `scrollArea`.
+    // The scrollArea is `flex-auto` (NOT `flex-1`/basis-0, which would collapse
+    // the box for short tables) + `min-h-0` so only the rows scroll.
+    //
+    // The second half of the `max()` is what the rows get in any case: 40% of
+    // the window, and never less than 10rem, so that a row is left below a
+    // pinned header and above a pinned summary. Everything the box shows besides
+    // the rows is `shrink-0`, so a floor for the box alone would leave the rows
+    // whatever a wrapped toolbar and the chips leave over; that is why the height
+    // around them is measured (--blocks-table-chrome-h). CSS cannot say it in
+    // every engine: Firefox has no `calc-size()`, and `min-height: min-content`
+    // does nothing for it here. The two lengths meet instead of switching: the
+    // box changes by a pixel when the window does. Unmeasured (server output, a
+    // shell that does not scroll) the second half falls below the first, and the
+    // box keeps to its room.
     //
     // No width term of any kind, viewport or container: `fit="viewport"` is an
     // assertion by the consumer — "this table owns the page height" — not
@@ -629,7 +644,7 @@ const rawTableContainerVariants = tv({
     //
     // The cap is one measurement behind on a server-rendered page, and no code
     // here can close that: `--blocks-table-avail-top` is written by the
-    // `measureViewportOffsetTop` attachment on the container, attachments do
+    // `measureContainedBox` attachment on the container, attachments do
     // not run during SSR (measured: the server tag carries the `max-h` class
     // and no such property, so the `calc` takes its `0px` fallback), and the
     // offset is a layout reading the server has no way to take. Until
@@ -643,8 +658,10 @@ const rawTableContainerVariants = tv({
     // and the attachment's inline write outranks it from hydration on.
     contained: {
       true: {
-        container: ['max-h-[calc(100dvh-var(--blocks-table-avail-top,0px))]'],
-        scrollArea: ['min-h-0 flex-auto overflow-auto'],
+        container: [
+          'max-h-[max(calc(100dvh-var(--blocks-table-avail-top,0px)),calc(var(--blocks-table-chrome-h,-100dvh)+max(10rem,40dvh)))]'
+        ],
+        scrollArea: ['min-h-0 flex-auto shrink-[var(--blocks-table-rows-shrink,1)] overflow-auto'],
         toolbar: ['shrink-0'],
         // Also the banner + pager wrappers in `Table.svelte`. They read the
         // class from here rather than writing it as a markup literal so the

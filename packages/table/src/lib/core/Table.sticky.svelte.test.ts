@@ -399,7 +399,7 @@ describe('the four --blocks-table-* properties reach the container', () => {
     const container = mountTable({ fit: 'viewport' });
     expect(properties(container).availTop).toBe('120.5px');
 
-    // `measureViewportOffsetTop` watches the body — a banner growing above the
+    // `measureContainedBox` watches the body — a banner growing above the
     // table shifts the box down, the reservation grows by the same amount and
     // the cap has to shrink by it.
     containerTop = 180.5;
@@ -407,25 +407,25 @@ describe('the four --blocks-table-* properties reach the container', () => {
     expect(properties(container).availTop).toBe('180.5px');
   });
 
-  it('reserves nothing for space that would leave the box no height', () => {
+  it('publishes the plain distance once the content above fills the window', () => {
+    // No step at the window's height: what the rows get there is the cap's
+    // second half, and it is a length like the first one.
     const container = mountTable({ fit: 'viewport' });
-    expect(properties(container).availTop).toBe('120.5px');
+    const seen = [window.innerHeight - 1, window.innerHeight, window.innerHeight + 1].map((top) => {
+      containerTop = top;
+      resizeTo(document.body);
+      return Number.parseFloat(properties(container).availTop);
+    });
 
-    // Space a whole viewport tall is not chrome the reader keeps in view, it is
-    // content they scroll away — and `100dvh - <that>` is a table of zero
-    // height, the worse of the two failures (a box reaching past the viewport is
-    // a second scrollbar; a box of zero height is no table). So it is clamped to
-    // a value, not discarded: the property is always written.
-    containerTop = window.innerHeight;
-    resizeTo(document.body);
-    expect(properties(container).availTop).toBe('0px');
+    expect(seen).toEqual([window.innerHeight - 1, window.innerHeight, window.innerHeight + 1]);
+  });
 
-    // POSITIVE CONTROL through the same path: a reservation that leaves the box
-    // room is written as measured, so the `0px` above is the clamp and not a
-    // notification path that never fired.
-    containerTop = 180.5;
-    resizeTo(document.body);
-    expect(properties(container).availTop).toBe('180.5px');
+  it('publishes the height around the rows only where the box is contained', () => {
+    const contained = mountTable({ fit: 'viewport' });
+    const free = mountTable();
+
+    expect(contained.style.getPropertyValue('--blocks-table-chrome-h')).toMatch(/px$/);
+    expect(free.style.getPropertyValue('--blocks-table-chrome-h')).toBe('');
   });
 });
 

@@ -227,6 +227,12 @@
         edge of its own, so its summary stays in the flow behind the last row. Group summary rows belong
         to their group and never pin.
       </p>
+      <p class="text-text-secondary text-sm">
+        What sits above the table on the page is subtracted, so a heading plus the table is one
+        viewport and the page itself does not scroll. If there is too little left, on a phone with a
+        filter card above the list, the rows keep 40% of the viewport and at least
+        <code class="text-text-primary">10rem</code>, and the page scrolls to them.
+      </p>
       <CodeExample
         title="Full-height list page"
         description="The table fills the available viewport height. Column and group headers pinned to the top of the box, toolbar fixed above it, rows scrolling in both directions — at every width."
@@ -238,19 +244,13 @@
       >
         <div class="space-y-2">
           <!-- The demo runs in a frame because the model assumes the table IS
-               the page: the box is `100dvh` minus how much viewport sits above
-               it, and that offset is deliberately never re-measured on page
-               scroll (it drives the container's own height, so re-measuring on
-               scroll would close the loop).
-
-               Inline in this very section the table sits thousands of pixels
-               down the document — more than a viewport, so the measurement
-               reserves nothing rather than capping the box to nothing, and the
-               box renders at the full window height (800px) inside a 624px
-               reading column, at every scroll position. The frame gives the demo a
-               document of its own, where the assumption holds — and the frame's
-               size is that document's viewport, which is what makes the cap
-               inside it a real one. -->
+               the page: the box is `100dvh` minus what sits above it in the
+               document. Inline in this very section that is thousands of pixels,
+               more than a viewport, and the box would show the least height for
+               its rows instead of the model. The frame gives the demo a document
+               of its own, where the assumption holds — and the frame's size is
+               that document's viewport, which is what makes the cap inside it a
+               real one. -->
           <iframe
             src={resolve('/table/sticky-pinning/contained')}
             title="Contained scroll demo: a full-height list page"
@@ -270,9 +270,10 @@
       </CodeExample>
       <p class="text-text-secondary text-xs">
         <code class="text-text-primary">fit="viewport"</code> supersedes
-        <code class="text-text-primary">sticky</code>
-        and <code class="text-text-primary">stickyOffset</code> (the measured top absorbs app-shell
-        offsets), and it has no effect on a
+        <code class="text-text-primary">sticky</code>.
+        <code class="text-text-primary">stickyOffset</code> still counts: give it the height of a
+        fixed bar that is not an ancestor of the table, and the box leaves room for it. The mode has
+        no effect on a
         <code class="text-text-primary">virtualized</code> table, which already has a scroll box of
         its own — <code class="text-text-primary">virtualHeight</code> — and pins its header and its summary
         against that one.
