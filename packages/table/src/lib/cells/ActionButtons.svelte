@@ -133,7 +133,7 @@
       <Button
         variant="ghost"
         size="xs"
-        intent="secondary"
+        intent="neutral"
         onclick={handleView}
         aria-label={tt('actions.showDetails')}
         data-testid={`view-${id}`}
@@ -150,7 +150,7 @@
         <Button
           variant="ghost"
           size="xs"
-          intent={action.intent ?? 'secondary'}
+          intent={action.intent ?? 'neutral'}
           onclick={makeExtraHandler(action)}
           disabled={isDisabled}
           aria-disabled={isDisabled}

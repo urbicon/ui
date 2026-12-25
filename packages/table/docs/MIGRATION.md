@@ -12,6 +12,25 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.54.0
+
+### The copy button and the row actions are `neutral`
+
+`CopyButton` (`TableColumns.copy`), the view button of `ActionButtons` and those of its `extraActions`
+that name no `intent` were `secondary`. They are `neutral` now, so `themes/ink.css` shows your signal
+only where you ask for it. The copy button changes its colour in every theme. The action icons look as
+before; what changes is their focus ring.
+
+```sh
+rg -n "TableColumns\.copy|extraActions|intent: ?['\"]secondary" --glob '*.{svelte,ts,js}' .
+```
+
+- **The copy button should keep the colour:** draw the column with a `cell` of your own that holds the
+  `CopyButton` of `@urbicon-ui/blocks` with `intent="secondary"`.
+- **An extra action should keep the ring:** give it `intent: 'secondary'`.
+- **You have an override in `BlocksProvider` for `variant: 'ghost', intent: 'secondary'`** that takes the
+  colour out of these buttons: delete it.
+
 ## 8.53.0
 
 ### `fit="viewport"` keeps room for the rows

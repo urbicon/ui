@@ -22,7 +22,7 @@ export type ExtraAction<Item> = {
   label: string;
   /** Click handler. Receives the row item. */
   onClick: (item: Item) => void;
-  /** Button intent. @default 'secondary' */
+  /** Colours the focus ring; the icon looks the same with every intent. @default 'neutral' */
   intent?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'neutral';
   /** Predicate that disables this action for a given item. @default () => false */
   disabled?: (item: Item) => boolean;
