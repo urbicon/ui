@@ -1028,7 +1028,7 @@ describe('measureContainedBox — where the end of the box is out of reach', () 
     wrapScroller(inPanel.container, PANEL, SHELL);
     expect(measure(inPanel.container).kept).toBe(false);
 
-    // It scrolls, and its own end is out of reach.
+    // It scrolls, and its own last pixels are cut off.
     const inLowPane = buildBox(400);
     const lowPane = wrapScroller(
       inLowPane.container,
@@ -1036,7 +1036,7 @@ describe('measureContainedBox — where the end of the box is out of reach', () 
       { top: 400, height: 450 }
     );
     wrapScroller(lowPane, { 'overflow-y': 'hidden' }, SHELL);
-    expect(measure(inLowPane.container).kept).toBe(true);
+    expect(measure(inLowPane.container).kept).toBe(false);
   });
 
   it('leaves a box alone that has no height cap', () => {

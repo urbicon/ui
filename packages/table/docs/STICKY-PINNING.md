@@ -268,9 +268,10 @@ things to know when rebuilding the pins:
   alone is zero where the content above the table fills the viewport; write
   `max(calc(100dvh - var(--blocks-table-avail-top, 0px)), 24rem)`, or add
   `--blocks-table-chrome-h` to the least height you want for the rows.
-- In a shell where nothing scrolls the measurement sets a `max-height` on the container itself. To
-  have the box scroll as a whole when the rows have no room, give `[data-squeezed]` an
-  `overflow-y: auto` and its `[data-table-layout]` children a `max-height` and `flex-shrink: 0`.
+- In a shell where nothing scrolls the measurement lowers a cap of your own to the room there is;
+  without one it leaves the box alone. To have the box scroll as a whole when the rows have no room,
+  give `[data-squeezed]` an `overflow-y: auto` and its `[data-table-layout]` children a `max-height`
+  and `flex-shrink: 0`.
 - Keep the `sticky` / `fit` props set. They are not styling: they are what attaches the two
   height measurements and the stuck observer. Without them `--blocks-table-toolbar-h` and
   `--blocks-table-thead-h` are never written, both `var()`s fall back to `0px`, and the group

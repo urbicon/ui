@@ -675,6 +675,23 @@ test.describe('fit="viewport" — the rows under content that fills the viewport
     });
   }
 
+  test('a pane whose own end is cut off scrolls to the rows all the same', async ({ page }) => {
+    // As tall as the window and below a bar, like `100vh` under the address bar
+    // of a phone.
+    await onDocument(page, () => {
+      const style = document.createElement('style');
+      style.textContent = 'main { flex: none; height: 100dvh; padding-bottom: 5rem; }';
+      document.head.append(style);
+    });
+    await open(page, `${FIXTURE}?above=900&rows=60&shell=pane`, PHONE);
+    await settledAtLeastHeight(page);
+
+    await scrollAllTheWay(page);
+    const end = await readRows(page);
+    expect(end.visible.at(-1)).toBe(end.count - 1);
+    expect(end.pager).toBe(true);
+  });
+
   test('a grid keeps rows between its pinned header and its pinned summary', async ({ page }) => {
     for (const viewport of [
       { width: 844, height: 390 },
@@ -924,22 +941,30 @@ test.describe('fit="viewport" — the rows under content that fills the viewport
     expect(inner.height).toBeCloseTo(0.4 * WIDE.height, 0);
   });
 
-  test('a transition on every property of the box comes to an end', async ({ page }) => {
-    await open(page, `${FIXTURE}?above=560&rows=60`, PHONE);
-    await page.addStyleTag({
-      content: 'html [data-table-container] { transition: all 0.3s !important; }'
+  for (const shell of ['page', 'frozen']) {
+    test(`a transition on every property of the box comes to an end (${shell})`, async ({
+      page
+    }) => {
+      await open(page, `${FIXTURE}?above=560&rows=60&shell=${shell}&motion=on`, PHONE);
+      // `!important` cannot be switched off for the measurement, and where the
+      // page scrolls it does not have to be.
+      const weight = shell === 'page' ? '!important' : '';
+      await page.addStyleTag({
+        content: `html [data-table-container] { transition: all 0.3s ${weight}; }`
+      });
+      await growToolbar(page, 2);
+      await page.waitForTimeout(800);
+      const writes = await page.evaluate(async () => {
+        let count = 0;
+        new MutationObserver((records) => {
+          count += records.length;
+        }).observe(document.querySelector('[data-table-container]')!, { attributes: true });
+        for (let i = 0; i < 30; i++) await new Promise((done) => requestAnimationFrame(done));
+        return count;
+      });
+      expect(writes).toBe(0);
+      if (shell === 'page') await settledAtLeastHeight(page);
+      else await expectShell(page);
     });
-    await growToolbar(page, 2);
-    await page.waitForTimeout(800);
-    const writes = await page.evaluate(async () => {
-      let count = 0;
-      new MutationObserver((records) => {
-        count += records.length;
-      }).observe(document.querySelector('[data-table-container]')!, { attributes: true });
-      for (let i = 0; i < 30; i++) await new Promise((done) => requestAnimationFrame(done));
-      return count;
-    });
-    expect(writes).toBe(0);
-    await settledAtLeastHeight(page);
-  });
+  }
 });

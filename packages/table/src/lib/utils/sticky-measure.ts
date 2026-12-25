@@ -179,11 +179,11 @@ function clippedBy(box: HTMLElement, pageScrolls: boolean): HTMLElement | null {
     if (clips || SCROLLABLE_OVERFLOW.test(overflowY)) {
       const edge = node.getBoundingClientRect().top + node.clientTop + node.clientHeight;
       bottom += node.scrollTop;
+      // The first one the box runs past decides. A scroller brings the end to the
+      // reader, even where its own last pixels are hidden further out: a pane
+      // below a bar of 48.5px, or `100vh` behind the address bar of a phone.
       // `clientHeight` is rounded.
-      if (clips && bottom > edge + 1) return node;
-      // A scroller brings the end up to its own edge, and that is what the
-      // ancestors further out can still hide.
-      bottom = Math.min(bottom, edge);
+      if (bottom > edge + 1) return clips ? node : null;
     }
     if (position === 'fixed') return bottom > window.innerHeight ? node : null;
   }
@@ -315,6 +315,9 @@ export function measureContainedBox(declared = 0) {
 
     const apply = () => {
       const { style, clientWidth: width } = box;
+      // Under a `transition: all` every height read below would be one on its
+      // way, and the change it leads to would start the next reading.
+      style.transition = 'none';
       const rows = [...box.children].filter((child) => child.matches(ROWS));
       const scrolled = [box, ...rows].map((element) => [element, element.scrollTop] as const);
 
@@ -351,6 +354,9 @@ export function measureContainedBox(declared = 0) {
       // Last, when everything has its height again: the taller box could not
       // scroll as far.
       if (next) for (const [element, top] of scrolled) element.scrollTop = top;
+      // The browser takes the new height in before transitions are back.
+      void box.offsetHeight;
+      style.transition = '';
 
       if (next !== clip) {
         clip = next;

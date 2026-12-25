@@ -34,6 +34,7 @@
   //                  document, under a fixed bar the table is told about.
   //   ?rows=<n>    — how many rows there are, ungrouped and on one page
   //   ?nested=on   — a contained table in the detail of each row
+  //   ?motion=on   — leaves transitions and animations running
   //
   // A contained table has to be the main content of its page: the cap is
   // `100dvh` minus how much viewport sits above the box, and that offset is not
@@ -122,19 +123,22 @@
   const flat = $derived(summary || rowCount !== null);
   const bounded = $derived(['pane', 'frozen', 'wrapped'].includes(shell));
   const nested = $derived(page.url.searchParams.get('nested') === 'on');
+  const motion = $derived(page.url.searchParams.get('motion') === 'on');
 </script>
 
 <svelte:head>
-  <style>
-    /* No motion: the seam reading compares a pixel column of the pinned foot at
-       two scroll positions, and a mid-transition frame is not a layout state. */
-    * {
-      /* biome-ignore-start lint/complexity/noImportantStyles: a fixture freezes motion, so it has to beat every transition and animation a utility class sets */
-      transition: none !important;
-      animation: none !important;
-      /* biome-ignore-end lint/complexity/noImportantStyles: closes the range above */
-    }
-  </style>
+  {#if !motion}
+    <style>
+      /* No motion: the seam reading compares a pixel column of the pinned foot at
+         two scroll positions, and a mid-transition frame is not a layout state. */
+      * {
+        /* biome-ignore-start lint/complexity/noImportantStyles: a fixture freezes motion, so it has to beat every transition and animation a utility class sets */
+        transition: none !important;
+        animation: none !important;
+        /* biome-ignore-end lint/complexity/noImportantStyles: closes the range above */
+      }
+    </style>
+  {/if}
 </svelte:head>
 
 {#snippet detail()}
