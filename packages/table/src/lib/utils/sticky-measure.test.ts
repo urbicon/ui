@@ -485,6 +485,36 @@ describe('measureContainedBox — the space above', () => {
     expect(priorWritten).toBe('350px');
   });
 
+  it('does not count the scroll of the page twice, nor that of a fixed panel', () => {
+    // `html { overflow-y: scroll }` keeps the scrollbar from coming and going.
+    document.documentElement.style.overflowY = 'scroll';
+    stubBox(document.documentElement, { top: -300, height: 2000 });
+    Object.defineProperty(document.documentElement, 'scrollTop', {
+      value: 300,
+      configurable: true
+    });
+    setScrollY(300);
+    const { container } = buildRig();
+    stubBox(container, { top: 100, height: 400 });
+    const cleanup = measureContainedBox()(container);
+    expect(container.style.getPropertyValue(TOP_PROP)).toBe('400px');
+    cleanup();
+    Reflect.deleteProperty(document.documentElement, 'scrollTop');
+
+    // A panel that is fixed and scrolls itself, by 150.
+    const inPanel = buildRig();
+    stubBox(inPanel.container, { top: 100, height: 400 });
+    const panel = wrapIn(
+      inPanel.container,
+      { position: 'fixed', 'overflow-y': 'auto' },
+      { top: 0, height: VIEWPORT_HEIGHT }
+    );
+    Object.defineProperty(panel, 'scrollTop', { value: 150, configurable: true });
+    const panelCleanup = measureContainedBox()(inPanel.container);
+    expect(inPanel.container.style.getPropertyValue(TOP_PROP)).toBe('250px');
+    panelCleanup();
+  });
+
   it('takes a declared offset as a floor under the measured reservation', () => {
     // The walk sees ancestors only. A `position: fixed` bar that is a sibling
     // of the table reserves space the walk cannot measure, so the consumer
@@ -638,6 +668,40 @@ describe('measureContainedBox — the height around the rows', () => {
     cleanup();
 
     expect(written).toBe('100px');
+  });
+
+  it('does not fall when the box gets narrower by a scrollbar', async () => {
+    const { container, toolbar, rows, pager } = buildTable(200, 286);
+    pager.remove();
+    const setWidth = (value: number) =>
+      Object.defineProperty(container, 'clientWidth', { value, configurable: true });
+    const setToolbar = (height: number) => {
+      stubBox(toolbar, { top: 100, height });
+      stubBox(rows, { top: 108 + height, height: 200 });
+    };
+    const read = async (width: number, height: number) => {
+      setWidth(width);
+      setToolbar(height);
+      FakeResizeObserver.watching(toolbar)?.emit(toolbar, { contentHeight: height });
+      await nextFrame();
+      return chromeOf(container);
+    };
+
+    setWidth(400);
+    setToolbar(90);
+    const cleanup = measureContainedBox()(container);
+    // The first reading is taken while the table mounts and holds nothing.
+    expect(chromeOf(container)).toBe('98px');
+    expect(await read(385, 40)).toBe('48px');
+
+    expect(await read(400, 60)).toBe('68px');
+    expect(await read(385, 40)).toBe('68px');
+    // The window took the width, or a sidebar did, and no scrollbar.
+    window.dispatchEvent(new Event('resize'));
+    expect(chromeOf(container)).toBe('48px');
+    expect(await read(400, 60)).toBe('68px');
+    expect(await read(360, 40)).toBe('48px');
+    cleanup();
   });
 
   it('follows a toolbar that wraps and a pager that appears, and never watches the rows', async () => {
@@ -852,6 +916,242 @@ describe('measureContainedBox — what re-measures', () => {
     stubBox(container, { top: 40, height: 400 });
     window.dispatchEvent(new Event('resize'));
     expect(container.style.getPropertyValue(TOP_PROP)).toBe('');
+  });
+});
+
+// ── 6. measureContainedBox — where the end of the box is out of reach ───────
+
+describe('measureContainedBox — where the end of the box is out of reach', () => {
+  // What `table.variants.ts` declares, in px: the box may be 500px tall, and the
+  // rows of a squeezed one get 160.
+  const SHEET = `
+    [data-table-container] { max-height: 500px; }
+    [data-squeezed] > [data-table-layout] { max-height: 160px; }`;
+  const SQUEEZED = 'data-squeezed';
+
+  let sheet: HTMLStyleElement;
+  beforeEach(() => {
+    sheet = document.createElement('style');
+    sheet.textContent = SHEET;
+    document.head.append(sheet);
+  });
+  afterEach(() => {
+    sheet.remove();
+    document.documentElement.removeAttribute('style');
+    document.body.removeAttribute('style');
+  });
+
+  /** The box as tall as the sheet allows, `top` px down, with `chrome` px of toolbar. */
+  function buildBox(top: number, chrome = 100) {
+    const { container, measured: toolbar } = buildRig();
+    stubBox(container, { top, height: 500 });
+    stubBox(toolbar, { top, height: chrome });
+    toolbar.getClientRects = () => [toolbar.getBoundingClientRect()] as unknown as DOMRectList;
+    const rows = document.createElement('div');
+    rows.dataset.tableLayout = 'mobile';
+    container.append(rows);
+    return { container, toolbar, rows };
+  }
+
+  /** An ancestor of `height` px, its scrollport included. */
+  function wrapScroller(
+    element: HTMLElement,
+    css: Record<string, string>,
+    box: { top: number; height: number }
+  ) {
+    const wrapper = wrapIn(element, css, box);
+    Object.defineProperty(wrapper, 'clientHeight', { value: box.height, configurable: true });
+    return wrapper;
+  }
+
+  function measure(container: HTMLElement) {
+    const cleanup = measureContainedBox()(container);
+    // The inline cap is the one without a least height for the rows.
+    const kept = container.style.maxHeight !== '';
+    const squeezed = container.hasAttribute(SQUEEZED);
+    cleanup();
+    expect(container.style.maxHeight).toBe('');
+    expect(container.hasAttribute(SQUEEZED)).toBe(false);
+    return { kept, squeezed };
+  }
+
+  const SHELL = { top: 0, height: VIEWPORT_HEIGHT };
+  const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+
+  it('keeps the box to its room in a shell, and only there', () => {
+    const page = buildBox(400);
+    expect(measure(page.container).kept).toBe(false);
+
+    // A card with a border grows with the box, and its size is a rounded one.
+    const card = buildBox(400);
+    stubBox(card.container, { top: 400, height: 500.4 });
+    const frame = wrapScroller(
+      card.container,
+      { 'overflow-y': 'hidden' },
+      { top: 396, height: 500 }
+    );
+    Object.defineProperty(frame, 'clientTop', { value: 4, configurable: true });
+    expect(measure(card.container).kept).toBe(false);
+
+    const shell = buildBox(400);
+    wrapScroller(shell.container, { 'overflow-y': 'hidden' }, SHELL);
+    expect(measure(shell.container).kept).toBe(true);
+
+    const overlay = buildBox(400);
+    wrapIn(overlay.container, { position: 'fixed' }, SHELL);
+    expect(measure(overlay.container).kept).toBe(true);
+  });
+
+  it('tells a scroller from a wrapper that only computes to one', () => {
+    // `overflow-x: auto` alone reads as `overflow-y: auto` too, on a wrapper as
+    // tall as what is in it.
+    const wrapped = buildBox(400);
+    const wrapper = wrapScroller(
+      wrapped.container,
+      { 'overflow-y': 'auto' },
+      { top: 400, height: 500 }
+    );
+    wrapScroller(wrapper, { 'overflow-y': 'hidden' }, SHELL);
+    expect(measure(wrapped.container).kept).toBe(true);
+
+    const inPane = buildBox(400);
+    const pane = wrapScroller(
+      inPane.container,
+      { 'overflow-y': 'auto' },
+      { top: 60, height: VIEWPORT_HEIGHT - 60 }
+    );
+    wrapScroller(pane, { 'overflow-y': 'hidden' }, SHELL);
+    expect(measure(inPane.container).kept).toBe(false);
+
+    const inPanel = buildBox(400);
+    const PANEL = { position: 'fixed', 'overflow-y': 'auto' };
+    wrapScroller(inPanel.container, PANEL, SHELL);
+    expect(measure(inPanel.container).kept).toBe(false);
+
+    // It scrolls, and its own end is out of reach.
+    const inLowPane = buildBox(400);
+    const lowPane = wrapScroller(
+      inLowPane.container,
+      { 'overflow-y': 'auto' },
+      { top: 400, height: 450 }
+    );
+    wrapScroller(lowPane, { 'overflow-y': 'hidden' }, SHELL);
+    expect(measure(inLowPane.container).kept).toBe(true);
+  });
+
+  it('leaves a box alone that has no height cap', () => {
+    // `unstyled`, without a cap of its own: the reader wants the whole height.
+    sheet.remove();
+    const { container } = buildBox(400);
+    wrapScroller(container, { 'overflow-y': 'hidden' }, SHELL);
+
+    expect(measure(container)).toEqual({ kept: false, squeezed: false });
+  });
+
+  it('answers the same wherever the pane is scrolled to', () => {
+    // The pane ends 200px below the shell. Scrolled by 300 the box ends inside.
+    const { container } = buildBox(100);
+    const pane = wrapScroller(
+      container,
+      { 'overflow-y': 'auto' },
+      { top: 400, height: VIEWPORT_HEIGHT - 200 }
+    );
+    Object.defineProperty(pane, 'scrollTop', { value: 300, configurable: true });
+    wrapScroller(pane, { 'overflow-y': 'hidden' }, SHELL);
+    expect(measure(container).kept).toBe(true);
+
+    // The same with a window that scrolls from script alone.
+    document.body.style.overflow = 'hidden';
+    setScrollY(300);
+    expect(measure(buildBox(100).container).kept).toBe(true);
+  });
+
+  it('reads body as a scroller under an html with an overflow of its own', () => {
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'auto';
+    Object.defineProperty(document.body, 'clientHeight', {
+      value: VIEWPORT_HEIGHT,
+      configurable: true
+    });
+    expect(measure(buildBox(400).container).kept).toBe(false);
+
+    // POSITIVE CONTROL: the same body, not scrolling.
+    document.body.style.overflow = 'hidden';
+    expect(measure(buildBox(400).container).kept).toBe(true);
+    Reflect.deleteProperty(document.body, 'clientHeight');
+  });
+
+  it('squeezes the box once its rows would get less than their least height', () => {
+    // 268px of room below 500. With 100 of toolbar the rows get 168, with 110 158.
+    const squeezed = [100, 110].map((chrome) => {
+      const { container } = buildBox(500, chrome);
+      wrapScroller(container, { 'overflow-y': 'hidden' }, SHELL);
+      return measure(container);
+    });
+
+    expect(squeezed).toEqual([
+      { kept: true, squeezed: false },
+      { kept: true, squeezed: true }
+    ]);
+  });
+
+  it('watches the ancestor that cuts the box off, for as long as it does', async () => {
+    // A panel that opens around the table. Nothing else resizes when it is done.
+    const { container } = buildBox(400);
+    const wrapper = wrapIn(container, {}, { top: 400, height: 500 });
+    const panel = wrapScroller(wrapper, { 'overflow-y': 'hidden' }, { top: 400, height: 100 });
+
+    const cleanup = measureContainedBox()(container);
+    const [observer] = FakeResizeObserver.instances;
+    expect(container.style.maxHeight).not.toBe('');
+    expect(observer?.targets.has(panel)).toBe(true);
+
+    Object.defineProperty(panel, 'clientHeight', { value: 500, configurable: true });
+    observer?.emit(panel, { contentHeight: 500 });
+    await nextFrame();
+    expect(container.style.maxHeight).toBe('');
+    expect(observer?.targets.has(panel)).toBe(false);
+    cleanup();
+  });
+
+  it('grows when a lock ends that was there before the table', async () => {
+    document.body.style.overflow = 'hidden';
+    const { container } = buildBox(400);
+    const cleanup = measureContainedBox()(container);
+    // Past the frame that the first observation asks for.
+    await nextFrame();
+    expect(container.style.maxHeight).not.toBe('');
+
+    document.body.style.overflow = '';
+    await nextFrame();
+    expect(container.style.maxHeight).toBe('');
+
+    // And it stays as it is under the next one: this page scrolls.
+    document.body.style.overflow = 'hidden';
+    await nextFrame();
+    expect(container.style.maxHeight).toBe('');
+    cleanup();
+
+    // A table that is gone before the lock is writes nothing when it ends.
+    const gone = buildBox(400).container;
+    measureContainedBox()(gone)();
+    document.body.style.overflow = '';
+    await nextFrame();
+    expect(gone.getAttribute('style') ?? '').toBe('');
+  });
+
+  it('is not disturbed by a lock that takes the page out of its place', async () => {
+    // Some locks fix the body at minus the scroll position. Read then, the space
+    // above would be short by that much.
+    const { container } = buildBox(400);
+    const cleanup = measureContainedBox()(container);
+    await nextFrame();
+
+    stubBox(container, { top: 100, height: 500 });
+    document.body.style.cssText = 'position: fixed; top: -300px; overflow: hidden';
+    await nextFrame();
+    expect(container.style.getPropertyValue(TOP_PROP)).toBe('400px');
+    cleanup();
   });
 });
 

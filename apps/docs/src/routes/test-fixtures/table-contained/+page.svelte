@@ -27,10 +27,13 @@
   //   ?shell=…     — what scrolls around the table. `page` (default): the
   //                  document. `pane`: an app shell whose <main> scrolls.
   //                  `frozen`: the same shell with nothing in it that scrolls.
+  //                  `wrapped`: `frozen`, with the table in an `overflow-x: auto`
+  //                  wrapper, which computes to a scroller in both axes.
   //                  `card`: the document, with the table in a rounded card
   //                  that clips its corners and grows with it. `fixed-bar`: the
   //                  document, under a fixed bar the table is told about.
   //   ?rows=<n>    — how many rows there are, ungrouped and on one page
+  //   ?nested=on   — a contained table in the detail of each row
   //
   // A contained table has to be the main content of its page: the cap is
   // `100dvh` minus how much viewport sits above the box, and that offset is not
@@ -117,7 +120,8 @@
   const rowCount = $derived(page.url.searchParams.get('rows'));
   const items = $derived(rowCount === null ? rows : rows.slice(0, Number(rowCount)));
   const flat = $derived(summary || rowCount !== null);
-  const bounded = $derived(shell === 'pane' || shell === 'frozen');
+  const bounded = $derived(['pane', 'frozen', 'wrapped'].includes(shell));
+  const nested = $derived(page.url.searchParams.get('nested') === 'on');
 </script>
 
 <svelte:head>
@@ -132,6 +136,16 @@
     }
   </style>
 </svelte:head>
+
+{#snippet detail()}
+  <Table
+    fit="viewport"
+    items={rows}
+    {columns}
+    ariaLabel="Nested fixture"
+    viewDefaults={{ pageSize: rows.length }}
+  />
+{/snippet}
 
 <div class={bounded ? 'flex h-dvh flex-col overflow-hidden' : ''}>
   <header
@@ -154,7 +168,13 @@
     {#if above}
       <div data-testid="above" style:height="{above - (shell === 'fixed-bar' ? 0 : BAR_H)}px"></div>
     {/if}
-    <div class={[narrow && 'w-88', shell === 'card' && 'rounded-contain overflow-hidden']}>
+    <div
+      class={[
+        narrow && 'w-88',
+        shell === 'card' && 'rounded-contain overflow-hidden',
+        shell === 'wrapped' && 'overflow-x-auto'
+      ]}
+    >
       <Table
         {fit}
         {items}
@@ -167,6 +187,7 @@
         prefs={summary
           ? { defaults: { summaries: [{ column: 'score', type: 'sum' }] } }
           : undefined}
+        expandedRowContent={nested ? detail : undefined}
       />
     </div>
   </main>

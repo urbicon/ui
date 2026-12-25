@@ -138,7 +138,9 @@ describe('tableContainerVariants — contained (fit="viewport")', () => {
         .filter((cls) => cls && !before.has(cls));
 
       expect(added.length).toBeGreaterThan(0);
-      expect(added.filter((cls) => cls.includes(':'))).toEqual([]);
+      // `squeezed` is a state the box is measured in, not a width or a mode.
+      const prefixed = added.filter((cls) => cls.includes(':'));
+      expect(prefixed.filter((cls) => !cls.includes('squeezed'))).toEqual([]);
     }
   });
 
@@ -293,9 +295,9 @@ describe('tableContainerVariants — one utility per property per slot', () => {
 
 /**
  * The classes that carry a behaviour rather than a look, and the axis that has
- * to be on for each. Two entries, because two things in this config stop
- * working rather than looking different when they go missing: the contained
- * height cap and the summary foot's pin. A class earns a place here when it
+ * to be on for each. Three things in this config stop working rather than
+ * looking different when they go missing: the contained height cap, the box that
+ * scrolls as a whole, and the summary foot's pin. A class earns a place here when it
  * becomes load-bearing, not in advance.
  */
 const LOAD_BEARING: { axis: string; slot: string; classes: string[] }[] = [
@@ -303,8 +305,14 @@ const LOAD_BEARING: { axis: string; slot: string; classes: string[] }[] = [
     axis: 'contained',
     slot: 'container',
     classes: [
-      'max-h-[max(calc(100dvh-var(--blocks-table-avail-top,0px)),calc(var(--blocks-table-chrome-h,-100dvh)+max(10rem,40dvh)))]'
+      'max-h-[max(calc(100dvh-var(--blocks-table-avail-top,0px)),calc(var(--blocks-table-chrome-h,-100dvh)+max(10rem,40dvh)))]',
+      'data-[squeezed]:overflow-y-auto'
     ]
+  },
+  {
+    axis: 'contained',
+    slot: 'scrollArea',
+    classes: ['[[data-squeezed]>&]:max-h-[10rem]', '[[data-squeezed]>&]:shrink-0']
   },
   { axis: 'pinnedSummary', slot: 'foot', classes: ['sticky', 'bottom-0'] }
 ];

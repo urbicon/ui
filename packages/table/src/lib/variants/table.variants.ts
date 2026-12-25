@@ -387,8 +387,6 @@ export type HeaderIndicatorVariantProps = VariantProps<typeof headerIndicatorVar
  *                              consumed by the `contained` cap)
  *   --blocks-table-chrome-h   (set internally; what the container needs around
  *                              its rows, consumed by the `contained` cap)
- *   --blocks-table-rows-shrink (set internally to 0 where nothing around the
- *                              container scrolls and the rows have no room)
  */
 
 /**
@@ -628,9 +626,14 @@ const rawTableContainerVariants = tv({
     // around them is measured (--blocks-table-chrome-h). CSS cannot say it in
     // every engine: Firefox has no `calc-size()`, and `min-height: min-content`
     // does nothing for it here. The two lengths meet instead of switching: the
-    // box changes by a pixel when the window does. Unmeasured (server output, a
-    // shell that does not scroll) the second half falls below the first, and the
-    // box keeps to its room.
+    // box changes by a pixel when the window does. Unmeasured, in the server
+    // output, the second half falls below the first.
+    //
+    // `data-squeezed` comes from the measurement as well, where nothing around the
+    // box scrolls and its rows have less than 10rem. The box scrolls as a whole
+    // then. A `max-height` and no shrinking instead of a `min-height`, which would
+    // leave a gap below a single row. `[…>&]` and not `in-…`: a table in the
+    // detail of a row has a box of its own.
     //
     // No width term of any kind, viewport or container: `fit="viewport"` is an
     // assertion by the consumer — "this table owns the page height" — not
@@ -659,9 +662,13 @@ const rawTableContainerVariants = tv({
     contained: {
       true: {
         container: [
-          'max-h-[max(calc(100dvh-var(--blocks-table-avail-top,0px)),calc(var(--blocks-table-chrome-h,-100dvh)+max(10rem,40dvh)))]'
+          'max-h-[max(calc(100dvh-var(--blocks-table-avail-top,0px)),calc(var(--blocks-table-chrome-h,-100dvh)+max(10rem,40dvh)))]',
+          'data-[squeezed]:overflow-y-auto'
         ],
-        scrollArea: ['min-h-0 flex-auto shrink-[var(--blocks-table-rows-shrink,1)] overflow-auto'],
+        scrollArea: [
+          'min-h-0 flex-auto overflow-auto',
+          '[[data-squeezed]>&]:max-h-[10rem] [[data-squeezed]>&]:shrink-0'
+        ],
         toolbar: ['shrink-0'],
         // Also the banner + pager wrappers in `Table.svelte`. They read the
         // class from here rather than writing it as a markup literal so the

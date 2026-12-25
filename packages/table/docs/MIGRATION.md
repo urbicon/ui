@@ -27,9 +27,10 @@ rg -n 'fit="viewport"|--blocks-table-avail-top|data-fit' --glob '*.{svelte,ts,js
 
 - **You gave the box a least height yourself**, with a rule like
   `[data-fit='viewport'] { max-height: max(24rem, calc(100dvh - var(--blocks-table-avail-top, 0px))) }`:
-  delete it. It still works and still wins, but it counts a wrapped toolbar as part of its `24rem`.
-- **The page must not scroll beside the table:** put less above it. In a shell that cannot scroll at
-  all the page still does not, and the whole box scrolls instead, toolbar and pagination included.
+  delete it. It still works, but it counts a wrapped toolbar as part of its `24rem`.
+- **The page must not scroll beside the table:** put less above it. A shell that cannot scroll at all
+  looks as before until the rows have less than `10rem`. Then they keep that much, and the whole box
+  scrolls, toolbar and pagination included.
 - **The table starts below the first screen:** the box was as tall as the viewport there and has the
   height above now. For the old height, set
   `slotClasses={{ container: 'max-h-dvh' }}`.

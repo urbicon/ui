@@ -69,3 +69,21 @@ test('the box comes to rest while its own scrollbar changes what is measured', a
 
   expect(readings.filter((reading) => reading.writesAtRest > 0)).toEqual([]);
 });
+
+test('the rows get their share and no more beside a scrollbar that takes width', async ({
+  page
+}) => {
+  // The toolbar is taller while the table mounts, and the scrollbar arrives with
+  // the first height the box has.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/test-fixtures/table-contained?above=712&rows=60', { waitUntil: 'load' });
+  await page.waitForSelector('html[data-hydrated]');
+
+  const rows = page.locator('[data-table-layout="mobile"]');
+  await expect
+    .poll(() => rows.evaluate((el) => Math.round(el.getBoundingClientRect().height)))
+    .toBe(Math.round(0.4 * 844));
+  expect(
+    await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)
+  ).toBeGreaterThan(0);
+});

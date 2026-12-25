@@ -117,7 +117,8 @@ scroll. Inside a scroll pane it is the box's place in the pane's content plus wh
 reserves; under a `position: sticky` / `fixed` ancestor the walk stops at that ancestor's pin line,
 which is why a pinned bar cannot make the value grow with the page scroll and collapse the box. No
 term of it moves when something scrolls, so nothing listens to a scroll: it re-measures on viewport
-resize and on a resize of the body or of the container's parent.
+resize, on a resize of the body or of the container's parent, and when a scroll lock ends that was
+there before the table.
 
 **What the rows get in any case (`--blocks-table-chrome-h`).** The content above the table can take
 the whole viewport, on a phone with a filter card in particular. The rows then keep 40% of the
@@ -127,11 +128,13 @@ and not the rows shorter. The page, or the pane the table is in, scrolls to the 
 the cap are lengths, so there is no size at which the box jumps, and a table with little in it stays
 as tall as its content.
 
-**Where nothing scrolls.** In a shell that clips (`overflow: hidden`, no scroll pane) or under a
-pinned ancestor, a taller box would put the last rows and the pagination out of reach. There the box
-keeps to its room. If that is too little for the rows, the whole box scrolls, toolbar and pagination
-included. A clipping ancestor that grows with the table, such as a card with rounded corners, is not
-such a shell: the table looks at where the edges are and not at the style.
+**Where nothing scrolls.** In a shell that clips (`overflow: hidden`, no scroll pane) a taller box
+would put the last rows and the pagination out of reach. There the box keeps to its room, and only
+the rows scroll, however few of them it shows. If less than `10rem` is left for them, they get
+`10rem` and the whole box scrolls, toolbar and pagination included; `data-squeezed` marks the
+container then. What counts is whether the end of the box can be reached, and not the style of an
+ancestor: a card with rounded corners grows with the table, and a page under an open dialog scrolls
+again, so neither is such a shell.
 
 **Header pinning is intrinsic to the box, and so is the summary.** `resolveStickyMode(sticky,
 contained=true)` forces `{ toolbar: false, header: true }` regardless of the `sticky` prop — a
@@ -203,14 +206,13 @@ toolbar?: Snippet;
 
 ## 5. CSS custom properties & slot overrides
 
-| Property                     | Written when                                                                                                | Set by                                                                                                                                                                                                                | Consumed by                                  |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `--blocks-table-sticky-top`  | **always**                                                                                                  | `Table.svelte`, as an inline style on every container: `stickyOffset` px, forced `0` when contained                                                                                                                   | L1 toolbar `top`; folds into L2 and L3       |
-| `--blocks-table-toolbar-h`   | toolbar pinned **and** a toolbar renders                                                                    | `ResizeObserver` on the toolbar wrapper (border box, unrounded)                                                                                                                                                       | L2 thead `top` **and** L3 group-header `top` |
-| `--blocks-table-thead-h`     | thead pinned (page-relative, contained, or in the virtualized box) **and** the built-in `TableHead` renders | `ResizeObserver` on `<thead>` (border box, unrounded)                                                                                                                                                                 | L3 group-header `top`                        |
-| `--blocks-table-avail-top`   | `fit="viewport"` and not `virtualized`                                                                      | `measureContainedBox` on the container — the space above it: its place in the document (or in its scroll pane), stopping at a pinned ancestor's pin line. Larger than the viewport for a table below the first screen | container `max-height` cap                   |
-| `--blocks-table-chrome-h`    | as above, and the box may grow past the viewport                                                            | `measureContainedBox` — the height of the container without its rows: toolbar, banner, pagination, gaps, its own padding and border                                                                                   | container `max-height` cap                   |
-| `--blocks-table-rows-shrink` | as above, and nothing around the box scrolls while its rows lack room                                       | `measureContainedBox`, as `0`, together with `overflow-y: auto` on the container                                                                                                                                      | `flex-shrink` of the `scrollArea`            |
+| Property                    | Written when                                                                                                | Set by                                                                                                                                                                                                                | Consumed by                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `--blocks-table-sticky-top` | **always**                                                                                                  | `Table.svelte`, as an inline style on every container: `stickyOffset` px, forced `0` when contained                                                                                                                   | L1 toolbar `top`; folds into L2 and L3       |
+| `--blocks-table-toolbar-h`  | toolbar pinned **and** a toolbar renders                                                                    | `ResizeObserver` on the toolbar wrapper (border box, unrounded)                                                                                                                                                       | L2 thead `top` **and** L3 group-header `top` |
+| `--blocks-table-thead-h`    | thead pinned (page-relative, contained, or in the virtualized box) **and** the built-in `TableHead` renders | `ResizeObserver` on `<thead>` (border box, unrounded)                                                                                                                                                                 | L3 group-header `top`                        |
+| `--blocks-table-avail-top`  | `fit="viewport"` and not `virtualized`                                                                      | `measureContainedBox` on the container — the space above it: its place in the document (or in its scroll pane), stopping at a pinned ancestor's pin line. Larger than the viewport for a table below the first screen | container `max-height` cap                   |
+| `--blocks-table-chrome-h`   | as above                                                                                                    | `measureContainedBox` — the height of the container without its rows: toolbar, banner, pagination, gaps, its own padding and border. Not inherited: read it on the container                                          | container `max-height` cap                   |
 
 The measured heights of the pinned layers fall back to `0px` in the `calc()` chains when their
 condition does not hold, which is the neutral value — a layer that is not pinned adds nothing to the
@@ -256,7 +258,7 @@ inside the fold, and both survive. Contained mode therefore changes the **var in
 
 `unstyled` drops the slot's look, and pinning goes with it — pinning is a layout function, but it
 is expressed in the same classes. (The desktop/card layout switch is the exception: it survives,
-because a table that renders its grid and its card list at once is not a restyled table.) Four
+because a table that renders its grid and its card list at once is not a restyled table.) Five
 things to know when rebuilding the pins:
 
 - The classes go back on `slotClasses.container` (the contained height cap, and the
@@ -266,6 +268,9 @@ things to know when rebuilding the pins:
   alone is zero where the content above the table fills the viewport; write
   `max(calc(100dvh - var(--blocks-table-avail-top, 0px)), 24rem)`, or add
   `--blocks-table-chrome-h` to the least height you want for the rows.
+- In a shell where nothing scrolls the measurement sets a `max-height` on the container itself. To
+  have the box scroll as a whole when the rows have no room, give `[data-squeezed]` an
+  `overflow-y: auto` and its `[data-table-layout]` children a `max-height` and `flex-shrink: 0`.
 - Keep the `sticky` / `fit` props set. They are not styling: they are what attaches the two
   height measurements and the stuck observer. Without them `--blocks-table-toolbar-h` and
   `--blocks-table-thead-h` are never written, both `var()`s fall back to `0px`, and the group
@@ -285,7 +290,7 @@ things to know when rebuilding the pins:
 | Wide table + `sticky="header"`                                      | Horizontal overflow falls back to the **page** (no in-table h-scroll). Switch to `fit="viewport"` to contain it.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Wide table + `fit="viewport"`                                       | Horizontal scrollbar appears **inside** the table; the page never scrolls sideways.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Short table + `fit="viewport"`                                      | Container hugs content (`< max-height`); no forced viewport-tall box, no scrollbar.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Little or no room below the content above + `fit="viewport"`        | The rows keep 40% of the viewport and at least `10rem`, and the page or the pane scrolls (§3). In a shell where nothing scrolls the box scrolls as a whole.                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Little or no room below the content above + `fit="viewport"`        | The rows keep 40% of the viewport and at least `10rem`, and the page or the pane scrolls (§3). In a shell where nothing scrolls they keep `10rem`, and the box scrolls as a whole.                                                                                                                                                                                                                                                                                                                                                                                    |
 | Ancestor bottom-padding + `fit="viewport"`                          | Box reaches `100dvh`, so a padded wrapper/sibling adds a second page scrollbar. Drop the inset via the `data-fit="viewport"` hook (see §3).                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `view.groupBy` + sticky/contained                                   | Group headers pin (they are the "header" layer). In contained mode at `top: thead-h`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Summary row                                                         | The total summary is a `<tfoot>`, and it pins to the bottom edge of the table's own scroll box whenever the table has one (`virtualized` or `fit="viewport"`). Page-relative tables do not pin it: it rides in the flow behind the last row, where it always was. Group summaries belong to their group and never pin.                                                                                                                                                                                                                                                |

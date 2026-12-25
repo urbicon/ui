@@ -85,6 +85,17 @@ const SCROLLABLE_OVERFLOW = /^(auto|scroll|overlay)$/;
 const CLIPPING_OVERFLOW = /^(hidden|clip)$/;
 
 /**
+ * The element whose `overflow` is the window's: `<html>`, or `<body>` while
+ * `<html>` sets none. Its scroll position is `window.scrollY`, so a walk over the
+ * ancestors ends before it. Under an `<html>` with an `overflow` of its own,
+ * `<body>` is an ordinary ancestor, and may be what scrolls.
+ */
+function windowScroller(): HTMLElement {
+  const root = document.documentElement;
+  return getComputedStyle(root).overflow === 'visible' ? document.body : root;
+}
+
+/**
  * The space above the element that the reader cannot scroll away — the distance
  * to the top of the viewport it settles at once every scroller between it and
  * the viewport is scrolled as far up as the element needs.
@@ -109,9 +120,7 @@ const CLIPPING_OVERFLOW = /^(hidden|clip)$/;
  *   the promise is that the pane then does not scroll at all. The walk goes on
  *   with the pane in the element's place.
  * - `overflow: hidden | clip` — clipped with no scrollbar: the offset inside it
- *   is held for good, so it is added and the walk continues. `html`/`body` are
- *   ordinary ancestors under this rule, which is what makes an `overflow:
- *   hidden` app shell come out right without a case of its own.
+ *   is held for good, so it is added and the walk continues.
  * - `position: fixed` — nothing above it moves it. Done.
  * - `position: sticky` with a `top` — it comes to rest at that `top`. This is
  *   #272: measured against the document alone, the value grew with the page
@@ -128,23 +137,24 @@ function minReachableTop(element: HTMLElement): number {
   let top = element.getBoundingClientRect().top;
   let inset = 0;
 
-  for (let node = element.parentElement; node; node = node.parentElement) {
-    const style = getComputedStyle(node);
+  const end = windowScroller();
+  for (let node = element.parentElement; node && node !== end; node = node.parentElement) {
+    const { overflowY, position, top: offset } = getComputedStyle(node);
     const nodeTop = node.getBoundingClientRect().top;
 
-    if (style.position === 'fixed') return top + inset;
-
-    if (style.position === 'sticky') {
-      const pinned = Number.parseFloat(style.top);
-      if (Number.isFinite(pinned)) return Math.max(0, pinned) + (top - nodeTop) + inset;
-    }
-
-    if (SCROLLABLE_OVERFLOW.test(style.overflowY)) {
+    if (SCROLLABLE_OVERFLOW.test(overflowY)) {
       inset += top - nodeTop + node.scrollTop;
       top = nodeTop;
-    } else if (CLIPPING_OVERFLOW.test(style.overflowY)) {
+    } else if (CLIPPING_OVERFLOW.test(overflowY)) {
       inset += top - nodeTop;
       top = nodeTop;
+    }
+
+    if (position === 'fixed') return top + inset;
+
+    const pinned = Number.parseFloat(offset);
+    if (position === 'sticky' && Number.isFinite(pinned)) {
+      return Math.max(0, pinned) + (top - nodeTop) + inset;
     }
   }
 
@@ -152,81 +162,39 @@ function minReachableTop(element: HTMLElement): number {
 }
 
 /**
- * How far down the box may reach before the reader loses the rest of it: the
- * lower edges, in viewport coordinates, that nothing between the box and the
- * reader scrolls past. Empty where something does, which is every page and pane
- * with a scrollbar.
+ * The ancestor that hides the end of the box where nobody can scroll to it, or
+ * `null` where the reader gets there. `<html>` stands for the window.
  *
- * An `overflow: hidden` ancestor alone decides nothing. A rounded card clips its
- * corners and grows with what is in it, a shell of one window's height does
- * not, and their styles are the same. So the edges are functions: the caller
- * grows the box first and then asks where they are.
+ * Asked of where the edges are and not of the styles: a rounded card clips and
+ * grows with the box, and a wrapper with `overflow-x: auto` computes to a
+ * scroller in both axes and scrolls nothing.
  */
-function edgesBelow(box: HTMLElement, pageScrolls: boolean): (() => number)[] {
-  const edges: (() => number)[] = [];
+function clippedBy(box: HTMLElement, pageScrolls: boolean): HTMLElement | null {
+  let { bottom } = box.getBoundingClientRect();
 
-  for (let node = box.parentElement; node && node !== document.body; node = node.parentElement) {
-    const style = getComputedStyle(node);
-    if (SCROLLABLE_OVERFLOW.test(style.overflowY)) return edges;
-
-    const { position, top } = style;
-    const ancestor = node;
-    if (CLIPPING_OVERFLOW.test(style.overflowY)) {
-      edges.push(() => ancestor.getBoundingClientRect().bottom);
+  const end = windowScroller();
+  for (let node = box.parentElement; node && node !== end; node = node.parentElement) {
+    const { overflowY, position } = getComputedStyle(node);
+    const clips = CLIPPING_OVERFLOW.test(overflowY);
+    if (clips || SCROLLABLE_OVERFLOW.test(overflowY)) {
+      const edge = node.getBoundingClientRect().top + node.clientTop + node.clientHeight;
+      bottom += node.scrollTop;
+      // `clientHeight` is rounded.
+      if (clips && bottom > edge + 1) return node;
+      // A scroller brings the end up to its own edge, and that is what the
+      // ancestors further out can still hide.
+      bottom = Math.min(bottom, edge);
     }
-    if (position === 'fixed') return [...edges, () => window.innerHeight];
-
-    const pinned = Number.parseFloat(top);
-    if (position === 'sticky' && Number.isFinite(pinned)) {
-      // Where the window ends once the ancestor rests at its pin line.
-      return [
-        ...edges,
-        () => window.innerHeight - Math.max(0, pinned) + ancestor.getBoundingClientRect().top
-      ];
-    }
+    if (position === 'fixed') return bottom > window.innerHeight ? node : null;
   }
 
-  return pageScrolls ? edges : [...edges, () => window.innerHeight - window.scrollY];
-}
-
-/**
- * Whether the box, at the height the cap allows it now, ends where nobody can
- * scroll to.
- */
-function isCutOff(box: HTMLElement, pageScrolls: boolean): boolean {
-  const edges = edgesBelow(box, pageScrolls);
-  if (edges.length === 0) return false;
-
-  // As tall as the cap allows, whatever the table holds right now: rows that
-  // arrive later resize nothing that is observed. Growing the box moves no
-  // scroll position outside it, and its own is put back.
-  const { scrollTop, style } = box;
-  style.height = '999999px';
-  const { bottom } = box.getBoundingClientRect();
-  // 1px of tolerance: a box that ends on the edge is not cut off.
-  const cutOff = edges.some((edge) => bottom > edge() + 1);
-  style.height = '';
-  box.scrollTop = scrollTop;
-  return cutOff;
-}
-
-/**
- * Whether the page has a scrollbar to give. An `overflow: hidden` written into
- * the `style` attribute is an open dialog or drawer holding the page still, not
- * a shell: a navigation out of a drawer mounts the next table under that lock,
- * and nothing resizes when it ends.
- */
-function pageCanScroll(): boolean {
-  return [document.documentElement, document.body].every(
-    (node) =>
-      !CLIPPING_OVERFLOW.test(getComputedStyle(node).overflowY) ||
-      CLIPPING_OVERFLOW.test(node.style.overflowY)
-  );
+  const outOfReach = !pageScrolls && bottom + window.scrollY > window.innerHeight;
+  return outOfReach ? document.documentElement : null;
 }
 
 /** The height cap in px, `NaN` where the stylesheet sets none. */
-function heightCap(box: HTMLElement): number {
-  return Number.parseFloat(getComputedStyle(box).maxHeight);
+function heightCap(element: Element): number {
+  return Number.parseFloat(getComputedStyle(element).maxHeight);
 }
 
 /** The two layout roots: of the box's children, the ones that hold the rows. */
@@ -261,40 +229,12 @@ function heightAroundRows(box: HTMLElement): number {
   );
 }
 
-/** What the cap was worked out from: the width it held for, and the height
- *  taken by everything on the page down to the box's end except the rows. */
-interface Reading {
-  width: number;
-  taken: number;
-}
-
 /** Above the widest classic scrollbar (17px), below a sidebar that closes. */
 const SCROLLBAR_WIDTH = 24;
 
-function isSame(a: Reading | null, b: Reading): boolean {
-  return a !== null && Math.abs(a.width - b.width) < 1 && Math.abs(a.taken - b.taken) < 1;
-}
-
-/**
- * Whether growing the box removed the reason to grow it.
- *
- * A box that outgrows its room gives the page a scrollbar, and a scrollbar that
- * takes width makes everything narrower. An image above the table gets less tall
- * by that, or a toolbar takes its one-line form, and then the rows have room
- * without growing. The scrollbar goes, the width comes back, and so does the
- * reason: left alone, the box changes its height on every frame. So the reading
- * that started it keeps the box at its room, and the rows go without what the
- * scrollbar had saved, until the window or what is measured changes.
- */
-function undoesItself(grownAt: Reading | null, now: Reading): boolean {
-  return (
-    grownAt !== null && now.width < grownAt.width && grownAt.width - now.width < SCROLLBAR_WIDTH
-  );
-}
-
 const AVAIL_TOP = '--blocks-table-avail-top';
 const CHROME_H = '--blocks-table-chrome-h';
-const ROWS_SHRINK = '--blocks-table-rows-shrink';
+const SQUEEZED = 'data-squeezed';
 
 /**
  * `{@attach}` factory for the container of `fit="viewport"`: it measures the two
@@ -309,12 +249,9 @@ const ROWS_SHRINK = '--blocks-table-rows-shrink';
  *   too small the page or the pane scrolls and the rows stay readable.
  *
  * Where nothing around the box scrolls, growing would push the last rows and the
- * pager out of reach. There the box keeps to its room and scrolls as a whole:
- * the rows stop shrinking (`--blocks-table-rows-shrink`) and the box itself
- * takes the scrollbar.
- *
- * Neither number depends on the height it leads to: the children around the rows
- * are `shrink-0`, and what is above the box is above it. So nothing feeds back.
+ * pager out of reach. There an inline `max-height` keeps the box to its room.
+ * Only if that leaves the rows less than `10rem`, `data-squeezed` makes the box
+ * scroll as a whole.
  *
  * What re-measures:
  *
@@ -322,13 +259,16 @@ const ROWS_SHRINK = '--blocks-table-rows-shrink';
  * - `ResizeObserver` on `document.body` and on the container's parent — the two
  *   boxes that change size when what sits above the table does, in the two
  *   shells that exist: one whose body box tracks the flow, and one whose body
- *   never moves and whose pane is content-height. Neither observes the measured
- *   quantity itself; they are where to look again, which is why the staleness
- *   below is not closed by adding a third.
+ *   never moves and whose pane is content-height.
  * - the same observer on the children around the rows (a search that wraps, a
  *   line of filter chips), and a `MutationObserver` for the ones that come and
  *   go (the banner, the pager). Never on the rows or on the box: their height
  *   is what the cap decides.
+ * - the same observer on the ancestor that cuts the box off, which may be a
+ *   panel that is still opening.
+ * - a `MutationObserver` on `<html>` and `<body>`, until the page scrolls: a
+ *   table can mount under the lock of a dialog, which ends without resizing
+ *   anything.
  *
  * No scroll listener anywhere, on the page scroller or below it: the values the
  * cap consumes cannot change when something scrolls, so there is nothing for one
@@ -353,15 +293,11 @@ const ROWS_SHRINK = '--blocks-table-rows-shrink';
  */
 export function measureContainedBox(declared = 0) {
   return (box: HTMLElement) => {
-    // Remembered, because a dialog may lock the page through a class, which
-    // reads like a shell: a page that scrolled once is locked and not a shell,
-    // and the box must not change its height under the dialog.
+    // Remembered, because a page that scrolled once and does not now is held by
+    // a dialog, and the box must not change its height under it.
     let pageScrolls = false;
-
-    // The reading at which the box last outgrew its room, and the one at which
-    // it may not, see `undoesItself`.
-    let grownAt: Reading | null = null;
-    let heldAt: Reading | null = null;
+    let widest: { width: number; chrome: number } | undefined;
+    let clip: HTMLElement | null | undefined;
 
     const writeAbove = () => {
       // The walk sees ancestors only. Chrome that reserves space without being
@@ -378,43 +314,48 @@ export function measureContainedBox(declared = 0) {
     };
 
     const apply = () => {
-      pageScrolls ||= pageCanScroll();
-      const { style } = box;
-      // Both read before the first write: what is written can add or remove a
-      // scrollbar, and the width has to be the one the numbers were read at.
-      const chrome = heightAroundRows(box);
-      const { width } = box.getBoundingClientRect();
-      const reading = { width, taken: writeAbove() + chrome };
+      const { style, clientWidth: width } = box;
+      const rows = [...box.children].filter((child) => child.matches(ROWS));
+      const scrolled = [box, ...rows].map((element) => [element, element.scrollTop] as const);
 
-      // The cap without the height around the rows is the room, with it the
-      // least height counts too. Asked of the stylesheet both times: how much
-      // the rows get at least is written there, and so is an app's own rule.
-      style.removeProperty(CHROME_H);
-      const room = heightCap(box);
-      style.setProperty(CHROME_H, `${chrome}px`);
-      const grows = heightCap(box) > room;
-
-      if (!grows && undoesItself(grownAt, reading)) heldAt = grownAt;
-      const held = grows && isSame(heldAt, reading);
-      grownAt = grows && !held ? reading : null;
-
-      // Without any room the box starts past the edge, and no height helps.
-      const cutOff = grows && !held && room > 0 && isCutOff(box, pageScrolls);
-
-      if (held || cutOff) style.removeProperty(CHROME_H);
-      if (cutOff) {
-        style.setProperty(ROWS_SHRINK, '0');
-        style.overflowY = 'auto';
+      // The box can be the reason for a scrollbar, which makes it narrower. A
+      // toolbar that is less tall when narrow would then take the reason away
+      // again, on every frame, so a scrollbar's width does not lower the number.
+      let chrome = heightAroundRows(box);
+      if (widest && width < widest.width && widest.width - width < SCROLLBAR_WIDTH) {
+        chrome = Math.max(chrome, widest.chrome);
       } else {
-        style.removeProperty(ROWS_SHRINK);
-        style.overflowY = '';
+        widest = { width, chrome };
       }
-    };
 
-    const onWindowResize = () => {
-      grownAt = null;
-      heldAt = null;
-      apply();
+      const room = window.innerHeight - writeAbove();
+      style.setProperty(CHROME_H, `${chrome}px`);
+      pageScrolls ||= !CLIPPING_OVERFLOW.test(getComputedStyle(windowScroller()).overflowY);
+      if (pageScrolls) locks.disconnect();
+
+      // As tall as the stylesheet allows, whatever the table holds right now: rows
+      // that arrive later resize nothing that is observed.
+      style.maxHeight = '';
+      let next: HTMLElement | null = null;
+      if (heightCap(box) > room) {
+        style.height = '999999px';
+        next = clippedBy(box, pageScrolls);
+        style.height = '';
+      }
+
+      if (next) style.maxHeight = `calc(100dvh - var(${AVAIL_TOP}))`;
+      // With the attribute the stylesheet caps the rows at their least height,
+      // which is where that number is read from.
+      box.toggleAttribute(SQUEEZED, next !== null);
+      if (next && rows[0] && room - chrome >= heightCap(rows[0])) box.removeAttribute(SQUEEZED);
+      // Last, when everything has its height again: the taller box could not
+      // scroll as far.
+      if (next) for (const [element, top] of scrolled) element.scrollTop = top;
+
+      if (next !== clip) {
+        clip = next;
+        observe();
+      }
     };
 
     // The space above is written inside the observation, before the frame is
@@ -424,32 +365,47 @@ export function measureContainedBox(declared = 0) {
     // observed, which browsers report as an error of the page ("ResizeObserver
     // loop completed with undelivered notifications").
     let frame = 0;
-    const resizes = new ResizeObserver(() => {
-      writeAbove();
+    const applyNextFrame = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(apply);
+    };
+    const resizes = new ResizeObserver(() => {
+      writeAbove();
+      applyNextFrame();
     });
     const observe = () => {
       resizes.disconnect();
       resizes.observe(document.body);
       if (box.parentElement) resizes.observe(box.parentElement);
+      if (clip) resizes.observe(clip);
       for (const child of box.children) if (!child.matches(ROWS)) resizes.observe(child);
     };
 
-    apply();
-    observe();
     const children = new MutationObserver(observe);
     children.observe(box, { childList: true });
+    const locks = new MutationObserver(applyNextFrame);
+    for (const element of [document.documentElement, document.body]) {
+      locks.observe(element, { attributeFilter: ['class', 'style'] });
+    }
+    const onWindowResize = () => {
+      widest = undefined;
+      apply();
+    };
     window.addEventListener('resize', onWindowResize);
+    apply();
+    // The table is still mounting, and its toolbar can be taller for the moment.
+    widest = undefined;
 
     return () => {
       cancelAnimationFrame(frame);
       children.disconnect();
+      locks.disconnect();
       resizes.disconnect();
       window.removeEventListener('resize', onWindowResize);
-      for (const property of [AVAIL_TOP, CHROME_H, ROWS_SHRINK, 'overflow-y']) {
-        box.style.removeProperty(property);
-      }
+      box.style.removeProperty(AVAIL_TOP);
+      box.style.removeProperty(CHROME_H);
+      box.style.maxHeight = '';
+      box.removeAttribute(SQUEEZED);
     };
   };
 }

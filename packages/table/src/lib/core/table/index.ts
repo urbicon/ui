@@ -933,8 +933,9 @@ export interface TableProps<T = TableItem> {
    *   automatically: the viewport, minus everything above the container, so a
    *   page heading plus the table is one viewport tall and the page does not
    *   scroll. Where that would leave the rows less than 40% of the viewport (or
-   *   less than `10rem`), they keep that much and the page scrolls to them. No
-   *   `max-height` is needed in the consumer.
+   *   less than `10rem`), they keep that much and the page scrolls to them; in a
+   *   shell where nothing scrolls, the box ends with the viewport all the same.
+   *   No `max-height` is needed in the consumer.
    *
    * Notes for `'viewport'`:
    * - An assertion, not a measurement: it tells the table it owns the page
