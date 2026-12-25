@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.54.0](https://github.com/urbicon/ui/compare/v8.53.0...v8.54.0) - 2026-12-25
+
+### Breaking Changes
+- **blocks,table**: Leave the secondary ramp to those who ask for it ([#686](https://github.com/urbicon/ui/issues/686))
+> **BREAKING:** the table's CopyButton and the calendar's multi-day badge turn from the secondary colour to grey in every theme, and extraActions without an intent are neutral instead of secondary. See the 8.54.0 sections of the table and blocks migration guides.
+
 ## [8.53.0](https://github.com/urbicon/ui/compare/v8.52.0...v8.53.0) - 2026-12-25
 
 ### Breaking Changes
