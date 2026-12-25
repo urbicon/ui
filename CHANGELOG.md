@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.53.0](https://github.com/urbicon/ui/compare/v8.52.0...v8.53.0) - 2026-12-25
+
+### Breaking Changes
+- **blocks**: Open the GuidePanel inside an open Dialog or Drawer ([#684](https://github.com/urbicon/ui/issues/684))
+> **BREAKING:** while a Dialog or Drawer is open, the open GuidePanel is a child of its <dialog>, with the z-index of the library and the role region, and its events bubble through that dialog. Its header and footer are <div>s, and a click on the text of an article focuses the panel, so Escape closes it. MIGRATION.md has what to check.
+- **table**: Keep room for the rows in fit="viewport" ([#685](https://github.com/urbicon/ui/issues/685))
+> **BREAKING:** a table with fit="viewport" that starts below the first screen is no longer as tall as the viewport, and --blocks-table-avail-top no longer drops to 0px past the viewport height. See the 8.53.0 section of the table migration guide.
+
+### Bug Fixes
+- **blocks**: Name the CommandPalette dialog by default ([#683](https://github.com/urbicon/ui/issues/683))
+
 ## [8.52.0](https://github.com/urbicon/ui/compare/v8.51.0...v8.52.0) - 2026-12-24
 
 ### Breaking Changes

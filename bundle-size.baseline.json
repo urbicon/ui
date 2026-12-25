@@ -10,29 +10,29 @@
   },
   "sizes": {
     "A2UIView": {
-      "min": 453457,
-      "gz": 122469,
+      "min": 453481,
+      "gz": 122507,
       "net": {
-        "min": 437224,
-        "gz": 117386
+        "min": 437248,
+        "gz": 117390
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3412
+        "min": 8105,
+        "gz": 3417
       },
       "pkg": "blocks",
       "exports": ["A2UIView"]
     },
     "A2UIViewUrbicon": {
-      "min": 574378,
-      "gz": 149647,
+      "min": 574402,
+      "gz": 149653,
       "net": {
-        "min": 558145,
-        "gz": 144525
+        "min": 558169,
+        "gz": 144533
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3412
+        "min": 8105,
+        "gz": 3419
       },
       "pkg": "blocks",
       "exports": ["A2UIView", "urbiconA2uiCatalog"]
@@ -52,99 +52,99 @@
       "exports": ["Accordion", "AccordionItem"]
     },
     "AccountSettings": {
-      "min": 123165,
-      "gz": 35123,
+      "min": 123595,
+      "gz": 35274,
       "net": {
-        "min": 106948,
-        "gz": 29917
+        "min": 107378,
+        "gz": 30078
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3415
+        "min": 8105,
+        "gz": 3417
       },
       "pkg": "auth",
       "exports": ["AccountSettings"]
     },
     "Alert": {
-      "min": 40913,
-      "gz": 13176,
+      "min": 40937,
+      "gz": 13181,
       "net": {
-        "min": 24685,
-        "gz": 8063
+        "min": 24709,
+        "gz": 8069
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["Alert"]
     },
     "AreaChart": {
-      "min": 43349,
-      "gz": 14434,
+      "min": 43373,
+      "gz": 14441,
       "net": {
-        "min": 27122,
-        "gz": 9308
+        "min": 27146,
+        "gz": 9315
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["AreaChart"]
     },
     "Avatar": {
-      "min": 40801,
-      "gz": 13526,
+      "min": 40825,
+      "gz": 13532,
       "net": {
-        "min": 24573,
-        "gz": 8402
+        "min": 24597,
+        "gz": 8407
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4198
+        "min": 10475,
+        "gz": 4203
       },
       "pkg": "blocks",
       "exports": ["Avatar"]
     },
     "AvatarGroup": {
-      "min": 43262,
-      "gz": 14181,
+      "min": 43286,
+      "gz": 14189,
       "net": {
-        "min": 27029,
-        "gz": 9057
+        "min": 27053,
+        "gz": 9063
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4199
+        "min": 10475,
+        "gz": 4203
       },
       "pkg": "blocks",
       "exports": ["AvatarGroup"]
     },
     "Badge": {
-      "min": 45695,
-      "gz": 14640,
+      "min": 45719,
+      "gz": 14646,
       "net": {
-        "min": 29468,
-        "gz": 9505
+        "min": 29492,
+        "gz": 9515
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4197
+        "min": 10475,
+        "gz": 4202
       },
       "pkg": "blocks",
       "exports": ["Badge"]
     },
     "BarChart": {
-      "min": 43284,
-      "gz": 14442,
+      "min": 43308,
+      "gz": 14447,
       "net": {
-        "min": 27057,
-        "gz": 9312
+        "min": 27081,
+        "gz": 9322
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["BarChart"]
@@ -164,15 +164,15 @@
       "exports": ["BlocksProvider"]
     },
     "Breadcrumb": {
-      "min": 38422,
-      "gz": 12669,
+      "min": 38446,
+      "gz": 12676,
       "net": {
-        "min": 22193,
-        "gz": 7551
+        "min": 22217,
+        "gz": 7558
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["Breadcrumb"]
@@ -206,15 +206,15 @@
       "exports": ["ButtonGroup"]
     },
     "Calendar": {
-      "min": 197342,
-      "gz": 55089,
+      "min": 197366,
+      "gz": 55096,
       "net": {
-        "min": 181103,
-        "gz": 49958
+        "min": 181127,
+        "gz": 49964
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3413
+        "min": 8105,
+        "gz": 3416
       },
       "pkg": "blocks",
       "exports": [
@@ -280,29 +280,29 @@
       "exports": ["Chat"]
     },
     "ChatMessage": {
-      "min": 172339,
-      "gz": 48030,
+      "min": 172363,
+      "gz": 48037,
       "net": {
-        "min": 156106,
-        "gz": 42895
+        "min": 156130,
+        "gz": 42901
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3412
+        "min": 8105,
+        "gz": 3417
       },
       "pkg": "blocks",
       "exports": ["ChatMessage"]
     },
     "ChatMessageList": {
-      "min": 183467,
-      "gz": 51024,
+      "min": 183491,
+      "gz": 51064,
       "net": {
-        "min": 167234,
-        "gz": 45896
+        "min": 167258,
+        "gz": 45936
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3414
+        "min": 8105,
+        "gz": 3418
       },
       "pkg": "blocks",
       "exports": ["ChatMessageList"]
@@ -378,141 +378,141 @@
       "exports": ["Collapsible"]
     },
     "Combobox": {
-      "min": 71742,
-      "gz": 22382,
+      "min": 71766,
+      "gz": 22389,
       "net": {
-        "min": 55515,
-        "gz": 17258
+        "min": 55539,
+        "gz": 17269
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4196
+        "min": 10475,
+        "gz": 4200
       },
       "pkg": "blocks",
       "exports": ["Combobox"]
     },
     "CommandPalette": {
-      "min": 68095,
-      "gz": 21403,
+      "min": 68640,
+      "gz": 21559,
       "net": {
-        "min": 51862,
-        "gz": 16283
+        "min": 52407,
+        "gz": 16439
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["CommandPalette"]
     },
     "CompositionBar": {
-      "min": 49749,
-      "gz": 15696,
+      "min": 49773,
+      "gz": 15700,
       "net": {
-        "min": 33520,
-        "gz": 10571
+        "min": 33544,
+        "gz": 10581
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["CompositionBar"]
     },
     "ConfirmDialog": {
-      "min": 70860,
-      "gz": 21609,
+      "min": 71289,
+      "gz": 21774,
       "net": {
-        "min": 54627,
-        "gz": 16490
+        "min": 55056,
+        "gz": 16653
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3413
+        "min": 8105,
+        "gz": 3418
       },
       "pkg": "blocks",
       "exports": ["ConfirmDialog"]
     },
     "CopyButton": {
-      "min": 55483,
-      "gz": 17084,
+      "min": 55507,
+      "gz": 17089,
       "net": {
-        "min": 39250,
-        "gz": 11958
+        "min": 39274,
+        "gz": 11966
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3412
+        "min": 8105,
+        "gz": 3416
       },
       "pkg": "blocks",
       "exports": ["CopyButton"]
     },
     "CurrencyInput": {
-      "min": 63553,
-      "gz": 20861,
+      "min": 63577,
+      "gz": 20868,
       "net": {
-        "min": 47321,
-        "gz": 15748
+        "min": 47345,
+        "gz": 15754
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4196
+        "min": 10475,
+        "gz": 4202
       },
       "pkg": "blocks",
       "exports": ["CurrencyInput"]
     },
     "DatePicker": {
-      "min": 237641,
-      "gz": 64893,
+      "min": 237665,
+      "gz": 64906,
       "net": {
-        "min": 221408,
-        "gz": 59776
+        "min": 221432,
+        "gz": 59788
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3413
+        "min": 8105,
+        "gz": 3417
       },
       "pkg": "blocks",
       "exports": ["DatePicker", "DateRangePicker"]
     },
     "Dialog": {
-      "min": 51288,
-      "gz": 17036,
+      "min": 51718,
+      "gz": 17182,
       "net": {
-        "min": 35061,
-        "gz": 11879
+        "min": 35490,
+        "gz": 12041
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["Dialog"]
     },
     "DonutChart": {
-      "min": 38958,
-      "gz": 13115,
+      "min": 38982,
+      "gz": 13122,
       "net": {
-        "min": 22730,
-        "gz": 8016
+        "min": 22754,
+        "gz": 8024
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["DonutChart"]
     },
     "Drawer": {
-      "min": 50725,
-      "gz": 16648,
+      "min": 51127,
+      "gz": 16802,
       "net": {
-        "min": 34497,
-        "gz": 11554
+        "min": 34898,
+        "gz": 11712
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["Drawer"]
@@ -532,29 +532,29 @@
       "exports": ["EmptyState"]
     },
     "FileUpload": {
-      "min": 63304,
-      "gz": 19896,
+      "min": 63328,
+      "gz": 19905,
       "net": {
-        "min": 47071,
-        "gz": 14780
+        "min": 47095,
+        "gz": 14786
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4199
+        "min": 10475,
+        "gz": 4202
       },
       "pkg": "blocks",
       "exports": ["FileUpload"]
     },
     "ForgotPasswordPage": {
-      "min": 99882,
-      "gz": 28623,
+      "min": 99906,
+      "gz": 28647,
       "net": {
-        "min": 83649,
-        "gz": 23492
+        "min": 83673,
+        "gz": 23516
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3414
+        "min": 8105,
+        "gz": 3417
       },
       "pkg": "auth",
       "exports": ["ForgotPasswordPage"]
@@ -574,15 +574,15 @@
       "exports": ["FormField"]
     },
     "Guide": {
-      "min": 102463,
-      "gz": 29900,
+      "min": 105728,
+      "gz": 31051,
       "net": {
-        "min": 86230,
-        "gz": 24796
+        "min": 89495,
+        "gz": 25939
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3415
+        "min": 8105,
+        "gz": 3417
       },
       "pkg": "blocks",
       "exports": [
@@ -612,43 +612,43 @@
       "exports": ["Icon"]
     },
     "Input": {
-      "min": 52310,
-      "gz": 16643,
+      "min": 52334,
+      "gz": 16649,
       "net": {
-        "min": 36082,
-        "gz": 11492
+        "min": 36106,
+        "gz": 11499
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4196
+        "min": 10475,
+        "gz": 4204
       },
       "pkg": "blocks",
       "exports": ["Input"]
     },
     "InvitationManager": {
-      "min": 159604,
-      "gz": 43582,
+      "min": 159628,
+      "gz": 43588,
       "net": {
-        "min": 143371,
-        "gz": 38449
+        "min": 143395,
+        "gz": 38455
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3412
+        "min": 8105,
+        "gz": 3417
       },
       "pkg": "auth",
       "exports": ["InvitationManager"]
     },
     "JourneyTimeline": {
-      "min": 50132,
-      "gz": 15974,
+      "min": 50156,
+      "gz": 15981,
       "net": {
-        "min": 33902,
-        "gz": 10863
+        "min": 33926,
+        "gz": 10873
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["JourneyTimeline"]
@@ -668,15 +668,15 @@
       "exports": ["Kbd"]
     },
     "LineChart": {
-      "min": 42779,
-      "gz": 14276,
+      "min": 42803,
+      "gz": 14283,
       "net": {
-        "min": 26552,
-        "gz": 9119
+        "min": 26576,
+        "gz": 9127
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["LineChart"]
@@ -696,57 +696,57 @@
       "exports": ["Link"]
     },
     "LocaleSwitcher": {
-      "min": 74081,
-      "gz": 23646,
+      "min": 74105,
+      "gz": 23649,
       "net": {
-        "min": 57861,
-        "gz": 18499
+        "min": 57885,
+        "gz": 18504
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4197
+        "min": 10475,
+        "gz": 4200
       },
       "pkg": "blocks",
       "exports": ["LocaleSwitcher"]
     },
     "LoginPage": {
-      "min": 117716,
-      "gz": 32291,
+      "min": 117740,
+      "gz": 32298,
       "net": {
-        "min": 101483,
-        "gz": 27160
+        "min": 101507,
+        "gz": 27167
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3413
+        "min": 8105,
+        "gz": 3418
       },
       "pkg": "auth",
       "exports": ["LoginPage"]
     },
     "Menu": {
-      "min": 95845,
-      "gz": 28769,
+      "min": 95869,
+      "gz": 28784,
       "net": {
-        "min": 79612,
-        "gz": 23661
+        "min": 79636,
+        "gz": 23670
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3413
+        "min": 8105,
+        "gz": 3418
       },
       "pkg": "blocks",
       "exports": ["Menu", "MenuDivider", "MenuItem", "MenuSection", "MenuSubmenu"]
     },
     "NotificationBadge": {
-      "min": 57930,
-      "gz": 18508,
+      "min": 57954,
+      "gz": 18514,
       "net": {
-        "min": 41700,
-        "gz": 13379
+        "min": 41724,
+        "gz": 13384
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4197
+        "min": 10475,
+        "gz": 4200
       },
       "pkg": "auth",
       "exports": ["NotificationBadge"]
@@ -780,71 +780,71 @@
       "exports": ["NotificationListener"]
     },
     "NumberInput": {
-      "min": 59124,
-      "gz": 18626,
+      "min": 59148,
+      "gz": 18632,
       "net": {
-        "min": 42891,
-        "gz": 13501
+        "min": 42915,
+        "gz": 13516
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4196
+        "min": 10475,
+        "gz": 4200
       },
       "pkg": "blocks",
       "exports": ["NumberInput"]
     },
     "Pagination": {
-      "min": 65593,
-      "gz": 18524,
+      "min": 65617,
+      "gz": 18535,
       "net": {
-        "min": 49360,
-        "gz": 13401
+        "min": 49384,
+        "gz": 13410
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3412
+        "min": 8105,
+        "gz": 3415
       },
       "pkg": "blocks",
       "exports": ["Pagination", "PaginationItem"]
     },
     "PasskeyManager": {
-      "min": 111898,
-      "gz": 31444,
+      "min": 111922,
+      "gz": 31451,
       "net": {
-        "min": 95665,
-        "gz": 26317
+        "min": 95689,
+        "gz": 26322
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3411
+        "min": 8105,
+        "gz": 3418
       },
       "pkg": "auth",
       "exports": ["PasskeyManager"]
     },
     "PinInput": {
-      "min": 43442,
-      "gz": 14395,
+      "min": 43466,
+      "gz": 14403,
       "net": {
-        "min": 27215,
-        "gz": 9273
+        "min": 27239,
+        "gz": 9280
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["PinInput"]
     },
     "Planner": {
-      "min": 75847,
-      "gz": 24210,
+      "min": 75871,
+      "gz": 24217,
       "net": {
-        "min": 59614,
-        "gz": 19079
+        "min": 59638,
+        "gz": 19088
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["Planner", "PlannerHeader"]
@@ -864,57 +864,57 @@
       "exports": ["Popover"]
     },
     "Progress": {
-      "min": 40378,
-      "gz": 13177,
+      "min": 40402,
+      "gz": 13185,
       "net": {
-        "min": 24150,
-        "gz": 8064
+        "min": 24174,
+        "gz": 8071
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["Progress"]
     },
     "PromptInput": {
-      "min": 49589,
-      "gz": 16187,
+      "min": 49613,
+      "gz": 16195,
       "net": {
-        "min": 33362,
-        "gz": 11025
+        "min": 33386,
+        "gz": 11029
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["PromptInput"]
     },
     "PushPermissionPrompt": {
-      "min": 79861,
-      "gz": 23959,
+      "min": 79885,
+      "gz": 23969,
       "net": {
-        "min": 63628,
-        "gz": 18836
+        "min": 63652,
+        "gz": 18846
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3411
+        "min": 8105,
+        "gz": 3416
       },
       "pkg": "auth",
       "exports": ["PushPermissionPrompt"]
     },
     "QRCode": {
-      "min": 43686,
-      "gz": 14750,
+      "min": 43710,
+      "gz": 14756,
       "net": {
-        "min": 27457,
-        "gz": 9636
+        "min": 27481,
+        "gz": 9642
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["QRCode"]
@@ -948,71 +948,71 @@
       "exports": ["ReasoningDisclosure"]
     },
     "RegisterPage": {
-      "min": 104895,
-      "gz": 30156,
+      "min": 104919,
+      "gz": 30162,
       "net": {
-        "min": 88669,
-        "gz": 25011
+        "min": 88693,
+        "gz": 24985
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3412
+        "min": 8105,
+        "gz": 3418
       },
       "pkg": "auth",
       "exports": ["RegisterPage"]
     },
     "ResetPasswordPage": {
-      "min": 104087,
-      "gz": 29979,
+      "min": 104111,
+      "gz": 29990,
       "net": {
-        "min": 87863,
-        "gz": 24866
+        "min": 87887,
+        "gz": 24875
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3410
+        "min": 8105,
+        "gz": 3418
       },
       "pkg": "auth",
       "exports": ["ResetPasswordPage"]
     },
     "ResourceTimeline": {
-      "min": 83036,
-      "gz": 26896,
+      "min": 83060,
+      "gz": 26905,
       "net": {
-        "min": 66804,
-        "gz": 21793
+        "min": 66828,
+        "gz": 21805
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["ResourceTimeline", "ResourceTimelineHeader"]
     },
     "Sankey": {
-      "min": 49341,
-      "gz": 15982,
+      "min": 49365,
+      "gz": 15989,
       "net": {
-        "min": 33112,
-        "gz": 10859
+        "min": 33136,
+        "gz": 10866
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["Sankey"]
     },
     "Scroller": {
-      "min": 44578,
-      "gz": 14717,
+      "min": 44602,
+      "gz": 14723,
       "net": {
-        "min": 28352,
-        "gz": 9598
+        "min": 28376,
+        "gz": 9603
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["Scroller"]
@@ -1032,15 +1032,15 @@
       "exports": ["SegmentGroup", "SegmentItem"]
     },
     "Select": {
-      "min": 72273,
-      "gz": 23094,
+      "min": 72297,
+      "gz": 23087,
       "net": {
-        "min": 56050,
-        "gz": 17972
+        "min": 56074,
+        "gz": 17961
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4196
+        "min": 10475,
+        "gz": 4202
       },
       "pkg": "blocks",
       "exports": ["Select"]
@@ -1060,15 +1060,15 @@
       "exports": ["Separator"]
     },
     "SessionManager": {
-      "min": 98152,
-      "gz": 27367,
+      "min": 98176,
+      "gz": 27378,
       "net": {
-        "min": 81919,
-        "gz": 22241
+        "min": 81943,
+        "gz": 22248
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3411
+        "min": 8105,
+        "gz": 3417
       },
       "pkg": "auth",
       "exports": ["SessionManager"]
@@ -1102,29 +1102,29 @@
       "exports": ["SidebarLayout"]
     },
     "Skeleton": {
-      "min": 36281,
-      "gz": 12027,
+      "min": 36305,
+      "gz": 12033,
       "net": {
-        "min": 20054,
-        "gz": 6914
+        "min": 20078,
+        "gz": 6921
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["Skeleton"]
     },
     "Slider": {
-      "min": 56328,
-      "gz": 17418,
+      "min": 56352,
+      "gz": 17426,
       "net": {
-        "min": 40099,
-        "gz": 12306
+        "min": 40123,
+        "gz": 12312
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4195
+        "min": 10475,
+        "gz": 4202
       },
       "pkg": "blocks",
       "exports": ["Slider"]
@@ -1172,15 +1172,15 @@
       "exports": ["SplitPane"]
     },
     "Stepper": {
-      "min": 46270,
-      "gz": 15044,
+      "min": 46294,
+      "gz": 15049,
       "net": {
-        "min": 30042,
-        "gz": 9892
+        "min": 30066,
+        "gz": 9898
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["Stepper", "StepperStep"]
@@ -1214,15 +1214,15 @@
       "exports": ["Tab", "TabItem", "TabPanel"]
     },
     "Table": {
-      "min": 434684,
-      "gz": 113077,
+      "min": 437939,
+      "gz": 114249,
       "net": {
-        "min": 418451,
-        "gz": 107954
+        "min": 421706,
+        "gz": 109127
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3411
+        "min": 8105,
+        "gz": 3417
       },
       "pkg": "table",
       "exports": ["Table"]
@@ -1242,57 +1242,57 @@
       "exports": ["Textarea"]
     },
     "ThemeSwitcher": {
-      "min": 39290,
-      "gz": 13102,
+      "min": 39314,
+      "gz": 13108,
       "net": {
-        "min": 23062,
-        "gz": 7986
+        "min": 23086,
+        "gz": 7993
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["ThemeSwitcher"]
     },
     "TimeInput": {
-      "min": 52942,
-      "gz": 17082,
+      "min": 52966,
+      "gz": 17090,
       "net": {
-        "min": 36710,
-        "gz": 11962
+        "min": 36734,
+        "gz": 11969
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["TimeInput"]
     },
     "Toast": {
-      "min": 50059,
-      "gz": 16035,
+      "min": 50083,
+      "gz": 16042,
       "net": {
-        "min": 33834,
-        "gz": 10908
+        "min": 33858,
+        "gz": 10915
       },
       "lazy": {
-        "min": 5684,
-        "gz": 2421
+        "min": 5707,
+        "gz": 2426
       },
       "pkg": "blocks",
       "exports": ["Toaster"]
     },
     "Toggle": {
-      "min": 43797,
-      "gz": 14182,
+      "min": 43821,
+      "gz": 14192,
       "net": {
-        "min": 27569,
-        "gz": 9081
+        "min": 27593,
+        "gz": 9087
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4194
+        "min": 10475,
+        "gz": 4199
       },
       "pkg": "blocks",
       "exports": ["Toggle"]
@@ -1312,15 +1312,15 @@
       "exports": ["Toolbar"]
     },
     "ToolCallCard": {
-      "min": 63694,
-      "gz": 19444,
+      "min": 63718,
+      "gz": 19450,
       "net": {
-        "min": 47461,
-        "gz": 14327
+        "min": 47485,
+        "gz": 14335
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4197
+        "min": 10475,
+        "gz": 4202
       },
       "pkg": "blocks",
       "exports": ["ToolCallCard"]
@@ -1340,29 +1340,29 @@
       "exports": ["Tooltip"]
     },
     "TwoFactorManager": {
-      "min": 100679,
-      "gz": 28652,
+      "min": 100703,
+      "gz": 28660,
       "net": {
-        "min": 84446,
-        "gz": 23521
+        "min": 84470,
+        "gz": 23529
       },
       "lazy": {
-        "min": 8082,
-        "gz": 3412
+        "min": 8105,
+        "gz": 3418
       },
       "pkg": "auth",
       "exports": ["TwoFactorManager"]
     },
     "VerifyEmailPage": {
-      "min": 73534,
-      "gz": 22074,
+      "min": 73558,
+      "gz": 22078,
       "net": {
-        "min": 57302,
-        "gz": 16949
+        "min": 57326,
+        "gz": 16951
       },
       "lazy": {
-        "min": 10452,
-        "gz": 4196
+        "min": 10475,
+        "gz": 4201
       },
       "pkg": "auth",
       "exports": ["VerifyEmailPage"]
