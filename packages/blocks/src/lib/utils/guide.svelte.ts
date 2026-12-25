@@ -430,6 +430,7 @@ export class GuideController {
   // ── Panel state (UI in Phase 3) ─────────────────────────
   #panelOpen = $state(false);
   #activeArticle = $state<string | null>(null);
+  #panelRequests = $state(0);
   // Live GuidePanel DOM id, published by the mounted panel so a GuideMarker can
   // wire `aria-controls` (Direction A). `null` until a panel mounts (e.g. SSR).
   #panelId = $state<string | null>(null);
@@ -1076,8 +1077,17 @@ export class GuideController {
 
   /** Open the help panel, optionally jumping to a specific article (Direction A). */
   openPanel(article?: string): void {
+    this.#panelRequests = untrack(() => this.#panelRequests) + 1;
     this.#panelOpen = true;
     if (article !== undefined) this.#activeArticle = article;
+  }
+
+  /**
+   * How often `openPanel` was called. The panel comes to the front of a dialog on every call,
+   * also on one that finds it open at the same article.
+   */
+  get panelRequests(): number {
+    return this.#panelRequests;
   }
 
   /** Close the help panel. */

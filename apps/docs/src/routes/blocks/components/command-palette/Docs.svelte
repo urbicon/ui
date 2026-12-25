@@ -229,6 +229,13 @@
 
 <Section marker id="accessibility" title="Accessibility">
   <NoteList>
+    <Note title="The Name of the Dialog">
+      <p>
+        The palette shows no title, so a screen reader calls it “Command palette”, translated like
+        the placeholder. Pass an <code class="text-text-primary">aria-label</code> of your own when it
+        is something else, such as a search across your content, or when a page has more than one.
+      </p>
+    </Note>
     <Note title="ARIA Combobox Pattern">
       <p>
         The search input uses <code class="text-text-primary">role="combobox"</code> with

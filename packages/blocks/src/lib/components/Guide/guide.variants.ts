@@ -11,7 +11,12 @@ export const guidePanelVariants = tv({
     panel: [
       'fixed top-0 bottom-0 z-[var(--z-sidebar)] flex max-w-[100dvw] flex-col',
       'bg-surface-overlay border-border-hairline shadow-[var(--blocks-shadow-lg)]',
-      'overflow-hidden'
+      'overflow-hidden',
+      // `tabindex="-1"`, and un-gated for Safari: both as on `title` below.
+      'focus:outline-none',
+      // Next to the surface of a Dialog or Drawer, which is at `--z-modal` and comes first in
+      // the DOM: over it or under it, and in both cases over the backdrop.
+      'data-[in-dialog=front]:z-[var(--z-modal)] data-[in-dialog=back]:z-[var(--z-sidebar)]'
     ],
     header: ['flex items-center gap-2 px-5 py-4', 'border-b border-border-hairline flex-shrink-0'],
     backButton: [

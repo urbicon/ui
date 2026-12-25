@@ -28,7 +28,7 @@
 
 import { onDestroy, tick, untrack } from 'svelte';
 import { asksToClose } from '#lib/internal/composition.js';
-import { enterModalHosts, type ModalHostEntry } from '#lib/internal/modal-hosts.js';
+import { enterModalHosts, guestInFront, type ModalHostEntry } from '#lib/internal/modal-hosts.js';
 import {
   closeDialogModal,
   focusFirstControl,
@@ -114,6 +114,20 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     options.onClose()?.();
   }
 
+  // An open GuidePanel in front of an open surface closes ahead of it.
+  function frontGuest() {
+    return options.open() ? guestInFront(options.dialog()) : undefined;
+  }
+
+  // Claimed whether or not anything closes: an Escape nobody claims goes on to
+  // the surfaces around this one and to the browser's close watcher.
+  function takeEscape(event: KeyboardEvent) {
+    event.preventDefault();
+    const guest = frontGuest();
+    if (guest) guest.close();
+    else if (options.closeOnEscape()) requestClose();
+  }
+
   function handleKeydown(event: KeyboardEvent) {
     // Honour an inner widget that already consumed this Escape — the same
     // rule `handleWindowKeydown` below applies, and it has to hold here too
@@ -136,11 +150,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
       armEscapeFallback(event);
       return;
     }
-    // Claimed whether or not it closes: a surface rendered inside another
-    // one's content has the outer `<dialog>` as an ancestor, which must not
-    // act on the same Escape.
-    event.preventDefault();
-    if (options.closeOnEscape()) requestClose();
+    takeEscape(event);
   }
 
   // The other half of the yield in `handleKeydown`. Not every layer above the
@@ -162,8 +172,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     const fallback = (event: KeyboardEvent) => {
       disarm();
       if (event !== armedFor || event.defaultPrevented) return;
-      event.preventDefault();
-      if (options.closeOnEscape()) requestClose();
+      takeEscape(event);
     };
     const timer = setTimeout(disarm);
     function disarm() {
@@ -188,9 +197,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   // stacked overlays close one-at-a-time.
   function handleWindowKeydown(event: KeyboardEvent) {
     if (!options.open() || !asksToClose(event)) return;
-    if (!overlayStack.isTop(overlayId)) return;
-    event.preventDefault();
-    if (options.closeOnEscape()) requestClose();
+    if (overlayStack.isTop(overlayId)) takeEscape(event);
   }
 
   // Second line, for close requests that are not a keydown (back gesture,
@@ -202,7 +209,11 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   // `onClose` like any other. A keyboard Escape gets here only when no keydown
   // listener claimed it.
   function handleNativeCancel(event: Event) {
-    if (!options.closeOnEscape()) event.preventDefault();
+    // The `cancel` of a file input in the content bubbles up to here.
+    if (event.target !== event.currentTarget) return;
+    const guest = frontGuest();
+    if (guest || !options.closeOnEscape()) event.preventDefault();
+    guest?.close();
   }
 
   // Native `close` event: the browser has closed the `<dialog>` already —
@@ -234,10 +245,21 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     }
   }
 
+  // Where the last press in the `<dialog>` began. A `click` goes to the closest
+  // common ancestor of press and release (Chromium, WebKit), so selecting text
+  // and letting go beside it, or in a guest, clicks the `<dialog>` itself.
+  let pressedOn: EventTarget | null = null;
+  const rememberPress = (event: Event) => {
+    pressedOn = event.target;
+  };
+
   // A click that bubbled up from panel content has another target and is
-  // ignored; only one on the `<dialog>` element itself dismisses.
+  // ignored; only one on the `<dialog>` element itself dismisses. `detail` is 0
+  // for a click nobody pressed for (`dialog.click()`).
   function handleBackdropClick(event: MouseEvent) {
-    if (options.closeOnBackdropClick() && event.target === event.currentTarget) requestClose();
+    const dialog = event.currentTarget;
+    if (event.target !== dialog || (event.detail > 0 && pressedOn !== dialog)) return;
+    if (options.closeOnBackdropClick()) requestClose();
   }
 
   function handleBackdropDirectClick() {
@@ -281,6 +303,8 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
         const dialog = options.dialog();
         if (dialog) {
           setFocusReturnPath(dialog, () => returnPath);
+          // Capture: a control that keeps its press to itself is a press, too.
+          dialog.addEventListener('pointerdown', rememberPress, true);
           const releaseScrollLock = showDialogModal(dialog, options.panel());
           const entry = enterModalHosts(dialog, !options.open());
           hostEntry = entry;

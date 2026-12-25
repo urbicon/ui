@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { enterModalHosts, followModalHosts, nextModalHost, topModalHost } from './modal-hosts';
+import {
+  enterModalHosts,
+  followModalHosts,
+  guestInFront,
+  nextModalHost,
+  registerClosableGuest,
+  topModalHost
+} from './modal-hosts';
 
 const dialog = () => document.createElement('dialog');
 
@@ -32,6 +39,24 @@ describe('modal hosts', () => {
     upper.leave();
     lower.leave();
     expect(nextModalHost()).toBeNull();
+  });
+
+  it('asks the guests who is in front, for the dialog that is to close', () => {
+    const [a, b] = [dialog(), dialog()];
+    let inFront = true;
+    const guest = {
+      isInFrontOf: (host: HTMLDialogElement) => host === a && inFront,
+      close: () => {}
+    };
+    const unregister = registerClosableGuest(guest);
+    expect(guestInFront(a)).toBe(guest);
+    expect(guestInFront(b)).toBeUndefined();
+    expect(guestInFront(undefined)).toBeUndefined();
+    inFront = false;
+    expect(guestInFront(a)).toBeUndefined();
+    inFront = true;
+    unregister();
+    expect(guestInFront(a)).toBeUndefined();
   });
 
   it('tells its followers of every change once, synchronously, until they stop', () => {

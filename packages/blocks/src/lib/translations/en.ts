@@ -147,6 +147,7 @@ export default {
     useQuery: 'Use “{{query}}”'
   },
   commandPalette: {
+    label: 'Command palette',
     noResults: 'No results found.',
     search: 'Search...',
     hints: {

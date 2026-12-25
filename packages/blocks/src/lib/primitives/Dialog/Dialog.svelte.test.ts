@@ -57,6 +57,34 @@ describe('Dialog (<dialog>-level backdrop click)', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  // The browser sends the click of such a press to what holds both ends, the `<dialog>`.
+  it.each([
+    { from: 'text in the dialog', press: 'text', release: 'dialog', closes: false },
+    { from: 'text in the dialog', press: 'text', release: 'backdrop', closes: false },
+    { from: 'the backdrop', press: 'backdrop', release: 'text', closes: false },
+    { from: 'the dialog itself', press: 'dialog', release: 'dialog', closes: true }
+  ] as const)(
+    'closes=$closes for a press on $from that ends on the $release',
+    async ({ press, release, closes }) => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      renderDialog({ open: true, onClose, children: body('Read me') });
+      await tick();
+      const at = {
+        dialog: dialog(),
+        text: screen.getByText('Read me'),
+        backdrop: dialog().querySelector(':scope > [role="presentation"]') as HTMLElement
+      };
+
+      await user.pointer([
+        { keys: '[MouseLeft>]', target: at[press] },
+        { keys: '[/MouseLeft]', target: at[release] }
+      ]);
+
+      expect(onClose).toHaveBeenCalledTimes(closes ? 1 : 0);
+    }
+  );
+
   it('does not fire onClose on backdrop click when closeOnBackdropClick is false', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
