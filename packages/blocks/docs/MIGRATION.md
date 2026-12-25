@@ -20,7 +20,7 @@ for the v8 view-state rewrite.
 An event over several days carries that badge in the agenda, in the event list of a selected day and in
 the all-day part of the day view. It was `secondary` and is `neutral` now, so `themes/ink.css` shows your
 signal only where you ask for it. The badge turns grey in every theme. To keep the colour, draw the row
-with the `eventItem` snippet. The day view does not use it, so the badge is grey there in any case.
+with the `eventItem` snippet. The day view does not use it, so the badge stays grey there.
 
 ## 8.53.0
 

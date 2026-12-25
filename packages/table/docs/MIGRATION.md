@@ -22,14 +22,15 @@ only where you ask for it. The copy button changes its colour in every theme. Th
 before; what changes is their focus ring.
 
 ```sh
-rg -n "TableColumns\.copy|extraActions|intent: ?['\"]secondary" --glob '*.{svelte,ts,js}' .
+rg -n "\.copy[<(]|component: ?CopyButton|extraActions|intent: ?\[?['\"]secondary" --glob '*.{svelte,ts,js}' .
 ```
 
 - **The copy button should keep the colour:** draw the column with a `cell` of your own that holds the
   `CopyButton` of `@urbicon-ui/blocks` with `intent="secondary"`.
 - **An extra action should keep the ring:** give it `intent: 'secondary'`.
 - **You have an override in `BlocksProvider` for `variant: 'ghost', intent: 'secondary'`** that takes the
-  colour out of these buttons: delete it.
+  colour out of these buttons: it no longer reaches them. Delete it, unless other ghost buttons of yours
+  rely on it.
 
 ## 8.53.0
 
