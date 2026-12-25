@@ -62,7 +62,7 @@
   <Button
     variant="ghost"
     size="xs"
-    intent={copied ? 'success' : failed ? 'danger' : 'secondary'}
+    intent={copied ? 'success' : failed ? 'danger' : 'neutral'}
     onclick={copyToClipboard}
     onkeydown={handleKeyDown}
     title={copied ? tt('copy.copied') : failed ? tt('copy.failed') : `${label}: ${value}`}

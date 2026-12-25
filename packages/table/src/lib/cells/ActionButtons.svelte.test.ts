@@ -39,3 +39,28 @@ describe('ActionButtons (extra actions)', () => {
     expect(document.querySelectorAll('button')).toHaveLength(2);
   });
 });
+
+// `themes/ink.css` keeps the secondary ramp for a colour that means something,
+// so nothing may take it on its own.
+describe('ActionButtons (intents)', () => {
+  const intentOf = (testId: string) =>
+    [...(document.querySelector(`[data-testid="${testId}"]`)?.classList ?? [])].filter((name) =>
+      name.startsWith('blocks-intent-')
+    );
+
+  it('takes the signal colour only when an action asks for it', () => {
+    const instance = mount(ActionButtons<Row>, {
+      target: document.body,
+      props: {
+        item: { id: 1 },
+        onView: () => {},
+        extraActions: [action('Copy'), { ...action('Flag'), intent: 'secondary' }]
+      }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+    expect(intentOf('view-1')).toEqual(['blocks-intent-neutral']);
+    expect(intentOf('copy-1')).toEqual(['blocks-intent-neutral']);
+    expect(intentOf('flag-1')).toEqual(['blocks-intent-secondary']);
+  });
+});

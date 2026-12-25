@@ -244,6 +244,17 @@ describe('an event longer than the window on screen', () => {
       ]);
     });
   });
+
+  // `themes/ink.css` keeps the secondary ramp for a colour that means something.
+  it('counts the days in a neutral badge', () => {
+    show('agenda', at(9), [{ id: 'e', title: 'Fair', start: at(9), end: at(10) }]);
+    const badges = [
+      ...document.querySelectorAll('[role="region"] section [class*="blocks-intent-"]')
+    ]
+      .filter((el) => /^Day \d of \d$/.test(text(el)))
+      .map((el) => el.className.match(/blocks-intent-\w+/)?.[0]);
+    expect(badges).toEqual(['blocks-intent-neutral', 'blocks-intent-neutral']);
+  });
 });
 
 describe('the index follows the events it was built from', () => {

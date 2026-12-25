@@ -106,7 +106,7 @@
       {/if}
       <span class={slot('eventTitle')}>{event.title}</span>
       {#if isMultiDay}
-        <Badge variant="soft" intent="secondary" size="xs">
+        <Badge variant="soft" intent="neutral" size="xs">
           {multiDayLabel}
         </Badge>
       {/if}
