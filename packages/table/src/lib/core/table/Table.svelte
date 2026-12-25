@@ -23,11 +23,7 @@
   const ChevronRightIcon = resolveIcon('chevronRight', ChevronRightIconDefault);
 
   import { useTableI18n } from '#lib/i18n/index.js';
-  import {
-    measureToCssVar,
-    measureViewportOffsetTop,
-    observeStuck
-  } from '#lib/utils/sticky-measure.js';
+  import { measureContainedBox, measureToCssVar, observeStuck } from '#lib/utils/sticky-measure.js';
   import LiveUpdateBanner from '../../features/LiveUpdateBanner.svelte';
   import { createStickyState, resolveStickyMode, setStickyContext } from '../sticky-context.svelte';
   import TableDesktop from '../TableDesktop.svelte';
@@ -243,7 +239,7 @@
   // table is accounted for: the measurement sees ancestors only.
   //
   // Set through `style:` and not as a `style=` string: the same inline style
-  // carries the properties `measureToCssVar` / `measureViewportOffsetTop` write
+  // carries the properties `measureToCssVar` / `measureContainedBox` write
   // onto this element, and a `style=` attribute is re-set as a whole string on
   // every change — which deleted both measured properties, with nothing to put
   // them back until the next resize (dragging `stickyOffset` pinned the thead on
@@ -318,9 +314,7 @@
     data-fit={contained ? 'viewport' : 'content'}
     data-testid="table"
     bind:this={tableContainer}
-    {@attach contained
-      ? measureViewportOffsetTop('--blocks-table-avail-top', stickyOffset)
-      : () => {}}
+    {@attach contained ? measureContainedBox(stickyOffset) : () => {}}
   >
     {#if hasToolbar}
       {#if stickyMode.toolbar}

@@ -12,6 +12,32 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.53.0
+
+### `fit="viewport"` keeps room for the rows
+
+The box ends at the bottom of the viewport, as before. If the content above it takes so much that the
+rows would get less than 40% of the viewport, or less than `10rem`, they keep that much now and the
+page scrolls. Before, they shrank with the rest, down to nothing on a phone with a filter card above
+the list, while the pagination still read "1–6 of 6".
+
+```sh
+rg -n 'fit="viewport"|--blocks-table-avail-top|data-fit' --glob '*.{svelte,ts,js,css}' .
+```
+
+- **You gave the box a least height yourself**, with a rule like
+  `[data-fit='viewport'] { max-height: max(24rem, calc(100dvh - var(--blocks-table-avail-top, 0px))) }`:
+  delete it. It still works, but it counts a wrapped toolbar as part of its `24rem`.
+- **The page must not scroll beside the table:** put less above it. A shell that cannot scroll at all
+  looks as before until the rows have less than `10rem`. Then they keep that much, and the whole box
+  scrolls, toolbar and pagination included.
+- **The table starts below the first screen:** the box was as tall as the viewport there and has the
+  height above now. For the old height, set
+  `slotClasses={{ container: 'max-h-dvh' }}`.
+- **A rule of yours reads `--blocks-table-avail-top`:** the value is the plain distance to the top of
+  the page now, and no longer `0px` once it passes the height of the viewport. Give the rule a lower
+  limit.
+
 ## 8.52.0
 
 ### A column's `width` holds its text

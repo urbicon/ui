@@ -80,7 +80,15 @@ describe('tableContainerVariants — contained (fit="viewport")', () => {
   // second half of that.
   it('caps the container to the viewport minus the measured top offset', () => {
     const container = tableContainerVariants({ contained: true }).container();
-    expect(container).toMatch(/(?:^|\s)max-h-\[calc\(100dvh-var\(--blocks-table-avail-top/);
+    expect(container).toMatch(/(?:^|\s)max-h-\[max\(calc\(100dvh-var\(--blocks-table-avail-top/);
+  });
+
+  // The least height counts from what the box needs around its rows. Unmeasured
+  // it has to lose to the first half, or a shell that scrolls nowhere gets a box
+  // that runs out of it.
+  it('never caps the rows below a share of the viewport, once their surroundings are measured', () => {
+    const container = tableContainerVariants({ contained: true }).container();
+    expect(container).toContain('calc(var(--blocks-table-chrome-h,-100dvh)+max(10rem,40dvh))');
   });
 
   it('makes the scrollArea the flex scroll child (flex-auto + min-h-0 + overflow)', () => {
@@ -130,7 +138,9 @@ describe('tableContainerVariants — contained (fit="viewport")', () => {
         .filter((cls) => cls && !before.has(cls));
 
       expect(added.length).toBeGreaterThan(0);
-      expect(added.filter((cls) => cls.includes(':'))).toEqual([]);
+      // `squeezed` is a state the box is measured in, not a width or a mode.
+      const prefixed = added.filter((cls) => cls.includes(':'));
+      expect(prefixed.filter((cls) => !cls.includes('squeezed'))).toEqual([]);
     }
   });
 
@@ -143,7 +153,7 @@ describe('tableContainerVariants — contained (fit="viewport")', () => {
   it('adds nothing when contained=false — the default (non-contained) mode is unchanged', () => {
     const container = tableContainerVariants({ contained: false }).container();
     const scrollArea = tableContainerVariants({ contained: false }).scrollArea();
-    expect(container).not.toMatch(/max-h-\[calc\(100dvh/);
+    expect(container).not.toMatch(/max-h-\[/);
     expect(scrollArea).not.toMatch(/flex-auto/);
     expect(scrollArea).not.toMatch(/overflow-auto/);
   });
@@ -175,9 +185,7 @@ describe('tableContainerVariants — the pinned summary foot', () => {
     // `contained` also carries the container cap and the flex scroll layout,
     // which the virtualized box must not have. So the two cannot be one axis.
     expect(tableContainerVariants({ contained: true }).foot()).toBe('');
-    expect(tableContainerVariants({ pinnedSummary: true }).container()).not.toMatch(
-      /max-h-\[calc\(100dvh/
-    );
+    expect(tableContainerVariants({ pinnedSummary: true }).container()).not.toMatch(/max-h-\[/);
   });
 });
 
@@ -287,16 +295,24 @@ describe('tableContainerVariants — one utility per property per slot', () => {
 
 /**
  * The classes that carry a behaviour rather than a look, and the axis that has
- * to be on for each. Two entries, because two things in this config stop
- * working rather than looking different when they go missing: the contained
- * height cap and the summary foot's pin. A class earns a place here when it
+ * to be on for each. Three things in this config stop working rather than
+ * looking different when they go missing: the contained height cap, the box that
+ * scrolls as a whole, and the summary foot's pin. A class earns a place here when it
  * becomes load-bearing, not in advance.
  */
 const LOAD_BEARING: { axis: string; slot: string; classes: string[] }[] = [
   {
     axis: 'contained',
     slot: 'container',
-    classes: ['max-h-[calc(100dvh-var(--blocks-table-avail-top,0px))]']
+    classes: [
+      'max-h-[max(calc(100dvh-var(--blocks-table-avail-top,0px)),calc(var(--blocks-table-chrome-h,-100dvh)+max(10rem,40dvh)))]',
+      'data-[squeezed]:overflow-y-auto'
+    ]
+  },
+  {
+    axis: 'contained',
+    slot: 'scrollArea',
+    classes: ['[[data-squeezed]>&]:max-h-[10rem]', '[[data-squeezed]>&]:shrink-0']
   },
   { axis: 'pinnedSummary', slot: 'foot', classes: ['sticky', 'bottom-0'] }
 ];

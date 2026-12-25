@@ -929,11 +929,13 @@ export interface TableProps<T = TableItem> {
    *   self-contained scroll box. The column header (and group header when
    *   grouping) pin to the top of the box and a total summary row to its bottom,
    *   while the toolbar and pagination stay fixed outside the scrolling area —
-   *   only the rows scroll, in both axes. The
-   *   available height is measured automatically: the viewport, minus the space
-   *   reserved above the container by a pinned or clipping ancestor (zero in the
-   *   plain page flow, where the box can reach the top of the viewport). No magic
-   *   `max-height` is needed in the consumer.
+   *   only the rows scroll, in both axes. The available height is measured
+   *   automatically: the viewport, minus everything above the container, so a
+   *   page heading plus the table is one viewport tall and the page does not
+   *   scroll. Where that would leave the rows less than 40% of the viewport (or
+   *   less than `10rem`), they keep that much and the page scrolls to them; in a
+   *   shell where nothing scrolls, the box ends with the viewport all the same.
+   *   No `max-height` is needed in the consumer.
    *
    * Notes for `'viewport'`:
    * - An assertion, not a measurement: it tells the table it owns the page

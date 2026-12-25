@@ -42,6 +42,14 @@
  * scan would have skipped. */
 @source '..';
 
+/* === MEASURED PROPERTIES === */
+/* Not inherited, because it is written on the root of a table: an inherited
+ * property that changes there restyles every cell below it. */
+@property --blocks-table-chrome-h {
+  syntax: '*';
+  inherits: false;
+}
+
 /* === MINIMAL COMPONENT STYLES === */
 /* Only complex, non-utility styles that can't be expressed in Tailwind classes */
 

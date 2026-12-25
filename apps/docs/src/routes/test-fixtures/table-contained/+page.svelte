@@ -22,6 +22,19 @@
   //                  size to the whole list, because the grouped rig gets its
   //                  scroll length from grouping bypassing pagination and one
   //                  default page of rows is shorter than the capped box.
+  //   ?above=<px>  — that much content above the table, ending where the table
+  //                  starts and counted from the top of the shell, bar included
+  //   ?shell=…     — what scrolls around the table. `page` (default): the
+  //                  document. `pane`: an app shell whose <main> scrolls.
+  //                  `frozen`: the same shell with nothing in it that scrolls.
+  //                  `wrapped`: `frozen`, with the table in an `overflow-x: auto`
+  //                  wrapper, which computes to a scroller in both axes.
+  //                  `card`: the document, with the table in a rounded card
+  //                  that clips its corners and grows with it. `fixed-bar`: the
+  //                  document, under a fixed bar the table is told about.
+  //   ?rows=<n>    — how many rows there are, ungrouped and on one page
+  //   ?nested=on   — a contained table in the detail of each row
+  //   ?motion=on   — leaves transitions and animations running
   //
   // A contained table has to be the main content of its page: the cap is
   // `100dvh` minus how much viewport sits above the box, and that offset is not
@@ -101,36 +114,85 @@
   const fit = $derived(page.url.searchParams.get('fit') === 'content' ? 'content' : 'viewport');
   const narrow = $derived(page.url.searchParams.get('box') === 'narrow');
   const summary = $derived(page.url.searchParams.get('summary') === 'on');
+
+  const BAR_H = 48;
+  const shell = $derived(page.url.searchParams.get('shell') ?? 'page');
+  const above = $derived(Number(page.url.searchParams.get('above') ?? 0));
+  const rowCount = $derived(page.url.searchParams.get('rows'));
+  const items = $derived(rowCount === null ? rows : rows.slice(0, Number(rowCount)));
+  const flat = $derived(summary || rowCount !== null);
+  const bounded = $derived(['pane', 'frozen', 'wrapped'].includes(shell));
+  const nested = $derived(page.url.searchParams.get('nested') === 'on');
+  const motion = $derived(page.url.searchParams.get('motion') === 'on');
 </script>
 
 <svelte:head>
-  <style>
-    /* No motion: the seam reading compares a pixel column of the pinned foot at
-       two scroll positions, and a mid-transition frame is not a layout state. */
-    * {
-      /* biome-ignore-start lint/complexity/noImportantStyles: a fixture freezes motion, so it has to beat every transition and animation a utility class sets */
-      transition: none !important;
-      animation: none !important;
-      /* biome-ignore-end lint/complexity/noImportantStyles: closes the range above */
-    }
-  </style>
+  {#if !motion}
+    <style>
+      /* No motion: the seam reading compares a pixel column of the pinned foot at
+         two scroll positions, and a mid-transition frame is not a layout state. */
+      * {
+        /* biome-ignore-start lint/complexity/noImportantStyles: a fixture freezes motion, so it has to beat every transition and animation a utility class sets */
+        transition: none !important;
+        animation: none !important;
+        /* biome-ignore-end lint/complexity/noImportantStyles: closes the range above */
+      }
+    </style>
+  {/if}
 </svelte:head>
 
-<header class="border-border-default bg-surface-elevated flex h-12 items-center border-b px-4">
-  <span class="text-text-primary text-sm font-semibold">Contained scroll fixture</span>
-</header>
+{#snippet detail()}
+  <Table
+    fit="viewport"
+    items={rows}
+    {columns}
+    ariaLabel="Nested fixture"
+    viewDefaults={{ pageSize: rows.length }}
+  />
+{/snippet}
 
-<main class="px-4 pt-4">
-  <div class={narrow ? 'w-88' : ''}>
-    <Table
-      {fit}
-      items={rows}
-      {columns}
-      cardsBelow="32rem"
-      variant="framed"
-      ariaLabel="Contained fixture"
-      viewDefaults={summary ? { pageSize: rows.length } : { groupBy: 'dept' }}
-      prefs={summary ? { defaults: { summaries: [{ column: 'score', type: 'sum' }] } } : undefined}
-    />
-  </div>
-</main>
+<div class={bounded ? 'flex h-dvh flex-col overflow-hidden' : ''}>
+  <header
+    class={[
+      'border-border-default bg-surface-elevated flex h-12 shrink-0 items-center border-b px-4',
+      shell === 'fixed-bar' && 'fixed inset-x-0 top-0 z-[var(--z-sticky)]'
+    ]}
+  >
+    <span class="text-text-primary text-sm font-semibold">Contained scroll fixture</span>
+  </header>
+
+  <main
+    class={[
+      'px-4',
+      !above && 'pt-4',
+      bounded && 'min-h-0 flex-1',
+      shell === 'pane' && 'overflow-y-auto'
+    ]}
+  >
+    {#if above}
+      <div data-testid="above" style:height="{above - (shell === 'fixed-bar' ? 0 : BAR_H)}px"></div>
+    {/if}
+    <div
+      class={[
+        narrow && 'w-88',
+        shell === 'card' && 'rounded-contain overflow-hidden',
+        shell === 'wrapped' && 'overflow-x-auto'
+      ]}
+    >
+      <Table
+        {fit}
+        {items}
+        {columns}
+        cardsBelow="32rem"
+        variant="framed"
+        ariaLabel="Contained fixture"
+        stickyOffset={shell === 'fixed-bar' ? BAR_H : 0}
+        viewDefaults={flat ? { pageSize: rows.length } : { groupBy: 'dept' }}
+        prefs={summary
+          ? { defaults: { summaries: [{ column: 'score', type: 'sum' }] } }
+          : undefined}
+        expandedRowContent={nested ? detail : undefined}
+      />
+    </div>
+  </main>
+</div>

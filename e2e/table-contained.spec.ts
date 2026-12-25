@@ -24,6 +24,9 @@ import { expect, type Page, test } from '@playwright/test';
  *     silently stops demonstrating its feature is exactly what #277 was filed
  *     about.
  *
+ * The feedback through a scrollbar that takes width has a file of its own,
+ * `table-contained-scrollbar.spec.ts`: it needs a browser launched differently.
+ *
  * No screenshots, so no `@pixel` tag: every assertion is a measurement.
  */
 
@@ -538,4 +541,430 @@ test.describe('fit="viewport" — the summary row pins to the bottom edge of the
     expect(model.fit).toBe('content');
     expect(model.pageScrolls.y).toBe(true);
   });
+});
+
+/** Which rows a reader can hit right now, and how the box around them stands. */
+async function readRows(page: Page) {
+  return page.evaluate(() => {
+    const box = document.querySelector('[data-table-container]') as HTMLElement;
+    const area = [...box.querySelectorAll<HTMLElement>('[data-table-layout]')].find(
+      (el) => getComputedStyle(el).display !== 'none'
+    )!;
+    const cards = area.dataset.tableLayout === 'mobile';
+    const rows = [
+      ...area.querySelectorAll(
+        cards ? '[data-testid^="mobile-card-headline-"]' : 'tbody tr[data-row-index]'
+      )
+    ];
+    // Asked of the point and not of the rectangle: a row under the clip or under
+    // the pinned header has a rectangle like any other.
+    const hit = (el: Element | null | undefined) => {
+      if (!el) return false;
+      const { top, height, left } = el.getBoundingClientRect();
+      const at = document.elementFromPoint(left + 30, top + height / 2);
+      return !!at && el.contains(at);
+    };
+    const visible = rows.map((row, i) => (hit(row) ? i : -1)).filter((i) => i >= 0);
+    return {
+      layout: area.dataset.tableLayout,
+      visible,
+      count: rows.length,
+      rowsHeight: area.getBoundingClientRect().height,
+      boxHeight: box.getBoundingClientRect().height,
+      boxBottom: box.getBoundingClientRect().bottom,
+      windowHeight: window.innerHeight,
+      pager: hit(box.querySelector('nav')),
+      pageScrolls: document.scrollingElement!.scrollHeight > window.innerHeight
+    };
+  });
+}
+
+/** Scroll everything that scrolls to its end, from the rows outwards. */
+async function scrollAllTheWay(page: Page) {
+  await page.evaluate(() => {
+    const row = document.querySelector('[data-table-layout]') as HTMLElement;
+    const areas = [...document.querySelectorAll<HTMLElement>('[data-table-layout]')];
+    for (const el of areas) el.scrollTo({ top: 1e6, behavior: 'instant' });
+    for (let el = row.parentElement; el; el = el.parentElement) {
+      // What a reader can scroll. A clipping box scrolls from script alone.
+      if (/^(auto|scroll)$/.test(getComputedStyle(el).overflowY)) {
+        el.scrollTo({ top: 1e6, behavior: 'instant' });
+      }
+    }
+    window.scrollTo({ top: 1e6, behavior: 'instant' });
+  });
+}
+
+const PHONE = { width: 390, height: 844 };
+const WIDE = { width: 1280, height: 720 };
+
+/**
+ * Wait until the box has kept its height for ten frames. The toolbar renders
+ * taller in its first ones, and the rows can have their final height meanwhile,
+ * so a value that is already right does not say that the layout is done.
+ */
+async function atRest(page: Page) {
+  await page.evaluate(async () => {
+    const box = document.querySelector('[data-table-container]') as HTMLElement;
+    let last = 0;
+    for (let still = 0; still < 10; still++) {
+      await new Promise((done) => requestAnimationFrame(done));
+      const { height } = box.getBoundingClientRect();
+      if (height !== last) still = 0;
+      last = height;
+    }
+  });
+}
+
+/** The rows at their least height, and staying there. */
+async function settledAtLeastHeight(page: Page) {
+  await atRest(page);
+  expect((await readRows(page)).rowsHeight).toBeCloseTo(0.4 * PHONE.height, 0);
+}
+
+/** Run `change` as soon as there is a body, before the table mounts. */
+async function onDocument(page: Page, change: () => void) {
+  await page.addInitScript(`addEventListener('DOMContentLoaded', ${change})`);
+}
+
+async function growToolbar(page: Page, by: number) {
+  await page.evaluate((height) => {
+    const line = document.createElement('div');
+    line.style.height = `${height}px`;
+    document.querySelector('[data-table-toolbar]')!.append(line);
+  }, by);
+}
+
+const overflowOfBox = (page: Page) =>
+  page.evaluate(() => {
+    const box = document.querySelector('[data-table-container]')!;
+    return { y: getComputedStyle(box).overflowY, by: box.scrollHeight - box.clientHeight };
+  });
+
+/** Too little room and nothing that scrolls: 10rem of rows, and all in reach. */
+async function expectShell(page: Page) {
+  const rest = await readRows(page);
+  expect(rest.boxBottom).toBeLessThanOrEqual(rest.windowHeight + 1);
+  expect(rest.rowsHeight).toBeCloseTo(160, 0);
+
+  await scrollAllTheWay(page);
+  const end = await readRows(page);
+  expect(end.visible.at(-1)).toBe(end.count - 1);
+  expect(end.pager).toBe(true);
+}
+
+test.describe('fit="viewport" — the rows under content that fills the viewport', () => {
+  // The measured case of #678: 712px of filters above the list on a phone. What
+  // the box had left went to the search field and the pager, and the rows got
+  // the 2px of their own border.
+  for (const shell of ['page', 'pane', 'card', 'fixed-bar']) {
+    test(`they keep a readable share, and all of them are in reach (${shell})`, async ({
+      page
+    }) => {
+      await open(page, `${FIXTURE}?above=712&rows=60&shell=${shell}`, PHONE);
+      await settledAtLeastHeight(page);
+      const rest = await readRows(page);
+      // The price, and the reason the share is not larger: one scroller more.
+      expect(rest.pageScrolls).toBe(shell !== 'pane');
+
+      await scrollAllTheWay(page);
+      const end = await readRows(page);
+      expect(end.visible.at(-1)).toBe(end.count - 1);
+      expect(end.visible.length).toBeGreaterThanOrEqual(3);
+      expect(end.pager).toBe(true);
+    });
+  }
+
+  test('a pane whose own end is cut off scrolls to the rows all the same', async ({ page }) => {
+    // As tall as the window and below a bar, like `100vh` under the address bar
+    // of a phone.
+    await onDocument(page, () => {
+      const style = document.createElement('style');
+      style.textContent = 'main { flex: none; height: 100dvh; padding-bottom: 5rem; }';
+      document.head.append(style);
+    });
+    await open(page, `${FIXTURE}?above=900&rows=60&shell=pane`, PHONE);
+    await settledAtLeastHeight(page);
+
+    await scrollAllTheWay(page);
+    const end = await readRows(page);
+    expect(end.visible.at(-1)).toBe(end.count - 1);
+    expect(end.pager).toBe(true);
+  });
+
+  test('a grid keeps rows between its pinned header and its pinned summary', async ({ page }) => {
+    for (const viewport of [
+      { width: 844, height: 390 },
+      { width: 1280, height: 500 }
+    ]) {
+      await open(page, `${FIXTURE}?summary=on&above=${viewport.height - 80}`, viewport);
+      await atRest(page);
+      await page.evaluate(() => window.scrollTo({ top: 1e6, behavior: 'instant' }));
+      const rows = await readRows(page);
+      expect(rows.layout).toBe('desktop');
+      expect(rows.visible.length, `rows at ${viewport.height}px`).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  test('a short table stays as tall as its content', async ({ page }) => {
+    for (const shell of ['page', 'frozen']) {
+      await open(page, `${FIXTURE}?above=690&rows=1&shell=${shell}`, PHONE);
+      await atRest(page);
+      const one = await readRows(page);
+      expect(one.count).toBe(1);
+      expect(one.rowsHeight).toBeLessThan(120);
+      expect(one.rowsHeight).toBeGreaterThan(40);
+    }
+  });
+
+  test('the box changes with the window and never jumps', async ({ page }) => {
+    // From where the box fills its room to where the rows are at their least
+    // height, and past the size at which nothing is left below the content.
+    const heights: number[] = [];
+    await open(page, `${FIXTURE}?above=300&rows=60`, { width: 390, height: 780 });
+    for (let height = 780; height >= 240; height -= 12) {
+      await page.setViewportSize({ width: 390, height });
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      );
+      heights.push((await readRows(page)).boxHeight);
+    }
+    const steps = heights.slice(1).map((height, i) => Math.abs(height - heights[i]));
+
+    expect(Math.max(...steps)).toBeLessThanOrEqual(12.5);
+    // POSITIVE CONTROL: it did change, over both halves of the cap.
+    expect(heights[0] - heights[heights.length - 1]).toBeGreaterThan(150);
+  });
+
+  test('a line of chips costs the rows nothing once they are at their least height', async ({
+    page
+  }) => {
+    await open(page, `${FIXTURE}?above=712&rows=60`, PHONE);
+    await settledAtLeastHeight(page);
+    const before = await readRows(page);
+
+    // Under the scroll lock of an open sheet, which is where filters are picked
+    // on a phone: the lock reads like a shell that does not scroll.
+    await page.evaluate(() => {
+      document.body.style.overflow = 'hidden';
+      const chips = document.createElement('div');
+      chips.style.height = '36px';
+      document.querySelector('[data-table-toolbar]')?.append(chips);
+    });
+    await expect
+      .poll(async () => (await readRows(page)).boxHeight)
+      .toBeCloseTo(before.boxHeight + 36, 0);
+    expect((await readRows(page)).rowsHeight).toBeCloseTo(before.rowsHeight, 0);
+  });
+
+  // The library locks through the style of <body>, others through a class. Neither
+  // resizes anything when it ends.
+  for (const lock of ['style', 'class']) {
+    test(`a table that mounts under the lock of a closing drawer grows when that ends (${lock})`, async ({
+      page
+    }) => {
+      await onDocument(page, () => {
+        const style = document.createElement('style');
+        style.textContent = '.locked { overflow: hidden; }';
+        document.head.append(style);
+      });
+      await onDocument(
+        page,
+        lock === 'style'
+          ? () => {
+              document.body.style.overflow = 'hidden';
+            }
+          : () => {
+              document.documentElement.classList.add('locked');
+            }
+      );
+      await open(page, `${FIXTURE}?above=660&rows=60`, PHONE);
+      await atRest(page);
+      // Until then the page is a shell like any other.
+      await expectShell(page);
+
+      await page.evaluate(() => {
+        document.body.style.overflow = '';
+        document.documentElement.classList.remove('locked');
+      });
+      await settledAtLeastHeight(page);
+    });
+  }
+
+  test('a page that becomes a shell keeps the box to its room', async ({ page }) => {
+    await onDocument(page, () => {
+      const style = document.createElement('style');
+      style.textContent = '.full, .full body { height: 100%; overflow: hidden; }';
+      document.head.append(style);
+    });
+    await open(page, `${FIXTURE}?above=660&rows=60`, PHONE);
+    await settledAtLeastHeight(page);
+
+    await page.evaluate(() => document.documentElement.classList.add('full'));
+    await atRest(page);
+    await expectShell(page);
+  });
+
+  test('a body that scrolls under a fixed html is a pane', async ({ page }) => {
+    await onDocument(page, () => {
+      const style = document.createElement('style');
+      style.textContent =
+        'html, body { height: 100%; } html { overflow: hidden; } body { overflow: auto; }';
+      document.head.append(style);
+    });
+    await open(page, `${FIXTURE}?above=712&rows=60`, PHONE);
+    await settledAtLeastHeight(page);
+
+    await scrollAllTheWay(page);
+    const end = await readRows(page);
+    expect(end.visible.at(-1)).toBe(end.count - 1);
+    expect(end.pager).toBe(true);
+  });
+
+  for (const shell of ['frozen', 'wrapped']) {
+    test(`where nothing scrolls the box ends with the window, and as a whole it scrolls (${shell})`, async ({
+      page
+    }) => {
+      await open(page, `${FIXTURE}?above=660&rows=60&shell=${shell}`, PHONE);
+      await atRest(page);
+      await expectShell(page);
+    });
+  }
+
+  test('a short table that gets long ends with the window as well', async ({ page }) => {
+    await open(page, `${FIXTURE}?above=450&rows=1&shell=frozen&nested=on`, WIDE);
+    // A parent with a height of its own: the box growing in it resizes nothing.
+    await page.evaluate(() => {
+      document.querySelector('[data-table-container]')!.parentElement!.style.height = '270px';
+    });
+    await atRest(page);
+    const short = await readRows(page);
+    expect(short.boxBottom).toBeLessThan(short.windowHeight);
+
+    await page.locator('tbody tr[data-row-index] button').first().click();
+    await atRest(page);
+    const long = await readRows(page);
+    expect(long.rowsHeight).toBeGreaterThan(short.rowsHeight);
+    expect(long.boxBottom).toBeLessThanOrEqual(long.windowHeight + 1);
+  });
+
+  test('where nothing scrolls and the rows have 10rem, they are all that does', async ({
+    page
+  }) => {
+    await open(page, `${FIXTURE}?above=330&rows=60&shell=frozen`, WIDE);
+    await atRest(page);
+    const rest = await readRows(page);
+    expect(rest.boxHeight).toBeCloseTo(WIDE.height - 330, 0);
+    // Less than the share a page would scroll for, and more than 10rem.
+    expect(rest.rowsHeight).toBeGreaterThan(160);
+    expect(rest.rowsHeight).toBeLessThan(0.4 * WIDE.height);
+    expect(await overflowOfBox(page)).toEqual({ y: 'visible', by: 0 });
+
+    // The reader's place holds while the window changes, down to where the box
+    // scrolls too and back, and the pager never leaves.
+    await scrollAllTheWay(page);
+    for (const height of [715, 660, 600, 715, 720]) {
+      await page.setViewportSize({ width: WIDE.width, height });
+      await atRest(page);
+      if (height > 600) expect((await readRows(page)).pager, `${height}px`).toBe(true);
+    }
+    const end = await readRows(page);
+    expect(end.visible.at(-1)).toBe(end.count - 1);
+  });
+
+  test('a box that scrolls as a whole stays where it was scrolled to', async ({ page }) => {
+    await open(page, `${FIXTURE}?above=660&rows=60&shell=frozen`, PHONE);
+    await atRest(page);
+    await scrollAllTheWay(page);
+    const tops = () =>
+      page.evaluate(() =>
+        [
+          document.querySelector('[data-table-container]')!,
+          ...document.querySelectorAll('[data-table-layout]')
+        ].map((el) => Math.round(el.scrollTop))
+      );
+    const before = await tops();
+    expect(Math.min(before[0], Math.max(...before.slice(1)))).toBeGreaterThan(0);
+
+    await growToolbar(page, 1);
+    await atRest(page);
+    // Scroll anchoring may follow the pixel.
+    const moved = (await tops()).map((top, i) => Math.abs(top - before[i]));
+    expect(Math.max(...moved)).toBeLessThanOrEqual(1);
+    expect((await readRows(page)).pager).toBe(true);
+  });
+
+  test('the box grows once the panel around it is open', async ({ page }) => {
+    await open(page, `${FIXTURE}?above=660&rows=60&shell=pane`, PHONE);
+    await page.evaluate(() => {
+      const around = document.querySelector('[data-table-container]')!.parentElement!;
+      const panel = document.createElement('div');
+      panel.id = 'panel';
+      panel.style.cssText = 'height: 120px; overflow: hidden';
+      around.replaceWith(panel);
+      panel.append(around);
+    });
+    await growToolbar(page, 1);
+    await atRest(page);
+    expect((await readRows(page)).boxHeight).toBeCloseTo(PHONE.height - 660, 0);
+
+    // The panel is all that changes: the box in it has kept its height.
+    await page.evaluate(() => {
+      document.getElementById('panel')!.style.height = '';
+    });
+    await settledAtLeastHeight(page);
+  });
+
+  test('a table in the detail of a row keeps its rows inside its own box', async ({ page }) => {
+    await open(page, `${FIXTURE}?above=560&rows=5&shell=frozen&nested=on`, WIDE);
+    await page.locator('tbody tr[data-row-index] button').first().click();
+    // Rendered into the cards too, which are not on screen here.
+    const NESTED = '[data-table-layout="desktop"] [data-table-container]';
+    await expect(page.locator(NESTED)).toHaveCount(1);
+    await atRest(page);
+
+    const [outer, inner] = await page.evaluate(
+      (nested) =>
+        ['[data-table-container]', nested].map((selector) => {
+          const box = document.querySelector(selector)!;
+          const area = [...box.children].find(
+            (el) => el.matches('[data-table-layout]') && getComputedStyle(el).display !== 'none'
+          )!;
+          const { bottom, height } = area.getBoundingClientRect();
+          return { past: bottom - box.getBoundingClientRect().bottom, height };
+        }),
+      NESTED
+    );
+    // POSITIVE CONTROL: the outer one scrolls as a whole, so its rows do go past.
+    expect(outer.past).toBeGreaterThan(0);
+    expect(inner.past).toBeLessThanOrEqual(0);
+    expect(inner.height).toBeCloseTo(0.4 * WIDE.height, 0);
+  });
+
+  for (const shell of ['page', 'frozen']) {
+    test(`a transition on every property of the box comes to an end (${shell})`, async ({
+      page
+    }) => {
+      await open(page, `${FIXTURE}?above=560&rows=60&shell=${shell}&motion=on`, PHONE);
+      // `!important` cannot be switched off for the measurement, and where the
+      // page scrolls it does not have to be.
+      const weight = shell === 'page' ? '!important' : '';
+      await page.addStyleTag({
+        content: `html [data-table-container] { transition: all 0.3s ${weight}; }`
+      });
+      await growToolbar(page, 2);
+      await page.waitForTimeout(800);
+      const writes = await page.evaluate(async () => {
+        let count = 0;
+        new MutationObserver((records) => {
+          count += records.length;
+        }).observe(document.querySelector('[data-table-container]')!, { attributes: true });
+        for (let i = 0; i < 30; i++) await new Promise((done) => requestAnimationFrame(done));
+        return count;
+      });
+      expect(writes).toBe(0);
+      if (shell === 'page') await settledAtLeastHeight(page);
+      else await expectShell(page);
+    });
+  }
 });
