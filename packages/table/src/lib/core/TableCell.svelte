@@ -13,6 +13,7 @@
     resolveRowItemId,
     toLineTitle
   } from '../utils';
+  import { revealHit } from './reveal-hit';
 
   const { view: tableView } = getTableContext();
 
@@ -141,6 +142,7 @@
       <div class={defaultCellStyles.content()}>
         <span
           class="text-text-primary block max-w-full overflow-hidden text-ellipsis whitespace-nowrap"
+          {@attach revealHit(text, tableView.search)}
         >
           {#if tableView.search}
             <SearchHighlight {text} searchTerm={tableView.search} />

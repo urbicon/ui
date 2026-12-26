@@ -12,6 +12,46 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.55.0
+
+### Row actions show their intent under the pointer
+
+The delete button of `ActionButtons` turns red under the pointer, and a button in `extraActions` with an
+`intent` takes the colour of that intent. At rest they look as before. Until now `intent` changed nothing
+but the focus ring.
+
+```sh
+rg -n "extraActions|onDelete|actionCellVariants" --glob '*.{svelte,ts,js}' .
+```
+
+- **An extra action should stay grey:** leave out its `intent`.
+- **You call `actionCellVariants` yourself:** `destructive: true` is `intent: 'danger'` now.
+
+### A disabled `LinkCell` is not an `<a>`
+
+It is a `<span role="link" aria-disabled="true">`. Before, it kept its `href`: `disabled` stopped the
+pointer, but Tab still reached the link and Enter followed it. `onClick` was called then, too.
+
+```sh
+rg -n "LinkCell|\.link[<(]" --glob '*.{svelte,ts,js}' .
+```
+
+- **A test looks for the `<a>` of a disabled link**, or for its `href`: ask for
+  `getByRole('link', { name })` and `aria-disabled`.
+
+### A clickable `CustomCell` is named by its content
+
+It was called "Interactive cell" in every row, and a screen reader never said what the cell shows.
+
+```sh
+rg -n "Interactive cell|Interaktive Zelle|interactiveCell" --glob '*.{svelte,ts,js}' .
+rg -n "component: ?CustomCell|<CustomCell" --glob '*.{svelte,ts,js}' .
+```
+
+- **A test finds the cell by the old name:** use the text of the cell.
+- **The cell shows only an icon:** pass a `title`, which is the name then.
+- **You translate the table yourself:** the key `aria.interactiveCell` is gone.
+
 ## 8.54.0
 
 ### The copy button and the row actions are `neutral`

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { flushSync, mount, unmount } from 'svelte';
+import { screen } from '@testing-library/dom';
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import CopyButton from './CopyButton.svelte';
 import CustomCell from './CustomCell.svelte';
@@ -58,5 +59,33 @@ describe('CustomCell title', () => {
     ['neither', {}]
   ] as Array<[string, Partial<CustomCellProps<Row>>]>)('is missing for %s', (_, props) => {
     expect(titleOf(props)).toBeNull();
+  });
+});
+
+describe('a clickable CustomCell', () => {
+  const nameOf = (props: Partial<CustomCellProps<Row>>, name: string) => {
+    const instance = mount(CustomCell<Row>, {
+      target: document.body,
+      props: { item: { id: 1, note: 'Ada' }, onClick: () => {}, ...props }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+    return screen.queryAllByRole('button', { name }).length;
+  };
+
+  it('is named by its text', () => {
+    expect(nameOf({ content: (row) => row.note }, 'Ada')).toBe(1);
+  });
+
+  it('is named by what a snippet draws', () => {
+    const children = createRawSnippet<[item: Row]>((item) => ({
+      render: () => `<span>${item().note}, open</span>`
+    }));
+    expect(nameOf({ children }, 'Ada, open')).toBe(1);
+  });
+
+  it('takes its title for a name where the content has no text', () => {
+    const children = createRawSnippet(() => ({ render: () => '<svg aria-hidden="true"></svg>' }));
+    expect(nameOf({ children, title: 'Open Ada' }, 'Open Ada')).toBe(1);
   });
 });

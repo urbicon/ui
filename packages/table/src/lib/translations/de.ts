@@ -69,7 +69,6 @@ export default {
     removeItem: '{{content}} entfernen',
     scrollLeft: 'Nach links scrollen',
     scrollRight: 'Nach rechts scrollen',
-    interactiveCell: 'Interaktive Zelle',
     tools: 'Tabellenwerkzeuge',
     toolsActive: 'Tabellenwerkzeuge, {{count}} aktiv'
   },

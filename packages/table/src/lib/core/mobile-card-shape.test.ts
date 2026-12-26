@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ActionButtons, CopyButton, StatusBadge } from '#lib/cells/index.js';
 import type { Column } from '#lib/types/tableTypes.js';
 import { type MobileCardShapeOptions, resolveMobileCardShape } from './mobile-card-shape';
 
@@ -35,6 +36,50 @@ describe('resolveMobileCardShape — column split', () => {
     const one = shape({ cardColumns: [col('name')] });
     expect(one.subtitleColumn).toBeUndefined();
     expect(one.detailColumns).toEqual([]);
+  });
+});
+
+describe('resolveMobileCardShape — a column of buttons', () => {
+  const actions = {
+    id: 'actions',
+    title: 'Actions',
+    component: ActionButtons
+  } as unknown as Column;
+  const copy = { id: 'copy', title: 'Copy', component: CopyButton } as unknown as Column;
+  const badge = { id: 'state', title: 'State', component: StatusBadge } as unknown as Column;
+
+  it('stands under the headline, not in it', () => {
+    for (const buttons of [actions, copy]) {
+      const s = shape({ cardColumns: [col('name'), buttons, col('team')] });
+      expect(s.titleColumn?.accessor).toBe('name');
+      expect(s.subtitleColumn).toBe(buttons);
+      expect(s.subtitleInHeadline).toBe(false);
+      expect(s.detailColumns.map((c) => c.accessor)).toEqual(['team']);
+    }
+  });
+
+  it('never titles the card', () => {
+    const s = shape({ cardColumns: [actions, col('name'), col('team')] });
+    expect(s.titleColumn?.accessor).toBe('name');
+    expect(s.subtitleColumn).toBe(actions);
+    expect(s.detailColumns.map((c) => c.accessor)).toEqual(['team']);
+
+    const open = shape({ cardColumns: [actions, col('name')], details: 'expanded' });
+    expect(open.titleColumn?.accessor).toBe('name');
+    expect(open.detailColumns).toEqual([actions]);
+  });
+
+  it('is what the card shows when there is nothing else', () => {
+    const s = shape({ cardColumns: [actions], hasRowClick: true });
+    expect(s.titleColumn).toBeUndefined();
+    expect(s.subtitleColumn).toBe(actions);
+    expect(s.headlineAction).toBe('none');
+  });
+
+  it('positive control: a component that is no button stays in the headline', () => {
+    const s = shape({ cardColumns: [col('name'), badge] });
+    expect(s.subtitleColumn).toBe(badge);
+    expect(s.subtitleInHeadline).toBe(true);
   });
 });
 

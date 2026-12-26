@@ -1,3 +1,4 @@
+import { drawsButtons } from '#lib/cells/button-cells.js';
 import type { Column } from '#lib/types/tableTypes.js';
 
 /**
@@ -16,6 +17,9 @@ import type { Column } from '#lib/types/tableTypes.js';
  *     a real `<button>`, so Enter/Space come for free — the previous shape
  *     hung `role`/`tabindex`/`onkeydown` on one flag and `onclick` on another,
  *     and a row-click card with details ended up mouse-only.
+ *  3. **No `<button>` in that `<button>`.** A column of buttons (the row
+ *     actions, the copy button) never titles a card, and as its second column
+ *     it stands under the headline. What a snippet draws is not known here.
  */
 
 /** What pressing the headline does. */
@@ -26,6 +30,8 @@ export interface MobileCardShape {
   titleColumn: Column | undefined;
   /** Label-less second line; only in `collapsed` mode. */
   subtitleColumn: Column | undefined;
+  /** The second line is part of the headline; a column of buttons stands under it. */
+  subtitleInHeadline: boolean;
   /** Label/value pairs in the grid. */
   detailColumns: Column[];
   /** There is something behind the chevron at all. */
@@ -54,9 +60,12 @@ export function resolveMobileCardShape(options: MobileCardShapeOptions): MobileC
   const { cardColumns, details, expandable, hasRowClick } = options;
   const collapsible = details === 'collapsed';
 
-  const titleColumn = cardColumns[0];
-  const subtitleColumn = collapsible ? cardColumns[1] : undefined;
-  const detailColumns = collapsible ? cardColumns.slice(2) : cardColumns.slice(1);
+  const isButtons = (column: Column) => !column.cell && drawsButtons(column.component);
+  const titleColumn = cardColumns.find((column) => !isButtons(column));
+  const otherColumns = cardColumns.filter((column) => column !== titleColumn);
+  const subtitleColumn = collapsible ? otherColumns[0] : undefined;
+  const subtitleInHeadline = subtitleColumn !== undefined && !isButtons(subtitleColumn);
+  const detailColumns = collapsible ? otherColumns.slice(1) : otherColumns;
 
   // What a closed card hides: the detail grid plus, when the consumer supplied
   // one, the custom expanded block. With neither there is nothing to open.
@@ -80,5 +89,13 @@ export function resolveMobileCardShape(options: MobileCardShapeOptions): MobileC
   // grid and `expandedRowContent` sit in the DOM with nothing able to open them.
   const needsOwnToggle = hasToggle && headlineAction !== 'toggle';
 
-  return { titleColumn, subtitleColumn, detailColumns, hasToggle, headlineAction, needsOwnToggle };
+  return {
+    titleColumn,
+    subtitleColumn,
+    subtitleInHeadline,
+    detailColumns,
+    hasToggle,
+    headlineAction,
+    needsOwnToggle
+  };
 }

@@ -128,6 +128,36 @@ describe('an invalid link', () => {
   });
 });
 
+describe('a disabled link', () => {
+  const props = { item: {}, href: 'https://example.com/a', text: 'Report', disabled: true };
+
+  it('is a link that leads nowhere, by pointer and by key', () => {
+    const onClick = vi.fn();
+    const { anchor } = renderCell({ ...props, onClick });
+    expect(anchor).toBeNull();
+    expect(document.body.innerHTML).not.toContain('href');
+
+    const link = screen.getByRole('link', { name: 'Report' });
+    expect(link.getAttribute('aria-disabled')).toBe('true');
+    expect(link.tabIndex).toBe(-1);
+    link.click();
+    link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('is not called invalid', () => {
+    renderCell(props);
+    expect(screen.queryByTitle('Invalid link')).toBeNull();
+  });
+
+  // A name of its own beside the title of the box around it: Firefox reads the
+  // cell as "Report Report" then.
+  it('carries its label as text only', () => {
+    renderCell(props);
+    expect(document.querySelector('[aria-label]')).toBeNull();
+  });
+});
+
 describe('a label that may be cut', () => {
   const url = 'https://example.com/a/b';
   const label = 'A label longer than its column';
