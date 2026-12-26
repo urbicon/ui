@@ -1,111 +1,179 @@
 /**
- * Drag & Drop system for Calendar events.
- * Uses native Pointer Events API — no external DnD library needed.
+ * Dragging an event to another day or hour, and resizing it by its bottom edge.
+ * Native Pointer Events, so mouse, pen and touch alike.
+ *
+ * Both attachments take what changes through functions and read it when they
+ * need it. An attachment whose expression reads the event is torn down, and the
+ * gesture with it, as soon as `events` changes under the pointer.
+ *
+ * A finger only drags where the browser does not pan: the element that carries
+ * one of them needs `touch-action: none`.
  */
 
 import type { Attachment } from 'svelte/attachments';
+import { formatTimeRange, isoToDate } from '#lib/date/index.js';
+import type { CalendarContext } from './calendar.context';
+import { type EventDrop, moveDroppedEvent, SNAP_MINUTES } from './calendar.engine';
 import type { CalendarEvent } from './calendar.types';
 
-export interface DragState {
-  active: boolean;
-  event: CalendarEvent | null;
-  originDate: Date | null;
-  ghostEl: HTMLElement | null;
-}
+/** How far, in px, a press travels before it is a drag and no longer a click. */
+const DRAG_THRESHOLD = 5;
 
-export function createDragState(): DragState {
-  return {
-    active: false,
-    event: null,
-    originDate: null,
-    ghostEl: null
-  };
-}
+const CALENDAR = '[data-calendar]';
 
-export interface DraggableEventOptions {
-  event: CalendarEvent;
-  disabled?: boolean;
-  onDragStart?: () => void;
-  onDragEnd?: (targetDate: Date | null) => void;
+/** The box that spans exactly `timeGridStartHour`…`timeGridEndHour`. */
+const HOUR_COLUMN = '[data-day-column]';
+
+const travelled = (e: PointerEvent, from: { x: number; y: number }) =>
+  Math.abs(e.clientX - from.x) + Math.abs(e.clientY - from.y) >= DRAG_THRESHOLD;
+
+/** How far down its hour column the pointer is: 0 at the top edge, 1 at the bottom. */
+function shareOf(column: Element, e: PointerEvent): number {
+  const { top, height } = column.getBoundingClientRect();
+  return (e.clientY - top) / height;
 }
 
 /**
- * Svelte attachment that makes a calendar event element draggable.
- * Uses Pointer Events for cross-device support (touch + mouse).
- *
- * Usage: `<div {@attach draggableEvent({ event, disabled, onDragEnd })}>`
+ * The browser ends a gesture with a click: on the element it began on when it
+ * ends there too, which would open the event that has just been moved, else on
+ * what holds both ends. It comes in the task of the `pointerup`, or not at all.
+ */
+function swallowClick(node: Node) {
+  const swallow = (e: Event) => {
+    const target = e.target as Node;
+    if (!node.contains(target) && !target.contains(node)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  window.addEventListener('click', swallow, { capture: true });
+  setTimeout(() => window.removeEventListener('click', swallow, { capture: true }));
+}
+
+// ─── Drag ───────────────────────────────────────────────────
+
+export interface DraggableEventOptions {
+  event: () => CalendarEvent;
+  /** The day this element stands for, which is one of several for a longer event. */
+  day: () => Date;
+  calendar: Pick<
+    CalendarContext,
+    'locale' | 'timeGridStartHour' | 'timeGridEndHour' | 'onEventMove'
+  >;
+}
+
+/**
+ * Makes the element an event is drawn in draggable. It is dropped on whatever
+ * names its day as `data-drop-target="2026-03-09"`, in the same calendar: on
+ * another one, the move would be reported for the event of this one.
  */
 export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElement> {
   return (node) => {
-    let startX = 0;
-    let startY = 0;
-    let ghost: HTMLElement | null = null;
-    let isDragging = false;
-    const DRAG_THRESHOLD = 5; // px before drag activates
+    let press: { id: number; x: number; y: number; share: number | undefined } | undefined;
+    // Kept, since an unmount takes `node` out of the document before it ends the drag.
+    let calendar: Element | null = null;
+    let ghost: HTMLElement | undefined;
+    let hovered: HTMLElement | undefined;
 
     function handlePointerDown(e: PointerEvent) {
-      if (opts.disabled) return;
-      // Only primary button (left click / touch)
-      if (e.button !== 0) return;
-
-      startX = e.clientX;
-      startY = e.clientY;
-
-      // Register on document so events arrive regardless of pointer position
-      document.addEventListener('pointermove', handlePointerMove);
-      document.addEventListener('pointerup', handlePointerUp);
-      document.addEventListener('pointercancel', handlePointerCancel);
+      if (e.button !== 0 || e.isPrimary === false) return;
+      end(); // One whose end never came: the browser showed a dialog, say.
+      calendar = node.closest(CALENDAR);
+      const column = node.closest(HOUR_COLUMN);
+      press = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        share: column ? shareOf(column, e) : undefined
+      };
+      // On the document, so they arrive wherever the pointer goes, and in the
+      // capture phase, so the end of a drag can be kept from the swipe that
+      // turns the page.
+      document.addEventListener('pointermove', handlePointerMove, true);
+      document.addEventListener('pointerup', handlePointerUp, true);
+      document.addEventListener('pointercancel', handlePointerCancel, true);
     }
 
     function handlePointerMove(e: PointerEvent) {
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-
-      if (!isDragging && Math.abs(dx) + Math.abs(dy) < DRAG_THRESHOLD) return;
-
-      if (!isDragging) {
-        isDragging = true;
-        opts.onDragStart?.();
-        createGhost(e);
+      if (!press || e.pointerId !== press.id) return;
+      if (!ghost) {
+        if (!travelled(e, press)) return;
+        ghost = createGhost();
         node.style.opacity = '0.4';
         document.body.style.cursor = 'grabbing';
-        // Highlight all drop targets
-        document.querySelectorAll('[data-drop-target]').forEach((el) => {
-          (el as HTMLElement).dataset.dropActive = 'true';
-        });
+        for (const el of targets()) el.dataset.dropActive = 'true';
       }
-
-      if (ghost) {
-        ghost.style.left = `${e.clientX - 60}px`;
-        ghost.style.top = `${e.clientY - 12}px`;
-      }
-
-      // Highlight the drop target under the cursor
-      updateDropHighlight(e);
+      const target = targetUnder(e);
+      highlight(target);
+      ghost.textContent = labelFor(target && dropOn(target, e));
+      ghost.style.left = `${e.clientX - 60}px`;
+      ghost.style.top = `${e.clientY - 12}px`;
     }
 
     function handlePointerUp(e: PointerEvent) {
-      cleanup(e);
-
-      if (!isDragging) return;
-
-      const targetDate = getDropTargetDate(e);
-      opts.onDragEnd?.(targetDate);
-      isDragging = false;
-    }
-
-    function handlePointerCancel(e: PointerEvent) {
-      cleanup(e);
-      if (isDragging) {
-        opts.onDragEnd?.(null);
-        isDragging = false;
+      if (!press || e.pointerId !== press.id) return;
+      if (!ghost) {
+        end();
+        return;
+      }
+      e.stopPropagation();
+      swallowClick(node);
+      const event = opts.event();
+      const target = targetUnder(e);
+      const moved = target && moveTo(dropOn(target, e));
+      end();
+      if (moved) {
+        opts.calendar.onEventMove?.(event, moved.start, moved.end ?? new Date(moved.start));
       }
     }
 
-    function createGhost(e: PointerEvent) {
-      ghost = document.createElement('div');
-      ghost.textContent = opts.event.title;
-      ghost.style.cssText = `
+    function handlePointerCancel(e: PointerEvent) {
+      if (e.pointerId === press?.id) end();
+    }
+
+    const targets = () => calendar?.querySelectorAll<HTMLElement>('[data-drop-target]') ?? [];
+
+    // Every layer under the pointer: the hover card of a day may lie on top.
+    function targetUnder(e: PointerEvent): HTMLElement | undefined {
+      const under = document.elementsFromPoint(e.clientX, e.clientY);
+      return [...targets()].find((target) => under.includes(target));
+    }
+
+    function dropOn(target: HTMLElement, e: PointerEvent): EventDrop {
+      const from = press?.share;
+      return {
+        date: isoToDate(target.dataset.dropTarget ?? ''),
+        share:
+          from !== undefined && target.matches(HOUR_COLUMN) ? shareOf(target, e) - from : undefined
+      };
+    }
+
+    const moveTo = (drop: EventDrop) =>
+      moveDroppedEvent(opts.event(), opts.day(), drop, {
+        startHour: opts.calendar.timeGridStartHour,
+        endHour: opts.calendar.timeGridEndHour
+      });
+
+    /** The title, and over an hour column the time it would start at. */
+    function labelFor(drop: EventDrop | undefined): string {
+      const { title, start } = opts.event();
+      if (drop?.share === undefined) return title;
+      const at = moveTo(drop)?.start ?? start;
+      return `${formatTimeRange(at, undefined, opts.calendar.locale)} ${title}`;
+    }
+
+    function highlight(target: HTMLElement | undefined) {
+      if (target === hovered) return;
+      hovered?.style.removeProperty('box-shadow');
+      delete hovered?.dataset.dropHover;
+      hovered = target;
+      if (!target) return;
+      target.dataset.dropHover = 'true';
+      target.style.boxShadow = 'inset 0 0 0 2px var(--color-primary, oklch(0.55 0.15 250))';
+    }
+
+    function createGhost(): HTMLElement {
+      const el = document.createElement('div');
+      el.style.cssText = `
         position: fixed;
         z-index: 9999;
         padding: 4px 12px;
@@ -120,104 +188,45 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
         overflow: hidden;
         text-overflow: ellipsis;
         box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        left: ${e.clientX - 60}px;
-        top: ${e.clientY - 12}px;
       `;
-      document.body.appendChild(ghost);
+      document.body.appendChild(el);
+      return el;
     }
 
-    function updateDropHighlight(e: PointerEvent) {
-      // Remove previous highlight
-      document.querySelectorAll('[data-drop-hover]').forEach((el) => {
-        (el as HTMLElement).style.removeProperty('box-shadow');
-        delete (el as HTMLElement).dataset.dropHover;
-      });
-
-      // Find drop target under cursor
-      const elements = document.elementsFromPoint(e.clientX, e.clientY);
-      for (const el of elements) {
-        if ((el as HTMLElement).dataset.dropTarget !== undefined) {
-          (el as HTMLElement).dataset.dropHover = 'true';
-          (el as HTMLElement).style.boxShadow =
-            'inset 0 0 0 2px var(--color-primary, oklch(0.55 0.15 250))';
-          break;
-        }
-      }
-    }
-
-    function getDropTargetDate(e: PointerEvent): Date | null {
-      const elements = document.elementsFromPoint(e.clientX, e.clientY);
-      for (const el of elements) {
-        const dateStr = (el as HTMLElement).dataset.date;
-        if (dateStr) {
-          const [y, m, d] = dateStr.split('-').map(Number);
-          return new Date(y, m - 1, d);
-        }
-      }
-      return null;
-    }
-
-    function cleanup(_e?: PointerEvent) {
-      document.removeEventListener('pointermove', handlePointerMove);
-      document.removeEventListener('pointerup', handlePointerUp);
-      document.removeEventListener('pointercancel', handlePointerCancel);
+    function end() {
+      press = undefined;
+      document.removeEventListener('pointermove', handlePointerMove, true);
+      document.removeEventListener('pointerup', handlePointerUp, true);
+      document.removeEventListener('pointercancel', handlePointerCancel, true);
+      if (!ghost) return;
+      ghost.remove();
+      ghost = undefined;
       node.style.opacity = '';
       document.body.style.cursor = '';
-
-      if (ghost) {
-        ghost.remove();
-        ghost = null;
-      }
-
-      // Remove all drop highlights
-      document.querySelectorAll('[data-drop-active]').forEach((el) => {
-        delete (el as HTMLElement).dataset.dropActive;
-      });
-      document.querySelectorAll('[data-drop-hover]').forEach((el) => {
-        (el as HTMLElement).style.removeProperty('box-shadow');
-        delete (el as HTMLElement).dataset.dropHover;
-      });
+      highlight(undefined);
+      for (const el of targets()) delete el.dataset.dropActive;
     }
 
     node.addEventListener('pointerdown', handlePointerDown);
-    node.style.touchAction = 'none'; // Prevent scroll during drag
 
     return () => {
       node.removeEventListener('pointerdown', handlePointerDown);
-      // Clean up any in-progress drag on unmount
-      if (isDragging) {
-        cleanup();
-        isDragging = false;
-      }
+      end();
     };
   };
 }
 
-// ─── Resize action ──────────────────────────────────────────
+// ─── Resize ─────────────────────────────────────────────────
 
 export interface ResizableEventOptions {
   /** The event being resized. */
   event: CalendarEvent;
   /**
-   * The day `dayColumnEl` shows. The new end is a time on this day, which is not
-   * the day the event starts on when the handle belongs to its second day.
+   * The day of the column the handle is in. The new end is a time on this day,
+   * which is not the day the event starts on when the handle belongs to its
+   * second day.
    */
   date: Date;
-  /**
-   * The box that spans exactly `startHour`…`endHour` — the event's own day
-   * column (`[data-day-column]` in CalendarTimeGrid), which is what pixels are
-   * mapped to minutes against.
-   *
-   * Explicitly NOT the scroll port: since #96 that port also carries the week's
-   * pinned head/all-day strip above the hours, so neither its top edge nor its
-   * height is the day. Its height is read from `getBoundingClientRect()` rather
-   * than `scrollHeight` for the same reason a column beats the port — an event
-   * dragged past the bottom edge grows the scrollable overflow and would move
-   * the denominator mid-gesture.
-   */
-  dayColumnEl: HTMLElement;
-  /** The event block element whose height changes during resize. */
-  eventEl: HTMLElement;
   /** Start hour of the time grid. */
   startHour: number;
   /** End hour of the time grid (exclusive). */
@@ -226,115 +235,102 @@ export interface ResizableEventOptions {
   snapMinutes?: number;
   /** Minimum event duration in minutes. @default 15 */
   minDuration?: number;
-  /** Whether resize is disabled. */
-  disabled?: boolean;
+  /** The height, in px, to draw the event at while it is resized; `undefined` once that is over. */
+  onResize?: (height: number | undefined) => void;
   /** Callback when resize completes. */
   onResizeEnd?: (event: CalendarEvent, newEnd: Date) => void;
 }
 
 /**
- * Svelte attachment for the resize handle at the bottom of a time-grid event.
- * Drag the handle up/down to change the event's duration, snapping to
- * a configurable grid (default 15 minutes).
+ * Makes the element the handle at the bottom of a time-grid event, which is its
+ * parent. Dragging it changes when the event ends, in steps of `snapMinutes`.
+ *
+ * Pixels are mapped to minutes against the hour column. The scroll port cannot
+ * stand in for it: it also holds the pinned strip above the hours (#96).
  */
-export function resizableEvent(opts: ResizableEventOptions): Attachment<HTMLElement> {
+export function resizableEvent(options: () => ResizableEventOptions): Attachment<HTMLElement> {
   return (handle) => {
-    let isResizing = false;
-    let startY = 0;
-    let originalHeight = 0;
+    let press: { id: number; x: number; y: number; below: number } | undefined;
+    let resizing = false;
+
+    const block = () => (handle.parentElement ?? handle).getBoundingClientRect();
 
     function handlePointerDown(e: PointerEvent) {
-      if (opts.disabled) return;
-      if (e.button !== 0) return;
-      e.stopPropagation(); // Prevent drag from starting
-
-      isResizing = true;
-      startY = e.clientY;
-      originalHeight = opts.eventEl.getBoundingClientRect().height;
-
+      if (e.button !== 0 || e.isPrimary === false) return;
+      e.stopPropagation(); // Not the start of a drag, nor of a swipe.
+      end();
+      press = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        below: block().bottom - e.clientY
+      };
       handle.setPointerCapture(e.pointerId);
       handle.addEventListener('pointermove', handlePointerMove);
       handle.addEventListener('pointerup', handlePointerUp);
-      handle.addEventListener('pointercancel', handlePointerUp);
-      document.body.style.cursor = 'row-resize';
+      handle.addEventListener('pointercancel', end);
     }
 
     function handlePointerMove(e: PointerEvent) {
-      if (!isResizing) return;
-
-      const dy = e.clientY - startY;
-      const newHeight = Math.max(originalHeight + dy, 10);
-
-      // Apply the new height directly
-      opts.eventEl.style.height = `${newHeight}px`;
+      if (!press) return;
+      if (!resizing) {
+        if (!travelled(e, press)) return;
+        resizing = true;
+        document.body.style.cursor = 'row-resize';
+      }
+      options().onResize?.(Math.max(e.clientY + press.below - block().top, 10));
     }
 
     function handlePointerUp(e: PointerEvent) {
-      if (!isResizing) return;
-      isResizing = false;
-
-      handle.releasePointerCapture(e.pointerId);
-
-      // Calculate new end time based on final position — measured BEFORE
-      // cleanup(), which resets the inline height the calculation reads.
-      const columnRect = opts.dayColumnEl.getBoundingClientRect();
-      const eventRect = opts.eventEl.getBoundingClientRect();
-      const gridTotalMinutes = (opts.endHour - opts.startHour) * 60;
-      const columnHeight = columnRect.height;
-
-      // Bottom of the event relative to the column's top edge = the start hour.
-      // Both rects are viewport-relative, so a scrolled port cancels out and no
-      // scroll term is needed.
-      const eventBottomInGrid = eventRect.bottom - columnRect.top;
-      const bottomPercent = eventBottomInGrid / columnHeight;
-      const bottomMinutes = opts.startHour * 60 + bottomPercent * gridTotalMinutes;
-
-      // Snap to interval
-      const snap = opts.snapMinutes ?? 15;
-      const snappedMinutes = Math.round(bottomMinutes / snap) * snap;
+      const column = handle.closest(HOUR_COLUMN);
+      if (!press || !resizing || !column) {
+        end();
+        return;
+      }
+      swallowClick(handle);
+      const {
+        event,
+        date,
+        startHour,
+        endHour,
+        snapMinutes = SNAP_MINUTES,
+        minDuration = 15,
+        onResizeEnd
+      } = options();
+      const { top, height } = column.getBoundingClientRect();
+      const bottom = (e.clientY + press.below - top) / height;
+      const minutes = startHour * 60 + bottom * (endHour - startHour) * 60;
+      const snapped = Math.round(minutes / snapMinutes) * snapMinutes;
 
       // The dropped clock time on the column's day, at least the minimum duration
       // after the start and at most the end of the grid.
-      const timeAt = (minutes: number) =>
-        new Date(
-          opts.date.getFullYear(),
-          opts.date.getMonth(),
-          opts.date.getDate(),
-          0,
-          minutes
-        ).getTime();
-      const shortest = opts.event.start.getTime() + (opts.minDuration ?? 15) * 60_000;
-      const newEnd = new Date(
-        Math.min(Math.max(timeAt(snappedMinutes), shortest), timeAt(opts.endHour * 60))
-      );
+      const timeAt = (minute: number) =>
+        new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, minute).getTime();
+      const shortest = event.start.getTime() + minDuration * 60_000;
+      const newEnd = Math.min(Math.max(timeAt(snapped), shortest), timeAt(endHour * 60));
 
-      cleanup();
-
-      opts.onResizeEnd?.(opts.event, newEnd);
+      end();
+      onResizeEnd?.(event, new Date(newEnd));
     }
 
-    // Teardown of everything a live resize holds: document-level cursor, the
-    // move/up/cancel listeners, and the event block's inline height (the parent
-    // re-renders the committed height from props).
-    function cleanup() {
+    function end() {
+      if (!press) return;
+      if (handle.hasPointerCapture?.(press.id)) handle.releasePointerCapture(press.id);
+      press = undefined;
       handle.removeEventListener('pointermove', handlePointerMove);
       handle.removeEventListener('pointerup', handlePointerUp);
-      handle.removeEventListener('pointercancel', handlePointerUp);
+      handle.removeEventListener('pointercancel', end);
+      if (!resizing) return;
+      resizing = false;
       document.body.style.cursor = '';
-      opts.eventEl.style.height = '';
+      options().onResize?.(undefined);
     }
 
     handle.addEventListener('pointerdown', handlePointerDown);
-    handle.style.touchAction = 'none';
 
     return () => {
       handle.removeEventListener('pointerdown', handlePointerDown);
-      // Clean up any in-progress resize on unmount (mirrors draggableEvent) —
-      // otherwise the row-resize cursor and inline height would leak.
-      if (isResizing) {
-        cleanup();
-        isResizing = false;
-      }
+      end();
     };
   };
 }

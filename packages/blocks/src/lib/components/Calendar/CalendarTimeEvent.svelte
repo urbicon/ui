@@ -4,7 +4,7 @@
   import CalendarEventPopover from './CalendarEventPopover.svelte';
   import { createSlotHelper, getCalendarContext } from './calendar.context';
   import { draggableEvent, resizableEvent } from './calendar.drag';
-  import { getContrastTextColor, moveEventToDay } from './calendar.engine';
+  import { getContrastTextColor } from './calendar.engine';
   import type { CalendarEvent, DateCategory } from './calendar.types';
 
   interface CalendarTimeEventInternalProps {
@@ -47,6 +47,8 @@
   const isResizable = $derived(ctx.resizable);
 
   let eventEl: HTMLButtonElement | undefined = $state();
+  /** While the event is resized; the height for its times comes back with the end of that. */
+  let resizedHeight = $state<number>();
 
   // --- Event popover state ---
   const showPopoverEnabled = $derived(ctx.eventPopover);
@@ -96,39 +98,24 @@
     clearTimeout(closeTimer);
   });
 
-  function handleDragEnd(targetDate: Date | null) {
-    if (!targetDate || !ctx.onEventMove) return;
-    const { start, end } = moveEventToDay(event, targetDate);
-    ctx.onEventMove(event, start, end ?? new Date(start));
-  }
-
-  function handleResizeEnd(ev: CalendarEvent, newEnd: Date) {
-    ctx.onEventResize?.(ev, newEnd);
-  }
-
-  // The box the resize maps pixels to minutes against: the day column this event
-  // is positioned in, whose top edge IS `timeGridStartHour` and whose height is
-  // the whole day. Not the scroll port — that used to be found by sniffing for
-  // the nearest scrollable ancestor, and since #96 the nearest one is a grid
-  // that also carries the week's pinned head/all-day strip above the hours, so
-  // both the offset and the denominator were wrong: an event dragged to end at
-  // 12:00 committed as 13:00 at the md defaults (calendar.drag.test.ts pins the
-  // arithmetic for both views). The sniffing had a second, silent failure too —
-  // its `[class*="overflow-y"]` fallback stopped matching when the slot became
-  // `overflow-auto`. `parentElement` is the same element by construction; the
-  // attribute says so out loud and survives a wrapper.
-  function getDayColumnEl(): HTMLElement | null {
-    return eventEl?.closest<HTMLElement>('[data-day-column]') ?? eventEl?.parentElement ?? null;
-  }
+  const drag = draggableEvent({ event: () => event, day: () => date, calendar: ctx });
+  const resize = resizableEvent(() => ({
+    event,
+    date,
+    startHour: ctx.timeGridStartHour,
+    endHour: ctx.timeGridEndHour,
+    onResize: (px) => (resizedHeight = px),
+    onResizeEnd: (resized, newEnd) => ctx.onEventResize?.(resized, newEnd)
+  }));
 </script>
 
 <button
   bind:this={eventEl}
   type="button"
-  class="{slot('timeEvent')} {isDraggable ? 'cursor-grab' : onEventClick ? 'cursor-pointer' : ''}"
+  class="{slot('timeEvent')} {isDraggable ? 'touch-none' : onEventClick ? 'cursor-pointer' : ''}"
   style="
     top: {top}%;
-    height: {height}%;
+    height: {resizedHeight === undefined ? `${height}%` : `${resizedHeight}px`};
     left: {leftPercent}%;
     width: calc({widthPercent}% - 2px);
     background-color: {bgColor};
@@ -141,30 +128,18 @@
   onmouseleave={handleMouseLeave}
   onfocus={handleFocus}
   onblur={handleBlur}
-  {@attach draggableEvent({ event, disabled: !isDraggable, onDragEnd: handleDragEnd })}
+  {@attach isDraggable && drag}
 >
   <span class="block truncate font-medium">{event.title}</span>
   {#if event.description && height > 5}
     <span class="block truncate opacity-80">{event.description}</span>
   {/if}
 
-  {#if isResizable && eventEl}
-    {const dayColumnEl = $derived(getDayColumnEl())}
-    {#if dayColumnEl}
-      <div
-        class="absolute right-0 bottom-0 left-0 h-1.5 cursor-row-resize rounded-b-md hover:bg-white/30"
-        {@attach resizableEvent({
-          event,
-          date,
-          dayColumnEl,
-          eventEl,
-          startHour: ctx.timeGridStartHour,
-          endHour: ctx.timeGridEndHour,
-          disabled: !isResizable,
-          onResizeEnd: handleResizeEnd
-        })}
-      ></div>
-    {/if}
+  {#if isResizable}
+    <div
+      class="absolute right-0 bottom-0 left-0 h-1.5 cursor-row-resize touch-none rounded-b-md hover:bg-white/30"
+      {@attach resize}
+    ></div>
   {/if}
 </button>
 

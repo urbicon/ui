@@ -68,7 +68,14 @@ const categories: CalendarEventCategory[] = [
   // headings was more than anyone reads). Where the demos differ only by a prop,
   // the snippet shows that prop rather than three full component sources — the
   // `code` prop is deliberately not the rendered markup in those two cases.
-  const viewsCode = `<!-- One component, one prop. The default view is "month". -->
+  const viewsCode = `<script lang="ts">
+  // The calendar reports the new times and draws what \`events\` says.
+  function reschedule(event: CalendarEvent, times: Partial<CalendarEvent>) {
+    events = events.map((e) => (e.id === event.id ? { ...e, ...times } : e));
+  }
+<\/script>
+
+<!-- One component, one prop. The default view is "month". -->
 <Calendar
   view="week"
   {events}
@@ -77,6 +84,10 @@ const categories: CalendarEventCategory[] = [
   timeGridStartHour={8}
   timeGridEndHour={18}
   timeGridInterval={30}
+  draggable
+  onEventMove={(event, start, end) => reschedule(event, { start, end })}
+  resizable
+  onEventResize={(event, end) => reschedule(event, { end })}
 />
 
 <Calendar
@@ -144,7 +155,7 @@ const categories: CalendarEventCategory[] = [
 
     <CodeExample
       title="Week, year and agenda views"
-      description="Same component, same events, one prop. Pick week with a time grid when the hour matters, year when the question is distribution across months, and agenda when the reader wants a list rather than a grid. The agenda's window runs `agendaDays` days from the reference date and its arrows step that whole window, so a one-day list is `agendaDays=&#123;1&#125;` beside a `defaultDate`. The snippet shows what differs between the three, plus the `locale` all three pin to `de-DE` for German day and month names."
+      description="Same component, same events, one prop. Pick week with a time grid when the hour matters; here its events can be dragged to another day or hour, and longer or shorter by their lower edge. Pick year when the question is distribution across months, and agenda when the reader wants a list rather than a grid. The agenda's window runs `agendaDays` days from the reference date and its arrows step that whole window, so a one-day list is `agendaDays=&#123;1&#125;` beside a `defaultDate`. The snippet shows what differs between the three and how a moved event is written back, plus the `locale` all three pin to `de-DE` for German day and month names."
       code={viewsCode}
     >
       <div class="space-y-10">
@@ -218,6 +229,10 @@ const categories: CalendarEventCategory[] = [
         move between the day headings. Focus rings use
         <code class="text-text-primary">focus-visible:</code> for keyboard-only visibility.
       </p>
+      <p>
+        Dragging an event needs a pointer. Let people change its times in what
+        <code class="text-text-primary">onEventClick</code> opens, too.
+      </p>
     </Note>
     <Note title="Screen Reader Labels">
       <p>
@@ -233,7 +248,9 @@ const categories: CalendarEventCategory[] = [
         Horizontal swiping navigates between months and days. In the week view, when the time grid
         overflows sideways on a narrow screen, a horizontal drag pans the grid instead of
         navigating; once it fits, swiping navigates weeks again. Swipe gestures can be disabled with
-        <code class="text-text-primary">swipeable={'{false}'}</code>. Animations respect
+        <code class="text-text-primary">swipeable={'{false}'}</code>. With
+        <code class="text-text-primary">draggable</code>, a finger that starts on an event drags it.
+        Animations respect
         <code class="text-text-primary">prefers-reduced-motion</code>.
       </p>
     </Note>

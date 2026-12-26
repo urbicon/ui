@@ -146,7 +146,12 @@
   // Annotation is mandatory: without it the string literals widen to `string`
   // and tsc rejects the call. The root drives the whole-calendar axes; the
   // per-cell `dayState`/`hasEvents` axes are applied by sub-components.
-  const variantProps: CalendarVariants = $derived({ variant, size, showWeekNumbers });
+  const variantProps: CalendarVariants = $derived({
+    variant,
+    size,
+    showWeekNumbers,
+    draggable
+  });
   const styles = $derived(calendarVariants(variantProps));
   const slotClasses = $derived(
     resolveSlotClasses(
@@ -863,6 +868,7 @@
     class={unstyled
       ? resolveClassChain(slotClasses?.base, className)
       : styles.base({ class: [slotClasses?.base, className] })}
+    data-calendar
     {...restProps}
   >
     <div class="sr-only" aria-live="polite" role="status">{headerTitle}</div>
@@ -873,6 +879,7 @@
     class={unstyled
       ? resolveClassChain(slotClasses?.base, className)
       : styles.base({ class: [slotClasses?.base, className] })}
+    data-calendar
     {...restProps}
   >
     <div class="sr-only" aria-live="polite" role="status">{headerTitle}</div>

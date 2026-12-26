@@ -399,16 +399,25 @@ export interface CalendarProps
 
   // === Drag & drop ===
   /**
-   * Let events be dragged to another date. Only the days of the month view take a drop:
-   * in the week, day and agenda views a drag ends without `onEventMove`.
+   * Let events be dragged to another day, and in the hour grid of the week and day
+   * views to another time as well, in steps of 15 minutes. Draggable are the events of
+   * the week, day and agenda views and, in the month view, those in the list of the
+   * selected day. Not the bars of the month view, and not what an `eventItem` snippet
+   * draws. They can be dropped on every day the view shows, the days of the mini
+   * calendar included; the agenda shows only days with events. A finger on a draggable
+   * event drags it instead of scrolling the page. There is no way to do it with the
+   * keyboard: let people change the date in what `onEventClick` opens, too.
    * @default false
+   * @summary Let events be dragged to another day, and in the hour grid to another time.
    */
   draggable?: boolean;
   /**
-   * Fires when an event is dropped on a day of the month view. The event keeps its clock times
-   * and the number of days between them, so a 22:00–06:00 shift dropped on the
-   * night of a clock change still ends at 06:00. `newEnd` equals `newStart` for an
-   * event without an `end`.
+   * Fires when an event is dropped somewhere else than it was. It moves by as many days as
+   * the pointer did: of an event over several days, the day you picked up lands on
+   * the one you drop it on. The event keeps its clock times and the number of days
+   * between them, so a 22:00–06:00 shift dropped on the night of a clock change still
+   * ends at 06:00. Dropped higher or lower in the hour grid, both times move along.
+   * `newEnd` equals `newStart` for an event without an `end`.
    * @summary Fires when an event is moved via drag & drop, with its new start and end.
    */
   onEventMove?: (event: CalendarEvent, newStart: Date, newEnd: Date) => void;
@@ -419,7 +428,8 @@ export interface CalendarProps
   /**
    * Fires when an event is resized via drag handle. `newEnd` is the time the handle
    * was dropped at, on the day of the column it was dragged in: on the second day of
-   * an overnight event the event still starts the day before.
+   * an overnight event the event still starts the day before. The event is drawn with
+   * its old end until `events` has the new one.
    * @summary Fires when an event is resized via drag handle, with its new end.
    */
   onEventResize?: (event: CalendarEvent, newEnd: Date) => void;

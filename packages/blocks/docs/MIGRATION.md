@@ -13,6 +13,32 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.55.0
+
+### Calendar: `draggable` works in every view, and moves the time as well
+
+Only the days of the month view took a drop. In the week, day and agenda views a drag ended without
+`onEventMove`. A drop counts there now, and on the days of the mini calendar. What to check:
+
+- **In the hour grid `onEventMove` can report another time**, in steps of 15 minutes: an event dropped
+  higher or lower than it was moves on the clock too. If only the day may change, take the day from
+  `newStart` and the times from your event.
+- **Of an event over several days, the day you pick up lands on the day you drop it on.** Its first day
+  used to land there, whichever you had picked up.
+- **A drop where the event already is no longer calls `onEventMove`.** It used to, with the same times.
+- **A drop only counts in the calendar the event is in**, not on a second one on the page.
+- **What is draggable has grown**: the all-day events above the week, and the rows of the event list
+  and the agenda without `onEventClick`.
+- **A drag or a resize is no click.** `onEventClick` used to run when the pointer was let go on the
+  event itself. A guard against that can go.
+
+`data-drop-target` holds the date of the day now (`data-drop-target="2026-03-09"`) and was empty
+before. `[data-drop-target]` in a CSS rule still matches.
+
+```bash
+rg -n "onEventMove|onEventResize|data-drop-target" .
+```
+
 ## 8.54.0
 
 ### Calendar: the "Day 2 of 3" badge is `neutral`

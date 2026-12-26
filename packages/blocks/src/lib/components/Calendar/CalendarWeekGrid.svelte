@@ -5,6 +5,7 @@
   import { swipeable } from '#lib/utils/swipeable.js';
   import CalendarTimeGrid from './CalendarTimeGrid.svelte';
   import { createSlotHelper, getCalendarContext } from './calendar.context';
+  import { draggableEvent } from './calendar.drag';
   import { getContrastTextColor } from './calendar.engine';
   import type { CalendarEvent } from './calendar.types';
 
@@ -215,10 +216,12 @@
     {#each items as item, i (itemKeys[i])}
       <button
         type="button"
-        class={slot('weekAllDayEvent')}
+        class="{slot('weekAllDayEvent')} {ctx.draggable ? 'touch-none' : ''}"
         style="background-color: {item.color}; color: {getContrastTextColor(item.color)};"
         onclick={() => onEventClick?.(item.event)}
         title={item.event.title}
+        {@attach ctx.draggable &&
+          draggableEvent({ event: () => item.event, day: () => date, calendar: ctx })}
       >
         {item.event.title}
       </button>

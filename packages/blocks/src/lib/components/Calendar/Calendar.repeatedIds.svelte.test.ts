@@ -216,7 +216,8 @@ describe.each(IDS)('events with %s', (_ids, ids) => {
     render({ ...props, events, draggable: true, onEventClick: () => {}, onEventMove });
 
     const target = document.createElement('div');
-    target.dataset.date = '2026-06-12';
+    target.dataset.dropTarget = '2026-06-12';
+    document.querySelector('[data-calendar]')?.append(target);
     document.elementsFromPoint = () => [target];
     pointer(only('Beta'), 'pointerdown');
     pointer(document, 'pointermove', 50, 50);
@@ -234,7 +235,8 @@ describe.each(IDS)('events with %s', (_ids, ids) => {
     const events = three(ids, true);
     const setEvents = render({ view: 'week', events, draggable: true, onEventMove });
     const target = document.createElement('div');
-    target.dataset.date = '2026-06-12';
+    target.dataset.dropTarget = '2026-06-12';
+    document.querySelector('[data-calendar]')?.append(target);
     document.elementsFromPoint = () => [target];
 
     pointer(only('Beta'), 'pointerdown');
@@ -383,7 +385,8 @@ describe('the event a callback passes is found by a key in `meta`', () => {
     dispose = () => unmount(instance);
     flushSync();
     const target = document.createElement('div');
-    target.dataset.date = '2026-06-12';
+    target.dataset.dropTarget = '2026-06-12';
+    document.querySelector('[data-calendar]')?.append(target);
     document.elementsFromPoint = () => [target];
     pointer(only('Beta'), 'pointerdown');
     pointer(document, 'pointermove', 50, 50);

@@ -6,7 +6,8 @@
     formatMonthYear,
     getMonthGrid,
     getWeekdayNames,
-    isSameDay
+    isSameDay,
+    toIso
   } from '#lib/date/index.js';
   // internal core, not the public component — keeps the public-to-public import graph clean (see internal/core/)
   import CoreIconButton from '#lib/internal/core/CoreIconButton.svelte';
@@ -187,7 +188,8 @@
     aria-label={formatDateFull(date, ctx.locale)}
     aria-selected={isSelected || undefined}
     aria-current={isToday ? 'date' : undefined}
-    data-mini-date={`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`}
+    data-mini-date={toIso(date)}
+    data-drop-target={ctx.draggable ? toIso(date) : undefined}
     onclick={() => handleDayClick(date)}
     onfocus={() => {
       focusedMiniDate = date;

@@ -1,10 +1,10 @@
 <script lang="ts">
   import { useBlocksI18n } from '#lib';
-  import { formatTimeRange, toIsoDateTime } from '#lib/date/index.js';
+  import { addDays, formatTimeRange, toIsoDateTime } from '#lib/date/index.js';
   import { Badge } from '#lib/primitives/Badge/index.js';
   import { createSlotHelper, getCalendarContext } from './calendar.context';
   import { draggableEvent } from './calendar.drag';
-  import { getEventEnd, moveEventToDay } from './calendar.engine';
+  import { getEventDays, getEventEnd } from './calendar.engine';
   import type { CalendarEvent, DateCategory } from './calendar.types';
 
   const bt = useBlocksI18n();
@@ -71,11 +71,12 @@
     return null;
   });
 
-  function handleDragEnd(targetDate: Date | null) {
-    if (!targetDate || !ctx.onEventMove) return;
-    const { start, end } = moveEventToDay(event, targetDate);
-    ctx.onEventMove(event, start, end ?? new Date(start));
-  }
+  const drag = draggableEvent({
+    event: () => event,
+    day: () => addDays(getEventDays(event).first, dayIndex ?? 0),
+    calendar: ctx
+  });
+  const dragClass = $derived(isDraggable ? 'touch-none select-none' : '');
 </script>
 
 {#snippet eventContent()}
@@ -131,15 +132,15 @@
   <button
     type="button"
     class="{slot('item', className)} w-full appearance-none text-left {isDraggable
-      ? 'cursor-grab'
+      ? dragClass
       : 'cursor-pointer'}"
     onclick={() => onEventClick?.(event)}
-    {@attach draggableEvent({ event, disabled: !isDraggable, onDragEnd: handleDragEnd })}
+    {@attach isDraggable && drag}
   >
     {@render eventContent()}
   </button>
 {:else}
-  <div class={slot('item', className)}>
+  <div class="{slot('item', className)} {dragClass}" {@attach isDraggable && drag}>
     {@render eventContent()}
   </div>
 {/if}

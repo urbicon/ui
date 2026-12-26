@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 /**
  * Calendar interactions in a real browser (e2e/test-fixtures/calendar): month
@@ -436,4 +436,173 @@ test.describe('Calendar accessibility (#208)', () => {
       });
     }
   }
+});
+
+// The box and pointer maths of dragging. That the views name their days, and what
+// a move does to a longer event, is in Calendar.eventDrag.svelte.test.ts.
+test.describe('Calendar: dragging an event', () => {
+  interface Point {
+    x: number;
+    y: number;
+  }
+  const cal = (page: Page) => page.getByTestId('cal-drag');
+  const times = (page: Page, id: 'd1' | 'd2') => page.getByTestId(`cal-drag-${id}`);
+  const event = (page: Page, title: string) => cal(page).getByRole('button', { name: title });
+  const dropTarget = (page: Page, date: string, within = '') =>
+    cal(page).locator(`${within}[data-drop-target="${date}"]`);
+  const HOURS = '[data-day-column]';
+
+  async function show(page: Page, view: 'Week' | 'Day' | 'Agenda') {
+    await setupPage(page);
+    if (view !== 'Week') await cal(page).getByRole('radio', { name: view }).click();
+    // The page scrolls smoothly, and a box measured on the way is somewhere else.
+    await cal(page).evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+  }
+
+  /** The middle of a box, `down` px below. */
+  async function middle(locator: Locator, down = 0): Promise<Point> {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error('The element has no box.');
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 + down };
+  }
+
+  /** What an hour measures in the grid, which shows ten of them. */
+  async function hourHeight(page: Page): Promise<number> {
+    const box = await cal(page).locator(HOURS).first().boundingBox();
+    return (box?.height ?? 0) / 10;
+  }
+
+  async function drag(page: Page, from: Point, to: Point) {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+  }
+
+  test('week: another column is another day, further down is later', async ({ page }) => {
+    await show(page, 'Week');
+    const hour = await hourHeight(page);
+    const from = await middle(event(page, 'Review'));
+    const friday = await middle(dropTarget(page, '2026-06-19', HOURS));
+
+    await drag(page, from, { x: friday.x, y: from.y + 1.5 * hour });
+    await expect(times(page, 'd1')).toHaveText('2026-06-19 11:30 – 2026-06-19 12:30');
+
+    // It is drawn where it was dropped, and can be picked up again there.
+    const there = await middle(event(page, 'Review'));
+    expect(Math.abs(there.y - (from.y + 1.5 * hour))).toBeLessThan(2);
+    await drag(page, there, { x: there.x, y: there.y - 0.25 * hour });
+    await expect(times(page, 'd1')).toHaveText('2026-06-19 11:15 – 2026-06-19 12:15');
+  });
+
+  test('week: the label says the time, and a move is no click and no swipe', async ({ page }) => {
+    await show(page, 'Week');
+    const hour = await hourHeight(page);
+    const from = await middle(event(page, 'Review'));
+    const monday = await middle(dropTarget(page, '2026-06-15', HOURS));
+
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(monday.x, from.y + hour, { steps: 8 });
+    await expect(page.getByText('11:00 AM Review')).toBeVisible();
+    await page.mouse.up();
+    await expect(page.getByText('11:00 AM Review')).toHaveCount(0);
+    await expect(times(page, 'd1')).toHaveText('2026-06-15 11:00 – 2026-06-15 12:00');
+
+    // Within the event's own box, where the browser does send a click.
+    const start = await middle(event(page, 'Review'), -hour / 4);
+    await drag(page, start, { x: start.x, y: start.y + hour / 2 });
+    await expect(times(page, 'd1')).toHaveText('2026-06-15 11:30 – 2026-06-15 12:30');
+    await expect(page.getByTestId('cal-drag-clicks')).toHaveText('0');
+    await expect(page.getByTestId('cal-drag-navigated')).toHaveText('0');
+
+    await event(page, 'Review').click();
+    await expect(page.getByTestId('cal-drag-clicks')).toHaveText('1');
+  });
+
+  test('week: the day an all-day event is picked up on lands where it is dropped', async ({
+    page
+  }) => {
+    await show(page, 'Week');
+    // Monday to Wednesday: Tuesday goes to Thursday.
+    await drag(
+      page,
+      await middle(event(page, 'Fair').nth(1)),
+      await middle(dropTarget(page, '2026-06-18', HOURS))
+    );
+    await expect(times(page, 'd2')).toHaveText('2026-06-17 00:00 – 2026-06-19 00:00');
+  });
+
+  test('day: another time, and another day in the mini calendar', async ({ page }) => {
+    await show(page, 'Day');
+    const hour = await hourHeight(page);
+    const from = await middle(event(page, 'Review'));
+    await drag(page, from, { x: from.x, y: from.y + 2 * hour });
+    await expect(times(page, 'd1')).toHaveText('2026-06-17 12:00 – 2026-06-17 13:00');
+
+    await drag(
+      page,
+      await middle(event(page, 'Review')),
+      await middle(dropTarget(page, '2026-06-26', '[data-mini-date]'))
+    );
+    await expect(times(page, 'd1')).toHaveText('2026-06-26 12:00 – 2026-06-26 13:00');
+  });
+
+  test('agenda: a drop on the group of another day', async ({ page }) => {
+    await show(page, 'Agenda');
+    // From Wednesday on: the last day of the fair and the review.
+    await drag(
+      page,
+      await middle(event(page, 'Review')),
+      await middle(dropTarget(page, '2026-06-22', '[data-mini-date]'))
+    );
+    await expect(times(page, 'd1')).toHaveText('2026-06-22 10:00 – 2026-06-22 11:00');
+    await drag(
+      page,
+      await middle(event(page, 'Fair')),
+      await middle(dropTarget(page, '2026-06-22', 'section'))
+    );
+    await expect(times(page, 'd2')).toHaveText('2026-06-20 00:00 – 2026-06-22 00:00');
+  });
+
+  test('the lower edge changes the end, and a click on it nothing', async ({ page }) => {
+    await show(page, 'Week');
+    const hour = await hourHeight(page);
+    const edge = await middle(event(page, 'Review').locator('.cursor-row-resize'));
+    await page.mouse.click(edge.x, edge.y);
+    await expect(times(page, 'd1')).toHaveText('2026-06-17 10:00 – 2026-06-17 11:00');
+
+    const clicks = await page.getByTestId('cal-drag-clicks').textContent();
+    await drag(page, edge, { x: edge.x, y: edge.y + 1.25 * hour });
+    await expect(times(page, 'd1')).toHaveText('2026-06-17 10:00 – 2026-06-17 12:15');
+    const box = await event(page, 'Review').boundingBox();
+    expect(Math.abs((box?.height ?? 0) - 2.25 * hour)).toBeLessThan(2);
+    await expect(page.getByTestId('cal-drag-clicks')).toHaveText(clicks ?? '');
+  });
+
+  test('a finger drags an event instead of scrolling the page', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Real touch input goes through CDP.');
+    await show(page, 'Week');
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Point[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    async function swipe(a: Point, b: Point) {
+      await touch('touchStart', [a]);
+      for (let i = 1; i <= 8; i++) {
+        const x = a.x + ((b.x - a.x) * i) / 8;
+        const y = a.y + ((b.y - a.y) * i) / 8;
+        await touch('touchMove', [{ x, y }]);
+      }
+      await touch('touchEnd', []);
+    }
+    const scrolled = () => page.evaluate(() => window.scrollY);
+
+    const hour = await hourHeight(page);
+    const from = await middle(event(page, 'Review'));
+    const before = await scrolled();
+    await swipe(from, { x: from.x, y: from.y + 2 * hour });
+    await expect(times(page, 'd1')).toHaveText('2026-06-17 12:00 – 2026-06-17 13:00');
+    expect(await scrolled()).toBe(before);
+    await expect(page.getByTestId('cal-drag-clicks')).toHaveText('0');
+  });
 });

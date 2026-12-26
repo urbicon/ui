@@ -594,6 +594,15 @@ export const calendarVariants = tv({
         dayNumber: 'font-bold'
       },
       false: {}
+    },
+
+    draggable: {
+      true: {
+        item: 'cursor-grab',
+        timeEvent: 'cursor-grab',
+        weekAllDayEvent: 'cursor-grab'
+      },
+      false: {}
     }
   },
 
