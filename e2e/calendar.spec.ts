@@ -606,3 +606,20 @@ test.describe('Calendar: dragging an event', () => {
     await expect(page.getByTestId('cal-drag-clicks')).toHaveText('0');
   });
 });
+
+test('a printed week has all of its hours and days', async ({ page }) => {
+  await page.setViewportSize({ width: 794, height: 1123 });
+  await setupPage(page);
+  const grid = page.getByTestId('cal-a11y-week').getByRole('group', { name: /week/i });
+  const hidden = () =>
+    grid
+      .locator('[data-day-column]')
+      .first()
+      .evaluate((column) => {
+        const box = column.parentElement as HTMLElement;
+        return [box.scrollWidth - box.clientWidth, box.scrollHeight - box.clientHeight];
+      });
+  expect(Math.min(...(await hidden()))).toBeGreaterThan(0);
+  await page.emulateMedia({ media: 'print' });
+  expect(Math.max(...(await hidden()))).toBeLessThanOrEqual(1);
+});
