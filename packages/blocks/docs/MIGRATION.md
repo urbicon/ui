@@ -13,6 +13,29 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.55.0
+
+### Tab and Accordion: every group has its own ids
+
+`TabItem` was `tab-<value>`, `TabPanel` `tabpanel-<value>` and an `AccordionItem`
+`accordion-<value>-trigger` and `-content`, so two groups with the same values had the same ids: the
+panels of the second were named after the tabs of the first. The ids are generated now, and a link, a test
+or a CSS rule that names an old one finds nothing. Search for `tabpanel-`, `tab-` and `accordion-`.
+
+- **Tab:** give the group an `id`. `<Tab id="account">` has the tab `account-tab-overview` and the panel
+  `account-panel-overview`. A value with a space is one id now, percent-encoded as in a URL.
+- **Accordion:** go by the role and name of the trigger, and from there by its `aria-controls`.
+
+### Dialog and Drawer: only a message is read out on opening
+
+`aria-describedby` named the whole body, so a screen reader read a form or a table as one run of text
+before the reader got to the first field. The body is the description only while it is a message: text
+with links and buttons, without a field, a table or a navigation, that fits without scrolling.
+
+If a form opens with a sentence that has to be heard, name it: `aria-describedby="hint"` on the dialog and
+`id="hint"` on the sentence. In a message, an id from inside the body is no longer read twice.
+`ConfirmDialog` still announces its `description`, also with a field in its `children`.
+
 ## 8.54.0
 
 ### Calendar: the "Day 2 of 3" badge is `neutral`

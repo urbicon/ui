@@ -38,6 +38,9 @@
     ...restProps
   }: TabProps = $props();
 
+  const propsId = $props.id();
+  const groupId = $derived(restProps.id ?? `tabs-${propsId}`);
+
   // Tier precedence (closest wins): own prop → TierContext (Toolbar /
   // ButtonGroup) → the theme → 'modify' default. Propagated through TabContext so
   // every TabItem renders with the same radius family.
@@ -173,6 +176,15 @@
 
     hasPanel(panelValue: string) {
       return panelClaims.has(panelValue);
+    },
+
+    // Encoded, because `aria-controls` is a list separated by whitespace: a
+    // value like "My files" would name two ids that do not exist.
+    tabId(tabValue: string) {
+      return `${groupId}-tab-${encodeURIComponent(tabValue)}`;
+    },
+    panelId(panelValue: string) {
+      return `${groupId}-panel-${encodeURIComponent(panelValue)}`;
     },
 
     // Only a tab that can take focus may hold the stop. The active tab holds it

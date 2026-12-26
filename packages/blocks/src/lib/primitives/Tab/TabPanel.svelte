@@ -79,8 +79,8 @@
 {#if shouldRender}
   <div
     role="tabpanel"
-    id={`tabpanel-${value}`}
-    aria-labelledby={`tab-${value}`}
+    id={tabContext.panelId(value)}
+    aria-labelledby={tabContext.tabId(value)}
     class={unstyled
       ? resolveClassChain(slotClasses?.panel, className)
       : styles.panel({ class: [slotClasses?.panel, className] })}

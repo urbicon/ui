@@ -82,8 +82,8 @@
     ? resolveClassChain(slotClasses?.trigger, className)
     : styles.trigger({ class: [slotClasses?.trigger, className] })}
   aria-selected={isActive}
-  aria-controls={tabContext.hasPanel(value) ? `tabpanel-${value}` : undefined}
-  id={`tab-${value}`}
+  aria-controls={tabContext.hasPanel(value) ? tabContext.panelId(value) : undefined}
+  id={tabContext.tabId(value)}
   tabindex={isTabStop ? 0 : -1}
   data-state={isActive ? 'active' : 'inactive'}
   disabled={isDisabled}

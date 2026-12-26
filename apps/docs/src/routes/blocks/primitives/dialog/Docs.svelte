@@ -262,7 +262,9 @@
         with
         <code class="text-text-primary">showModal()</code>, so the page behind it goes inert. A
         <code class="text-text-primary">title</code> becomes the dialog's accessible name through
-        <code class="text-text-primary">aria-labelledby</code>.
+        <code class="text-text-primary">aria-labelledby</code>. A body that is a message, text with
+        links and buttons that fits without scrolling, is announced with it. For a form, name the
+        sentence to announce with <code class="text-text-primary">aria-describedby</code>.
       </p>
     </Note>
     <Note title="Focus">

@@ -438,15 +438,6 @@
   // from node.children entirely (no placeholder, unlike a dangling ref), which
   // would shift every later panel up by one under a positional zip.
   //
-  // The item `value` becomes the `tab-${value}` / `tabpanel-${value}` DOM ids,
-  // so its namespace is `$props.id()` — unique per COMPONENT INSTANCE and
-  // character-safe. Neither payload-derived source works: `node.id` repeats
-  // under a `{ componentId, path }` template, `node.key` is built without the
-  // parent key (`a2ui-render.ts`) so it only distinguishes SIBLINGS — two
-  // parents referencing one Tabs id (a diamond, which the graph check passes
-  // deliberately) collide — and both can carry whitespace, which would turn
-  // `aria-controls` into an IDREF list and sever the tab↔panel relation.
-  //
   // The index is the item's only identity: A2UI gives a tab no stable id, and
   // both `title` and `child` may repeat. So an update that PREPENDS a tab keeps
   // the selection on the index, not on the tab that was open.
@@ -471,7 +462,7 @@
         }
       }
       return {
-        value: `${propsId}-tab-${i}`,
+        value: String(i),
         title: entry ? text(context.resolve(entry[tabsLabelKey], node.scopePrefix).value) : '',
         child: matched
       };

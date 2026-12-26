@@ -42,10 +42,16 @@ function overflows(node: HTMLElement): boolean {
  * and reports the focused field as focused once more, in the middle of typing.
  * The name comes and goes with the stop, because a permanent one would put every
  * control in the box into a second container named like the surface. It is a
- * reference: the box is also what describes its surface, and Chromium and
+ * reference: the box can also be what describes its surface, and Chromium and
  * Firefox take an `aria-label` on it for that description.
+ *
+ * `onsync` hears at every look at the content whether it overflows.
  */
-export function scrollStop(node: HTMLElement, labelledBy?: string | null): () => void {
+export function scrollStop(
+  node: HTMLElement,
+  labelledBy?: string | null,
+  onsync?: (scrolls: boolean) => void
+): () => void {
   function mark(stop: boolean) {
     const attributes = { tabindex: '0', 'aria-labelledby': labelledBy };
     for (const [name, value] of Object.entries(attributes)) {
@@ -56,6 +62,7 @@ export function scrollStop(node: HTMLElement, labelledBy?: string | null): () =>
 
   function sync() {
     const stop = overflows(node);
+    onsync?.(stop);
     if (stop === stops.has(node)) return;
     // Taking `tabindex` off the focused box would drop focus to `<body>`: the
     // `blur` below comes back for it.
