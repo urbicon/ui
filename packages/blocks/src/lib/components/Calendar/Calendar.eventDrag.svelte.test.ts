@@ -12,6 +12,7 @@
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inTimeZone } from '#lib/date/__fixtures__/time-zones.js';
+import { formatTimeRange } from '#lib/date/index.js';
 import Calendar from './Calendar.svelte';
 import type { CalendarEvent } from './calendar.types';
 
@@ -321,7 +322,9 @@ describe('onEventMove in the week, day and agenda views', () => {
     props.events = [{ ...meeting, title: 'Shift, renamed' }];
     flushSync();
     pointer(document, 'pointermove', 60, 200);
-    expect(document.body.lastElementChild?.textContent).toBe('2:00 PM Shift, renamed');
+    // Through the formatter, which keeps the time zone that a test before this one set.
+    const time = formatTimeRange(meeting.start, undefined, 'en-US');
+    expect(document.body.lastElementChild?.textContent).toBe(`${time} Shift, renamed`);
     pointer(document, 'pointerup', 60, 200);
 
     expect(onEventMove.mock.calls[0][0].title).toBe('Shift, renamed');
