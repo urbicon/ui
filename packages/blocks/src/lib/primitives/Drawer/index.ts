@@ -35,6 +35,17 @@ export interface DrawerProps extends Omit<HTMLDialogAttributes, 'children' | 'op
   /** Content rendered inside the drawer body. */
   children: Snippet;
 
+  /**
+   * Ids of the elements a screen reader reads out when the drawer opens. A body
+   * that is a message is read out by itself: text with links and buttons that
+   * fits without scrolling. A form, a table, a navigation and a body that
+   * scrolls are not. Point here at the one sentence such a drawer needs, and at
+   * one that has to be heard in any case: with a high zoom, a message scrolls
+   * too. Nothing is read twice, and what is outside the body comes last.
+   * @summary What is read out when it opens. A short message in the body is read by itself.
+   */
+  'aria-describedby'?: string | null;
+
   /** Action buttons rendered in the drawer footer. */
   footer?: Snippet;
 

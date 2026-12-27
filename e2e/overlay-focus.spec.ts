@@ -77,7 +77,8 @@ test.describe('inside a modal', () => {
 
   test('a dialog around it that closes takes it along, which is no cancel', async ({ page }) => {
     await openModal(page, 'open-edit', 'edit');
-    await openModal(page, 'discard', 'confirm');
+    const confirm = await openModal(page, 'discard', 'confirm');
+    await expect(confirm).toHaveAccessibleDescription('End session');
     await page.getByTestId('end-edit').press('Enter');
     await closed(page);
     await expect(page.getByTestId('open-edit')).toBeFocused();
@@ -112,6 +113,8 @@ test.describe('inside a modal', () => {
       const el = await openModal(page, opener, dialog);
       // The role and the name are what a screen reader announces at this stop.
       const body = el.getByRole('group', { name: 'Terms' });
+      // The text is for reading there, not for one long announcement on opening.
+      await expect(el).toHaveAccessibleDescription('');
       await page.keyboard.press('Tab');
       await expect(body).toBeFocused();
       await page.keyboard.press('End');

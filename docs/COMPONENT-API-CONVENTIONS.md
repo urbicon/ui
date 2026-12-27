@@ -586,7 +586,8 @@ combine explicitly:
   chain: **internal ids first, consumer id last**, so an external hint adds to
   the description instead of replacing it. Reference: `Input.svelte`
   (`describedBy`), mirrored across Textarea/Checkbox/Toggle/RadioGroup and
-  guarded by DOM tests in each.
+  guarded by DOM tests in each. In Dialog and Drawer the internal id is the body,
+  and only while that is a message: `internal/surface-description.svelte.ts`.
 
 The overlay family (Dialog/Drawer/ConfirmDialog) follows this since the
 2026-07-14 quality wave: restProps spreads first, and the dismiss/focus

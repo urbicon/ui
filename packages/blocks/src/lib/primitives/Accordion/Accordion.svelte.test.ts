@@ -122,4 +122,23 @@ describe('Accordion (component interaction)', () => {
       expect(header(name).classList.contains('px-4')).toBe(true);
     }
   });
+
+  it('gives every item its own ids, with the same values in two accordions', () => {
+    renderAccordion();
+    const first = dispose;
+    renderAccordion();
+    const second = dispose;
+    dispose = () => {
+      first?.();
+      second?.();
+    };
+
+    const triggers = screen.getAllByRole('button');
+    expect(new Set(triggers.map((el) => el.id)).size).toBe(6);
+    for (const trigger of triggers) {
+      const region = document.getElementById(trigger.getAttribute('aria-controls') as string);
+      expect(region?.getAttribute('aria-labelledby')).toBe(trigger.id);
+      expect(region?.textContent).toContain(trigger.textContent?.trim());
+    }
+  });
 });

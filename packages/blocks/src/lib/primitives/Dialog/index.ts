@@ -40,6 +40,17 @@ export interface DialogProps extends Omit<HTMLDialogAttributes, 'children' | 'op
   /** Dialog body content. When `title` is omitted the content fills the entire panel. */
   children: Snippet;
 
+  /**
+   * Ids of the elements a screen reader reads out when the dialog opens. A body
+   * that is a message is read out by itself: text with links and buttons that
+   * fits without scrolling. A form, a table, a navigation and a body that
+   * scrolls are not. Point here at the one sentence such a dialog needs, and at
+   * one that has to be heard in any case: with a high zoom, a message scrolls
+   * too. Nothing is read twice, and what is outside the body comes last.
+   * @summary What is read out when it opens. A short message in the body is read by itself.
+   */
+  'aria-describedby'?: string | null;
+
   /** Action buttons rendered in a footer bar. Only rendered when provided. */
   footer?: Snippet;
 
