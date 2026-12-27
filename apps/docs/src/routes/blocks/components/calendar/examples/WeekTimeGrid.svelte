@@ -10,7 +10,7 @@
 
   const monday = new Date(2026, 2, 9);
 
-  const events: CalendarEvent[] = [
+  let events = $state.raw<CalendarEvent[]>([
     {
       id: '1',
       title: 'Daily Standup',
@@ -163,7 +163,11 @@
       allDay: true,
       categoryId: 'focus'
     }
-  ];
+  ]);
+
+  function reschedule(event: CalendarEvent, times: Partial<CalendarEvent>) {
+    events = events.map((e) => (e.id === event.id ? { ...e, ...times } : e));
+  }
 </script>
 
 <Calendar
@@ -175,6 +179,10 @@
   timeGridStartHour={8}
   timeGridEndHour={18}
   timeGridInterval={30}
+  draggable
+  onEventMove={(event, start, end) => reschedule(event, { start, end })}
+  resizable
+  onEventResize={(event, end) => reschedule(event, { end })}
   locale="de-DE"
   defaultDate={monday}
 />

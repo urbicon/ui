@@ -2,7 +2,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { onDestroy } from 'svelte';
-  import { formatDateFull, isSameDay } from '#lib/date/index.js';
+  import { formatDateFull, isSameDay, toIso } from '#lib/date/index.js';
   import { focusDayCell } from '#lib/internal/date-grid/index.js';
   import { Popover } from '#lib/primitives/Popover/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
@@ -194,6 +194,7 @@
     aria-selected={isSelected || undefined}
     aria-disabled={isDisabled || undefined}
     aria-current={isToday ? 'date' : undefined}
+    data-drop-target={ctx.draggable ? toIso(date) : undefined}
   >
     {@render dayCell({
       date,
@@ -225,7 +226,7 @@
     aria-current={isToday ? 'date' : undefined}
     data-state={dayState}
     data-date={`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`}
-    data-drop-target={ctx.draggable ? '' : undefined}
+    data-drop-target={ctx.draggable ? toIso(date) : undefined}
     title={showPopoverEnabled ? undefined : eventTooltip}
     disabled={ctx.disabled}
     onmousedown={handleMouseDown}

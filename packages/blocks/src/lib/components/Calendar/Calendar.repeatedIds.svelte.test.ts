@@ -57,7 +57,7 @@ function render({ events: initial = [], ...props }: ComponentProps<typeof Calend
 const day = (date: number, hour = 0) => new Date(2026, 5, date, hour);
 const pointer = (target: EventTarget, type: string, x = 0, y = 0) =>
   target.dispatchEvent(
-    new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y })
+    new MouseEvent(type, { bubbles: true, cancelable: true, buttons: 1, clientX: x, clientY: y })
   );
 
 /** The buttons that show an event, by its title, in document order. */
@@ -216,7 +216,8 @@ describe.each(IDS)('events with %s', (_ids, ids) => {
     render({ ...props, events, draggable: true, onEventClick: () => {}, onEventMove });
 
     const target = document.createElement('div');
-    target.dataset.date = '2026-06-12';
+    target.dataset.dropTarget = '2026-06-12';
+    document.querySelector('[data-calendar]')?.append(target);
     document.elementsFromPoint = () => [target];
     pointer(only('Beta'), 'pointerdown');
     pointer(document, 'pointermove', 50, 50);
@@ -234,7 +235,8 @@ describe.each(IDS)('events with %s', (_ids, ids) => {
     const events = three(ids, true);
     const setEvents = render({ view: 'week', events, draggable: true, onEventMove });
     const target = document.createElement('div');
-    target.dataset.date = '2026-06-12';
+    target.dataset.dropTarget = '2026-06-12';
+    document.querySelector('[data-calendar]')?.append(target);
     document.elementsFromPoint = () => [target];
 
     pointer(only('Beta'), 'pointerdown');
@@ -383,7 +385,8 @@ describe('the event a callback passes is found by a key in `meta`', () => {
     dispose = () => unmount(instance);
     flushSync();
     const target = document.createElement('div');
-    target.dataset.date = '2026-06-12';
+    target.dataset.dropTarget = '2026-06-12';
+    document.querySelector('[data-calendar]')?.append(target);
     document.elementsFromPoint = () => [target];
     pointer(only('Beta'), 'pointerdown');
     pointer(document, 'pointermove', 50, 50);

@@ -170,7 +170,7 @@
   {#if columnHeader || columnAllDay}
     <div class={slot('timeCorner')}></div>
     {#each dates as date, i (date.getTime())}
-      <div class={slot('timeHeadCell')}>
+      <div class={slot('timeHeadCell')} data-drop-target={ctx.draggable ? toIso(date) : undefined}>
         {#if columnHeader}
           {@render columnHeader({ date, index: i })}
         {/if}
@@ -202,7 +202,11 @@
     {const eventKeys = $derived(ctx.getEventKeys(positioned.map((pos) => pos.event)))}
     {const isToday = $derived(isSameDay(date, ctx.today))}
 
-    <div data-day-column class={slot('timeDayColumn')}>
+    <div
+      data-day-column
+      data-drop-target={ctx.draggable ? key : undefined}
+      class={slot('timeDayColumn')}
+    >
       <!-- Slot divider lines -->
       {#each timeSlots as ts (ts.hour * 60 + ts.minute)}
         {#if canCreate}
@@ -210,7 +214,7 @@
             type="button"
             class="{slot(
               'timeSlotRow'
-            )} hover:bg-primary-subtle/30 w-full cursor-cell text-left transition-colors"
+            )} hover:bg-primary-subtle/30 block w-full cursor-cell text-left transition-colors"
             style="height: {slotHeight}px;"
             tabindex={-1}
             aria-label={ts.label}

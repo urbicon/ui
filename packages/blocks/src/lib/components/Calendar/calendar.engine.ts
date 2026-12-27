@@ -34,6 +34,9 @@ import type {
 /** What decides when an event happens. */
 type EventTimes = Pick<CalendarEvent, 'start' | 'end' | 'allDay'>;
 
+/** Where an event goes; `end` stays `undefined` for an event without one. */
+type MovedEvent = { start: Date; end: Date | undefined };
+
 /**
  * An event's `end` when it lies after the `start`, `undefined` when it says
  * nothing: not set, no later than the `start`, or no valid date. Every reader takes
@@ -83,23 +86,21 @@ export function getEventDayInfo(
  * night the clocks change too.
  *
  * On the day the event already starts on, both stay the very instants they were.
+ * `minutes` moves a timed event on the clock as well.
  */
-export function moveEventToDay(
-  event: EventTimes,
-  day: Date
-): { start: Date; end: Date | undefined } {
+export function moveEventToDay(event: EventTimes, day: Date, minutes = 0): MovedEvent {
   const { start } = event;
   const end = getEventEnd(event);
-  if (isSameDay(start, day)) {
+  const allDay = event.allDay !== false;
+  if (isSameDay(start, day) && (allDay || !minutes)) {
     return { start: new Date(start), end: event.end && new Date(end ?? start) };
   }
 
-  const allDay = event.allDay !== false;
-  const movedStart = atClockOf(start, day, allDay);
+  const movedStart = atClockOf(start, day, allDay, minutes);
   if (!end) return { start: movedStart, end: event.end && new Date(movedStart) };
 
   const endDay = dayFromNumber(dayNumber(day) + daysBetween(start, end));
-  const movedEnd = atClockOf(end, endDay, allDay);
+  const movedEnd = atClockOf(end, endDay, allDay, minutes);
   // 02:30–03:00 on the day that skips from 02:00 to 03:00: the start is read as
   // 03:30 and passes the end. The event keeps its length there.
   if (!allDay && movedEnd <= movedStart) {
@@ -108,18 +109,60 @@ export function moveEventToDay(
   return { start: movedStart, end: movedEnd };
 }
 
+/** Where a dragged event was let go. */
+export interface EventDrop {
+  date: Date;
+  /**
+   * From one hour column to another, or in the same: how much further down than
+   * it was picked up, as a share of the column's height. `undefined` where a drop
+   * says nothing about the time.
+   */
+  share: number | undefined;
+}
+
+/** What a dragged or resized event snaps to. */
+export const SNAP_MINUTES = 15;
+
 /**
- * The clock time of `time` on `day`. A time the day skips is read as the time
- * after the gap, which can be the next day where the clock moves at 23:00. An
- * all-day event is its days, so it stays on this one.
+ * The start and end of an event whose part for `day` was picked up and dropped.
+ * That part lands on the day it is dropped on, so the event moves by as many days
+ * as the pointer did, and in an hour column by the time as well. An event that
+ * starts in the hours shown still does. `undefined` when it stays where it is.
  */
-function atClockOf(time: Date, day: Date, allDay: boolean): Date {
+export function moveDroppedEvent(
+  event: EventTimes,
+  day: Date,
+  drop: EventDrop,
+  { startHour, endHour }: { startHour: number; endHour: number }
+): MovedEvent | undefined {
+  const days = daysBetween(day, drop.date);
+  let minutes = 0;
+  if (drop.share !== undefined && event.allDay === false) {
+    const shown = (endHour - startHour) * 60;
+    minutes = Math.round((drop.share * shown) / SNAP_MINUTES) * SNAP_MINUTES;
+    if (isSameDay(event.start, day)) {
+      const start = event.start.getHours() * 60 + event.start.getMinutes() - startHour * 60;
+      const earliest = Math.min(-start, 0);
+      const latest = Math.max(shown - SNAP_MINUTES - start, 0);
+      minutes = Math.min(Math.max(minutes, earliest), latest);
+    }
+  }
+  if (!days && !minutes) return undefined;
+  return moveEventToDay(event, dayFromNumber(dayNumber(event.start) + days), minutes);
+}
+
+/**
+ * The clock time of `time` on `day`, `minutes` later. A time the day skips is read
+ * as the time after the gap, which can be the next day where the clock moves at
+ * 23:00. An all-day event is its days, so it stays on this one.
+ */
+function atClockOf(time: Date, day: Date, allDay: boolean, minutes: number): Date {
   const at = new Date(
     day.getFullYear(),
     day.getMonth(),
     day.getDate(),
     time.getHours(),
-    time.getMinutes(),
+    time.getMinutes() + (allDay ? 0 : minutes),
     time.getSeconds(),
     time.getMilliseconds()
   );

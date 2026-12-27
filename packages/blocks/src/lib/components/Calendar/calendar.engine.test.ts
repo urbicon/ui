@@ -10,6 +10,7 @@ import {
   getEventDayInfo,
   getEventDays,
   getMultiDayEventLayout,
+  moveDroppedEvent,
   moveEventToDay,
   positionEvents
 } from './calendar.engine';
@@ -920,6 +921,65 @@ describe('moveEventToDay', () => {
       // 23:00–24:00 does not exist on 28 March 2026 in Nuuk.
       const event = { start: new Date(2026, 2, 10, 23, 30) };
       expect(toIso(moveEventToDay(event, new Date(2026, 2, 28)).start)).toBe('2026-03-28');
+    });
+  });
+});
+
+describe('moveDroppedEvent', () => {
+  const hours = { startHour: 8, endHour: 18 };
+  const at = (day: number, hour: number, minute = 0) => new Date(2026, 2, day, hour, minute);
+  const on = (day: number) => new Date(2026, 2, day);
+  const meeting = { start: at(10, 9, 5), end: at(10, 10), allDay: false };
+  /** Of the ten hours shown, so many minutes further down. */
+  const down = (minutes: number) => minutes / 600;
+
+  it('moves the time in steps of 15 minutes, from where it was', () => {
+    const move = (minutes: number) =>
+      moveDroppedEvent(meeting, on(10), { date: on(10), share: down(minutes) }, hours)?.start;
+    expect(move(7)).toBeUndefined();
+    expect(move(8)).toEqual(at(10, 9, 20));
+    expect(move(-22)).toEqual(at(10, 8, 50));
+  });
+
+  it('starts within the hours shown', () => {
+    const move = (event: typeof meeting, minutes: number) =>
+      moveDroppedEvent(event, on(10), { date: on(10), share: down(minutes) }, hours)?.start;
+    expect(move(meeting, -300)).toEqual(at(10, 8));
+    expect(move(meeting, 900)).toEqual(at(10, 17, 45));
+    // One that starts above them stays as far out as it is.
+    const early = { ...meeting, start: at(10, 6) };
+    expect(move(early, -60)).toBeUndefined();
+    expect(move(early, 60)).toEqual(at(10, 7));
+  });
+
+  it('leaves the time alone outside of an hour column, and for an all-day event', () => {
+    expect(moveDroppedEvent(meeting, on(10), { date: on(12), share: undefined }, hours)).toEqual({
+      start: at(12, 9, 5),
+      end: at(12, 10)
+    });
+    const drop = { date: on(12), share: down(120) };
+    const allDay = moveDroppedEvent({ start: on(10) }, on(10), drop, hours);
+    expect(allDay?.start).toEqual(on(12));
+  });
+
+  it('moves a night shift by its second day', () => {
+    const shift = { start: at(10, 22), end: at(11, 6), allDay: false };
+    const drop = { date: on(13), share: down(60) };
+    expect(moveDroppedEvent(shift, on(11), drop, hours)).toEqual({
+      start: at(12, 23),
+      end: at(13, 7)
+    });
+  });
+
+  it('counts on the clock on the days it changes', () => {
+    inTimeZone('Europe/Berlin', () => {
+      // 29 March 2026 has no 02:00 to 03:00.
+      const event = { start: at(27, 1), end: at(27, 5), allDay: false };
+      const drop = { date: on(29), share: 180 / 1440 };
+      expect(moveDroppedEvent(event, on(27), drop, { startHour: 0, endHour: 24 })).toEqual({
+        start: at(29, 4),
+        end: at(29, 8)
+      });
     });
   });
 });

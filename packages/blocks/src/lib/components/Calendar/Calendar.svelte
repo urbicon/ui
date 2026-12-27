@@ -140,13 +140,20 @@
   const blocksConfig = getBlocksConfig();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);
 
+  const canDrag = $derived(draggable && !disabled);
+
   // --- Variant styles + slot-class cascade ---
   // `variantProps` feeds both the tv() style computation and the slot-class
   // cascade (so provider `overrides` can match the active variant/size).
   // Annotation is mandatory: without it the string literals widen to `string`
   // and tsc rejects the call. The root drives the whole-calendar axes; the
   // per-cell `dayState`/`hasEvents` axes are applied by sub-components.
-  const variantProps: CalendarVariants = $derived({ variant, size, showWeekNumbers });
+  const variantProps: CalendarVariants = $derived({
+    variant,
+    size,
+    showWeekNumbers,
+    draggable: canDrag
+  });
   const styles = $derived(calendarVariants(variantProps));
   const slotClasses = $derived(
     resolveSlotClasses(
@@ -833,13 +840,13 @@
       return miniCalendarPosition;
     },
     get draggable() {
-      return draggable;
+      return canDrag;
     },
     get onEventMove() {
       return onEventMove;
     },
     get resizable() {
-      return resizable;
+      return resizable && !disabled;
     },
     get onEventResize() {
       return onEventResize;
@@ -863,6 +870,7 @@
     class={unstyled
       ? resolveClassChain(slotClasses?.base, className)
       : styles.base({ class: [slotClasses?.base, className] })}
+    data-calendar
     {...restProps}
   >
     <div class="sr-only" aria-live="polite" role="status">{headerTitle}</div>
@@ -873,6 +881,7 @@
     class={unstyled
       ? resolveClassChain(slotClasses?.base, className)
       : styles.base({ class: [slotClasses?.base, className] })}
+    data-calendar
     {...restProps}
   >
     <div class="sr-only" aria-live="polite" role="status">{headerTitle}</div>

@@ -4,171 +4,139 @@ import { inTimeZone } from '#lib/date/__fixtures__/time-zones.js';
 import { type ResizableEventOptions, resizableEvent } from './calendar.drag';
 import type { CalendarEvent } from './calendar.types';
 
-// Unit tests over the resizableEvent attachment with plain DOM nodes (no Svelte
-// mount needed): its contract — handle listeners, the document-level cursor and
-// the event block's inline height — is directly observable. The unmount case is
-// the MED finding: the old teardown only removed the pointerdown listener, so a
-// resize in flight leaked the row-resize cursor, the inline height, and live
-// move/up listeners past the component's lifetime.
-//
-// jsdom note: there is no PointerEvent/capture model — MouseEvents with pointer
-// type names reach the same listeners, and set/releasePointerCapture are
-// stubbed per element (vitest-setup only guards the prototype).
+// The resizableEvent attachment over plain DOM nodes: the handle in its event block
+// in an hour column, as CalendarTimeEvent draws them. jsdom lays nothing out, so the
+// boxes are stubbed, and it has no pointer events or capture: MouseEvents with the
+// pointer type names reach the same listeners.
 
 afterEach(() => {
   document.body.replaceChildren();
   document.body.style.cursor = '';
 });
 
-function setup() {
-  const handle = document.createElement('div');
-  const eventEl = document.createElement('div');
-  const dayColumnEl = document.createElement('div');
-  document.body.append(dayColumnEl, eventEl, handle);
-  // No capture model in jsdom — belt and braces regardless of jsdom version.
-  handle.setPointerCapture = () => {};
-  handle.releasePointerCapture = () => {};
+const box = (el: Element, top: number, height: number) => {
+  el.getBoundingClientRect = () => ({ top, height, bottom: top + height }) as DOMRect;
+};
 
-  const event: CalendarEvent = {
-    id: 'e1',
-    title: 'Resize me',
-    start: new Date(2026, 5, 15, 9, 0),
-    end: new Date(2026, 5, 15, 10, 0),
-    allDay: false
-  };
+const pointer = (type: string, clientY: number, buttons = 1) =>
+  new MouseEvent(type, { buttons, clientY });
+
+const MORNING: CalendarEvent = {
+  id: 'e1',
+  title: 'Resize me',
+  start: new Date(2026, 5, 15, 9, 0),
+  end: new Date(2026, 5, 15, 10, 0),
+  allDay: false
+};
+
+/** An hour column from y = 100 on, and in it a block from `top` that is `height` tall. */
+function setup(
+  options: Partial<ResizableEventOptions> = {},
+  { columnHeight = 624, top = 196, height = 48 } = {}
+) {
+  const [column, block, handle] = Array.from({ length: 3 }, () => document.createElement('div'));
+  column.dataset.dayColumn = '';
+  block.append(handle);
+  column.append(block);
+  document.body.append(column);
+  box(column, 100, columnHeight);
+  box(block, top, height);
+  handle.setPointerCapture = () => {};
+
+  const onResize = vi.fn();
   const onResizeEnd = vi.fn();
-  const teardown = resizableEvent({
-    event,
+  const current: ResizableEventOptions = {
+    event: MORNING,
     date: new Date(2026, 5, 15),
-    dayColumnEl,
-    eventEl,
     startHour: 7,
     endHour: 20,
-    onResizeEnd
-  })(handle) as () => void;
-
-  return { handle, eventEl, onResizeEnd, teardown };
-}
-
-/**
- * The arithmetic half: jsdom lays nothing out, so the two boxes the calculation
- * reads are stubbed with the geometry a browser would produce — md defaults,
- * 7…20 h at 48 px an hour, i.e. a 624 px day column.
- *
- * `stripHeight` is what broke this (#96): in the week view the scroll port also
- * carries the pinned head/all-day strip above the hours, so it is NOT the box
- * that spans 07:00…20:00. The column is, in both views — which is why the same
- * expectation holds for a strip of 78 px and one of 0.
- */
-function setupWithGeometry(stripHeight: number) {
-  const handle = document.createElement('div');
-  const eventEl = document.createElement('div');
-  const dayColumnEl = document.createElement('div');
-  document.body.append(dayColumnEl, eventEl, handle);
-  handle.setPointerCapture = () => {};
-  handle.releasePointerCapture = () => {};
-
-  const COLUMN_TOP = 100; // viewport y of the day column's top edge = 07:00
-  const COLUMN_HEIGHT = 624; // 13 hours × 48 px
-  // The event ends at 12:00 after the drag: (12−7)/13 × 624 = 240 px down.
-  const eventBottom = COLUMN_TOP + 240;
-
-  dayColumnEl.getBoundingClientRect = () =>
-    ({ top: COLUMN_TOP, bottom: COLUMN_TOP + COLUMN_HEIGHT, height: COLUMN_HEIGHT }) as DOMRect;
-  eventEl.getBoundingClientRect = () =>
-    ({ top: eventBottom - 120, bottom: eventBottom, height: 120 }) as DOMRect;
-  // The scroll port the old code found instead: strip + hours, top raised by the
-  // strip. Present so the fixture is the real DOM shape, not just numbers.
-  const scrollPortEl = document.createElement('div');
-  scrollPortEl.append(dayColumnEl);
-  Object.defineProperty(scrollPortEl, 'scrollHeight', { value: stripHeight + COLUMN_HEIGHT });
-  scrollPortEl.getBoundingClientRect = () =>
-    ({
-      top: COLUMN_TOP - stripHeight,
-      bottom: COLUMN_TOP + COLUMN_HEIGHT,
-      height: stripHeight + COLUMN_HEIGHT
-    }) as DOMRect;
-  document.body.append(scrollPortEl);
-
-  const event: CalendarEvent = {
-    id: 'e1',
-    title: 'Resize me',
-    start: new Date(2026, 5, 15, 9, 0),
-    end: new Date(2026, 5, 15, 10, 0),
-    allDay: false
+    onResize,
+    onResizeEnd,
+    ...options
   };
-  const onResizeEnd = vi.fn();
-  resizableEvent({
-    event,
-    date: new Date(2026, 5, 15),
-    dayColumnEl,
-    eventEl,
-    startHour: 7,
-    endHour: 20,
-    onResizeEnd
-  })(handle);
-
-  return { handle, onResizeEnd };
+  const teardown = resizableEvent(() => current)(handle) as () => void;
+  const drag = (from: number, to: number, end = 'pointerup') => {
+    handle.dispatchEvent(pointer('pointerdown', from));
+    handle.dispatchEvent(pointer('pointermove', to));
+    handle.dispatchEvent(pointer(end, to));
+  };
+  return { handle, column, current, onResize, onResizeEnd, teardown, drag };
 }
 
-function pointer(type: string, init: MouseEventInit = {}) {
-  return new MouseEvent(type, { button: 0, ...init });
-}
+describe('resizableEvent', () => {
+  it('draws the height while it is dragged, then reports the end once', () => {
+    const { handle, onResize, onResizeEnd } = setup();
 
-describe('resizableEvent teardown', () => {
-  it('a completed resize resets the cursor and inline height and reports once', () => {
-    const { handle, eventEl, onResizeEnd } = setup();
-
-    handle.dispatchEvent(pointer('pointerdown', { clientY: 100 }));
+    handle.dispatchEvent(pointer('pointerdown', 243));
+    handle.dispatchEvent(pointer('pointermove', 283));
     expect(document.body.style.cursor).toBe('row-resize');
+    expect(onResize.mock.calls).toEqual([[88]]);
 
-    handle.dispatchEvent(pointer('pointermove', { clientY: 140 }));
-    expect(eventEl.style.height).toBe('40px');
-
-    handle.dispatchEvent(pointer('pointerup', { clientY: 140 }));
+    handle.dispatchEvent(pointer('pointerup', 283));
     expect(document.body.style.cursor).toBe('');
-    expect(eventEl.style.height).toBe('');
+    expect(onResize.mock.calls).toEqual([[88], [undefined]]);
     expect(onResizeEnd).toHaveBeenCalledTimes(1);
   });
 
-  it('unmount during a live resize releases cursor, inline height, and listeners', () => {
-    const { handle, eventEl, onResizeEnd, teardown } = setup();
+  it('is over with an unmount, and reports nothing', () => {
+    const { handle, onResize, onResizeEnd, teardown } = setup();
 
-    handle.dispatchEvent(pointer('pointerdown', { clientY: 100 }));
-    handle.dispatchEvent(pointer('pointermove', { clientY: 140 }));
-    expect(document.body.style.cursor).toBe('row-resize');
-    expect(eventEl.style.height).toBe('40px');
-
+    handle.dispatchEvent(pointer('pointerdown', 243));
+    handle.dispatchEvent(pointer('pointermove', 283));
     teardown();
-
     expect(document.body.style.cursor).toBe('');
-    expect(eventEl.style.height).toBe('');
+    expect(onResize).toHaveBeenLastCalledWith(undefined);
 
-    // Listeners are gone: further moves must not re-apply the inline height,
-    // and a late pointerup must not report a resize.
-    handle.dispatchEvent(pointer('pointermove', { clientY: 200 }));
-    expect(eventEl.style.height).toBe('');
-    handle.dispatchEvent(pointer('pointerup', { clientY: 200 }));
+    handle.dispatchEvent(pointer('pointermove', 343));
+    handle.dispatchEvent(pointer('pointerup', 343));
+    expect(onResize).toHaveBeenCalledTimes(2);
     expect(onResizeEnd).not.toHaveBeenCalled();
   });
-});
 
-describe('resizableEvent geometry — the day column, not the scroll port (#96)', () => {
-  it.each([
-    ['week (78 px of pinned head + all-day strip above the hours)', 78],
-    ['day (no strip: the hours start at the top of the port)', 0]
-  ])('commits the hour the handle was dropped on — %s', (_label, stripHeight) => {
-    const { handle, onResizeEnd } = setupWithGeometry(stripHeight);
+  it('reports nothing when the press has ended unseen', () => {
+    const { handle, onResize, onResizeEnd } = setup();
+    handle.dispatchEvent(pointer('pointerdown', 243));
+    handle.dispatchEvent(pointer('pointermove', 283));
+    handle.dispatchEvent(pointer('pointermove', 303, 0));
+    expect(onResize).toHaveBeenLastCalledWith(undefined);
+    handle.dispatchEvent(pointer('pointerup', 303));
+    expect(onResizeEnd).not.toHaveBeenCalled();
+  });
 
-    handle.dispatchEvent(pointer('pointerdown', { clientY: 340 }));
-    handle.dispatchEvent(pointer('pointerup', { clientY: 340 }));
+  it('reports nothing when the browser takes the pointer away', () => {
+    const { onResize, onResizeEnd, drag } = setup();
+    drag(243, 283, 'pointercancel');
+    expect(onResize).toHaveBeenLastCalledWith(undefined);
+    expect(onResizeEnd).not.toHaveBeenCalled();
+  });
 
-    expect(onResizeEnd).toHaveBeenCalledTimes(1);
-    const newEnd = onResizeEnd.mock.calls[0][1] as Date;
-    // 12:00 — read off the column, whose top edge IS 07:00 and whose height IS
-    // the day. Against the scroll port the same drop gave 13:00 in the week
-    // case: (78 + 240) / (78 + 624) × 780 min + 07:00 = 12:53, snapped to 13:00.
-    expect([newEnd.getHours(), newEnd.getMinutes()]).toEqual([12, 0]);
+  it('is a click when the pointer does not travel, also at the end of the grid', () => {
+    // 19:00 to 23:00: the block is cut off at 20:00, where the grid ends.
+    const event = { ...MORNING, start: new Date(2026, 5, 15, 19), end: new Date(2026, 5, 15, 23) };
+    const { onResize, onResizeEnd, drag } = setup({ event }, { top: 676, height: 48 });
+    drag(722, 724);
+    expect(onResize).not.toHaveBeenCalled();
+    expect(onResizeEnd).not.toHaveBeenCalled();
+  });
+
+  it('reports the event as it is when the handle is let go', () => {
+    const { handle, current, onResizeEnd } = setup();
+    handle.dispatchEvent(pointer('pointerdown', 244));
+    current.event = { ...MORNING, title: 'Renamed' };
+    handle.dispatchEvent(pointer('pointermove', 292));
+    handle.dispatchEvent(pointer('pointerup', 292));
+    expect(onResizeEnd).toHaveBeenCalledWith(current.event, new Date(2026, 5, 15, 11));
+  });
+
+  it('measures against the hour column, not the scroll port with the strip above it (#96)', () => {
+    // Against a port that starts 78 px higher, 12:00 would be read as 13:00.
+    const { column, onResizeEnd, drag } = setup();
+    const port = document.createElement('div');
+    port.append(column);
+    document.body.append(port);
+    box(port, 22, 702);
+    drag(244, 340);
+    expect(onResizeEnd.mock.calls[0][1]).toEqual(new Date(2026, 5, 15, 12));
   });
 });
 
@@ -181,28 +149,19 @@ describe('resizableEvent commits a time on the day of the column', () => {
     options: Partial<ResizableEventOptions> = {}
   ): Date {
     const { startHour = 0, endHour = 24 } = options;
-    const [handle, eventEl, dayColumnEl] = Array.from({ length: 3 }, () =>
-      document.createElement('div')
+    const bottom = 100 + minutes - startHour * 60;
+    const { onResizeEnd, drag } = setup(
+      {
+        event: { id: 'e', title: 'e', allDay: false, ...event },
+        date,
+        startHour,
+        endHour,
+        ...options
+      },
+      // Taken up 20 px above, so that the way to `bottom` is a drag.
+      { columnHeight: (endHour - startHour) * 60, top: 100, height: bottom - 120 }
     );
-    handle.setPointerCapture = () => {};
-    handle.releasePointerCapture = () => {};
-    const bottom = minutes - startHour * 60;
-    const height = (endHour - startHour) * 60;
-    dayColumnEl.getBoundingClientRect = () => ({ top: 0, bottom: height, height }) as DOMRect;
-    eventEl.getBoundingClientRect = () => ({ top: 0, bottom, height: bottom }) as DOMRect;
-    const onResizeEnd = vi.fn();
-    resizableEvent({
-      event: { id: 'e', title: 'e', allDay: false, ...event },
-      date,
-      dayColumnEl,
-      eventEl,
-      startHour,
-      endHour,
-      onResizeEnd,
-      ...options
-    })(handle);
-    handle.dispatchEvent(pointer('pointerdown'));
-    handle.dispatchEvent(pointer('pointerup'));
+    drag(bottom - 20, bottom);
     return onResizeEnd.mock.calls[0][1];
   }
 

@@ -71,6 +71,28 @@
   // April, so ArrowRight steps the month while both grids show 1 April.
   const plannerItems: { id: string; date: Date }[] = [];
 
+  // Dragging. The consumer half of the contract is what a real one does: write the
+  // new times back. The probe prints what the calendar then shows.
+  let dragEvents = $state.raw<CalendarEvent[]>([
+    {
+      id: 'd1',
+      title: 'Review',
+      start: new Date(2026, 5, 17, 10),
+      end: new Date(2026, 5, 17, 11),
+      allDay: false
+    },
+    { id: 'd2', title: 'Fair', start: new Date(2026, 5, 15), end: new Date(2026, 5, 17) }
+  ]);
+  let dragView = $state<CalendarViewMode>('week');
+  let dragClicks = $state(0);
+  let dragWeeks = $state(0);
+  const change = (event: CalendarEvent, times: Partial<CalendarEvent>) => {
+    dragEvents = dragEvents.map((e) => (e.id === event.id ? { ...e, ...times } : e));
+  };
+  const clock = (d: Date) =>
+    `${iso(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const times = (e: CalendarEvent) => `${clock(e.start)} – ${e.end ? clock(e.end) : 'open'}`;
+
   // Single-select mode always yields a Date; anything else renders 'none'.
   const iso = (v: CalendarSelection | undefined) =>
     v instanceof Date
@@ -154,6 +176,34 @@
       locale="en-US"
       items={plannerItems}
       getDate={(item) => item.date}
+    />
+  </section>
+
+  <section data-testid="cal-drag" class="max-w-4xl">
+    <div class="text-text-secondary space-x-4 text-sm">
+      {#each dragEvents as event (event.id)}
+        <span data-testid="cal-drag-{event.id}">{times(event)}</span>
+      {/each}
+      <span data-testid="cal-drag-clicks">{dragClicks}</span>
+      <span data-testid="cal-drag-navigated">{dragWeeks}</span>
+    </div>
+    <Calendar
+      defaultDate={new Date(2026, 5, 17)}
+      locale="en-US"
+      bind:view={dragView}
+      views={['month', 'week', 'day', 'agenda']}
+      showMiniCalendar
+      agendaDays={7}
+      timeGridStartHour={8}
+      timeGridEndHour={18}
+      events={dragEvents}
+      draggable
+      resizable
+      onEventClick={() => (dragClicks += 1)}
+      onTimeSlotCreate={() => (dragClicks += 1)}
+      onEventMove={(event, start, end) => change(event, { start, end })}
+      onEventResize={(event, end) => change(event, { end })}
+      onNavigate={() => (dragWeeks += 1)}
     />
   </section>
 
