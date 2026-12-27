@@ -161,14 +161,20 @@
   {/if}
 {/snippet}
 
-{#snippet headlineContent()}
-  <div class={cardStyles.title()}>
-    {@render renderCellContent(titleColumn as Column)}
-  </div>
+{#snippet subtitle()}
   {#if subtitleColumn}
     <div class={cardStyles.subtitle()}>
       {@render renderCellContent(subtitleColumn)}
     </div>
+  {/if}
+{/snippet}
+
+{#snippet headlineContent()}
+  <div class={cardStyles.title()}>
+    {@render renderCellContent(titleColumn as Column)}
+  </div>
+  {#if shape.subtitleInHeadline}
+    {@render subtitle()}
   {/if}
 {/snippet}
 
@@ -194,7 +200,7 @@
   <!-- `hasToggle` is in the condition because a table whose every column is
        desktop-only — or whose columns the reader hid down to nothing — still
        has to offer the way into `expandedRowContent`. -->
-  {#if titleColumn || selectable || hasToggle}
+  {#if titleColumn || subtitleColumn || selectable || hasToggle}
     <div class={cardStyles.header()}>
       {#if selectable}
         <div class="flex shrink-0 items-center">
@@ -208,27 +214,34 @@
         </div>
       {/if}
 
-      {#if titleColumn}
-        {#if shape.headlineAction === 'none'}
-          <div class={cardStyles.headline()}>{@render headlineContent()}</div>
-        {:else}
-          <button
-            type="button"
-            class={cardStyles.headlineButton()}
-            onclick={handleHeadline}
-            aria-expanded={shape.headlineAction === 'toggle' ? isExpanded : undefined}
-            aria-controls={shape.headlineAction === 'toggle' && showDetailGrid
-              ? detailId
-              : undefined}
-            data-testid={`mobile-card-headline-${itemId}`}
-          >
-            <span class={cardStyles.headline()}>{@render headlineContent()}</span>
-            {#if hasToggle && !needsOwnToggle}
-              <!-- Inside the button it presses with it; no control of its own. -->
-              <ChevronDownIcon class="{cardStyles.expandIcon()} h-5 w-5 shrink-0" />
-            {/if}
-          </button>
-        {/if}
+      {#if titleColumn || subtitleColumn}
+        <div class={cardStyles.lines()}>
+          {#if !titleColumn}
+            <!-- Nothing but a column of buttons: no headline to press. -->
+          {:else if shape.headlineAction === 'none'}
+            <div class={cardStyles.headline()}>{@render headlineContent()}</div>
+          {:else}
+            <button
+              type="button"
+              class={cardStyles.headlineButton()}
+              onclick={handleHeadline}
+              aria-expanded={shape.headlineAction === 'toggle' ? isExpanded : undefined}
+              aria-controls={shape.headlineAction === 'toggle' && showDetailGrid
+                ? detailId
+                : undefined}
+              data-testid={`mobile-card-headline-${itemId}`}
+            >
+              <span class={cardStyles.headline()}>{@render headlineContent()}</span>
+              {#if hasToggle && !needsOwnToggle}
+                <!-- Inside the button it presses with it; no control of its own. -->
+                <ChevronDownIcon class="{cardStyles.expandIcon()} h-5 w-5 shrink-0" />
+              {/if}
+            </button>
+          {/if}
+          {#if !shape.subtitleInHeadline}
+            {@render subtitle()}
+          {/if}
+        </div>
       {/if}
 
       <!-- The chevron rides in the header, not in a row of its own: a closed

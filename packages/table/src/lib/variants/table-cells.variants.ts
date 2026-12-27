@@ -438,18 +438,22 @@ export const actionCellVariants = tv({
       }
     },
 
-    destructive: {
-      true: {
-        button: 'hover:bg-danger-subtle hover:text-danger-emphasis'
-      },
-      false: {}
+    // Declared after `variant`, whose hover it replaces. At rest every action
+    // has the colour of the row, whatever its intent.
+    intent: {
+      neutral: {},
+      primary: { button: 'hover:bg-primary-subtle hover:text-primary-emphasis' },
+      secondary: { button: 'hover:bg-secondary-subtle hover:text-secondary-emphasis' },
+      success: { button: 'hover:bg-success-subtle hover:text-success-emphasis' },
+      warning: { button: 'hover:bg-warning-subtle hover:text-warning-emphasis' },
+      danger: { button: 'hover:bg-danger-subtle hover:text-danger-emphasis' }
     }
   },
 
   defaultVariants: {
     size: 'md',
     variant: 'ghost',
-    destructive: false
+    intent: 'neutral'
   }
 });
 

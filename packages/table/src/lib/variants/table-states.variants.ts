@@ -337,7 +337,10 @@ export const mobileCardVariants = tv({
       'px-4 pt-3 pb-1',
       'transition-colors duration-[var(--blocks-duration-fast)]'
     ],
-    // Title + subtitle share one shrinking column between checkbox and chevron.
+    // Headline and what stands under it share one shrinking column between
+    // checkbox and chevron.
+    lines: ['flex min-w-0 flex-1 flex-col'],
+    // Title and subtitle.
     headline: ['min-w-0 flex-1 text-left'],
     // The headline as a control (row click, or opening the card's own details).
     // Touch-sized and full-width: on a phone this IS the card's tap area.

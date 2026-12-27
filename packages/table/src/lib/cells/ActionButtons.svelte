@@ -1,3 +1,10 @@
+<script module lang="ts">
+  import Self from './ActionButtons.svelte';
+  import { markAsButtons } from './button-cells';
+
+  markAsButtons(() => Self);
+</script>
+
 <script lang="ts" generics="Item">
   import {
     Button,
@@ -157,7 +164,7 @@
           aria-label={action.label}
           title={action.label}
           data-testid={`${action.testIdSuffix ?? slugify(action.label)}-${id}`}
-          class="{containerStyles.button()} flex-shrink-0"
+          class="{containerStyles.button({ intent: action.intent })} flex-shrink-0"
         >
           <ExtraIcon class={containerStyles.icon()} />
         </Button>
@@ -190,7 +197,7 @@
         aria-disabled={!canDelete(item)}
         aria-label={tt('actions.delete')}
         data-testid={`delete-${id}`}
-        class="{containerStyles.button()} flex-shrink-0"
+        class="{containerStyles.button({ intent: 'danger' })} flex-shrink-0"
       >
         <TrashIcon class={containerStyles.icon()} />
       </Button>

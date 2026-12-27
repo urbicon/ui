@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TableColumns } from '#lib/factories/index.js';
 import type { TablePage } from '#lib/types/tableTypes.js';
 import { createTableView, type TableViewSnapshot } from '#lib/view/view.svelte.js';
 import TableHarness from './__fixtures__/TableHarness.svelte';
@@ -131,5 +132,47 @@ describe('mobile cards share the row decisions', () => {
     // the shared rule keys them by the list-wide __index.
     expect(el.querySelectorAll('[data-testid="mobile-card-__index:0"]').length).toBe(1);
     expect(el.querySelector('[data-testid="mobile-card-__index:1"]')).toBeTruthy();
+  });
+});
+
+// The headline of a card is a `<button>`, and the HTML parser closes a button
+// where the next one begins: a server-rendered card with one in the other falls
+// apart before it hydrates.
+describe('a column of buttons in the first two card columns', () => {
+  const name = { accessor: 'name', title: 'Name' };
+  const amount = { accessor: 'amount', title: 'Amount' };
+  const onEdit = vi.fn();
+  const actions = TableColumns.actions('Actions', { onEdit });
+  const copy = { ...TableColumns.copy('name', 'Copy'), id: 'copy' };
+
+  it.each([
+    ['actions second', [name, actions]],
+    ['actions second of three', [name, actions, amount]],
+    ['actions first', [actions, name]],
+    ['the copy button second', [name, copy, amount]]
+  ])('%s: the buttons stand beside the headline', (_, columns) => {
+    const onRowClick = vi.fn();
+    const el = mountTable({ items: ROWS.slice(0, 1), columns, onRowClick });
+    const card = el.querySelector('[data-testid="mobile-card-1"]') as HTMLElement;
+
+    const headline = card.querySelector('[data-testid="mobile-card-headline-1"]') as HTMLElement;
+    expect(headline.textContent?.trim()).toBe('Row 1');
+    expect(card.querySelector('button button')).toBeNull();
+
+    // Reachable without opening the card, and theirs alone.
+    const button = [...card.querySelectorAll('button')].find((b) => b !== headline) as HTMLElement;
+    button.click();
+    expect(onRowClick).not.toHaveBeenCalled();
+    headline.click();
+    expect(onRowClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('nothing but actions: the card has no headline, and the buttons are there', () => {
+    onEdit.mockClear();
+    const el = mountTable({ items: ROWS.slice(0, 1), columns: [actions], onRowClick: () => {} });
+    expect(el.querySelector('[data-testid="mobile-card-headline-1"]')).toBeNull();
+    const card = el.querySelector('[data-testid="mobile-card-1"]') as HTMLElement;
+    card.querySelector('button')?.click();
+    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 });

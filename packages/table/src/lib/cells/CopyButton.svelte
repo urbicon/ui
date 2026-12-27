@@ -1,3 +1,10 @@
+<script module lang="ts">
+  import { markAsButtons } from './button-cells';
+  import Self from './CopyButton.svelte';
+
+  markAsButtons(() => Self);
+</script>
+
 <script lang="ts" generics="Item">
   import {
     Button,

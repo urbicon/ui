@@ -22,7 +22,11 @@ export type ExtraAction<Item> = {
   label: string;
   /** Click handler. Receives the row item. */
   onClick: (item: Item) => void;
-  /** Colours the focus ring; the icon looks the same with every intent. @default 'neutral' */
+  /**
+   * Colours the button under the pointer and its focus ring. At rest every action has the
+   * colour of the row.
+   * @default 'neutral'
+   */
   intent?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'neutral';
   /** Predicate that disables this action for a given item. @default () => false */
   disabled?: (item: Item) => boolean;
@@ -111,6 +115,10 @@ export type CustomCellProps<Item> = {
   truncate?: CustomCellVariantProps['truncate'];
   interactive?: CustomCellVariantProps['interactive'];
   size?: CustomCellVariantProps['size'];
+  /**
+   * Makes the cell a button, which takes its name from what the cell shows. Where that is an
+   * icon without text, pass a `title` for the name.
+   */
   onClick?: (item: Item) => void;
   onDoubleClick?: (item: Item) => void;
   /** What hovering shows, by default the text of `content`. */
@@ -174,7 +182,10 @@ export type LinkCellProps<Item> = {
   rel?: string;
   onClick?: (item: Item, event: MouseEvent) => void;
   fallback?: string;
-  /** Cuts a longer label to so many characters, while hover and screen readers get it whole. */
+  /**
+   * Cuts a longer label to so many characters, while hover and screen readers get it whole.
+   * A disabled or invalid link is read out as it is shown.
+   */
   maxLength?: number;
   showIcon?: boolean;
   className?: string;

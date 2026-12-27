@@ -63,4 +63,40 @@ describe('ActionButtons (intents)', () => {
     expect(intentOf('copy-1')).toEqual(['blocks-intent-neutral']);
     expect(intentOf('flag-1')).toEqual(['blocks-intent-secondary']);
   });
+
+  // Every action rests in the text colour, so a row of them stays quiet; the
+  // pointer is where a delete button and an action with an intent show theirs.
+  it('shows the intent of an action under the pointer', () => {
+    const instance = mount(ActionButtons<Row>, {
+      target: document.body,
+      props: {
+        item: { id: 1 },
+        onView: () => {},
+        onEdit: () => {},
+        onDelete: () => {},
+        extraActions: [action('Copy'), { ...action('Approve'), intent: 'success' }]
+      }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+    const colours = (testId: string) =>
+      [...(document.querySelector(`[data-testid="${testId}"]`)?.classList ?? [])]
+        .filter((name) => /^(text-text-|hover:(text|bg)-)/.test(name))
+        .sort();
+    const quiet = ['hover:bg-surface-hover', 'hover:text-text-primary', 'text-text-secondary'];
+
+    expect(colours('view-1')).toEqual(quiet);
+    expect(colours('edit-1')).toEqual(quiet);
+    expect(colours('copy-1')).toEqual(quiet);
+    expect(colours('delete-1')).toEqual([
+      'hover:bg-danger-subtle',
+      'hover:text-danger-emphasis',
+      'text-text-secondary'
+    ]);
+    expect(colours('approve-1')).toEqual([
+      'hover:bg-success-subtle',
+      'hover:text-success-emphasis',
+      'text-text-secondary'
+    ]);
+  });
 });
