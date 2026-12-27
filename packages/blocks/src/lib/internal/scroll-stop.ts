@@ -74,7 +74,8 @@ export function scrollStop(
 
   // A box at its maximum height keeps its size while its content grows, so its
   // children are observed as well. They report neither text directly in the box
-  // nor an inline element, which is what the mutations are for.
+  // nor an inline element, which is what the mutations are for. An image in one
+  // grows without a mutation, when it has loaded.
   const sizes = new ResizeObserver(sync);
   sizes.observe(node);
   for (const child of node.children) sizes.observe(child);
@@ -94,6 +95,7 @@ export function scrollStop(
   });
   content.observe(node, { childList: true, characterData: true, subtree: true });
   node.addEventListener('blur', sync);
+  node.addEventListener('load', sync, true);
   syncs.set(node, sync);
   // Attached again with another name, the box is a stop already.
   if (stops.has(node)) mark(true);
@@ -104,6 +106,7 @@ export function scrollStop(
     content.disconnect();
     cancelAnimationFrame(frame);
     node.removeEventListener('blur', sync);
+    node.removeEventListener('load', sync, true);
     syncs.delete(node);
   };
 }

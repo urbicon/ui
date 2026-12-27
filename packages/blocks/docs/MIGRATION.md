@@ -24,7 +24,8 @@ or a CSS rule that names an old one finds nothing. Search for `tabpanel-`, `tab-
 
 - **Tab:** give the group an `id`. `<Tab id="account">` has the tab `account-tab-overview` and the panel
   `account-panel-overview`. A value with a space is one id now, percent-encoded as in a URL.
-- **Accordion:** go by the role and name of the trigger, and from there by its `aria-controls`.
+- **Accordion:** a link can go to an `id` of your own on the item, `<AccordionItem id="shipping">`. A test
+  goes by the role and name of the trigger, and from there by its `aria-controls`.
 
 ### Dialog and Drawer: only a message is read out on opening
 
@@ -32,9 +33,10 @@ or a CSS rule that names an old one finds nothing. Search for `tabpanel-`, `tab-
 before the reader got to the first field. The body is the description only while it is a message: text
 with links and buttons, without a field, a table or a navigation, that fits without scrolling.
 
-If a form opens with a sentence that has to be heard, name it: `aria-describedby="hint"` on the dialog and
-`id="hint"` on the sentence. In a message, an id from inside the body is no longer read twice.
-`ConfirmDialog` still announces its `description`, also with a field in its `children`.
+If a sentence has to be heard, name it: `aria-describedby="hint"` on the dialog and `id="hint"` on the
+sentence. A form needs that, and so does a message that is long enough to scroll at a high zoom. In a
+message, an id from inside the body is no longer read twice. `ConfirmDialog` still announces its
+`description`, also with a field in its `children`.
 
 ## 8.54.0
 

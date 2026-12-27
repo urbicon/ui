@@ -2,7 +2,7 @@
 import { screen } from '@testing-library/dom';
 import type { Component } from 'svelte';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import ConfirmDialog from '../primitives/ConfirmDialog/ConfirmDialog.svelte';
 import Dialog from '../primitives/Dialog/Dialog.svelte';
 import Drawer from '../primitives/Drawer/Drawer.svelte';
@@ -48,13 +48,24 @@ describe.each([
     expect(described()).toEqual(['The draft is lost.Why? Keep']);
   });
 
+  it('stays the body with a link or a button that brings its own Tab stop', async () => {
+    await show(
+      component,
+      '<p>Text</p><a href="#" tabindex="0">Why?</a><span role="button" tabindex="0">Tag</span>'
+    );
+    expect(described()).toEqual(['TextWhy?Tag']);
+  });
+
   it.each([
     ['a field', '<label>Name <input /></label>'],
     ['a select', '<select><option>One</option></select>'],
     ['a widget built from buttons', '<button role="switch" aria-checked="false">On</button>'],
     ['a stop of its own', '<div role="slider" tabindex="0"></div>'],
     ['a table', '<table><tbody><tr><td>One</td></tr></tbody></table>'],
-    ['a navigation', '<nav><a href="#">Home</a></nav>']
+    ['a table built from other elements', '<div role="table"><div role="row">One</div></div>'],
+    ['a grid', '<div role="grid"><div role="row">One</div></div>'],
+    ['a navigation', '<nav><a href="#">Home</a></nav>'],
+    ['a navigation by role', '<div role="navigation"><a href="#">Home</a></div>']
   ])('is not a body with %s', async (_, html) => {
     await show(component, `<p>Text</p>${html}`);
     expect(surface().hasAttribute('aria-describedby')).toBe(false);
@@ -90,6 +101,27 @@ describe.each([
       'aria-describedby': 'hint'
     });
     expect(described()).toEqual(['All fields are optional.']);
+  });
+
+  it.each([
+    ['hidden', '<p id="hint" style="display: none">Only heard.</p>'],
+    ['invisible', '<p id="hint" style="visibility: hidden">Only heard.</p>'],
+    ['hidden by a parent', '<div style="display: none"><p id="hint">Only heard.</p></div>'],
+    ['hidden from the tree', '<p id="hint" aria-hidden="true">Only heard.</p>']
+  ])('names a sentence of the message that is %s', async (_, html) => {
+    // jsdom has none; its computed `visibility` inherits, its `display` does not.
+    Element.prototype.checkVisibility = function (this: Element) {
+      if (getComputedStyle(this).visibility === 'hidden') return false;
+      for (let el: Element | null = this; el; el = el.parentElement)
+        if (getComputedStyle(el).display === 'none') return false;
+      return true;
+    };
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, 'checkVisibility');
+    });
+    await show(component, `<p>The draft is lost.</p>${html}`, { 'aria-describedby': 'hint' });
+    expect(ids()).toHaveLength(2);
+    expect(ids()[1]).toBe('hint');
   });
 
   it('does not name a part of the message twice', async () => {

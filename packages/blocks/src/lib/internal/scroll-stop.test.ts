@@ -103,6 +103,14 @@ describe('scrollStop', () => {
     expect(observed.has(late)).toBe(false);
   });
 
+  it('looks again when an image in the content has loaded', () => {
+    const { node, size } = box(300, 300);
+    node.innerHTML = '<a href="#"><img alt="" /></a>';
+    size.content = 900;
+    node.querySelector('img')?.dispatchEvent(new Event('load'));
+    expect(node.getAttribute('tabindex')).toBe('0');
+  });
+
   it('is asked for its layout now, before an observer has reported it', () => {
     const { node, size } = box(0, 0);
     size.content = 900;

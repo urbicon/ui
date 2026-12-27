@@ -52,7 +52,11 @@ export interface ConfirmDialogProps
   /** Heading shown in the dialog header. */
   title: string;
 
-  /** Description rendered above the footer. Use `children` for richer markup. */
+  /**
+   * What confirming does, rendered above the footer and always read out when
+   * the dialog opens. `children` takes richer markup and is read out while it is
+   * a message, so with a field in there the consequence belongs here.
+   */
   description?: string;
 
   /**

@@ -12,18 +12,39 @@
 
 import { isScrollStop, scrollStop } from './scroll-stop';
 
-/** What a reader goes through piece by piece. Plain links and buttons are part of a message. */
+/** Links and buttons, whatever they are built from: they are part of a message. */
+const PLAIN = 'a:not([role]), button:not([role]), [role="button"], [role="link"]';
+
+/** What a reader goes through piece by piece. */
 const NOT_A_MESSAGE = [
   'input:not([type="hidden"])',
   'select',
   'textarea',
   '[contenteditable]:not([contenteditable="false"])',
-  'button[role]',
-  '[tabindex="0"]',
+  `button[role]:not(${PLAIN})`,
+  `[tabindex="0"]:not(${PLAIN})`,
   'table',
+  '[role="table"]',
+  '[role="grid"]',
+  '[role="treegrid"]',
   'nav',
+  '[role="navigation"]',
   'iframe'
 ].join();
+
+/**
+ * Whether the text of `el` is part of what a description by `body` says. That
+ * leaves out what is hidden in there, while an id of its own reads it. In
+ * jsdom, which has no `checkVisibility`, everything counts as shown.
+ */
+function isSaidBy(body: HTMLElement, el: HTMLElement | null): boolean {
+  return (
+    !!el &&
+    body.contains(el) &&
+    el.checkVisibility?.({ visibilityProperty: true }) !== false &&
+    !el.closest('[aria-hidden="true"]')
+  );
+}
 
 export function createSurfaceDescription(
   bodyId: string,
@@ -38,7 +59,7 @@ export function createSurfaceDescription(
     const own = consumerIds()?.split(/\s+/).filter(Boolean) ?? [];
     const described = message?.body;
     const parts = described
-      ? [bodyId, ...own.filter((id) => !described.contains(document.getElementById(id)))]
+      ? [bodyId, ...own.filter((id) => !isSaidBy(described, document.getElementById(id)))]
       : own;
     return parts.join(' ') || undefined;
   });
@@ -51,9 +72,15 @@ export function createSurfaceDescription(
     /** Attachment for the body, which makes it a {@link scrollStop} as well. */
     attach(node: HTMLElement, labelledBy: string | null | undefined) {
       body = node;
-      return scrollStop(node, labelledBy, (scrolls) => {
+      const detach = scrollStop(node, labelledBy, (scrolls) => {
         message = scrolls || node.querySelector(NOT_A_MESSAGE) ? undefined : { body: node };
       });
+      return () => {
+        detach();
+        // Held on to, a closed surface keeps its removed DOM in memory. The body
+        // of the other layout can be attached before this one goes.
+        if (body === node) body = message = undefined;
+      };
     },
     /**
      * Looks at the body as it is now. For the moment the surface is shown: an
