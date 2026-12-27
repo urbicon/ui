@@ -26,9 +26,9 @@ Only the days of the month view took a drop. In the week, day and agenda views a
 - **Of an event over several days, the day you pick up lands on the day you drop it on.** Its first day
   used to land there, whichever you had picked up.
 - **On a phone, a finger that starts to scroll on an event moves it.** Between the events the page
-  scrolls as before, and a week that is full has little between them. To drag with a mouse only, read
-  the pointer in the browser: `new MediaQuery('(pointer: fine)')` from `svelte/reactivity`, and
-  `draggable={mouse.current}`.
+  scrolls as before, and a week that is full has little between them. To leave dragging out on phones and
+  tablets, ask for the main pointer: `const mouse = new MediaQuery('(pointer: fine)')` from
+  `svelte/reactivity`, and `draggable={mouse.current}`. On a laptop with a touchscreen a finger still drags.
 - **A drop where the event already is no longer calls `onEventMove`.** It used to, with the same times.
 - **A drop only counts in the calendar the event is in**, not on a second one on the page.
 - **What is draggable has grown**: the all-day events above the week, and the rows of the event list

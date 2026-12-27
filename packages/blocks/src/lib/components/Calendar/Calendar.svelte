@@ -140,6 +140,8 @@
   const blocksConfig = getBlocksConfig();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);
 
+  const canDrag = $derived(draggable && !disabled);
+
   // --- Variant styles + slot-class cascade ---
   // `variantProps` feeds both the tv() style computation and the slot-class
   // cascade (so provider `overrides` can match the active variant/size).
@@ -150,7 +152,7 @@
     variant,
     size,
     showWeekNumbers,
-    draggable
+    draggable: canDrag
   });
   const styles = $derived(calendarVariants(variantProps));
   const slotClasses = $derived(
@@ -838,7 +840,7 @@
       return miniCalendarPosition;
     },
     get draggable() {
-      return draggable && !disabled;
+      return canDrag;
     },
     get onEventMove() {
       return onEventMove;

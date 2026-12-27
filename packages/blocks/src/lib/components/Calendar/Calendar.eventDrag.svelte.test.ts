@@ -478,7 +478,8 @@ describe('onEventMove in the week, day and agenda views', () => {
 
   it('neither moves nor resizes an event of a disabled calendar', () => {
     const onEventMove = show('week', { disabled: true, resizable: true });
-    expect(document.querySelector('[data-drop-target], .cursor-row-resize')).toBeNull();
+    const signs = '[data-drop-target], .cursor-row-resize, [class*="cursor-grab"]';
+    expect(document.querySelector(signs)).toBeNull();
     dropOn(drawn('Shift')[0], strayTarget('2026-03-12'));
     expect(onEventMove).not.toHaveBeenCalled();
   });

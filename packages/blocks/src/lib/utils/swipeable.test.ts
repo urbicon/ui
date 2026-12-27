@@ -126,6 +126,19 @@ describe('swipeable — a drag the browser takes is not a swipe', () => {
     expect(onSwipeLeft).not.toHaveBeenCalled();
   });
 
+  it('forgets a press without an end when a control inside takes the next one', () => {
+    const onSwipeLeft = vi.fn();
+    const { node } = attach({ onSwipeLeft, onSwipeRight: noop });
+    const inner = node.appendChild(document.createElement('i'));
+    inner.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const at = (clientX: number) => ({ isPrimary: true, bubbles: true, clientX, clientY: 8 });
+    // The context menu keeps the end of this one.
+    node.dispatchEvent(new PointerEvent('pointerdown', at(200)));
+    inner.dispatchEvent(new PointerEvent('pointerdown', at(40)));
+    inner.dispatchEvent(new PointerEvent('pointerup', at(40)));
+    expect(onSwipeLeft).not.toHaveBeenCalled();
+  });
+
   it('stops listening after cleanup', () => {
     const onSwipeLeft = vi.fn();
     const { node, cleanup } = attach({ onSwipeLeft, onSwipeRight: noop });

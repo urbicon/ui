@@ -56,9 +56,14 @@ export function swipeable(opts: SwipeableOptions): Attachment<HTMLElement> {
       press = { x: e.clientX, y: e.clientY };
     }
 
-    // Asked of the window, before anything can stop the event: a press that ends
-    // outside of `node`, or as a drag, never ends here. Kept, it would turn the
-    // end of the next one into a swipe.
+    // Both asked of the window, before anything can stop the event: a press that
+    // ends outside of `node`, as a drag or in a context menu never ends here, and
+    // one that a control inside keeps to itself never begins. Kept, the first
+    // would turn the end of the second into a swipe.
+    function onPress(e: PointerEvent) {
+      if (e.isPrimary) press = undefined;
+    }
+
     function onRelease(e: PointerEvent) {
       if (!e.isPrimary) return;
       ended = e.type === 'pointerup' ? press : undefined;
@@ -90,12 +95,14 @@ export function swipeable(opts: SwipeableOptions): Attachment<HTMLElement> {
     node.style.touchAction = opts.touchAction === undefined ? 'pan-y' : (opts.touchAction ?? '');
     node.addEventListener('pointerdown', onPointerDown);
     node.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointerdown', onPress, true);
     window.addEventListener('pointerup', onRelease, true);
     window.addEventListener('pointercancel', onRelease, true);
 
     return () => {
       node.removeEventListener('pointerdown', onPointerDown);
       node.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointerdown', onPress, true);
       window.removeEventListener('pointerup', onRelease, true);
       window.removeEventListener('pointercancel', onRelease, true);
     };
