@@ -18,7 +18,8 @@ const box = (el: Element, top: number, height: number) => {
   el.getBoundingClientRect = () => ({ top, height, bottom: top + height }) as DOMRect;
 };
 
-const pointer = (type: string, clientY: number) => new MouseEvent(type, { button: 0, clientY });
+const pointer = (type: string, clientY: number, buttons = 1) =>
+  new MouseEvent(type, { buttons, clientY });
 
 const MORNING: CalendarEvent = {
   id: 'e1',
@@ -89,6 +90,16 @@ describe('resizableEvent', () => {
     handle.dispatchEvent(pointer('pointermove', 343));
     handle.dispatchEvent(pointer('pointerup', 343));
     expect(onResize).toHaveBeenCalledTimes(2);
+    expect(onResizeEnd).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing when the press has ended unseen', () => {
+    const { handle, onResize, onResizeEnd } = setup();
+    handle.dispatchEvent(pointer('pointerdown', 243));
+    handle.dispatchEvent(pointer('pointermove', 283));
+    handle.dispatchEvent(pointer('pointermove', 303, 0));
+    expect(onResize).toHaveBeenLastCalledWith(undefined);
+    handle.dispatchEvent(pointer('pointerup', 303));
     expect(onResizeEnd).not.toHaveBeenCalled();
   });
 

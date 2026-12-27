@@ -41,8 +41,10 @@ function render(props: ComponentProps<typeof Calendar>) {
   flushSync();
 }
 
-const pointer = (target: EventTarget, type: string, x = 0, y = 0) => {
-  const init = { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y };
+const pointer = (target: EventTarget, type: string, x = 0, y = 0, more: MouseEventInit = {}) => {
+  const buttons = type === 'pointerup' ? 0 : 1;
+  const at = { clientX: x, clientY: y };
+  const init = { bubbles: true, cancelable: true, button: 0, buttons, ...at, ...more };
   // The swipe that turns the page listens to the primary pointer only.
   target.dispatchEvent(Object.assign(new MouseEvent(type, init), { isPrimary: true }));
 };
@@ -331,6 +333,36 @@ describe('onEventMove in the week, day and agenda views', () => {
     expect(document.body.style.cursor).toBe('');
   });
 
+  it('goes on when all props change with `events`, as in a spread', () => {
+    let options = $state.raw({ draggable: true, events: [holiday] });
+    const onEventMove = vi.fn();
+    const instance = mount(Calendar, {
+      target: document.body,
+      props: {
+        view: 'week',
+        defaultDate: at(10, 0),
+        animated: false,
+        onEventMove,
+        get draggable() {
+          return options.draggable;
+        },
+        get events() {
+          return options.events;
+        }
+      }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+    const target = dayTarget('2026-03-13');
+    document.elementsFromPoint = () => [target];
+    pointer(drawn('Holiday')[0], 'pointerdown', 0, 200);
+    pointer(document, 'pointermove', 50, 200);
+    options = { draggable: true, events: [{ ...holiday }] };
+    flushSync();
+    pointer(document, 'pointerup', 60, 200);
+    expect(times(onEventMove)).toEqual([[at(13, 0), at(15, 0)]]);
+  });
+
   it('leaves nothing behind when the event goes away under the pointer', () => {
     let events = $state.raw([meeting]);
     const onEventMove = vi.fn();
@@ -397,6 +429,58 @@ describe('onEventMove in the week, day and agenda views', () => {
     await new Promise((resolve) => setTimeout(resolve));
     pointer(block, 'click', 0, 200);
     expect(onEventClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not the beginning of a swipe that the next resize ends', () => {
+    const onNavigate = vi.fn();
+    const onEventResize = vi.fn();
+    const onEventMove = show('week', { onNavigate, onEventResize, resizable: true });
+    const block = drawn('Shift')[0];
+    const target = dayTarget('2026-03-12', HOUR);
+    document.elementsFromPoint = () => [target];
+    pointer(block, 'pointerdown', 200, 200);
+    pointer(block, 'pointermove', 400, 200);
+    pointer(block, 'pointerup', 400, 200);
+
+    const handle = block.querySelector('.cursor-row-resize') as HTMLElement;
+    handle.setPointerCapture = () => {};
+    pointer(handle, 'pointerdown', 400, 200);
+    pointer(handle, 'pointermove', 400, 230);
+    pointer(handle, 'pointerup', 400, 230);
+    expect(onEventMove).toHaveBeenCalledTimes(1);
+    expect(onEventResize).toHaveBeenCalledTimes(1);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('ends without a drop when the press has ended unseen', () => {
+    const onEventMove = show('week');
+    const children = document.body.childElementCount;
+    const target = dayTarget('2026-03-12', HOUR);
+    document.elementsFromPoint = () => [target];
+    pointer(drawn('Shift')[0], 'pointerdown', 0, 200);
+    pointer(document, 'pointermove', 50, 200);
+    expect(document.body.childElementCount).toBe(children + 1);
+    pointer(document, 'pointermove', 60, 200, { buttons: 0 });
+    expect(document.body.childElementCount).toBe(children);
+    pointer(document, 'pointerup', 60, 200);
+    expect(onEventMove).not.toHaveBeenCalled();
+  });
+
+  it('does not begin with the click that opens the context menu on a Mac', () => {
+    const onEventMove = show('week');
+    const target = dayTarget('2026-03-12', HOUR);
+    document.elementsFromPoint = () => [target];
+    pointer(drawn('Shift')[0], 'pointerdown', 0, 200, { ctrlKey: true });
+    pointer(document, 'pointermove', 50, 200);
+    pointer(document, 'pointerup', 50, 200);
+    expect(onEventMove).not.toHaveBeenCalled();
+  });
+
+  it('neither moves nor resizes an event of a disabled calendar', () => {
+    const onEventMove = show('week', { disabled: true, resizable: true });
+    expect(document.querySelector('[data-drop-target], .cursor-row-resize')).toBeNull();
+    dropOn(drawn('Shift')[0], strayTarget('2026-03-12'));
+    expect(onEventMove).not.toHaveBeenCalled();
   });
 
   it('leaves scrolling to a finger unless events are draggable', () => {

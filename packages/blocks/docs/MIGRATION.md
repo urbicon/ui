@@ -25,12 +25,17 @@ Only the days of the month view took a drop. In the week, day and agenda views a
   `newStart` and the times from your event.
 - **Of an event over several days, the day you pick up lands on the day you drop it on.** Its first day
   used to land there, whichever you had picked up.
+- **On a phone, a finger that starts to scroll on an event moves it.** Between the events the page
+  scrolls as before, and a week that is full has little between them. To drag with a mouse only, read
+  the pointer in the browser: `new MediaQuery('(pointer: fine)')` from `svelte/reactivity`, and
+  `draggable={mouse.current}`.
 - **A drop where the event already is no longer calls `onEventMove`.** It used to, with the same times.
 - **A drop only counts in the calendar the event is in**, not on a second one on the page.
 - **What is draggable has grown**: the all-day events above the week, and the rows of the event list
   and the agenda without `onEventClick`.
 - **A drag or a resize is no click.** `onEventClick` used to run when the pointer was let go on the
   event itself. A guard against that can go.
+- **A `disabled` calendar takes neither a move nor a resize.** It used to take both.
 
 `data-drop-target` holds the date of the day now (`data-drop-target="2026-03-09"`) and was empty
 before. `[data-drop-target]` in a CSS rule still matches.

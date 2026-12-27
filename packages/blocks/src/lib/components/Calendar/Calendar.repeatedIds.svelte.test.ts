@@ -57,7 +57,7 @@ function render({ events: initial = [], ...props }: ComponentProps<typeof Calend
 const day = (date: number, hour = 0) => new Date(2026, 5, date, hour);
 const pointer = (target: EventTarget, type: string, x = 0, y = 0) =>
   target.dispatchEvent(
-    new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y })
+    new MouseEvent(type, { bubbles: true, cancelable: true, buttons: 1, clientX: x, clientY: y })
   );
 
 /** The buttons that show an event, by its title, in document order. */

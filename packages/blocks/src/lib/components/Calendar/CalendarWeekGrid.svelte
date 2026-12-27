@@ -211,16 +211,19 @@
 
 {#snippet allDayCell({ date }: { date: Date; index: number })}
   {const items = $derived(allDayByDate.get(toIso(date)) ?? [])}
+  <!-- Read through a `$derived`: a change of the calendar's props that leaves it
+       as it is must not attach the drag anew, which ends it. -->
+  {const isDraggable = $derived(ctx.draggable)}
   {const itemKeys = $derived(ctx.getEventKeys(items.map((item) => item.event)))}
   <div class="flex min-h-5 flex-col gap-px">
     {#each items as item, i (itemKeys[i])}
       <button
         type="button"
-        class="{slot('weekAllDayEvent')} {ctx.draggable ? 'touch-none' : ''}"
+        class="{slot('weekAllDayEvent')} {isDraggable ? 'touch-none' : ''}"
         style="background-color: {item.color}; color: {getContrastTextColor(item.color)};"
         onclick={() => onEventClick?.(item.event)}
         title={item.event.title}
-        {@attach ctx.draggable &&
+        {@attach isDraggable &&
           draggableEvent({ event: () => item.event, day: () => date, calendar: ctx })}
       >
         {item.event.title}

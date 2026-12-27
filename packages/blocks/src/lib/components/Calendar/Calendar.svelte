@@ -838,13 +838,13 @@
       return miniCalendarPosition;
     },
     get draggable() {
-      return draggable;
+      return draggable && !disabled;
     },
     get onEventMove() {
       return onEventMove;
     },
     get resizable() {
-      return resizable;
+      return resizable && !disabled;
     },
     get onEventResize() {
       return onEventResize;

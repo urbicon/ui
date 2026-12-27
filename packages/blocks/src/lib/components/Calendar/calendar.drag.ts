@@ -24,6 +24,16 @@ const CALENDAR = '[data-calendar]';
 /** The box that spans exactly `timeGridStartHour`…`timeGridEndHour`. */
 const HOUR_COLUMN = '[data-day-column]';
 
+/** Ctrl and a click is the context menu on a Mac, which keeps the end of the press. */
+const begins = (e: PointerEvent) => e.button === 0 && !e.ctrlKey && e.isPrimary !== false;
+
+/**
+ * Whether the pointer moves on without the press: its end went to a menu, a
+ * dialog of the browser or another window. The next click would drop the event.
+ * A finger that moves is down.
+ */
+const isLost = (e: PointerEvent) => e.buttons === 0 && e.pointerType !== 'touch';
+
 const travelled = (e: PointerEvent, from: { x: number; y: number }) =>
   Math.abs(e.clientX - from.x) + Math.abs(e.clientY - from.y) >= DRAG_THRESHOLD;
 
@@ -75,8 +85,8 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
     let hovered: HTMLElement | undefined;
 
     function handlePointerDown(e: PointerEvent) {
-      if (e.button !== 0 || e.isPrimary === false) return;
-      end(); // One whose end never came: the browser showed a dialog, say.
+      if (!begins(e)) return;
+      end();
       calendar = node.closest(CALENDAR);
       const column = node.closest(HOUR_COLUMN);
       press = {
@@ -95,6 +105,10 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
 
     function handlePointerMove(e: PointerEvent) {
       if (!press || e.pointerId !== press.id) return;
+      if (isLost(e)) {
+        end();
+        return;
+      }
       if (!ghost) {
         if (!travelled(e, press)) return;
         ghost = createGhost();
@@ -173,9 +187,14 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
 
     function createGhost(): HTMLElement {
       const el = document.createElement('div');
+      // A popover, so it is above a dialog the calendar is in. The first lines
+      // undo what the browser gives one.
+      el.popover = 'manual';
       el.style.cssText = `
+        inset: auto;
+        margin: 0;
+        border: 0;
         position: fixed;
-        z-index: 9999;
         padding: 4px 12px;
         border-radius: 6px;
         background: var(--color-primary, oklch(0.65 0.15 250));
@@ -190,6 +209,7 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
         box-shadow: 0 4px 12px rgba(0,0,0,0.15);
       `;
       document.body.appendChild(el);
+      el.showPopover?.();
       return el;
     }
 
@@ -256,7 +276,7 @@ export function resizableEvent(options: () => ResizableEventOptions): Attachment
     const block = () => (handle.parentElement ?? handle).getBoundingClientRect();
 
     function handlePointerDown(e: PointerEvent) {
-      if (e.button !== 0 || e.isPrimary === false) return;
+      if (!begins(e)) return;
       e.stopPropagation(); // Not the start of a drag, nor of a swipe.
       end();
       press = {
@@ -273,6 +293,10 @@ export function resizableEvent(options: () => ResizableEventOptions): Attachment
 
     function handlePointerMove(e: PointerEvent) {
       if (!press) return;
+      if (isLost(e)) {
+        end();
+        return;
+      }
       if (!resizing) {
         if (!travelled(e, press)) return;
         resizing = true;

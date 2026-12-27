@@ -209,7 +209,8 @@ export const calendarVariants = tv({
       'relative grid overflow-auto',
       'grid-cols-[auto_repeat(var(--blocks-calendar-day-count,1),minmax(var(--blocks-calendar-day-min-width,6rem),1fr))]',
       // Paper does not scroll: every hour, and seven days that share the width.
-      'print:max-h-none print:grid-cols-[auto_repeat(var(--blocks-calendar-day-count,1),minmax(0,1fr))]',
+      // Clipped content that goes on over a page break loses the events before it.
+      'print:max-h-none print:overflow-visible print:grid-cols-[auto_repeat(var(--blocks-calendar-day-count,1),minmax(0,1fr))]',
       'border-t border-border-hairline'
     ],
     // The three pinned cells. `bg-surface-base/95 backdrop-blur-sm` mirrors the

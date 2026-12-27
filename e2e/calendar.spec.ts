@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
@@ -504,7 +505,10 @@ test.describe('Calendar: dragging an event', () => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(monday.x, from.y + hour, { steps: 8 });
-    await expect(page.getByText('11:00 AM Review')).toBeVisible();
+    const label = page.getByText('11:00 AM Review');
+    await expect(label).toBeVisible();
+    // Above a dialog that the calendar may be in.
+    expect(await label.evaluate((el) => el.matches(':popover-open'))).toBe(true);
     await page.mouse.up();
     await expect(page.getByText('11:00 AM Review')).toHaveCount(0);
     await expect(times(page, 'd1')).toHaveText('2026-06-15 11:00 – 2026-06-15 12:00');
@@ -580,6 +584,27 @@ test.describe('Calendar: dragging an event', () => {
     await expect(page.getByTestId('cal-drag-clicks')).toHaveText(clicks ?? '');
   });
 
+  test('week: a resize after a move turns no page', async ({ page }) => {
+    await show(page, 'Week');
+    const hour = await hourHeight(page);
+    const from = await middle(event(page, 'Review'));
+    const friday = await middle(dropTarget(page, '2026-06-19', HOURS));
+    await drag(page, from, { x: friday.x, y: from.y });
+    await expect(times(page, 'd1')).toHaveText('2026-06-19 10:00 – 2026-06-19 11:00');
+
+    const edge = await middle(event(page, 'Review').locator('.cursor-row-resize'));
+    await drag(page, edge, { x: edge.x, y: edge.y + hour });
+    await expect(times(page, 'd1')).toHaveText('2026-06-19 10:00 – 2026-06-19 12:00');
+    await expect(page.getByTestId('cal-drag-navigated')).toHaveText('0');
+  });
+
+  test('the hours stand at their lines, also where a click creates an event', async ({ page }) => {
+    await show(page, 'Week');
+    const line = await cal(page).locator(HOURS).first().getByLabel('17:00').boundingBox();
+    const label = await cal(page).getByText('17:00', { exact: true }).boundingBox();
+    expect(Math.abs((line?.y ?? 0) - (label?.y ?? 99))).toBeLessThan(10);
+  });
+
   test('a finger drags an event instead of scrolling the page', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Real touch input goes through CDP.');
     await show(page, 'Week');
@@ -622,4 +647,51 @@ test('a printed week has all of its hours and days', async ({ page }) => {
   expect(Math.min(...(await hidden()))).toBeGreaterThan(0);
   await page.emulateMedia({ media: 'print' });
   expect(Math.max(...(await hidden()))).toBeLessThanOrEqual(1);
+});
+
+/** How many boxes of this colour are painted in the PDF. */
+function painted(pdf: Buffer, [r, g, b]: number[]): number {
+  const text = pdf.toString('latin1');
+  let boxes = 0;
+  for (const { index, 0: head } of text.matchAll(/stream\r?\n/g)) {
+    const from = index + head.length;
+    let content: string;
+    try {
+      content = inflateSync(pdf.subarray(from, text.indexOf('endstream', from))).toString('latin1');
+    } catch {
+      continue; // A font or an image.
+    }
+    for (const fill of content.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) rg/g)) {
+      const [x, y, z] = fill.slice(1).map(Number);
+      if (Math.max(Math.abs(x - r), Math.abs(y - g), Math.abs(z - b)) < 0.01) boxes += 1;
+    }
+  }
+  return boxes;
+}
+
+test('a week that goes on over the page break prints the events before it', async ({
+  page,
+  browserName
+}) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium prints to PDF here.');
+  await setupPage(page);
+  // The first page ends below the review at 10:00.
+  await page.addStyleTag({
+    content: `@media print {
+      section:not([data-testid="cal-drag"]) { display: none }
+      [data-testid="cal-drag"] { margin-top: 600px }
+    }`
+  });
+  const events = page
+    .getByTestId('cal-drag')
+    .locator('button[title="Review"], button[title="Fair"]');
+  await expect(events).toHaveCount(4);
+  const colour = await events.first().evaluate((el) => {
+    const context = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+    context.fillStyle = getComputedStyle(el).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((value) => value / 255);
+  });
+  const pdf = await page.pdf({ format: 'A4', printBackground: true });
+  expect(painted(pdf, colour)).toBe(4);
 });

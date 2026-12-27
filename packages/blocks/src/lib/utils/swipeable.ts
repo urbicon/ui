@@ -41,25 +41,35 @@ interface SwipeableOptions {
  */
 export function swipeable(opts: SwipeableOptions): Attachment<HTMLElement> {
   return (node) => {
-    let startX = 0;
-    let startY = 0;
-    let tracking = false;
+    interface Press {
+      x: number;
+      y: number;
+    }
+    let press: Press | undefined;
+    /** The press that the current `pointerup` ends. */
+    let ended: Press | undefined;
 
     function onPointerDown(e: PointerEvent) {
       if (opts.enabled === false) return;
       // Only track primary pointer (ignore multi-touch)
       if (!e.isPrimary) return;
-      startX = e.clientX;
-      startY = e.clientY;
-      tracking = true;
+      press = { x: e.clientX, y: e.clientY };
+    }
+
+    // Asked of the window, before anything can stop the event: a press that ends
+    // outside of `node`, or as a drag, never ends here. Kept, it would turn the
+    // end of the next one into a swipe.
+    function onRelease(e: PointerEvent) {
+      if (!e.isPrimary) return;
+      ended = e.type === 'pointerup' ? press : undefined;
+      press = undefined;
     }
 
     function onPointerUp(e: PointerEvent) {
-      if (!tracking || !e.isPrimary) return;
-      tracking = false;
+      if (!ended || !e.isPrimary) return;
 
-      const deltaX = e.clientX - startX;
-      const deltaY = e.clientY - startY;
+      const deltaX = e.clientX - ended.x;
+      const deltaY = e.clientY - ended.y;
       const threshold = opts.threshold ?? 50;
 
       // Ignore if vertical movement is too large (scroll intent)
@@ -74,22 +84,20 @@ export function swipeable(opts: SwipeableOptions): Attachment<HTMLElement> {
       }
     }
 
-    function onPointerCancel() {
-      tracking = false;
-    }
-
     // Written on every (re-)attach, the reset to '' included: the option is
     // reactive at a call site that flips it with the layout, and a `pan-y` left
     // behind from the previous attach would keep the inner scroller unreachable.
     node.style.touchAction = opts.touchAction === undefined ? 'pan-y' : (opts.touchAction ?? '');
     node.addEventListener('pointerdown', onPointerDown);
     node.addEventListener('pointerup', onPointerUp);
-    node.addEventListener('pointercancel', onPointerCancel);
+    window.addEventListener('pointerup', onRelease, true);
+    window.addEventListener('pointercancel', onRelease, true);
 
     return () => {
       node.removeEventListener('pointerdown', onPointerDown);
       node.removeEventListener('pointerup', onPointerUp);
-      node.removeEventListener('pointercancel', onPointerCancel);
+      window.removeEventListener('pointerup', onRelease, true);
+      window.removeEventListener('pointercancel', onRelease, true);
     };
   };
 }

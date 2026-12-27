@@ -200,6 +200,7 @@
       draggable
       resizable
       onEventClick={() => (dragClicks += 1)}
+      onTimeSlotCreate={() => (dragClicks += 1)}
       onEventMove={(event, start, end) => change(event, { start, end })}
       onEventResize={(event, end) => change(event, { end })}
       onNavigate={() => (dragWeeks += 1)}

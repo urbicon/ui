@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { swipeable } from './swipeable';
 
 // The gesture contract of the swipe attachment — the half that is not a handler.
@@ -20,20 +20,33 @@ import { swipeable } from './swipeable';
 // EVERY configuration, with or without anything to scroll, which is why the
 // opt-out is a per-overflow decision rather than a constant.
 
+let detach: (() => void)[] = [];
+
 function attach(opts: Parameters<typeof swipeable>[0]) {
   const node = document.createElement('div');
+  // In the document: how a press ends is asked of the window.
+  document.body.append(node);
   const cleanup = swipeable(opts)(node);
+  if (cleanup) detach.push(cleanup);
   return { node, cleanup };
 }
+
+afterEach(() => {
+  for (const off of detach) off();
+  detach = [];
+  document.body.replaceChildren();
+});
 
 const noop = () => {};
 
 /** pointerdown + pointerup past the 50 px default threshold. */
-function drag(node: HTMLElement, from: number, to: number) {
+function drag(node: HTMLElement, from: number, to: number, end = node) {
   node.dispatchEvent(
     new PointerEvent('pointerdown', { isPrimary: true, clientX: from, clientY: 8 })
   );
-  node.dispatchEvent(new PointerEvent('pointerup', { isPrimary: true, clientX: to, clientY: 8 }));
+  end.dispatchEvent(
+    new PointerEvent('pointerup', { isPrimary: true, bubbles: true, clientX: to, clientY: 8 })
+  );
 }
 
 describe('swipeable — touch-action', () => {
@@ -95,6 +108,22 @@ describe('swipeable — a drag the browser takes is not a swipe', () => {
 
     expect(onSwipeLeft).not.toHaveBeenCalled();
     expect(onSwipeRight).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['is stopped on its way', false],
+    ['is outside of the node', true]
+  ])('forgets a press whose end %s', (_, outside) => {
+    const onSwipeLeft = vi.fn();
+    const { node } = attach({ onSwipeLeft, onSwipeRight: noop });
+    const inner = node.appendChild(document.createElement('i'));
+    inner.addEventListener('pointerup', (e) => e.stopPropagation());
+    drag(node, 200, 40, outside ? document.body : inner);
+    expect(onSwipeLeft).not.toHaveBeenCalled();
+
+    // The end of a press that began on a control inside, which keeps it to itself.
+    node.dispatchEvent(new PointerEvent('pointerup', { isPrimary: true, clientX: 40, clientY: 8 }));
+    expect(onSwipeLeft).not.toHaveBeenCalled();
   });
 
   it('stops listening after cleanup', () => {

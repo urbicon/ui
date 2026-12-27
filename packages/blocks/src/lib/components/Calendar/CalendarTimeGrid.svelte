@@ -214,7 +214,7 @@
             type="button"
             class="{slot(
               'timeSlotRow'
-            )} hover:bg-primary-subtle/30 w-full cursor-cell text-left transition-colors"
+            )} hover:bg-primary-subtle/30 block w-full cursor-cell text-left transition-colors"
             style="height: {slotHeight}px;"
             tabindex={-1}
             aria-label={ts.label}
