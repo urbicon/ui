@@ -229,7 +229,7 @@
         cardsBelow="24rem"
         virtualized={c.virtualized}
         virtualHeight="200px"
-        enableSmartFilter={false}
+        enableSmartFilter={c.id === 'hit'}
         viewDefaults={{ groupBy: c.groupBy, search: c.search }}
         slotClasses={c.cellClass ? { cell: c.cellClass } : undefined}
         ariaLabel="{c.id} table"

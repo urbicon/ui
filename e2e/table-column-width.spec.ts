@@ -139,6 +139,18 @@ test('a search hit behind the ellipsis is scrolled into the column', async ({ pa
   expect(await readHit('long-search')).toEqual({ inside: true, ellipsis: true, scrolled: false });
 });
 
+test('a cell that was scrolled to a hit goes back when the search is over', async ({ page }) => {
+  const table = page.getByTestId('case-hit');
+  const read = () =>
+    table
+      .locator('[data-table-layout="desktop"] td .text-ellipsis')
+      .first()
+      .evaluate((box) => [box.scrollLeft !== 0, getComputedStyle(box).textOverflow]);
+  await expect.poll(read).toEqual([true, 'clip']);
+  await table.locator('input[type="search"]').fill('');
+  await expect.poll(read).toEqual([false, 'ellipsis']);
+});
+
 test('a column whose text fits keeps its content width when the box is too narrow', async ({
   page
 }) => {

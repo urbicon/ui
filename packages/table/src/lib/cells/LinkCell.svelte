@@ -130,7 +130,7 @@
   });
 
   // Generate test ID
-  const computedTestId = $derived(() => {
+  const computedTestId = $derived.by(() => {
     if (testId) return testId;
     if (item && typeof item === 'object' && 'id' in item) {
       return `link-cell-${item.id}`;

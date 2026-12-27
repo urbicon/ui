@@ -202,6 +202,18 @@ describe('a label that may be cut', () => {
   });
 });
 
+it.each([
+  ['active', false],
+  ['disabled', true]
+])('has a test id, %s', (_, disabled) => {
+  const item = { id: 7, url: 'https://example.com' };
+  renderCell({ item, urlKey: 'url', disabled });
+  expect(document.querySelector('[data-testid="link-cell-7"]')).not.toBeNull();
+  dispose?.();
+  renderCell({ item, urlKey: 'url', disabled, testId: 'site' });
+  expect(document.querySelector('[data-testid="site"]')).not.toBeNull();
+});
+
 it('reads the scheme like the element the cell renders does', () => {
   // The anchor's own parser is the oracle: over every short run of characters
   // in front of, inside and behind the scheme's name, no address passes whose

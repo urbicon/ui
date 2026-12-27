@@ -38,6 +38,8 @@ rg -n "LinkCell|\.link[<(]" --glob '*.{svelte,ts,js}' .
 
 - **A test looks for the `<a>` of a disabled link**, or for its `href`: ask for
   `getByRole('link', { name })` and `aria-disabled`.
+- **Its label is cut by `maxLength`:** the cut text is its name now, and the whole label is in the
+  `title` of the cell. An active link is still named by the whole label.
 
 ### A clickable `CustomCell` is named by its content
 
@@ -45,7 +47,7 @@ It was called "Interactive cell" in every row, and a screen reader never said wh
 
 ```sh
 rg -n "Interactive cell|Interaktive Zelle|interactiveCell" --glob '*.{svelte,ts,js}' .
-rg -n "component: ?CustomCell|<CustomCell" --glob '*.{svelte,ts,js}' .
+rg -n "component: ?CustomCell|<CustomCell|\.custom[<(]" --glob '*.{svelte,ts,js}' .
 ```
 
 - **A test finds the cell by the old name:** use the text of the cell.
