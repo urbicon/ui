@@ -111,6 +111,46 @@ test('a text longer than the width ends in an ellipsis and leaves the next colum
   expect(cells[0].cut).toBe(true);
 });
 
+test('a search hit behind the ellipsis is scrolled into the column', async ({ page }) => {
+  const readHit = (id: string) =>
+    page.evaluate((caseId) => {
+      const mark = document.querySelector(
+        `[data-testid="case-${caseId}"] [data-table-layout="desktop"] td mark`
+      );
+      const box = mark?.closest<HTMLElement>('.text-ellipsis');
+      if (!mark || !box) throw new Error(`No hit in case "${caseId}"`);
+      const [hit, seen] = [mark.getBoundingClientRect(), box.getBoundingClientRect()];
+      return {
+        inside: hit.left >= seen.left && hit.right <= seen.right,
+        // Chromium and WebKit draw nothing in a box that is scrolled past its ellipsis.
+        ellipsis: getComputedStyle(box).textOverflow === 'ellipsis',
+        scrolled: box.scrollLeft !== 0
+      };
+    }, id);
+
+  // A table can be mounted where nothing has a size yet, in a closed tab for one.
+  await page.getByTestId('toggle-late').click();
+  for (const id of ['hit', 'hit-rtl', 'hit-virtualized', 'hit-shown-late']) {
+    await expect
+      .poll(() => readHit(id), { message: id })
+      .toEqual({ inside: true, ellipsis: false, scrolled: true });
+  }
+  // Control: a hit that shows anyway leaves the text and its ellipsis where they are.
+  expect(await readHit('long-search')).toEqual({ inside: true, ellipsis: true, scrolled: false });
+});
+
+test('a cell that was scrolled to a hit goes back when the search is over', async ({ page }) => {
+  const table = page.getByTestId('case-hit');
+  const read = () =>
+    table
+      .locator('[data-table-layout="desktop"] td .text-ellipsis')
+      .first()
+      .evaluate((box) => [box.scrollLeft !== 0, getComputedStyle(box).textOverflow]);
+  await expect.poll(read).toEqual([true, 'clip']);
+  await table.locator('input[type="search"]').fill('');
+  await expect.poll(read).toEqual([false, 'ellipsis']);
+});
+
 test('a column whose text fits keeps its content width when the box is too narrow', async ({
   page
 }) => {

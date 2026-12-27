@@ -570,6 +570,9 @@ export interface TableProps<T = TableItem> {
    * - `expanded`: title on top, every other card column in the grid below it,
    *   nothing hidden. The shape before v6.48.
    *
+   * A column of buttons (`TableColumns.actions`, `TableColumns.copy`) never titles a
+   * card. As one of the first two it stands under the title.
+   *
    * Independent of `expandedRowContent`, which stays behind the chevron in
    * both modes.
    * @default "collapsed"

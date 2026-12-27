@@ -13,12 +13,9 @@
 
 <script lang="ts" generics="Item">
   import type { Component } from 'svelte';
-  import { useTableI18n } from '#lib/i18n/index.js';
   import { toLineTitle } from '#lib/utils/index.js';
   import { customCellVariants } from '#lib/variants/index.js';
   import type { CustomCellProps } from './cells.types';
-
-  const tt = useTableI18n();
 
   let {
     item,
@@ -105,7 +102,6 @@
   onkeydown={handleKeyDown}
   role={isClickable ? 'button' : undefined}
   tabindex={isClickable ? 0 : undefined}
-  aria-label={isClickable ? tt('aria.interactiveCell') : undefined}
 >
   <div class={styles.content()}>
     {#if component}

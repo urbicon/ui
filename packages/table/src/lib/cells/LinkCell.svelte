@@ -130,7 +130,7 @@
   });
 
   // Generate test ID
-  const computedTestId = $derived(() => {
+  const computedTestId = $derived.by(() => {
     if (testId) return testId;
     if (item && typeof item === 'object' && 'id' in item) {
       return `link-cell-${item.id}`;
@@ -170,7 +170,7 @@
   class={styles.container()}
   title={isValidLink() && !disabled ? undefined : toLineTitle(computedText())}
 >
-  {#if isValidLink()}
+  {#if isValidLink() && !disabled}
     <!-- `href` is consumer-provided at runtime; `resolve()` only applies to
          internal SvelteKit routes and would false-positive on any external
          (mailto:/tel:/http) link the consumer configures.
@@ -198,14 +198,23 @@
       {/if}
     </a>
   {:else}
+    <!-- Without an `href` there is nothing for a key to follow. A disabled link
+         takes its name from the text: an `aria-label` beside the `title` of the
+         box makes Firefox read the label of the cell twice. -->
     <span
       class="{styles.link()} {className}"
-      title={tt('table.link.invalid')}
+      role={isValidLink() ? 'link' : undefined}
+      aria-disabled={isValidLink() ? 'true' : undefined}
+      title={isValidLink() ? undefined : tt('table.link.invalid')}
       data-testid={computedTestId}
     >
       <span class={styles.text()}>
         {displayText}
       </span>
+
+      {#if isValidLink() && showIcon && isExternal()}
+        <ExternalLinkIcon size={14} class={styles.icon()} />
+      {/if}
     </span>
   {/if}
 </div>

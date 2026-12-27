@@ -19,6 +19,7 @@
   type Row = {
     id: number;
     note: string;
+    tail: string;
     fits: string;
     amount: number;
     name: string;
@@ -31,6 +32,7 @@
   const longRow: Row = {
     id: 1,
     note: LONG,
+    tail: `${LONG} The kappa comes late. ${LONG}`,
     fits: 'Fits its column',
     amount: 1234567.89,
     name: 'Alexandra Konstantinopoulou-Featherstonehaugh',
@@ -42,7 +44,7 @@
   const rows: Row[] = [longRow, { ...longRow, id: 2, note: 'Short note' }];
   const manyRows: Row[] = Array.from({ length: 200 }, (_, i) => ({ ...longRow, id: i }));
 
-  const text = (accessor: 'note' | 'fits', width?: string, minWidth?: string) =>
+  const text = (accessor: 'note' | 'tail' | 'fits', width?: string, minWidth?: string) =>
     ({ accessor, title: accessor, width, minWidth }) satisfies Column<Row>;
   const amount = { accessor: 'amount', title: 'Amount' } satisfies Column<Row>;
   /** The same column several times over: `id` keeps the copies apart. */
@@ -109,6 +111,22 @@
     },
     { id: 'long-grouped', box: 1000, groupBy: 'fits', columns: [text('note', '20rem'), amount] },
     { id: 'long-search', box: 1000, search: 'never', columns: [text('note', '20rem'), amount] },
+    { id: 'hit', box: 1000, search: 'kappa', columns: [text('tail', '10rem'), amount] },
+    {
+      id: 'hit-rtl',
+      box: 1000,
+      dir: 'rtl',
+      search: 'kappa',
+      columns: [text('tail', '10rem'), amount]
+    },
+    {
+      id: 'hit-virtualized',
+      box: 1000,
+      virtualized: true,
+      search: 'kappa',
+      columns: [text('tail', '10rem'), amount]
+    },
+    { id: 'hit-shown-late', box: 1000, search: 'kappa', columns: [text('tail', '10rem'), amount] },
     { id: 'fits-narrow', box: 400, columns: copies(4, text('fits', '20rem')) },
     {
       id: 'surplus',
@@ -200,6 +218,7 @@
       class="mb-8"
       style="width: {c.box}px"
       dir={c.dir}
+      hidden={c.id === 'hit-shown-late' && !late}
       data-testid="case-{c.id}"
       data-declared-width={c.columns[0]?.width}
     >
@@ -210,7 +229,7 @@
         cardsBelow="24rem"
         virtualized={c.virtualized}
         virtualHeight="200px"
-        enableSmartFilter={false}
+        enableSmartFilter={c.id === 'hit'}
         viewDefaults={{ groupBy: c.groupBy, search: c.search }}
         slotClasses={c.cellClass ? { cell: c.cellClass } : undefined}
         ariaLabel="{c.id} table"
