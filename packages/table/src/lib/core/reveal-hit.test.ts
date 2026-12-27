@@ -87,6 +87,15 @@ describe('revealHit', () => {
     expect(places(box)).toEqual([sign * 300, 'clip']);
   });
 
+  it.each([
+    ['ltr', 1],
+    ['rtl', -1]
+  ])('uncovers the end of a hit that all but fills the box (%s)', (direction, sign) => {
+    const box = cell(8, 90, direction);
+    report([box]);
+    expect(places(box)).toEqual([sign * 8, 'clip']);
+  });
+
   it.each(['ltr', 'rtl'])('keeps the ellipsis of a wide hit the text begins with (%s)', (dir) => {
     const box = cell(0, 250, dir);
     report([box]);

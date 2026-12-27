@@ -30,9 +30,9 @@ function placeOf(box: HTMLElement): number {
   // The ellipsis covers the last characters; it is not wider than the font is tall.
   const room = seen.width - parseFloat(fontSize);
   if (before >= 0 && before + hit.width <= room) return 0;
-  // A hit wider than the box shows its beginning.
-  const lead = Math.max(0, Math.min(seen.width * LEAD, seen.width - hit.width));
-  const by = Math.max(0, Math.round(before - lead));
+  // Far enough for the end of the hit, but a hit wider than the box shows its beginning.
+  const whole = before + hit.width - room;
+  const by = Math.max(0, Math.round(Math.min(before, Math.max(before - seen.width * LEAD, whole))));
   return rtl ? -by || 0 : by;
 }
 
