@@ -133,6 +133,35 @@ describe.each([
   });
 });
 
+describe('Dialog (description)', () => {
+  it('stays when a title comes and goes, which changes the layout', async () => {
+    const props = $state<{ title?: string }>({});
+    const children = createRawSnippet(() => ({ render: () => '<p>The draft is lost.</p>' }));
+    const instance = mount(Dialog, {
+      target: document.body,
+      props: {
+        open: true,
+        children,
+        'aria-label': 'Draft',
+        get title() {
+          return props.title;
+        }
+      }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+    await tick();
+    const body = document.getElementById(ids()[0]);
+    for (const title of ['Draft', undefined]) {
+      props.title = title;
+      flushSync();
+      await tick();
+      expect(described()).toEqual(['The draft is lost.']);
+    }
+    expect(document.getElementById(ids()[0])).not.toBe(body);
+  });
+});
+
 describe('ConfirmDialog (description)', () => {
   const confirm = (html: string, props: Props = {}) =>
     show(ConfirmDialog, html, { description: 'This cannot be undone.', ...props });

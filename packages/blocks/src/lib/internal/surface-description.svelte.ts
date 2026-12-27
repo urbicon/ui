@@ -77,9 +77,8 @@ export function createSurfaceDescription(
       });
       return () => {
         detach();
-        // Held on to, a closed surface keeps its removed DOM in memory. The body
-        // of the other layout can be attached before this one goes.
-        if (body === node) body = message = undefined;
+        // Held on to, a closed surface keeps its removed DOM in memory.
+        body = message = undefined;
       };
     },
     /**

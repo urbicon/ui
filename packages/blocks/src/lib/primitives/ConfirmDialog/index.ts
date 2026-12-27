@@ -56,6 +56,7 @@ export interface ConfirmDialogProps
    * What confirming does, rendered above the footer and always read out when
    * the dialog opens. `children` takes richer markup and is read out while it is
    * a message, so with a field in there the consequence belongs here.
+   * @summary What confirming does. Always read out when the dialog opens.
    */
   description?: string;
 
