@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
   import { useBlocksI18n } from '#lib/i18n/index.js';
   import { Button } from '#lib/primitives/Button/index.js';
   import { getBlocksConfig, resolveSlotClasses } from '#lib/provider/index.js';
@@ -429,22 +428,26 @@
       : null
   );
   let heldView = $state.raw<typeof liveView>(null);
-  $effect(() => {
-    if (liveView) heldView = liveView;
-  });
   // Live while a step is active; the held snapshot during the fade-out; null once gone.
   const view = $derived(liveView ?? heldView);
 
-  const reducedMotion = new MediaQuery('(prefers-reduced-motion: reduce)');
-  // Drop the held snapshot once the exit completes: on the container's opacity transitionend
-  // when motion is on, or at once under reduced motion (where no transition — and thus no
-  // transitionend — fires, and the popover is hidden instantly anyway).
+  // Drops the held snapshot once the exit is over. The browser is asked which transitions the
+  // hide above has started, rather than waited on for a `transitionend`: Firefox and WebKit hide
+  // the popover at once and never send one, and neither does reduced motion.
   $effect(() => {
-    if (!visible && reducedMotion.current) heldView = null;
+    if (liveView) {
+      heldView = liveView;
+      return;
+    }
+    const exit = containerEl?.getAnimations?.().filter((a) => a instanceof CSSTransition) ?? [];
+    let resumed = false;
+    Promise.allSettled(exit.map((transition) => transition.finished)).then(() => {
+      if (!resumed) heldView = null;
+    });
+    return () => {
+      resumed = true;
+    };
   });
-  function onContainerTransitionEnd(e: TransitionEvent) {
-    if (e.target === containerEl && e.propertyName === 'opacity' && !visible) heldView = null;
-  }
 </script>
 
 <svelte:window onkeydown={onWindowKeydown} />
@@ -465,7 +468,6 @@
         : styles.container({ class: slotClasses?.container })
     ]}
     style="position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none;"
-    ontransitionend={onContainerTransitionEnd}
   >
     {#if view}
       <!-- Spotlight scrim: even-odd cut-out so the hole stays click-through (the painted

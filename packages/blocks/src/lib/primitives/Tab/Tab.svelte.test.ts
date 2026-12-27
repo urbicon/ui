@@ -292,14 +292,62 @@ describe('Tab (component interaction)', () => {
 
       // A lazy panel that has never been active has no element (and no id) in
       // the document — its tab must not point at the missing id.
-      expect(tab('Overview').getAttribute('aria-controls')).toBe('tabpanel-overview');
+      expect(tab('Overview').getAttribute('aria-controls')).not.toBeNull();
       expect(tab('Settings').getAttribute('aria-controls')).toBeNull();
 
       await user.click(tab('Settings'));
 
       // First activation renders the panel; the link appears and resolves.
-      expect(tab('Settings').getAttribute('aria-controls')).toBe('tabpanel-settings');
-      expect(document.getElementById('tabpanel-settings')).not.toBeNull();
+      const controls = tab('Settings').getAttribute('aria-controls') as string;
+      expect(document.getElementById(controls)?.textContent).toContain('Settings content');
+    });
+  });
+
+  describe('ids', () => {
+    const panels = () => [...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+
+    function expectPairs(count: number) {
+      const tabs = screen.getAllByRole('tab');
+      const ids = [...tabs, ...panels()].map((el) => el.id);
+      expect(new Set(ids).size).toBe(count * 2);
+      for (const [i, el] of tabs.entries()) {
+        const panel = panels()[i];
+        // `[id="…"]` in the attribute's own grammar: a list, split at whitespace.
+        expect(el.getAttribute('aria-controls')?.split(/\s+/)).toEqual([panel.id]);
+        expect(panel.getAttribute('aria-labelledby')?.split(/\s+/)).toEqual([el.id]);
+      }
+    }
+
+    it('are the own ones of each group, with the same values in both', () => {
+      renderTabs({ defaultValue: 'overview' });
+      const first = dispose;
+      renderTabs({ defaultValue: 'settings' });
+      const second = dispose;
+      dispose = () => {
+        first?.();
+        second?.();
+      };
+
+      expectPairs(6);
+    });
+
+    it('stay one id each for a value with whitespace', () => {
+      const items = [
+        { value: 'My files', label: 'Mine' },
+        { value: 'My\tfiles', label: 'Tabbed' },
+        { value: 'Geteilte Ordner', label: 'Shared' }
+      ];
+      renderTabs({ defaultValue: 'My files', items });
+
+      expectPairs(3);
+    });
+
+    it('derive from the id of the group', () => {
+      renderTabs({ defaultValue: 'overview', id: 'account' });
+
+      expect(document.getElementById('account')?.contains(tab('Overview'))).toBe(true);
+      expect(tab('Overview').id).toBe('account-tab-overview');
+      expect(panels()[0].id).toBe('account-panel-overview');
     });
   });
 });

@@ -266,9 +266,11 @@ overlayStack.topId; // string | null`}
     <Note title="ARIA">
       <p>
         Uses native <code class="text-text-primary">&lt;dialog&gt;</code> with
-        <code class="text-text-primary">aria-labelledby</code> linked to the title and
-        <code class="text-text-primary">aria-describedby</code> linked to the body content. The
-        close button has an <code class="text-text-primary">aria-label</code>.
+        <code class="text-text-primary">aria-labelledby</code> linked to the title. A body that is a
+        message, text with links and buttons that fits without scrolling, is announced with it. For
+        a form, name the sentence to announce with
+        <code class="text-text-primary">aria-describedby</code>. The close button has an
+        <code class="text-text-primary">aria-label</code>.
       </p>
     </Note>
     <Note title="Keyboard">

@@ -30,7 +30,7 @@ test.describe('Collapse motion', () => {
 
     // Accordion sets the vars on its root; the unstyled inner Collapsible leaves them unset, so
     // the item's content inherits 700ms. Guards the style:{undefined} == "unset" assumption.
-    expect(await duration(page.locator('#accordion-a1-content'))).toBe('0.7s');
+    expect(await duration(page.getByRole('region', { name: 'Item one' }))).toBe('0.7s');
   });
 
   test('reduced motion collapses an inline-overridden duration to near-instant', async ({

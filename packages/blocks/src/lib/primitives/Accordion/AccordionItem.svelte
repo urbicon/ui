@@ -73,7 +73,6 @@
 <Collapsible
   {open}
   disabled={isDisabled}
-  name={`accordion-${value}`}
   unstyled
   class={slot('item', className)}
   slotClasses={{

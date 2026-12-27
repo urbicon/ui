@@ -34,6 +34,10 @@ export interface TabContext {
    */
   registerPanel: (value: string) => () => void;
   hasPanel: (value: string) => boolean;
+  /** DOM id of a value's tab. A value is unique within its group, not on the page. */
+  tabId: (value: string) => string;
+  /** DOM id of a value's panel. */
+  panelId: (value: string) => string;
   selectTab: (value: string) => void;
   isActive: (value: string) => boolean;
   readonly variant: TabVariants['variant'];
@@ -77,6 +81,14 @@ interface TabBaseProps
 
   /** Fires when the active tab changes. Receives the new tab value string. */
   onValueChange?: (value: string) => void;
+
+  /**
+   * Id of the root element. The tabs and panels derive theirs from it,
+   * `<id>-tab-<value>` and `<id>-panel-<value>`, for a link or a test that has
+   * to name one. Without it they are generated and differ between groups.
+   * @summary Id of the root, and the prefix of the ids of its tabs and panels.
+   */
+  id?: string;
 
   /**
    * Accessible name for the tab strip, applied to the inner `role="tablist"`

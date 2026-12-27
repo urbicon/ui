@@ -6,7 +6,7 @@
   // internal core, not the public component — keeps the public-to-public import graph clean (see internal/core/)
   import CoreIconButton from '#lib/internal/core/CoreIconButton.svelte';
   import { createModalSurface } from '#lib/internal/modal-surface.svelte.js';
-  import { scrollStop } from '#lib/internal/scroll-stop.js';
+  import { createSurfaceDescription } from '#lib/internal/surface-description.svelte.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { getOverlayMotion } from '#lib/utils/index.js';
@@ -67,9 +67,7 @@
   // `aria-labelledby` (e.g. a heading inside `children`) is the fallback, so
   // external labelling survives the restProps-first spread.
   const labelledBy = $derived(titleId ?? ariaLabelledby);
-  // Merged, not replaced: a consumer's description is supplemental to the
-  // drawer's own body — internal id first, consumer id last (mirrors Input).
-  const describedBy = $derived([bodyId, ariaDescribedby].filter(Boolean).join(' ') || undefined);
+  const description = createSurfaceDescription(bodyId, () => ariaDescribedby);
 
   const variantProps: DrawerVariants = $derived({ placement, size, intent, accentEdge });
   const styles = $derived(drawerVariants(variantProps));
@@ -121,7 +119,8 @@
     closeOnBackdropClick: () => closeOnBackdropClick,
     hideCloseButton: () => hideCloseButton,
     dialog: () => dialogElement,
-    panel: () => panelElement
+    panel: () => panelElement,
+    afterShow: description.update
   });
 </script>
 
@@ -136,7 +135,7 @@
     onclose={composeHandlers(modal.handleNativeClose, oncloseProp)}
     oncancel={composeHandlers(modal.handleNativeCancel, oncancelProp)}
     aria-labelledby={labelledBy}
-    aria-describedby={describedBy}
+    aria-describedby={description.ids}
     aria-modal="true"
     data-state={open ? 'open' : 'closed'}
   >
@@ -204,7 +203,7 @@
           class={unstyled ? (slotClasses?.body ?? '') : styles.body({ class: slotClasses?.body })}
           id={bodyId}
           role="group"
-          {@attach (node) => scrollStop(node, labelledBy)}
+          {@attach (node) => description.attach(node, labelledBy)}
         >
           {@render children()}
         </div>

@@ -32,8 +32,12 @@
     // inner Dialog and nothing else, so the two footer Buttons stayed dressed
     // under `<ConfirmDialog unstyled>` while the dialog around them was bare.
     unstyled = false,
+    'aria-describedby': ariaDescribedby,
     ...rest
   }: ConfirmDialogProps = $props();
+
+  const propsId = $props.id();
+  const descriptionId = `confirm-description-${propsId}`;
 
   // Handed down rather than resolved here, and not forwarded as `preset`:
   // inside Dialog the name would be `Dialog`, so a preset written for the
@@ -123,9 +127,11 @@
   hideCloseButton={isLoading}
   onClose={handleCancel}
   onClosed={handleClosed}
+  aria-describedby={[description && descriptionId, ariaDescribedby].filter(Boolean).join(' ') ||
+    undefined}
 >
   {#if description}
-    <p class="text-text-secondary text-sm leading-relaxed">{description}</p>
+    <p id={descriptionId} class="text-text-secondary text-sm leading-relaxed">{description}</p>
   {/if}
   {#if children}
     {@render children()}
