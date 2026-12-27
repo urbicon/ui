@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.55.0](https://github.com/urbicon/ui/compare/v8.54.0...v8.55.0) - 2026-12-27
+
+### Breaking Changes
+- **blocks**: Give each tab group its own ids, announce only messages ([#688](https://github.com/urbicon/ui/issues/688))
+> **BREAKING:** `tab-<value>`, `tabpanel-<value>` and `accordion-<value>-*` are no longer the ids of tabs, panels and accordion items, and `aria-describedby` of a Dialog or Drawer names the body only while that is a message.
+- **table**: Say what a cell's controls are and what they do ([#687](https://github.com/urbicon/ui/issues/687))
+> **BREAKING:** a disabled `LinkCell` is a `<span role="link">` instead of an `<a>`, a clickable `CustomCell` is no longer called "Interactive cell" and the key `aria.interactiveCell` is gone, and `actionCellVariants` takes `intent` instead of `destructive`.
+- **blocks**: Drag calendar events in every view, to another time too ([#689](https://github.com/urbicon/ui/issues/689))
+> **BREAKING:** `onEventMove` can report another time, moves an event over several days by the days between the two, and is not called for a drop where the event already is. `data-drop-target` holds the date of the day.
+
 ## [8.54.0](https://github.com/urbicon/ui/compare/v8.53.0...v8.54.0) - 2026-12-25
 
 ### Breaking Changes
