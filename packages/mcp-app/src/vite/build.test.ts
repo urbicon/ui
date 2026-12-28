@@ -339,6 +339,29 @@ describe('buildViews', () => {
   );
 
   it(
+    'keeps what a view says about HTML comments, and its operators',
+    async () => {
+      const root = soloRoot('body{color:red}', {
+        'solo.ts': `import './solo.css';
+const count = Number(document.title);
+let rounds = 0;
+for (let i = 0; i < !--rounds; i++) break;
+document.body.append(['<!--', \`<!--\${count}<script>\`, /<!--/.test('<!--'), rounds].join(' '));`
+      });
+      const outDir = tempDir();
+      await buildViews({ root, outDir, views: ['solo'] });
+      const html = readFileSync(join(outDir, 'solo.html'), 'utf8');
+      expect(html).not.toContain('<!--');
+
+      const code = html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1] ?? '';
+      const said: string[] = [];
+      new Function('document', code)({ title: '7', body: { append: (t: string) => said.push(t) } });
+      expect(said).toEqual(['<!-- <!--7<script> true -1']);
+    },
+    BUILD_TIMEOUT
+  );
+
+  it(
     'writes over no view HTML that has another hard link, and leaves both names as they were',
     async () => {
       const root = soloRoot('body{color:red}');
@@ -578,6 +601,12 @@ describe('inlineIntoHtml', () => {
     const html = String((bundle['v.html'] as { source: string }).source);
     expect(html).toContain('<script type="module">x("<\\/script>")</script>');
     expect(html).toContain('<style>.bg-surface{content:"<\\/style>"}</style>');
+  });
+
+  it('leaves no comment opener in the script, which would swallow its closing tag', () => {
+    const bundle = run(plugin(), bundleOf({ js: 'x("<!--", /<!--/, `<!--${1}`, "<script>")' }));
+    const html = String((bundle['v.html'] as { source: string }).source);
+    expect(html).toContain('x("\\x3C!--", /\\x3C!--/, `\\x3C!--${1}`, "<script>")</script>');
   });
 
   it('stops on a placeholder of Vite left in the script', () => {
