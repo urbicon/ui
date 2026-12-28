@@ -335,6 +335,45 @@ describe('ChatMessageList — screen-reader announcements', () => {
     expect(status?.textContent).toBe('Instant answer.');
   });
 
+  it('announces what a reply shows, not its markdown', () => {
+    const reactive = $state({ messages: [msg('u', { role: 'user' })] });
+    const { target } = mountList(reactive);
+    flushSync(() => {
+      reactive.messages = [
+        ...reactive.messages,
+        msg('a1', {
+          status: 'complete',
+          parts: [
+            { type: 'text', text: '**Fertig**: siehe [die Doku](https://example.com/_next) [s1].' },
+            { type: 'source', id: 's1', title: 'Doku' }
+          ]
+        })
+      ];
+    });
+    expect(target.querySelector('[role="status"]')?.textContent).toBe('Fertig: siehe die Doku .');
+  });
+
+  it('announces the same reply again when it comes a second time', () => {
+    const reactive = $state({ messages: [msg('u', { role: 'user' })] });
+    const { target } = mountList(reactive);
+    const status = target.querySelector('[role="status"]');
+    const reply = (id: string) =>
+      msg(id, { status: 'complete', parts: [{ type: 'text', text: 'Erledigt.' }] });
+
+    flushSync(() => {
+      reactive.messages = [...reactive.messages, reply('a1')];
+    });
+    const first = status?.firstElementChild;
+    expect(first?.textContent).toBe('Erledigt.');
+
+    flushSync(() => {
+      reactive.messages = [...reactive.messages, reply('a2')];
+    });
+    // The region announces what is added to it, so the text has to be a new node.
+    expect(status?.firstElementChild).not.toBe(first);
+    expect(status?.textContent).toBe('Erledigt.');
+  });
+
   it('does not read mounted history aloud on conversation open', () => {
     const { target } = mountList({
       messages: [msg('a1', { status: 'complete' }), msg('a2', { status: 'complete' })]

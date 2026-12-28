@@ -96,7 +96,9 @@
   }
 
   const status = $derived(message.status ?? 'complete');
-  const lastIndex = $derived(message.parts.length - 1);
+  // The part that is still growing. Sources are not in the flow: a citation that
+  // arrives while the text goes on stands behind it in `parts`.
+  const lastIndex = $derived(message.parts.findLastIndex((part) => part.type !== 'source'));
 
   // Sources are collected out of the flow into a single numbered footer row and
   // also feed StreamingMarkdown so `[id]` markers resolve to chips. Deduped by
@@ -117,9 +119,9 @@
     message.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n\n')
   );
 
-  // Zero-parts streaming placeholder. An empty *trailing* text part already gets
-  // StreamingMarkdown's cursor, so only the genuinely empty message needs this.
-  const showPlaceholder = $derived(message.status === 'streaming' && message.parts.length === 0);
+  // Streaming placeholder while nothing is in the flow. An empty *trailing* text part
+  // already gets StreamingMarkdown's cursor.
+  const showPlaceholder = $derived(message.status === 'streaming' && lastIndex === -1);
 
   const DEFAULT_ROLE_LABELS: Record<ChatRole, string> = {
     user: 'You',

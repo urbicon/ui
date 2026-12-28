@@ -15,9 +15,12 @@
     block.kind === 'heading' ? headingTag(ctx.headingLevelStart, { offset: block.level - 1 }) : 'h2'
   );
 
-  function alignClass(align: 'left' | 'center' | 'right' | null): string {
-    if (align === 'center') return 'text-center';
-    if (align === 'right') return 'text-end';
+  // The same array while the table grows, so its cells do not run again.
+  const align = $derived(block.kind === 'table' ? block.align : []);
+
+  function alignClass(side: 'left' | 'center' | 'right' | null): string {
+    if (side === 'center') return 'text-center';
+    if (side === 'right') return 'text-end';
     return 'text-start';
   }
 </script>
@@ -95,9 +98,7 @@
       <thead>
         <tr class={ctx.classes.tableRow}>
           {#each block.header as cell, col (col)}
-            <th
-              scope="col"
-              class={[ctx.classes.tableHeadCell, alignClass(block.align[col] ?? null)]}
+            <th scope="col" class={[ctx.classes.tableHeadCell, alignClass(align[col] ?? null)]}
               ><MdInline nodes={cell} {ctx} /></th
             >
           {/each}
@@ -107,7 +108,7 @@
         {#each block.rows as row, r (r)}
           <tr class={ctx.classes.tableRow}>
             {#each row as cell, col (col)}
-              <td class={[ctx.classes.tableCell, alignClass(block.align[col] ?? null)]}
+              <td class={[ctx.classes.tableCell, alignClass(align[col] ?? null)]}
                 ><MdInline nodes={cell} {ctx} /></td
               >
             {/each}

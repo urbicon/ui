@@ -46,7 +46,13 @@ export interface StreamingMarkdownProps
     Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   /** Markdown source. Append-only growth streams incrementally; any other change re-parses. */
   content: string;
-  /** Shows a pulsing cursor after the last block while the answer streams @default false */
+  /**
+   * Whether `content` is still growing. A pulsing cursor follows the last block, and
+   * markup that has only half arrived there is shown as if it were complete: `**bo`
+   * is bold, `[docs](http` is its text. Without it the content is shown as it stands.
+   * @default false
+   * @summary Whether the content is still growing; completes half-arrived markup and shows a cursor.
+   */
   streaming?: boolean;
   /**
    * Citation sources. Ids activate `[id]` / `【id】` markers in the content,

@@ -134,6 +134,9 @@ queueForAgent(result.issues); // e.g. a re-used surfaceId — a protocol slip wo
 messages = revokeMessage(router, messages, droppedMessageId);
 ```
 
+A dropped turn takes back what it did: its patches leave the earlier payloads, and a surface it had
+deleted or created again belongs to the earlier message as before.
+
 Two consequences worth designing for:
 
 - **A patched surface needs streaming grace.** Envelopes land one at a time, and the agent is told

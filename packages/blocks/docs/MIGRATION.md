@@ -71,6 +71,29 @@ invalid now until an option is picked. Without `required` nothing changes.
 The `en` and `de` bundles have them. A bundle of your own shows the English text until it does, and a
 type that asks for every key stops compiling.
 
+### StreamingMarkdown: set `streaming` while the text grows
+
+While a reply arrives, a marker that is still open is closed and half a link is shown as its text, so
+nothing flickers. That also happened to a finished text: `The range is [0, 1).` stayed without its
+bracket. The finished text is shown as it stands now, and `streaming` says which of the two it is.
+
+- **If you stream into `StreamingMarkdown` without `streaming`,** set it until the last chunk. Without it
+  the reader sees `**` until the closing one arrives. `ChatMessage` and `ChatMessageList` take it from
+  the `status` of the message.
+- **A reply that was cut off inside a marker shows that marker**, where it used to look bold to its end.
+- **If you use `createIncrementalParser` yourself,** call `parser.end()` when the stream is over, or
+  `parser.end(chunk)` with the last chunk. `append()` returns the document with the markers closed, as before.
+
+Finished and growing texts also read differently here:
+
+- A backslash stays unless it is in front of punctuation: `C:\Users`, `\d+` and `\frac{a}{b}` keep it.
+- `* * *` and `- - -` are a rule. They were text, and behind a list item an empty list in it.
+- A link inside the text of a link is text, with `autolink` and with `【1】`.
+
+```bash
+rg -n "<StreamingMarkdown|createIncrementalParser" .
+```
+
 ## 8.55.0
 
 ### Calendar: `draggable` works in every view, and moves the time as well
