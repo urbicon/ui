@@ -297,7 +297,8 @@ describe('streamSse — errors', () => {
   });
 
   it('throws SseRequestError when a 2xx response is no event stream, and closes it', async () => {
-    const cancel = vi.fn();
+    // Never done: the other half of a cloned response keeps `cancel` waiting like this.
+    const cancel = vi.fn(() => new Promise<void>(() => {}));
     const page = new Response(new ReadableStream({ cancel }), {
       headers: { 'content-type': 'text/html; charset=utf-8' }
     });

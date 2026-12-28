@@ -2,33 +2,48 @@
  * The one place that navigates for `updateUrlSearchParams`, the setters of `useUrlParam`
  * and `bindViewToUrl`. A navigation lands only once its `load` is done, and until then
  * `page.url` is the old address: a change built on it would drop the one still under
- * way. So each change starts from the address sent last.
+ * way. So each change starts from the address the page is going to.
  *
  * The state of this module is that of one page, so nothing may touch it on the server:
  * `send` calls `goto` first, which throws there, and `bindViewToUrl` registers in an effect.
  */
+import { untrack } from 'svelte';
 import { goto } from '$app/navigation';
-import { page } from '$app/state';
+import { navigating, page } from '$app/state';
 import { type SearchParamsPatch, withSearchParams } from './search-params';
 
 interface Sent {
-  /** Where the page was. Once it is elsewhere, this one has landed or never will. */
-  from: string;
+  href: string;
   search: string;
   replace: boolean;
+  /** Where the page was: `page.url` is another object once something has landed. */
+  from: typeof page.url;
+  /** What was under way. As long as it still is, this one has not begun. */
+  before: typeof navigating.to;
 }
 
-/** What `goto` has not settled yet: it does so once the page and its effects are done. */
+/** What may still land, or has landed with its effects still to run. */
 const unsettled = new Set<Sent>();
 let latest: Sent | null = null;
 
-function underWay(): Sent | null {
-  return latest?.from === page.url.href ? latest : null;
+/** What was sent last, unless it has landed or something else has. */
+function waiting(): Sent | null {
+  if (!latest || page.url.href === latest.href) return null;
+  // The click on a `#hash` link moves `page.url` and leaves the navigation alone.
+  const loads = navigating.to?.url.href === latest.href;
+  return loads || latest.from === page.url ? latest : null;
 }
 
 /** The query the next change starts from. */
 export function currentSearch(): string {
-  return underWay()?.search ?? page.url.search;
+  // An effect may call a setter, and must not run again for the navigation it causes.
+  return untrack(() => {
+    const sent = waiting();
+    const { to } = navigating;
+    // It can be a link or the back button that has overtaken what was sent.
+    if (to && to !== sent?.before && to.url.pathname === page.url.pathname) return to.url.search;
+    return (sent ?? page.url).search;
+  });
 }
 
 /** Whether a landed query is one that was sent here, and not a link or the back button. */
@@ -38,19 +53,27 @@ export function isOwnLanding(search: string): boolean {
 }
 
 export function send(address: string, replace: boolean): void {
+  const { href, search } = new URL(address, page.url.href);
+  const overtaken = waiting();
   const sent: Sent = {
-    from: page.url.href,
-    search: new URL(address, page.url.href).search,
+    href,
+    search,
     // It takes the place of the one under way, and with it that one's history entry.
-    replace: replace && (underWay()?.replace ?? true)
+    replace: replace && (overtaken?.replace ?? true),
+    from: page.url,
+    before: navigating.to
   };
   // First, because it throws on the server, where this module serves every request.
   const landing = goto(address, { replace: sent.replace, reset: false });
+  if (overtaken) unsettled.delete(overtaken);
   unsettled.add(sent);
   latest = sent;
   void landing.finally(() => {
     unsettled.delete(sent);
-    if (latest === sent) latest = null;
+    // The next one carries what this one did.
+    if (latest !== sent) return;
+    latest = null;
+    for (const { settled } of bindings.values()) settled();
   });
 }
 
@@ -61,6 +84,8 @@ export interface BoundKeys {
   pathname: string;
   /** Called when a setter writes one of `keys`, with the query it sends. */
   receive: (search: string, written: readonly string[]) => void;
+  /** Called when nothing sent here is under way any more. */
+  settled: () => void;
 }
 
 /** Every live `bindViewToUrl`, by owner. */
@@ -87,15 +112,17 @@ export function releaseKeys(owner: object): void {
 
 /** Navigate to the address the page has after `patch`. */
 export function sendPatch(patch: SearchParamsPatch, replace: boolean): void {
-  const { origin, pathname } = page.url;
-  const searchParams = new URLSearchParams(currentSearch());
-  send(withSearchParams({ origin, pathname, searchParams }, patch), replace);
+  untrack(() => {
+    const { origin, pathname } = page.url;
+    const searchParams = new URLSearchParams(currentSearch());
+    send(withSearchParams({ origin, pathname, searchParams }, patch), replace);
 
-  const written = patch instanceof URLSearchParams ? [...patch.keys()] : Object.keys(patch);
-  const search = currentSearch();
-  for (const { keys, receive } of bindings.values()) {
-    if (written.some((key) => keys.includes(key))) receive(search, written);
-  }
+    const written = patch instanceof URLSearchParams ? [...patch.keys()] : Object.keys(patch);
+    const search = currentSearch();
+    for (const { keys, receive } of bindings.values()) {
+      if (written.some((key) => keys.includes(key))) receive(search, written);
+    }
+  });
 }
 
 /** @internal test-only — one module instance serves every test of a file. */

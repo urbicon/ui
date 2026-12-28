@@ -160,8 +160,9 @@ export async function* streamSse(
   // A server that names no type is taken at its word that this is the stream.
   const type = response.headers.get('content-type');
   if (type !== null && !/^\s*text\/event-stream\s*(;|$)/i.test(type)) {
-    // Not read: it may be a stream of another kind, which never ends.
-    await response.body?.cancel().catch(() => {});
+    // Not read: it may be a stream of another kind, which never ends. Not awaited: `cancel`
+    // waits for the source, and for the other half of a cloned response.
+    void response.body?.cancel().catch(() => {});
     const from = response.redirected ? ` from ${response.url}` : '';
     throw new SseRequestError(
       response.status,

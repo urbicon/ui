@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   back,
   cancelNextNavigation,
+  hashLink,
   link,
   navigationLog,
   page,
@@ -160,6 +161,43 @@ describe('a change while another one is still loading', () => {
     expect(page.url.href).toBe('http://localhost/archive?tab=2&page=1');
   });
 
+  it('does not build on one that a link to the same address overtook', async () => {
+    setSort('year');
+    await vi.advanceTimersByTimeAsync(100);
+    link(`/${START}`);
+    pageParam.set(1);
+    await settle();
+    expect(page.url.search).toBe('?sort=title&page=1');
+  });
+
+  it('does not build on one that was left behind, back on the page it came from', async () => {
+    setSort('year');
+    await vi.advanceTimersByTimeAsync(100);
+    link('/archive');
+    back();
+    pageParam.set(1);
+    await settle();
+    expect(page.url.search).toBe('?sort=title&page=1');
+  });
+
+  it('keeps one across a click on a `#hash` link', async () => {
+    setSort('year');
+    await vi.advanceTimersByTimeAsync(100);
+    hashLink('#foo');
+    pageParam.set(1);
+    await settle();
+    expect(page.url.search).toBe('?sort=year&page=1');
+  });
+
+  it('builds on a link to this page', async () => {
+    setSort('year');
+    link('/films?q=noir', 400);
+    await vi.advanceTimersByTimeAsync(100);
+    pageParam.set(1);
+    await settle();
+    expect(page.url.search).toBe('?q=noir&page=1');
+  });
+
   it('keeps the history entry of the one it replaces', async () => {
     const pushed = createUrlParam<string>('tab', {
       parse: (sp) => sp.get('tab'),
@@ -187,4 +225,15 @@ describe.each(['repeat', 'csv'] as const)('useUrlArrayParam, %s, with an `initia
     setStatus(['paid', 'due']);
     await vi.waitFor(() => expect(status()).toEqual(['paid', 'due']));
   });
+
+  it('gives a copy of `initial`', () => {
+    status().push('paid');
+    expect(status()).toEqual(['open', 'due']);
+  });
+});
+
+it('useUrlArrayParam reads `?tag=` as an entry where `initial` is empty', () => {
+  const [tags] = useUrlArrayParam('tag', { initial: [] });
+  resetMockApp('films?tag=');
+  expect(tags()).toEqual(['']);
 });

@@ -48,9 +48,60 @@ test('text typed while the search is loading stays', async ({ page }) => {
   await expect(search).toHaveValue('ada');
 });
 
+const button = (page: Page, name: string) => page.getByRole('button', { name }).click();
+const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).click();
+
+test('a click on a `#hash` link leaves the change under way alone', async ({ page }) => {
+  await open(page);
+  await button(page, 'Open only');
+  await link(page, 'To the table');
+  await expect(page).toHaveURL(/#table$/);
+  await button(page, 'Add noir');
+  await expect(page.getByTestId('loaded')).toHaveText('?status=open&tag=noir');
+});
+
+test('a link to the same address takes back the change under way', async ({ page }) => {
+  await open(page);
+  const search = page.getByRole('textbox', { name: 'Search', exact: true });
+  await button(page, 'Search for Ada');
+  await expect(search).toHaveValue('ada');
+  await link(page, 'Start over');
+  await expect(search).toHaveValue('');
+  await button(page, 'Add noir');
+  await expect(page.getByTestId('loaded')).toHaveText('?tag=noir');
+  expect(query(page)).toEqual({ tag: 'noir' });
+});
+
+test('a table opened by the click that sets its search shows it', async ({ page }) => {
+  await open(page);
+  await button(page, 'Open the late table');
+  const search = page.getByRole('textbox', { name: 'Late search' });
+  await expect(search).toHaveValue('ada');
+  await expect(page.getByTestId('loaded')).toHaveText('?late_q=ada');
+  await expect(search).toHaveValue('ada');
+});
+
+// The search is sent 300 ms after typing: once while the next page is loading, once while
+// this one fades out and the next one is there.
+for (const [name, target] of [
+  ['Page two', '?tab=2'],
+  ['Page two, fast', '?fast']
+] as const) {
+  test(`${name}: a click after typing leads there, without the search`, async ({ page }) => {
+    await open(page);
+    await page.getByRole('textbox', { name: 'Search', exact: true }).fill('abc');
+    await link(page, name);
+    const heading = page.getByRole('heading', { name: /^URL state, page/ });
+    await expect(heading).toHaveText(['URL state, page two']);
+    await page.waitForTimeout(700);
+    expect(new URL(page.url()).search).toBe(target);
+    await expect(page.getByTestId('loaded')).toHaveText(target);
+  });
+}
+
 /** Page one fades out, so for 400 ms both pages are there and bind the same keys. */
 async function toPageTwo(page: Page) {
-  await page.getByRole('link', { name: 'Page two' }).click();
+  await link(page, 'Page two');
   const heading = page.getByRole('heading', { name: /^URL state, page/ });
   await expect(heading).toHaveCount(2);
   await expect(heading).toHaveText(['URL state, page two']);

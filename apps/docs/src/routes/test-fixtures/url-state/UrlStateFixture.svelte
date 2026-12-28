@@ -8,6 +8,7 @@
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
   import { resolve } from '$app/paths';
+  import LateTable from './LateTable.svelte';
 
   let { name, loaded }: { name: string; loaded: string } = $props();
 
@@ -16,6 +17,12 @@
 
   const [tags, setTags] = useUrlArrayParam('tag', { initial: [] });
   const rows = ['Ada', 'Grace', 'Hedy'].map((person, id) => ({ id, person }));
+
+  let late = $state(false);
+  function openLate() {
+    late = true;
+    updateUrlSearchParams({ late_q: 'ada' });
+  }
 
   let hydrated = $state(false);
   onMount(() => {
@@ -38,10 +45,19 @@
     <button type="button" onclick={() => updateUrlSearchParams({ status: 'open' })}
       >Open only</button
     >
+    <button type="button" onclick={() => updateUrlSearchParams({ q: 'ada' })}>Search for Ada</button
+    >
+    <button type="button" onclick={openLate}>Open the late table</button>
     <a href={resolve('/test-fixtures/url-state/two?tab=2')}>Page two</a>
+    <a href={resolve('/test-fixtures/url-state/two?fast')}>Page two, fast</a>
+    <a href={resolve('/test-fixtures/url-state/one')}>Start over</a>
+    <a href="#table">To the table</a>
   </div>
   <output data-testid="tags">{tags().join(' ')}</output>
   <output data-testid="loaded">{loaded}</output>
   <input aria-label="Search" bind:value={view.search} />
-  <Table items={rows} columns={[{ accessor: 'person', title: 'Name' }]} {view} />
+  {#if late}<LateTable />{/if}
+  <div id="table">
+    <Table items={rows} columns={[{ accessor: 'person', title: 'Name' }]} {view} />
+  </div>
 </div>

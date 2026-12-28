@@ -42,7 +42,7 @@ Bind a typed, reactive value to a URL search param. When the value changes, the 
 <button onclick={() => setPage((n) => n + 1)}>Next — current: {page()}</button>
 ```
 
-`serialize` returns the entries of the one key the setter manages — a string, an array for a repeated key, or `null` to remove the key — and every other param keeps its value and its position. An empty array removes the key too. `useUrlArrayParam` removes its key for an empty selection under either strategy: `setTags([])` leaves no `tag` in the URL. With a non-empty `initial`, which is what the getter returns without the key, it writes `?tag=` instead, and that reads as `[]`.
+`serialize` returns the entries of the one key the setter manages — a string, an array for a repeated key, or `null` to remove the key — and every other param keeps its value and its position. An empty array removes the key too. `useUrlArrayParam` removes its key for an empty selection under either strategy: `setTags([])` leaves no `tag` in the URL. With a non-empty `initial`, which is what the getter returns without the key, it writes `?tag=` instead, and that reads as `[]`. A bookmark without the key then opens with `initial` selected; for an empty selection there, use `initial: []` and preselect in your own code.
 
 The getter follows the page, so it still returns the old value while the navigation of a setter is loading. To build on the value set last, hand the setter a function: `setTags((tags) => [...tags, 'noir'])` keeps every tag of three quick clicks, `setTags([...tags(), 'noir'])` only the last.
 
@@ -173,7 +173,7 @@ The `./table-query` subpath that used to hold a second copy of this codec — sa
 - **Default elision** — an axis whose value equals its default is not written; a table in its default state leaves the URL clean. The baseline _is_ `view.defaults`, read off the object the binding decorates, so there is no second copy of the defaults to keep in step with the table's own.
 - **Read tolerant, write strict** — an unparsable value on a param the URL actually carries falls back to that axis' default, and malformed `filter` entries are skipped individually. `assertValidViewSnapshot` is the strict half: it throws on a structurally invalid view (non-positive page, unknown operator) instead of writing corrupt state, and `applyViewToSearchParams` calls it. `viewSnapshotToSearchParams` deliberately does not — it runs inside the binding on every view change, where a throw would cost the page rather than the URL.
 - **Namespacing** — `prefix: 't_'` scopes all keys (`?t_q=…`) for multiple bound tables on one page; unrelated params are always preserved. Two prefixless bindings on one page would manage the same keys, so the second one throws when it mounts instead of producing a link that loads the wrong table. The next page may bind the same keys.
-- **One writer per page** — every binding submits into one coalescing URL writer, so two tables land in a single navigation, each replacing only its own keys. A landing URL the writer itself sent is not applied back onto the view: an edit made while that navigation was in flight survives instead of being overwritten by the URL it raced. When a setter writes a key of the binding (`updateUrlSearchParams({ page: null })`), the view takes the value at once.
+- **One writer per page** — every binding submits into one coalescing URL writer, so two tables land in a single navigation, each replacing only its own keys. A landing URL the writer itself sent is not applied back onto the view: an edit made while that navigation was in flight survives instead of being overwritten by the URL it raced. When a setter writes a key of the binding (`updateUrlSearchParams({ page: null })`), the view takes the value at once, and gives it back when the navigation does not land: refused in a `beforeNavigate`, or overtaken by a link. A link to another page goes first: what the reader typed just before the click is not written.
 - **Types** — `TableViewLike`, `TableViewSnapshot` and `TableViewFilter` mirror the table's view object structurally, so this package carries no dependency on `@urbicon-ui/table`. A parity test in the table package (`viewMirror.parity.test.ts`) pins the mirror: the shapes must stay mutually assignable, and the real `TableView` must satisfy `TableViewLike`, which is the entire mechanism by which this binding decorates a view it never imports.
 
 ## Cron Runner (`cron`)
@@ -330,7 +330,7 @@ try {
   }
 } catch (err) {
   if (err instanceof SseRequestError)
-    showError(err.body); // raw response body
+    showError(err.body || err.message); // raw response body, empty when the 2xx was no stream
   else if ((err as Error).name !== 'AbortError') throw err;
 }
 
@@ -365,7 +365,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 - **Chunk-decomposition-invariant** — the emitted event sequence is identical no matter how the byte stream splits into network chunks, including a split inside a CRLF pair or in the middle of a multi-byte UTF-8 character. Implements the core of the WHATWG SSE parser: `\r\n`/`\n`/`\r` terminators, multi-`data:` join with `\n`, one-leading-space stripping, `:`-comment lines, `id` persistence (NUL-poisoned ids ignored), leading-BOM strip, no dispatch without a `data` line or a final blank line.
 - **Not an `EventSource`** — it POSTs a body and takes an injectable `fetch` (pass SvelteKit's `load` fetch to stream during SSR). It deliberately does **not** reconnect; `retry:` and unknown fields are parsed and ignored, and a dropped connection surfaces as the underlying `fetch`/read error.
-- **Fail loud** — a non-2xx status, a 2xx response with no body or with another `content-type` than `text/event-stream` (a redirect to the login page ends in one), throws `SseRequestError` carrying the `status` and a best-effort raw `body`. An abort propagates as an `AbortError` rather than ending the loop silently.
+- **Fail loud** — a non-2xx status, a 2xx response with no body or with another `content-type` than `text/event-stream` (a redirect to the login page ends in one), throws `SseRequestError` with the `status`. For a non-2xx status its `body` is the raw response, best effort; in the other cases `body` is empty and `message` says what came instead. An abort propagates as an `AbortError` rather than ending the loop silently.
 - **Body shaping** — a string body is sent verbatim (no forced content-type); any other value is JSON-stringified with `content-type: application/json`. `accept: text/event-stream` is always sent; caller `headers` override both defaults.
 
 ## Exports

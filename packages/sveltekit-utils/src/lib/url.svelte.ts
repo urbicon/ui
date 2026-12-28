@@ -162,9 +162,10 @@ export function useUrlParam<T>(key: string, options: UrlParamOptions<T>) {
  * {@link useUrlParam} specialised for a `string[]`, with the encoding handled
  * for you. Reactive read + `goto`-based write, same as {@link useUrlParam}.
  *
- * Without the param the getter returns `initial`. An empty array removes the
- * param, so an empty selection leaves the URL clean; with a non-empty `initial`
- * it writes `?tag=`, which reads as `[]`. `csv` also drops empty segments on read.
+ * Without the param the getter returns `initial`, so a bookmark without it opens with
+ * `initial` selected. An empty array removes the param and leaves the URL clean; with a
+ * non-empty `initial` it writes `?tag=`, which reads as `[]`. `csv` also drops empty
+ * segments on read.
  *
  * @param key - The param key.
  * @param opts - `initial` seed, `strategy` (default `'repeat'`), and
@@ -192,7 +193,8 @@ export function useUrlArrayParam(
     const entries = sp.getAll(key);
     if (entries.length === 0) return null;
     if (strategy === 'csv') return entries[0].split(delimiter).filter(Boolean);
-    return entries.length === 1 && entries[0] === '' ? [] : entries;
+    // Only with an `initial` is `?tag=` an empty selection, see `serialize`.
+    return opts.initial.length && entries.length === 1 && entries[0] === '' ? [] : entries;
   };
 
   const serialize = (values: string[]): string | string[] | null => {
@@ -201,5 +203,7 @@ export function useUrlArrayParam(
     return strategy === 'repeat' ? values : values.join(delimiter);
   };
 
-  return useUrlParam<string[]>(key, { parse, serialize, initial: opts.initial });
+  const [get, set] = useUrlParam<string[]>(key, { parse, serialize, initial: opts.initial });
+  // A copy, because a `push` into what it returned would change `initial` for good.
+  return [() => [...get()], set] as const;
 }

@@ -16,14 +16,14 @@
  * ## One URL writer per page
  *
  * All bindings and the setters of `url.svelte` navigate through `url-writer`, which
- * starts each change from the address sent last. Bindings coalesce: jobs submitted in
+ * starts each change from the address the page is going to. Bindings coalesce: jobs submitted in
  * the same tick land in ONE `goto`, each replacing only its own keys. A landing the
  * writer sent is not applied back onto the view, so an edit made while it was under way
  * survives.
  */
 import { untrack } from 'svelte';
 import { building } from '$app/env';
-import { page } from '$app/state';
+import { navigating, page } from '$app/state';
 import {
   searchParamsToViewPartial,
   TABLE_VIEW_AXES,
@@ -182,21 +182,68 @@ export function bindViewToUrl(view: TableViewLike, options: UrlViewBindingOption
     view.applyExternal(full, 'external');
   }
 
+  /** What a query says under some of the keys. */
+  const slice = (search: string, keys: readonly string[]): string =>
+    canonical(ownSlice(search, keys));
+  const axisSlice = (search: string, axis: TableViewAxis): string =>
+    slice(search, viewAxisKeys([axis], prefix));
+
+  /** What a setter wrote, by axis, with the revision the axis got from it. */
+  const received = new Map<TableViewAxis, { slice: string; revision: number }>();
+
   // A setter wrote some of the keys. The view takes those axes at once, not when the
   // navigation lands: until then it would write its old values over them.
   function receive(search: string, written: readonly string[]): void {
-    lastSubmitted = canonical(ownSlice(search, managedKeys));
-    applyQuery(
-      search,
-      axes.filter((axis) => viewAxisKeys([axis], prefix).some((key) => written.includes(key)))
+    const named = axes.filter((axis) =>
+      viewAxisKeys([axis], prefix).some((key) => written.includes(key))
     );
+    lastSubmitted = slice(search, managedKeys);
+    applyQuery(search, named);
+    for (const axis of named) {
+      const { revision } = view.originOf(axis);
+      received.set(axis, { slice: axisSlice(search, axis), revision });
+    }
   }
+
+  // Refused, redirected or overtaken by a link: what the setter wrote is not in the URL,
+  // so the view gives it back, unless the reader has changed it since.
+  function settled(): void {
+    lastSubmitted = null;
+    const { search } = page.url;
+    const missed = [...received.keys()].filter((axis) => {
+      const taken = received.get(axis);
+      return (
+        taken?.revision === view.originOf(axis).revision && taken.slice !== axisSlice(search, axis)
+      );
+    });
+    received.clear();
+    if (missed.length > 0 && page.url.pathname === pathname) applyQuery(search, missed);
+  }
+
+  /** The page the view is on. Effects stop while it fades out, so this stays that page. */
+  let pathname = untrack(() => page.url.pathname);
 
   // In an effect, not at once: Svelte creates the next page, or the other branch of an
   // `{#if}`, before it destroys this one, and both may bind the same keys.
   $effect(() => {
-    bindKeys(owner, { keys: managedKeys, pathname: page.url.pathname, receive });
+    pathname = page.url.pathname;
+    bindKeys(owner, { keys: managedKeys, pathname, receive, settled });
     return () => releaseKeys(owner);
+  });
+
+  // Once: a setter that ran before the line above did not reach the view. It can be the
+  // `onMount` of a child, or the click that opens the table.
+  $effect(() => {
+    untrack(() => {
+      const search = currentSearch();
+      const written = managedKeys.filter(
+        (key) => slice(search, [key]) !== slice(page.url.search, [key])
+      );
+      if (written.length === 0) return;
+      receive(search, written);
+      // As at init: storage keeps off what the URL names.
+      view.markInitApplied([...received.keys()]);
+    });
   });
 
   // ── Init phase: URL → view, synchronous. Absence means "not claimed" here
@@ -248,14 +295,38 @@ export function bindViewToUrl(view: TableViewLike, options: UrlViewBindingOption
   let lastSubmitted: string | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  const currentBaseline = (): string =>
-    lastSubmitted ?? canonical(ownSlice(page.url.search, managedKeys));
+  const currentBaseline = (): string => lastSubmitted ?? slice(page.url.search, managedKeys);
 
   // Whether the pending debounce window saw a reader change, as opposed to
   // a pure external mirror (`reflectExternal`): a storage seed reaching the
   // URL must never mint a history entry the reader did not cause, so a
   // mirror-only submission always replaces.
   let pendingHasUserChange = false;
+
+  function write(): void {
+    timer = null;
+    // The page fades out, and the address is that of the next one.
+    if (page.url.pathname !== pathname) return;
+    // The reader clicked a link to another page: writing now would call that off.
+    if (navigating.to && navigating.to.url.pathname !== pathname) {
+      timer = setTimeout(write, debounceMs);
+      return;
+    }
+    // Serialize from the *live* view — the debounce window may have seen
+    // further changes; the last state is the one worth navigating to.
+    const latest = viewSnapshotToSearchParams(view.snapshot(), view.defaults, axes, prefix);
+    const latestCanonical = canonical(latest);
+    const mirrorOnly = !pendingHasUserChange;
+    pendingHasUserChange = false;
+    if (latestCanonical === currentBaseline()) return;
+    lastSubmitted = latestCanonical;
+    submit({
+      owner,
+      keys: managedKeys,
+      params: latest,
+      replaceState: mirrorOnly ? true : replaceState
+    });
+  }
 
   $effect(() => {
     readAxes(view, axes); // track exactly the bound axes
@@ -279,23 +350,7 @@ export function bindViewToUrl(view: TableViewLike, options: UrlViewBindingOption
       const serialized = viewSnapshotToSearchParams(view.snapshot(), view.defaults, axes, prefix);
       if (canonical(serialized) === currentBaseline()) return;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        // Serialize from the *live* view — the debounce window may have seen
-        // further changes; the last state is the one worth navigating to.
-        const latest = viewSnapshotToSearchParams(view.snapshot(), view.defaults, axes, prefix);
-        const latestCanonical = canonical(latest);
-        const mirrorOnly = !pendingHasUserChange;
-        pendingHasUserChange = false;
-        if (latestCanonical === currentBaseline()) return;
-        lastSubmitted = latestCanonical;
-        submit({
-          owner,
-          keys: managedKeys,
-          params: latest,
-          replaceState: mirrorOnly ? true : replaceState
-        });
-      }, debounceMs);
+      timer = setTimeout(write, debounceMs);
     });
     // No per-run teardown — the timer must survive unrelated re-runs, or
     // every keystroke would cancel the pending write.

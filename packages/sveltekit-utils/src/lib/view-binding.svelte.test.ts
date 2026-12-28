@@ -12,6 +12,7 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   back,
+  cancelNextNavigation,
   goto,
   link,
   navigationLog,
@@ -30,11 +31,9 @@ import { page } from '../test-support/app-harness.svelte';
 
 const search = () => page.url.search;
 
-/** Flush the writer microtask, the goto microtask, then the effects. */
+/** Flush the writer microtask, those of `goto`, then the effects. */
 async function land(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  for (let tick = 0; tick < 5; tick++) await Promise.resolve();
   flushSync();
 }
 
@@ -577,6 +576,145 @@ describe('bindViewToUrl — next to the setters', () => {
     await advance(3000);
     expect(search()).toBe('?q=ada');
     expect(view.page).toBe(1);
+  });
+
+  it('takes what a setter wrote before the view was bound', async () => {
+    // The `onMount` of a child runs before the effects of its parent.
+    const view = new TestView();
+    inRoot(() => {
+      $effect.root(() => {
+        $effect(() => updateUrlSearchParams({ q: 'saved' }));
+      });
+      bindViewToUrl(view);
+    });
+    expect(view.search).toBe('saved');
+    expect(view.wasInitApplied('search')).toBe(true);
+    expect(view.wasInitApplied('sort')).toBe(false);
+    await advance(300);
+    await advance(300);
+    expect(search()).toBe('?q=saved');
+    expect(view.search).toBe('saved');
+  });
+
+  it('does not run an effect again that calls a setter', async () => {
+    let runs = 0;
+    slowPage();
+    inRoot(() => {
+      $effect(() => {
+        runs += 1;
+        updateUrlSearchParams({ q: 'saved' });
+      });
+    });
+    await advance(1000);
+    await advance(1000);
+    expect(search()).toBe('?q=saved');
+    expect(runs).toBe(1);
+  });
+
+  it('takes what a setter wrote when the view is bound while it loads', async () => {
+    resetMockApp('?page=3');
+    setNavigationLatency(1000);
+    updateUrlSearchParams({ q: 'ada', page: null });
+    await advance(500);
+    const view = new TestView();
+    inRoot(() => bindViewToUrl(view));
+    expect([view.search, view.page]).toEqual(['ada', 1]);
+    await advance(3000);
+    expect(search()).toBe('?q=ada');
+  });
+
+  describe('a setter whose navigation never lands', () => {
+    const write = () => updateUrlSearchParams({ q: 'ada', page: null });
+
+    it.each([
+      ['is refused', true],
+      ['is overtaken by a link to the same address', false]
+    ])('%s: the view gives back what it took', async (_name, refused) => {
+      const view = slowPage('?page=3');
+      if (refused) cancelNextNavigation();
+      write();
+      expect(view.search).toBe('ada');
+      if (!refused) link('/?page=3');
+      await advance(1000);
+      expect(search()).toBe('?page=3');
+      expect([view.search, view.page]).toEqual(['', 3]);
+      await advance(3000);
+      expect(navigationLog.gotoCount).toBe(1);
+    });
+
+    it('keeps what the reader has typed since', async () => {
+      const view = slowPage('?page=3');
+      cancelNextNavigation();
+      write();
+      type(view, 'grace');
+      await land();
+      await advance(300);
+      await advance(3000);
+      expect(search()).toBe('?q=grace&page=3');
+      expect([view.search, view.page]).toEqual(['grace', 3]);
+    });
+
+    it('gives it back when the next one lands without it', async () => {
+      const view = slowPage('?page=3');
+      write();
+      await land();
+      link('/?page=3');
+      updateUrlSearchParams({ status: 'open' });
+      await advance(3000);
+      expect(search()).toBe('?page=3&status=open');
+      expect([view.search, view.page]).toEqual(['', 3]);
+    });
+
+    it('leaves it to the next one while that is under way', async () => {
+      const view = slowPage('?page=3');
+      write();
+      await advance(500);
+      updateUrlSearchParams({ status: 'open' });
+      await advance(600);
+      expect([view.search, view.page]).toEqual(['ada', 1]);
+      await advance(3000);
+      expect(search()).toBe('?q=ada&status=open');
+    });
+  });
+
+  it('back applies a query that a search sent earlier and never got to', async () => {
+    const view = slowPage('?q=ada');
+    link('/');
+    flushSync();
+    expect(view.search).toBe('');
+    setNavigationLatency(5000);
+    type(view, 'ada');
+    await advance(300);
+    setNavigationLatency(0);
+    type(view, '');
+    await advance(300);
+    expect(search()).toBe('');
+    back();
+    flushSync();
+    expect(search()).toBe('?q=ada');
+    expect(view.search).toBe('ada');
+  });
+
+  it('a search that is still debounced does not call off a click on a link', async () => {
+    const view = slowPage();
+    type(view, 'ada');
+    link('/two', 1000);
+    await land();
+    await advance(300);
+    await advance(700);
+    expect(page.url.pathname).toBe('/two');
+  });
+
+  it('writes the search after all when that link leads nowhere', async () => {
+    const view = slowPage();
+    type(view, 'ada');
+    link('/two', 1000);
+    await land();
+    await advance(300);
+    link('/');
+    await advance(300);
+    await advance(1000);
+    expect(page.url.pathname + search()).toBe('/?q=ada');
   });
 
   it('a search on the next page starts from that page, not from the one left loading', async () => {
