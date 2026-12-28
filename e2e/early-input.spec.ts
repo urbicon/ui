@@ -52,9 +52,8 @@ test('every field keeps what was entered, posts it and reports it once', async (
   for (const [i, digit] of [...'9238'].entries()) {
     await segments(page, 'Code').nth(i).fill(digit);
   }
-  await page.getByRole('radio', { name: 'Pro' }).check({ force: true });
-  await page.getByRole('checkbox', { name: 'Agree' }).check({ force: true });
-  await page.getByRole('switch', { name: 'News' }).check({ force: true });
+  for (const label of ['Pro', 'Agree', 'News'])
+    await page.getByText(label, { exact: true }).click();
   await page
     .locator('input[type="file"]')
     .setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('a') });

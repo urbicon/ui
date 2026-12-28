@@ -233,19 +233,21 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
   name?: string;
 
   /**
-   * A SvelteKit remote form field to post the date to (`form.fields.due`), for
-   * a schema that types the date as a string. The hidden input takes the
-   * field's name and posts what {@link DatePickerProps.valueFormat} writes, an
-   * empty field as `""`. `error` defaults to the field's first issue message,
-   * below a parse error of the typed text; an explicit `error` wins, `""`
-   * included. The posted string reaches the field's `set()` on every change
-   * after mount, so its `value()` and `dirty()` follow the picker; a `set()`
-   * from your code does not reach the picker, so write `value` instead. Give
-   * `value` a state of its own, not `field.value()`: refused text sets the
-   * field to `""`, which would come back as an empty `value` and take the text
-   * and its message with it. A form reset keeps the date, so Kit's reset after
-   * a successful submit reads it back into `value()`. With `field` set, `name`
-   * is ignored, with a warning in development.
+   * A SvelteKit remote form field to post the date to (`form.fields.due`), for a
+   * schema that types the date as a string. The hidden input takes the field's
+   * name and posts what {@link DatePickerProps.valueFormat} writes, an empty
+   * field as `""`. `error` defaults to the field's first issue message, below a
+   * parse error of the typed text; an explicit `error` wins, `""` included. The
+   * hidden input fires `input` and `change` for what the user picks or types and
+   * `focusout` when focus leaves, so `value()`, `dirty()` and `touched()` follow
+   * and a form can validate in `oninput` or `onchange`. A change from your code
+   * goes to the field's `set()` without an event; a `set()` from your code does
+   * not reach the picker, so write `value` instead. Give `value` a state of its
+   * own, not `field.value()`: refused text sets the field to `""`, which would
+   * come back as an empty `value` and take the text and its message with it. A
+   * form reset keeps the date, so Kit's reset after a successful submit reads it
+   * back into `value()`. With `field` set, `name` is ignored, with a warning in
+   * development.
    */
   field?: RemoteTextField;
 
@@ -468,15 +470,18 @@ export interface DateRangePickerProps extends Omit<HTMLAttributes<HTMLDivElement
    * {@link DateRangePickerProps.valueFormat} writes, an empty range as `""`.
    * `error` defaults to this field's first issue message, then
    * {@link DateRangePickerProps.endField}'s, both below a parse error of the
-   * typed text; an explicit `error` wins, `""` included. The posted string
-   * reaches the field's `set()` on every change after mount; a `set()` from
-   * your code does not reach the picker, so write `value` instead. Give
-   * `value` a state of its own, not one built from the fields' `value()`:
-   * refused text sets both fields to `""`, which would come back as an empty
-   * `value` and take the text and its message with it. A form reset keeps the
-   * range, so Kit's reset after a successful submit reads both halves back
-   * into their fields' `value()`. With `startField` set, `name` is ignored for
-   * the start, with a warning in development.
+   * typed text; an explicit `error` wins, `""` included. The hidden input fires
+   * `input` for what the user enters, and `change` and `focusout` when focus
+   * leaves, so `value()`, `dirty()` and `touched()` follow and a form can
+   * validate in `oninput` or `onchange`. A change from your code goes to the
+   * field's `set()` without an event; a `set()` from your code does not reach
+   * the picker, so write `value` instead. Give `value` a state of its own, not
+   * one built from the fields' `value()`: refused text sets both fields to `""`,
+   * which would come back as an empty `value` and take the text and its message
+   * with it. A form reset keeps the range, so Kit's reset after a successful
+   * submit reads both halves back into their fields' `value()`. With
+   * `startField` set, `name` is ignored for the start, with a warning in
+   * development.
    */
   startField?: RemoteTextField;
 

@@ -13,6 +13,37 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.57.0
+
+### A block with a remote `field` tells the form what the user does
+
+NumberInput, CurrencyInput, PinInput, TimeInput, DatePicker, DateRangePicker, Select, Combobox, Slider
+and FileUpload used to hand each change to the field's `set()`, which no listener on the form could
+hear. Now their posted input fires `input`, `change` and `focusout` when the user changes or leaves
+them, as a native control does.
+
+- A form with `oninput` or `onchange` hears these blocks. Validation there starts to work for them. A
+  form that saves on every `input` now also saves when one of them changes, and can drop the
+  `onValueChange` that did it. Typing in one of them fires a second `input` from the visible text field,
+  which has no `name`.
+- `touched()` becomes true when the user leaves the block, not with the first keystroke. With
+  `validate()` an issue appears from then on. To show it earlier, call `validate({ all: true })`.
+- A value your code writes still goes to `set()` and fires no event.
+
+```sh
+rg -nU '<form\b(?:=>|[^>])*?\bon(input|change)=' --glob '*.svelte' src
+```
+
+If you build a field object yourself instead of taking it from `form.fields`, give it a `value()` that
+returns the current value. `allIssues()` is optional.
+
+### Values entered before the page has loaded are kept
+
+DatePicker, DateRangePicker, TimeInput, PinInput, RadioGroup and FileUpload lost what the user had
+entered while the page's JavaScript was still loading. They take it over now and report it through
+their callbacks (`onValueChange`, `onComplete`, `onFilesChange`), as Checkbox and Toggle now do through
+`onCheckedChange`. A callback can therefore run right after the component mounts.
+
 ## 8.56.0
 
 ### Your styles on `<body>` win

@@ -138,10 +138,12 @@ export interface CurrencyInputProps
    * for a schema that types the amount as a number. The hidden input takes the
    * field's name, so the server receives the integer minor-unit amount as a
    * number and an empty field as `undefined`. `error` defaults to the field's
-   * first issue message; an explicit `error` wins, `""` included. The amount
-   * reaches the field's `set()` on every change after mount, so its `value()`
-   * and `dirty()` follow the input; a `set()` from your code does not reach the
-   * input, so write `value` instead. A form reset keeps the amount, so Kit's
+   * first issue message; an explicit `error` wins, `""` included. The hidden
+   * input fires `input` for what the user enters, and `change` and `focusout`
+   * when focus leaves, so `value()`, `dirty()` and `touched()` follow and a form
+   * can validate in `oninput` or `onchange`. A change from your code goes to the
+   * field's `set()` without an event; a `set()` from your code does not reach
+   * the input, so write `value` instead. A form reset keeps the amount, so Kit's
    * reset after a successful submit reads it back into `value()` and leaves
    * `dirty()` false. With `field` set, `name` is ignored, with a warning in
    * development.
