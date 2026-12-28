@@ -136,3 +136,26 @@ describe('createSSEManager', () => {
     expect(sse.connectionCount('u')).toBe(1);
   });
 });
+
+describe('createSSEManager — closeUser', () => {
+  it('closes every stream of that user and of nobody else', () => {
+    const sse = createSSEManager();
+    const [first, second, other] = Array.from({ length: 3 }, createMockController);
+    vi.mocked(first.close).mockImplementation(() => {
+      throw new TypeError('Controller is already closed');
+    });
+    sse.addConnection('user-1', first);
+    sse.addConnection('user-1', second);
+    sse.addConnection('user-2', other);
+
+    sse.closeUser('user-1');
+
+    expect(second.close).toHaveBeenCalledTimes(1);
+    expect(other.close).not.toHaveBeenCalled();
+    expect(sse.isOnline('user-1')).toBe(false);
+    expect(sse.getOnlineUserIds()).toEqual(['user-2']);
+    sse.notifyUser('user-1', { type: 'test' });
+    expect(second.enqueue).not.toHaveBeenCalled();
+    sse.closeUser('nobody');
+  });
+});

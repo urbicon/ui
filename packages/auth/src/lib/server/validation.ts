@@ -31,15 +31,21 @@ const MAX_2FA_CODE_LENGTH = 64;
  * `request.json()` throw a `SyntaxError`; left unhandled that surfaces as a 500
  * (and, depending on the adapter, a stack leak). Returning `{}` instead lets
  * the field validators below produce a clean, structured 400 — an attacker
- * can't turn a bad body into a server error. Mirrors the pattern the passkey
- * handlers already use inline.
+ * can't turn a bad body into a server error. The same goes for JSON that is no
+ * object: `null` parses, and reading a field off it throws.
  */
-export async function readJsonBody(request: { json(): Promise<unknown> }): Promise<unknown> {
+export async function readJsonBody(request: { json(): Promise<unknown> }): Promise<object> {
   try {
-    return await request.json();
+    const body = await request.json();
+    return typeof body === 'object' && body !== null ? body : {};
   } catch {
     return {};
   }
+}
+
+/** The address in the form accounts are stored under, or `null` where `value` is none. */
+export function normalizeEmail(value: unknown): string | null {
+  return isEmail(value) ? value.trim().toLowerCase() : null;
 }
 
 function isString(v: unknown): v is string {
@@ -68,7 +74,7 @@ function tooLong(v: unknown, max: number, field: string): ValidationError | null
 
 export function validateLoginInput(
   body: unknown
-): ValidationResult<{ email: string; password: string }> {
+): ValidationResult<{ email: string; password: string; rememberMe: boolean }> {
   const errors: ValidationError[] = [];
   const obj = body as Record<string, unknown>;
 
@@ -82,7 +88,12 @@ export function validateLoginInput(
   if (errors.length > 0) return { success: false, errors };
   return {
     success: true,
-    data: { email: (obj.email as string).trim().toLowerCase(), password: obj.password as string }
+    data: {
+      email: (obj.email as string).trim().toLowerCase(),
+      password: obj.password as string,
+      // Only a client that asked and was told no ends the session with the browser.
+      rememberMe: obj.rememberMe !== false
+    }
   };
 }
 

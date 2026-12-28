@@ -104,7 +104,7 @@ export interface TimeInputProps
    *   as its segment is complete. While a digit is still mid-entry and the time it
    *   spells is off the raster, the value is `null`, so it never carries an
    *   off-raster time and always matches what the field shows. A time you pass in is shown as given, fixed segments included,
-   *   and lands on the raster with the next edit or on blur.
+   *   and lands on the raster with the next edit, on blur or on Enter.
    * - The raster counts from `min`: with `min="09:10"` and `900`, a typed `10:00`
    *   lands on `09:55`.
    * - A segment the raster pins to one value is shown but not typed: an hourly
@@ -121,12 +121,12 @@ export interface TimeInputProps
   step?: number;
   /**
    * Earliest allowed time, canonical 24-hour `HH:MM`(`:SS`). Values below it are
-   * clamped up on blur. It is also where the `step` raster starts.
+   * clamped up on blur and on Enter. It is also where the `step` raster starts.
    */
   min?: string;
   /**
    * Latest allowed time, canonical 24-hour `HH:MM`(`:SS`). Values above it are
-   * clamped down on blur, to the last `step` raster point at or below it.
+   * clamped down on blur and on Enter, to the last `step` raster point at or below it.
    */
   max?: string;
 

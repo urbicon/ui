@@ -1009,10 +1009,10 @@
         the trigger displays.
       -->
       {#each posted as v, i (`${v}-${i}`)}
-        <input type="hidden" {name} value={v} />
+        <input type="hidden" {name} {disabled} value={v} />
       {/each}
     {:else}
-      <input type="hidden" {name} value={posted} />
+      <input type="hidden" {name} {disabled} value={posted} />
     {/if}
   {/if}
 

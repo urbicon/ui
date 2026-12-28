@@ -52,6 +52,15 @@ export interface PushServiceOptions {
    * their `PushResult` — the HTTP request to the push endpoint is skipped.
    */
   rateLimit?: PushRateLimitConfig;
+  /**
+   * How long one push endpoint may take to answer, in milliseconds. The user
+   * supplies the endpoint, so without a limit one that never answers holds
+   * `sendPush` open. A push that runs out of time comes back as failed. There
+   * is no value that turns the limit off: it is a whole number up to 2^31 - 1,
+   * the longest a timer runs.
+   * @default 10_000
+   */
+  timeoutMs?: number;
 }
 
 /**
@@ -82,6 +91,25 @@ export function createPushService(
         store: options.rateLimit.store
       })
     : null;
+  const timeoutMs = options?.timeoutMs ?? 10_000;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1) {
+    // Any other value ends every push before it starts, or throws, on Node or
+    // Bun, and is reported per push only.
+    throw new Error(
+      `[auth] createPushService: timeoutMs must be a whole number of milliseconds from 1 to 2^31 - 1, got ${timeoutMs}.`
+    );
+  }
+
+  // `manual`, because the endpoint check has only seen the first address: a
+  // redirect is an answer that is not ok, never a second request.
+  const post = (endpoint: string, init: RequestInit) =>
+    fetch(endpoint, {
+      ...init,
+      method: 'POST',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+
   return {
     async sendPush(subscriptions, payload): Promise<PushResult[]> {
       const plaintext = new TextEncoder().encode(JSON.stringify(payload));
@@ -135,8 +163,7 @@ export function createPushService(
             vapidConfig.privateKey
           );
 
-          const response = await fetch(sub.endpoint, {
-            method: 'POST',
+          const response = await post(sub.endpoint, {
             headers: {
               ...vapidHeaders,
               'Content-Type': 'application/octet-stream',
@@ -200,8 +227,7 @@ export function createPushService(
             vapidConfig.privateKey
           );
 
-          response = await fetch(sub.endpoint, {
-            method: 'POST',
+          response = await post(sub.endpoint, {
             headers: {
               ...vapidHeaders,
               'Content-Length': '0',

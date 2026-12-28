@@ -155,6 +155,16 @@ const VITE_MARKER = /__VITE_[A-Z0-9_]+__/;
 
 /** `</script` inside an embedded script would end the element early. */
 const SCRIPT_CLOSE = /<\/script/gi;
+/**
+ * After `<!--` and then `<script`, the HTML parser reads the element's own closing tag as
+ * text, and the view stays empty. In a chunk `<!--` stands in literals only: the bundler
+ * prints the operators as `<! --`.
+ *
+ * The last character is the one to escape. The `<` can belong to what stands before it, as
+ * in `/(?<!--)x/` and `/\<!--/`. Only code that reads its own spelling (`String.raw`,
+ * `RegExp.source`) sees the escape.
+ */
+const HTML_COMMENT = /<!--/g;
 const STYLE_CLOSE = /<\/style/gi;
 const SCRIPT_TAG = /<script type="module" crossorigin src="([^"]+)"><\/script>/g;
 const STYLE_TAG = /<link rel="stylesheet" crossorigin href="([^"]+)">/g;
@@ -332,7 +342,10 @@ export function inlineIntoHtml(options: {
             }
             delete bundle[file(ref)];
             inlined.add(file(ref));
-            return `<script type="module">${chunk.code.replace(SCRIPT_CLOSE, '<\\/script')}</script>`;
+            const code = chunk.code
+              .replace(SCRIPT_CLOSE, '<\\/script')
+              .replace(HTML_COMMENT, '<!-\\x2D');
+            return `<script type="module">${code}</script>`;
           });
           html = html.replace(STYLE_TAG, (_tag, ref: string) => {
             const css = bundle[file(ref)];

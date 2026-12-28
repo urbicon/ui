@@ -283,10 +283,11 @@ Mirrors [AUTH.md → Production-Readiness Checklist](https://ui.urbicon.de/auth/
 - [ ] **CSRF Double-Submit decided** (`csrf.doubleSubmit: true`) — only when every cookie-auth mutation sends the `x-csrf-token` header (package stores/components or `csrfFetch`). SvelteKit **Remote Functions** and no-JS form posts can't send it — with those in play keep it `false`; the always-on Origin check is the complete layer there. Optionally `useHostPrefix: true` (HTTPS-only) — then set `useHostPrefix: true` on the client stores/components too.
 - [ ] **Refresh-token rotation on** (`refreshToken: {}` + `repos.refreshToken`) — non-breaking, recommended.
 - [ ] **Rate-limit + lockout** active (defaulted by `createAuthDeps`; tune per handler). Use a persistent `RateLimitStore` when running >1 instance.
+- [ ] **Client address behind a proxy** — the per-IP limits count by `event.getClientAddress()`. With `adapter-node` behind a reverse proxy set `ADDRESS_HEADER`, and for `X-Forwarded-For` also `XFF_DEPTH`; otherwise all visitors share the proxy's budget.
 - [ ] **Persistent stores** for challenges / refresh tokens / rate limits at >1 instance.
 - [ ] **CSP** tuned to your app (SvelteKit's `csp` option or `securityHeaders.csp`) — the default only blocks framing.
 - [ ] **`appUrl`** set to the real public origin; **`JWT_SECRET`** from a secret store, with a `keyId` + `previousSecrets` rotation runbook ready.
-- [ ] **Monitoring** on auth-handler latency + error rate; wire `hooks.onPasswordResetFailed` to your error tracker so a broken mail transport doesn't silently lock users out of recovery.
+- [ ] **Monitoring** on auth-handler latency + error rate; wire `hooks.onPasswordResetFailed` and `hooks.onVerificationEmailFailed` to your error tracker so a broken mail transport doesn't silently lock users out of recovery or leave them without their verification mail.
 - [ ] **Machine callers declared** (cron, OAuth token, API-key routes) in `csrf: { exempt }` on `createAuthHandle`, each authenticating itself; for the form-encoded or `Content-Type`-less ones also `csrf: { trustedOrigins: ['*'] }` on the `sveltekit()` plugin in `vite.config.ts` (SvelteKit's kernel gate, built apps only) with every cookie-auth mutating route still flowing through the handle. See [AUTH.md → Machine callers](https://ui.urbicon.de/auth/guide#machine-callers).
 
 #### CSRF on the client

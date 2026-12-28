@@ -738,3 +738,19 @@ describe('currency.engine — every display reads back as its own amount', () =>
     }
   });
 });
+
+// `Intl` signs a number with U+2212 in some locales, so an amount copied from
+// a page carries that character and not the `-` a keyboard types.
+describe('currency.engine — the minus sign Intl writes', () => {
+  it.each(['sv', 'nb', 'fi', 'lt', 'de', 'en'])('reads −5 as %s writes it', (locale) => {
+    const on = mask(locale);
+    const text = new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).format(-5);
+    expect(paste(on, text).value).toBe(-500);
+    expect(paste(on, text).display.startsWith('-')).toBe(true);
+  });
+
+  it('takes it as the sign when it is typed', () => {
+    expect(applyEdit(de, type('5,00', 0, '\u2212')).value).toBe(-500);
+    expect(applyEdit(de, type('', 0, '\u2212')).display).toBe('-');
+  });
+});

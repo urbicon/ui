@@ -33,7 +33,13 @@ export interface LoginPageProps {
    * @summary Which sign-in paths the page offers: password, passkey, or both.
    */
   mode?: 'password' | 'passkey' | 'both';
-  /** Show a "Remember me" checkbox. When checked, sends `rememberMe: true` in the login request body. @default false */
+  /**
+   * Show a "Remember me" checkbox and send its state as `rememberMe` with the
+   * sign-in. The handlers of this package end the session with the browser when
+   * it is `false`, and use the configured lifetimes otherwise.
+   * @default false
+   * @summary Ask whether the session should outlast the browser.
+   */
   rememberMe?: boolean;
   /** URL for the register page link. @default '/auth/register' */
   registerUrl?: string;

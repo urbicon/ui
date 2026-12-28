@@ -119,7 +119,7 @@ export const en = {
       passwordReset: {
         subject: 'Reset your password — {appName}',
         heading: 'Password reset',
-        body: 'We received a request to reset your password. This link expires in 1 hour.',
+        body: 'We received a request to reset your password. This link expires in {expiresIn}.',
         cta: 'Reset password',
         ignore: "If you didn't request this, you can safely ignore this email."
       },
@@ -133,7 +133,7 @@ export const en = {
       changeEmail: {
         subject: 'Confirm your new email address — {appName}',
         heading: 'Confirm your email',
-        body: 'Confirm this address to use it for your {appName} account. This link expires in 1 hour.',
+        body: 'Confirm this address to use it for your {appName} account. This link expires in {expiresIn}.',
         cta: 'Confirm email',
         ignore: "If you didn't request this, you can safely ignore this email."
       },

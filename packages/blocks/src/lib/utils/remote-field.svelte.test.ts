@@ -484,6 +484,24 @@ describe('field prop', () => {
       expect(posted('plan/f1')).toEqual([]);
       expect(field.sets).toEqual([undefined]);
     });
+
+    // The form reads a radio off its `input` event, before the parent has said
+    // no, and the posted value never changes, so nothing else would correct it.
+    it('hands the field the value the parent kept when it refuses a choice', () => {
+      const field = fakeRemoteField('plan');
+      const props = render(RadioHarness, {
+        items: PLANS,
+        value: 'free',
+        field,
+        onValueChange: () => {
+          props.value = 'free';
+        }
+      });
+      document.querySelector<HTMLInputElement>('input[value="pro"]')?.click();
+      flushSync();
+      expect(posted('plan/f1')).toEqual(['free']);
+      expect(field.sets).toEqual(['free']);
+    });
   });
 
   describe('FileUpload', () => {

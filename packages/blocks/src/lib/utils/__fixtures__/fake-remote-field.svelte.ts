@@ -46,6 +46,7 @@ export function fakeRemoteForm() {
     const entries: Record<string, unknown[]> = {};
     const arrays = new Set<string>();
     for (const control of form.querySelectorAll<HTMLInputElement>('input[name]')) {
+      if (control.matches(':disabled')) continue;
       if ((control.type === 'checkbox' || control.type === 'radio') && !control.checked) continue;
       const path = pathOf(control.name);
       if (control.name.includes('[]/')) arrays.add(path);

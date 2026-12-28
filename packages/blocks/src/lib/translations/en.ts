@@ -144,7 +144,8 @@ export default {
   combobox: {
     // The `allowCustom` row: the label is a prompt, not the value's label —
     // selecting it stores the raw query.
-    useQuery: 'Use “{{query}}”'
+    useQuery: 'Use “{{query}}”',
+    pickOption: 'Pick an option from the list'
   },
   commandPalette: {
     label: 'Command palette',
@@ -214,6 +215,9 @@ export default {
     invalidDate: 'Invalid date',
     outOfRange: 'Date is outside the allowed range',
     invalidRange: 'Invalid date range'
+  },
+  numberInput: {
+    invalidNumber: 'Invalid number'
   },
   fileUpload: {
     exists: 'File already added',
