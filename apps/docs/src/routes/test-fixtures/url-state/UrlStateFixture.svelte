@@ -61,7 +61,7 @@
     <a href={resolve('/test-fixtures/url-state/one')}>Start over</a>
     <a href={resolve('/test-fixtures/url-state/one?q=grace')}>Search for Grace</a>
     <a href="#table">To the table</a>
-    <a href={asset('/robots.txt')}>Export</a>
+    <a href={asset('robots.txt')}>Export</a>
   </div>
   <output data-testid="tags">{tags().join(' ')}</output>
   <output data-testid="loaded">{loaded}</output>
