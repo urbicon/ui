@@ -316,3 +316,45 @@ describe('RadioGroup (form reset)', () => {
     expect(indicator?.getAttribute('data-state')).toBe('checked');
   });
 });
+
+// The browser checks a radio before anything here runs. A parent that refuses
+// the choice puts the old value back in the same turn, so `checked` never
+// changes for Svelte and the refused radio stays the checked one in the DOM.
+describe('RadioGroup (a choice the parent refuses)', () => {
+  it.each(['small', undefined])('posts the value the parent kept: %s', async (kept) => {
+    const user = userEvent.setup();
+    const form = document.createElement('form');
+    document.body.append(form);
+    let value = $state<string | undefined>(kept);
+    const instance = mount(RadioHarness, {
+      target: form,
+      props: {
+        name: 'size',
+        get value() {
+          return value;
+        },
+        set value(next) {
+          value = next;
+        },
+        onValueChange: () => {
+          value = kept;
+        }
+      }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+
+    await user.click(radio('Medium'));
+    flushSync();
+
+    expect(value).toBe(kept);
+    expect(radio('Medium').checked).toBe(false);
+    expect(radio('Small').checked).toBe(kept === 'small');
+    expect(new FormData(form).get('size')).toBe(kept ?? null);
+
+    // Refused once, it can still be picked again and refused again.
+    await user.click(radio('Medium'));
+    flushSync();
+    expect(new FormData(form).get('size')).toBe(kept ?? null);
+  });
+});

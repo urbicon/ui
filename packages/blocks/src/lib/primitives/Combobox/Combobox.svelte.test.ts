@@ -2516,3 +2516,43 @@ describe('Combobox (autofocus)', () => {
     expect(expanded(input)).toBe('false');
   });
 });
+
+// Only a pick gives a value, so text typed out in full posts nothing. The native
+// `required` looks at the text and would let that through.
+describe('Combobox (required, with text and no value)', () => {
+  const options = [
+    { value: 'de', label: 'Germany' },
+    { value: 'fr', label: 'France' }
+  ];
+
+  it('holds the submit back until an option is picked', async () => {
+    const user = userEvent.setup();
+    renderCombobox({ options, required: true, name: 'x' });
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    expect(input.checkValidity()).toBe(false);
+
+    await user.type(input, 'Germany');
+    expect(input.validity.valueMissing).toBe(false);
+    expect(input.validationMessage).toBe('Pick an option from the list');
+
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(document.querySelector<HTMLInputElement>('input[name="x"]')?.value).toBe('de');
+    expect(input.checkValidity()).toBe(true);
+  });
+
+  it('asks nothing of an optional field, of a value of 0, or of the search text of tags', async () => {
+    const user = userEvent.setup();
+    renderCombobox({ options });
+    await user.type(screen.getByRole('combobox'), 'xyz');
+    expect((screen.getByRole('combobox') as HTMLInputElement).checkValidity()).toBe(true);
+    dispose?.();
+
+    renderCombobox({ options: [{ value: 0, label: 'None' }], value: 0, required: true });
+    expect((screen.getByRole('combobox') as HTMLInputElement).checkValidity()).toBe(true);
+    dispose?.();
+
+    renderCombobox({ options, multiple: true, value: ['de'], required: true });
+    await user.type(screen.getByRole('combobox'), 'xyz');
+    expect((screen.getByRole('combobox') as HTMLInputElement).checkValidity()).toBe(true);
+  });
+});

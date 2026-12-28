@@ -13,6 +13,64 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.56.0
+
+### A disabled field posts nothing
+
+`disabled` on NumberInput, CurrencyInput, DatePicker, DateRangePicker, TimeInput, PinInput, Select,
+Combobox and Slider now keeps the value out of the form, as it does on a native control and as Input,
+Checkbox, Toggle and RadioGroup always did. These nine posted the greyed-out value.
+
+A handler that reads one of them from a form with a disabled part gets `null` from
+`formData.get()`, or `undefined` from a remote form. To show a value that may not be edited and still
+post it, use `readonly` where the field has it, or add an `<input type="hidden">` of your own.
+
+```sh
+rg -nU '<(NumberInput|CurrencyInput|DatePicker|DateRangePicker|TimeInput|PinInput|Select|Combobox|Slider)\b(?:=>|[^>])*?\bdisabled' src
+```
+
+### NumberInput: text that is no number is an error
+
+`1.234,50` used to end up as 1.234 and `12a5` as 12: the field kept the last number it could read on
+the way. It now reads grouped numbers (`1.234,50`, `1,234.50`, `1 234,50`) and the minus sign that
+`Intl` writes in some locales. Text that spells no number at all makes the field invalid:
+
+- `value` is `null` and `onValueChange(null)` fires while the text is unreadable, so also for the `-`
+  a negative number starts with. It used to stay at the number before. A handler that puts a number
+  in place of `null` runs that early now; the text stays as it is typed.
+- The field keeps the text when it is left, with the message "Invalid number" under it, where it went
+  back to a number before. The browser holds the submit back, and a `novalidate` form posts `""`.
+- Setting `value` to `null` leaves such a text in place, because `value` is `null` already. Reset the
+  form to clear it, or put the field in a `{#key}` where it shows another record.
+- One separator is still the decimal one: `1.234` is 1.234 in every locale.
+
+A number that was typed is also clamped and rounded on Enter, which submits a form without leaving
+the field. One that was not typed no longer is, by Enter or by leaving the field: a `value` outside
+`min` and `max` stays, and is posted, until someone edits it.
+
+### TimeInput: Enter applies `min` and `max`
+
+Enter submits the form without leaving the field, so a typed time outside the bounds went out as it
+was. It is clamped first now, as on blur.
+
+### Slider: without a value it starts inside its bounds
+
+A Slider without `value` stood at 50 whatever `min` and `max` were, and a `range` at 0 and 0. It
+starts in the middle of its bounds now, which is still 50 for the default ones, and a range spans
+both. `bind:value` on a variable that is `undefined` works, and stays `undefined` until the thumb moves.
+Decimal steps no longer drift: three steps of 0.1 are 0.3.
+
+### Combobox: `required` asks for a pick
+
+Text typed without picking an option posted an empty value and passed `required`. The field is
+invalid now until an option is picked. Without `required` nothing changes.
+
+### Two new translation keys
+
+`numberInput.invalidNumber` ("Invalid number") and `combobox.pickOption` are messages a reader sees.
+The `en` and `de` bundles have them. A bundle of your own shows the English text until it does, and a
+type that asks for every key stops compiling.
+
 ## 8.55.0
 
 ### Calendar: `draggable` works in every view, and moves the time as well

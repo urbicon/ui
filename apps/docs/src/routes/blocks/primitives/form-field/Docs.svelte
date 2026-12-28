@@ -215,12 +215,21 @@ export const checkout = form(
   </div>
 
   <p class="text-text-secondary mt-6 text-sm leading-relaxed">
-    Kit resets the form after a successful submit. Every block but FileUpload keeps its value
-    through a form reset, so what was saved stays on screen and the field reads it back with
+    Kit resets the form after a successful submit. A block with a
+    <code class="text-text-primary">field</code> keeps its value through a form reset, so what was
+    saved stays on screen and the field reads it back with
     <code class="text-text-primary">dirty()</code> false. To empty a block, write its
     <code class="text-text-primary">value</code> (<code class="text-text-primary">checked</code>
     for Checkbox and Toggle) from the form's <code class="text-text-primary">onreset</code>.
     FileUpload empties with the reset.
+  </p>
+
+  <p class="text-text-secondary mt-6 text-sm leading-relaxed">
+    Input and Textarea take no <code class="text-text-primary">field</code>. They are native text
+    controls, so spread the field onto them, with the saved text as the second argument:
+    <code class="text-text-primary">{"{...profile.fields.name.as('text', data.name)}"}</code>. A
+    reset goes back to that text. Without it a reset empties the field or brings an older text back,
+    and the next submit posts that.
   </p>
 
   <p class="text-text-secondary mt-6 mb-6 text-sm leading-relaxed">
