@@ -3,7 +3,7 @@
  *
  * Both directions resolve to the same thing — a row in a `@urbicon-ui/table`
  * `<Table>` — so both use this helper and get identical scroll/expand/highlight
- * semantics. `<Table>` renders each row as `<tr id={item.id}>`; when the row is
+ * semantics. `<Table>` puts the `id` of an item on its row as `data-row-key`; when the row is
  * expandable it also carries `aria-expanded` and toggles on click.
  */
 
@@ -32,14 +32,13 @@ function scrollBehavior(): ScrollBehavior {
  * and so `type-Foo-` can never match `type-FooBar-2`.
  */
 function findRow(rowId: string): HTMLElement | null {
-  const exact = document.getElementById(rowId);
-  if (exact) return exact;
-
+  const rows = [...document.querySelectorAll<HTMLElement>('tr[data-row-key]')];
   const prefix = `${rowId}-`;
-  for (const row of document.querySelectorAll<HTMLElement>('tr[id]')) {
-    if (row.id.startsWith(prefix)) return row;
-  }
-  return null;
+  return (
+    rows.find((row) => row.dataset.rowKey === rowId) ??
+    rows.find((row) => row.dataset.rowKey?.startsWith(prefix)) ??
+    null
+  );
 }
 
 export interface RevealRowOptions {

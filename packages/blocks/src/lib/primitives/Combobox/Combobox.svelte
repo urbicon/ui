@@ -241,6 +241,13 @@
     }
   );
 
+  // The native `required` looks at the text, and text without a value posts
+  // nothing. In multi mode the text is only ever a search.
+  function reportNoValue(node: HTMLInputElement) {
+    const missing = !multiple && ff.required && value == null && text !== '';
+    node.setCustomValidity(missing ? bt('combobox.pickOption') : '');
+  }
+
   // Text left behind without a value stays; where there is one, its label shows.
   function endTyping() {
     typing = value == null ? heldSince : null;
@@ -976,10 +983,10 @@
         <!-- One hidden input per selected value, so the form payload shape is
              consistent (zero-or-more) regardless of how many tags are picked. -->
         {#each posted as v, i (`${v}-${i}`)}
-          <input type="hidden" {name} value={v} />
+          <input type="hidden" {name} {disabled} value={v} />
         {/each}
       {:else}
-        <input type="hidden" {name} value={posted} />
+        <input type="hidden" {name} {disabled} value={posted} />
       {/if}
     {/if}
 
@@ -1192,6 +1199,7 @@
   <input
     bind:this={inputEl}
     {@attach mintAttachment(mint, { enabled: !disabled })}
+    {@attach reportNoValue}
     id={ff.fieldId}
     type="text"
     role="combobox"

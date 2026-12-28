@@ -89,7 +89,8 @@ ${scriptClose}
       selected together. Sorting, paging and filtering change what is on screen, not the set: a
       selected row that moves to another page stays selected.
       <code class="text-text-primary">onSelectionChange</code> reports each change, with the selected
-      rows and their ids; paging or sorting is not a change and does not fire it.
+      rows and their ids; paging or sorting is not a change and does not fire it. A selection the table
+      starts with is reported once.
     </p>
 
     <CodeExample title="Live — select-all spans both pages" code={codeMultiSelect}>

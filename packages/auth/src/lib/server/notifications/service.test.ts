@@ -642,3 +642,122 @@ describe('createNotificationService', () => {
     expect(notifRepo.findByUser).toHaveBeenCalledWith('user-1', { limit: 5, unreadOnly: true });
   });
 });
+
+// A push waits on an endpoint its user chose, so nobody else's notification may
+// wait behind it.
+describe('createNotificationService — pushes that hang', () => {
+  it('stores every row and reaches everyone online before the first push', async () => {
+    const registry = createNotificationRegistry();
+    const users = ['slow', 'offline', 'online'];
+    registry.register({ key: 'news', title: 'News', recipients: users });
+    const sse = createSSEManager();
+    const controller = { enqueue: vi.fn() } as unknown as ReadableStreamDefaultController;
+    sse.addConnection('online', controller);
+    const notification = createMockNotificationRepo();
+
+    let answer: () => void = () => {};
+    const slow = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const pushed: string[] = [];
+    const service = createNotificationService({
+      registry,
+      sse,
+      repos: {
+        notification,
+        pushSubscription: {
+          findByUser: async (userId) => [{ endpoint: userId, keys: { p256dh: '', auth: '' } }],
+          create: vi.fn(),
+          delete: vi.fn()
+        }
+      },
+      push: {
+        cleanupExpired: vi.fn(),
+        sendPush: async ([{ endpoint }]) => {
+          expect(notification.create).toHaveBeenCalledTimes(users.length);
+          expect(controller.enqueue).toHaveBeenCalledTimes(1);
+          if (endpoint === 'slow') await slow;
+          pushed.push(endpoint);
+          return [{ endpoint, success: true }];
+        }
+      }
+    });
+
+    let sent = false;
+    const sending = service.send('news', {}).then(() => {
+      sent = true;
+    });
+    await vi.waitFor(() => expect(pushed).toEqual(['offline']));
+    expect(sent).toBe(false);
+    answer();
+    await sending;
+    expect(pushed).toEqual(['offline', 'slow']);
+  });
+
+  it('pushes to a user whose live stream turns out to be dead', async () => {
+    const registry = createNotificationRegistry();
+    registry.register({ key: 'news', title: 'News', recipients: ['gone', 'online'] });
+    const sse = createSSEManager();
+    const controller = (enqueue: () => void) =>
+      ({ enqueue }) as unknown as ReadableStreamDefaultController;
+    sse.addConnection('online', controller(vi.fn()));
+    sse.addConnection(
+      'gone',
+      controller(() => {
+        throw new TypeError('Controller is already closed');
+      })
+    );
+    const sendPush = vi.fn(async () => []);
+    const service = createNotificationService({
+      registry,
+      sse,
+      repos: {
+        notification: createMockNotificationRepo(),
+        pushSubscription: {
+          findByUser: async (userId) => [{ endpoint: userId, keys: { p256dh: '', auth: '' } }],
+          create: vi.fn(),
+          delete: vi.fn()
+        }
+      },
+      push: { cleanupExpired: vi.fn(), sendPush }
+    });
+    await service.send('news', {});
+    expect(sendPush.mock.calls).toEqual([
+      [[expect.objectContaining({ endpoint: 'gone' })], expect.anything()]
+    ]);
+  });
+
+  it('pushes to a few recipients at a time, and to each once', async () => {
+    const registry = createNotificationRegistry();
+    const users = Array.from({ length: 37 }, (_, i) => `u${i}`);
+    registry.register({ key: 'news', title: 'News', recipients: users });
+    let open = 0;
+    let most = 0;
+    const pushed: string[] = [];
+    const service = createNotificationService({
+      registry,
+      sse: createSSEManager(),
+      repos: {
+        notification: createMockNotificationRepo(),
+        pushSubscription: {
+          findByUser: async (userId) => [{ endpoint: userId, keys: { p256dh: '', auth: '' } }],
+          create: vi.fn(),
+          delete: vi.fn()
+        }
+      },
+      push: {
+        cleanupExpired: vi.fn(),
+        sendPush: async ([{ endpoint }]) => {
+          most = Math.max(most, ++open);
+          await new Promise((resolve) => setTimeout(resolve, 1));
+          open--;
+          pushed.push(endpoint);
+          return [{ endpoint, success: true }];
+        }
+      }
+    });
+    await service.send('news', {});
+    expect(pushed.toSorted()).toEqual(users.toSorted());
+    expect(most).toBe(10);
+  });
+});

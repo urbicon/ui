@@ -91,8 +91,13 @@ async function verifyBcrypt(password: string, hash: string): Promise<boolean> {
   const bunVerify = (globalThis as { Bun?: { password?: { verify?: unknown } } }).Bun?.password
     ?.verify;
   if (typeof bunVerify === 'function') {
+    const verify = bunVerify as (p: string | Uint8Array, h: string) => Promise<boolean>;
     try {
-      return await (bunVerify as (p: string, h: string) => Promise<boolean>)(password, hash);
+      if (await verify(password, hash)) return true;
+      // bcrypt reads 72 bytes and every other implementation drops the rest. Bun
+      // hashes a longer password down first, so it matches only its own hashes.
+      const bytes = new TextEncoder().encode(password);
+      return bytes.length > 72 && (await verify(bytes.slice(0, 72), hash));
     } catch {
       return false;
     }

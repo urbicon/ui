@@ -9,7 +9,7 @@
     SlidersHorizontalIcon as SlidersHorizontalIconDefault,
     Toolbar
   } from '@urbicon-ui/blocks';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { useTableI18n } from '#lib';
   import { getInternalTableContext } from '#lib/stores/TableStore.svelte.js';
 
@@ -116,6 +116,11 @@
     }, effectiveDebounceMs) as unknown as number;
   }
 
+  // The view can outlive this bar, and by then someone else may have written to it.
+  onDestroy(() => {
+    if (debounceTimer) clearTimeout(debounceTimer);
+  });
+
   function handleSearchInput(event: Event) {
     queueSearch((event.target as HTMLInputElement).value);
   }
@@ -190,7 +195,7 @@
       // used to stand here was right, and the tools inside the sheet that
       // carried no copy disagreed with it.
       (tableState.effectiveSummaryConfigs.length > 0 ? 1 : 0) +
-      (tableContext.hiddenColumnKeys.size > 0 ? 1 : 0)
+      (tableContext.hiddenColumnCount > 0 ? 1 : 0)
   );
 
   // Tailwind-Variants Styling

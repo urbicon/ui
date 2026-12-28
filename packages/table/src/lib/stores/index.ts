@@ -1,5 +1,5 @@
 // Explicit exports, deliberately: the store module also carries the internal
-// surface — `createTableState`, `attachTableContext`, `attachCellLocale`,
+// surface — `createTableState`, `attachTableContext`, `attachCellFormat`,
 // `getInternalTableContext`, `InternalTableContext` and the wiring types
 // (`TablePropSources`, `TableSeedState`). None of that is consumer API; a
 // `export *` here is what made the whole store inside public in the first

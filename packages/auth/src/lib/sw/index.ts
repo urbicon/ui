@@ -41,25 +41,23 @@ export function handleNotificationClick(event: NotificationEvent): void {
   if (target.protocol !== 'https:' && target.protocol !== 'http:') return;
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      // Focus an existing same-origin window if one is open. Compare parsed
-      // origins, not substring — `client.url.includes(origin)` would also match
-      // `https://app.example.com.evil.test/`.
-      for (const client of clients) {
-        let clientOrigin: string;
+    // Only the windows this worker controls: `navigate()` rejects for any other,
+    // such as one reloaded with Shift or opened before the worker was active.
+    self.clients.matchAll({ type: 'window' }).then(async (clients) => {
+      // Compare parsed origins, not substring — `client.url.includes(origin)`
+      // would also match `https://app.example.com.evil.test/`.
+      const open = clients.find((client) => {
         try {
-          clientOrigin = new URL(client.url).origin;
+          return new URL(client.url).origin === target.origin;
         } catch {
-          continue;
+          return false;
         }
-        if (clientOrigin === target.origin && 'focus' in client) {
-          client.focus();
-          client.navigate(target.href);
-          return;
-        }
-      }
-      // Open a new window otherwise.
-      return self.clients.openWindow(target.href);
+      });
+      if (!open) return self.clients.openWindow(target.href);
+      // Focus first: the click permits it only for a moment, and a page can
+      // take longer than that to load.
+      await open.focus();
+      return open.navigate(target.href);
     })
   );
 }

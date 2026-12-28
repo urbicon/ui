@@ -472,3 +472,59 @@ describe('createRegisterHandler — invitation token gate', () => {
     expect(deps.repos.invitation.markUsedIfUnused).not.toHaveBeenCalled();
   });
 });
+
+describe('createRegisterHandler — a verification mail that fails', () => {
+  function failingDeps(err: unknown, hook = vi.fn().mockResolvedValue(undefined)) {
+    const deps = createMockAuthDeps({
+      config: { hooks: { onVerificationEmailFailed: hook } },
+      invitation: {
+        findByTokenHash: vi.fn().mockResolvedValue(invited()),
+        markUsedIfUnused: vi.fn().mockResolvedValue(true)
+      },
+      user: {
+        findByEmail: vi
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValue(createMockUser({ email: validBody.email, emailVerified: false })),
+        create: vi.fn().mockResolvedValue({ id: 'user-1' }),
+        findById: vi
+          .fn()
+          .mockResolvedValue(createMockUser({ email: validBody.email, emailVerified: false }))
+      }
+    });
+    vi.mocked(deps.email as EmailTransport).send = vi.fn().mockRejectedValue(err);
+    return { deps, hook };
+  }
+
+  it('keeps the account and the session, logs it and hands the mail to the hook', async () => {
+    const err = new Error('SMTP 451');
+    const { deps, hook } = failingDeps(err);
+    const ev = mockPostEvent(validBody);
+    const res = await createRegisterHandler(deps).POST(ev as unknown as RequestEvent);
+
+    expect(res.status).toBe(201);
+    expect(ev._cookieStore.get('session')).toBeTruthy();
+    expect(vi.mocked(deps.logger.error).mock.calls.flat()).toContain(err);
+    expect(hook).toHaveBeenCalledTimes(1);
+    const [user, reason, mail] = hook.mock.calls[0];
+    expect(user).toMatchObject({ email: validBody.email });
+    expect(user).not.toHaveProperty('passwordHash');
+    expect(reason).toBe(err);
+    // Complete, so it can be sent as it is.
+    expect(mail).toEqual(vi.mocked((deps.email as EmailTransport).send).mock.calls[0][0]);
+    expect(mail).toMatchObject({ to: validBody.email });
+    expect(mail.text).toContain('/auth/verify-email?token=');
+  });
+
+  it('survives a mail builder and a hook that throw', async () => {
+    const hook = vi.fn().mockRejectedValue(new Error('queue down'));
+    const { deps } = failingDeps(new Error('unused'), hook);
+    const res = await createRegisterHandler(deps, {
+      verificationEmail: () => {
+        throw new Error('template');
+      }
+    }).POST(event(validBody));
+    expect(res.status).toBe(201);
+    expect(hook.mock.calls[0][2]).toBeNull();
+  });
+});

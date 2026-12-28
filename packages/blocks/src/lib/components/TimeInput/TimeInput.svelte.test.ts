@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/dom';
+import { fireEvent, screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -137,6 +137,40 @@ describe('TimeInput', () => {
     expect(onValueChange).toHaveBeenLastCalledWith('09:00');
     expect(hour().value).toBe('09');
     expect(minute().value).toBe('00');
+  });
+
+  it('clamps on Enter too, which submits the form without a blur', async () => {
+    const onValueChange = vi.fn();
+    render({ min: '08:00', name: 'at', onValueChange });
+    const user = userEvent.setup();
+    hour().focus();
+    await user.keyboard('0600{Enter}');
+    expect(onValueChange).toHaveBeenLastCalledWith('08:00');
+    expect(document.querySelector<HTMLInputElement>('input[type="hidden"]')?.value).toBe('08:00');
+    expect(document.activeElement).toBe(minute());
+  });
+
+  it('clamps on Enter from a segment the raster fixes', () => {
+    const onValueChange = vi.fn();
+    render({ value: '06:00', min: '08:00', step: 3600, onValueChange });
+    expect(minute().readOnly).toBe(true);
+    fireEvent.keyDown(minute(), { key: 'Enter' });
+    expect(onValueChange).toHaveBeenLastCalledWith('08:00');
+  });
+
+  it('has the time in the form when a handler submits on the same Enter', async () => {
+    render({ min: '08:00', name: 'at' });
+    const user = userEvent.setup();
+    let posted: string | undefined;
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Enter')
+        posted = document.querySelector<HTMLInputElement>('input[type="hidden"]')?.value;
+    };
+    document.addEventListener('keydown', onKeydown);
+    hour().focus();
+    await user.keyboard('0600{Enter}');
+    document.removeEventListener('keydown', onKeydown);
+    expect(posted).toBe('08:00');
   });
 
   it('clamps to a bound in the field’s own shape when the bound omits the seconds', async () => {

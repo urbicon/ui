@@ -20,7 +20,9 @@ import {
 import { authError } from '../handlers/errors.js';
 import { enforceRateLimit, sharedLimiter } from '../rate-limit.js';
 import { establishSession, resolveSessionMeta } from '../session.js';
+import { noteStaySignedIn } from '../stay-signed-in.js';
 import {
+  normalizeEmail,
   readJsonBody,
   validatePasskeyNameInput,
   validatePasskeyPasswordInput
@@ -609,14 +611,16 @@ function authenticationOptionsHandler<R extends string>(
       const limited = await enforceRateLimit(rateLimiter, getClientAddress());
       if (limited) return limited;
 
-      const body = await request.json().catch(() => ({}));
-      const email = body?.email;
+      const body = (await readJsonBody(request)) as { email?: unknown };
+      const email = normalizeEmail(body.email);
 
       // `email` is an optional UX hint: when supplied and known, scope the
-      // ceremony to that user's credentials (`allowCredentials`). Absent or
-      // unknown → an empty list, i.e. the discoverable-credential flow where
-      // the authenticator offers any resident credential for this RP. Either
-      // way we do NOT leak whether the email exists.
+      // ceremony to that user's credentials (`allowCredentials`), which a
+      // security key without a resident credential needs. Absent or unknown →
+      // an empty list, i.e. the discoverable-credential flow where the
+      // authenticator offers any resident credential for this RP. So the answer
+      // tells an address with passkeys from one without: AUTH.md, "Account
+      // enumeration & timing".
       let credentialIds: string[] = [];
       if (email) {
         const user = await deps.repos.user.findByEmail(email);
@@ -703,8 +707,9 @@ function authenticationVerifyHandler<R extends string>(
       // replay) downstream can reuse it.
       cookies.delete(cookieName, { path: '/' });
 
-      const { credential } = (await readJsonBody(request)) as {
+      const { credential, rememberMe } = (await readJsonBody(request)) as {
         credential: AuthenticationCredentialJSON;
+        rememberMe?: unknown;
       };
 
       if (!credential) {
@@ -765,6 +770,7 @@ function authenticationVerifyHandler<R extends string>(
       // a strong, phishing-resistant factor, so a successful assertion
       // establishes the session directly even when `user.totpEnabled` is set.
       // The 2FA gate applies only to the password login path (see login.ts).
+      noteStaySignedIn(cookies, deps.config.jwt, rememberMe);
       const established = await establishSession(
         cookies,
         user,

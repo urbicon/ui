@@ -85,7 +85,9 @@ interface ComboboxBaseProps<T extends SelectValue = string>
    */
   error?: string;
   /**
-   * Marks the field as required. Adds the asterisk on the label. @default false
+   * Marks the field as required: the asterisk on the label, and a submit held
+   * back until an option is picked. Text typed without a pick is not enough.
+   * @default false
    *
    * In multi-select mode this is visual only — the transient search input
    * carries no native `required` (it is cleared after each pick), so enforce a

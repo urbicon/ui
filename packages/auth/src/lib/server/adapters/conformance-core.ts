@@ -1,6 +1,6 @@
 import type { RefreshTokenConfig } from '../../types.js';
 import { issueRefreshToken, rotateRefreshToken } from '../refresh-token.js';
-import type { Passkey, Repositories } from './types.js';
+import type { FullAuthUser, Passkey, Repositories } from './types.js';
 
 /**
  * # Adapter conformance suite
@@ -39,7 +39,9 @@ import type { Passkey, Repositories } from './types.js';
  *
  * `setup()` MUST return a clean, isolated repository set on every call — the
  * suite calls it once per check and assumes no shared state between checks
- * (wipe the schema, use a fresh transaction, or hand back new in-memory maps).
+ * (wipe the schema, or hand back new in-memory maps). One transaction per check
+ * does not work where a refused insert aborts it, as on Postgres: some checks
+ * read again after a write your adapter has to refuse.
  * `capabilities` gates the optional-repository checks: a check whose required
  * repos you do not declare is reported as skipped rather than failing. List
  * every optional repository and set the ones you do not implement to `false` —
@@ -340,6 +342,30 @@ async function retiredInvitationId(
   return inv.id;
 }
 
+/** Every field of a user row; the type makes the list complete. */
+const USER_FIELDS = Object.keys({
+  id: true,
+  email: true,
+  name: true,
+  role: true,
+  emailVerified: true,
+  passwordHash: true,
+  tokenVersion: true,
+  failedLoginAttempts: true,
+  lockedUntil: true,
+  lastFailedLogin: true,
+  verificationToken: true,
+  verificationTokenExpires: true,
+  passwordResetToken: true,
+  passwordResetTokenExpires: true,
+  pendingEmail: true,
+  emailChangeToken: true,
+  emailChangeTokenExpires: true,
+  totpEnabled: true,
+  totpSecret: true,
+  totpConfirmedAt: true
+} satisfies Record<keyof FullAuthUser, true>) as (keyof FullAuthUser)[];
+
 const futureDate = () => new Date(Date.now() + 60 * 60_000);
 const pastDate = () => new Date(Date.now() - 60 * 60_000);
 
@@ -551,6 +577,26 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
     expect((await repos.user.findByEmail(user.email))?.tokenVersion).toBe(before + 1);
     expect(byId?.tokenVersion, 'a row read by id must not follow the store').toBe(before);
     expect(byEmail?.tokenVersion, 'a row read by email must not follow the store').toBe(before);
+  }),
+
+  check('user.findByEmail returns the row findById returns', [], async (repos, h) => {
+    // Sign-in reads by email and trusts what it gets: a `totpEnabled` missing
+    // from that query lets the password alone in, without an error anywhere.
+    const user = await seedUser(repos, h.role);
+    await repos.user.setVerificationToken(user.id, 'verify-hash', futureDate());
+    await repos.user.setPasswordResetToken(user.id, 'reset-hash', futureDate());
+    await repos.user.setEmailChangeToken(user.id, 'next@conformance.test', 'hash', futureDate());
+    await repos.user.recordFailedLogin(user.id, { maxAttempts: 1, lockedUntil: futureDate() });
+    await repos.user.incrementTokenVersion(user.id);
+    await repos.user.setTotpSecret(user.id, 'encrypted-secret');
+    await repos.user.enableTotp(user.id);
+
+    const byId = await repos.user.findById(user.id);
+    const byEmail = await repos.user.findByEmail(user.email);
+    for (const field of USER_FIELDS) {
+      expect(byId?.[field] ?? null, `${field} is read by id`).not.toBeNull();
+      expect(byEmail?.[field], `${field} is the same by email`).toEqual(byId?.[field]);
+    }
   }),
 
   check('user.setEmailChangeToken overwrites an in-flight change', [], async (repos, h) => {
@@ -1193,11 +1239,12 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
     async (repos, h) => {
       const repo = need(repos.refreshToken, 'refreshToken');
       const [userX, userY] = await seedUserIds(repos, h.role, 'rt-x', 'rt-y');
-      // Two families for userX, one for userY; the rows are looked up by hash.
+      // Three families for userX, one for userY; the rows are looked up by hash.
       const tok = (userId: string, tokenHash: string, family: string) =>
         repo.create({ userId, tokenHash, family, expiresAt: futureDate() });
       await tok(userX, 'h-a', 'fam-a');
       await tok(userX, 'h-b', 'fam-b');
+      await tok(userX, 'h-d', 'fam-d');
       await tok(userY, 'h-c', 'fam-c');
 
       await repo.revokeFamily('fam-a');
@@ -1205,9 +1252,11 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
       expect((await repo.findByHash('h-b'))?.revokedAt ?? null, 'family-b untouched').toBeNull();
 
       await repo.revokeAllForUser(userX);
-      expect((await repo.findByHash('h-b'))?.revokedAt, 'user-x fully revoked').toBeInstanceOf(
-        Date
-      );
+      for (const hash of ['h-b', 'h-d']) {
+        expect((await repo.findByHash(hash))?.revokedAt, 'every family of user-x').toBeInstanceOf(
+          Date
+        );
+      }
       expect((await repo.findByHash('h-c'))?.revokedAt ?? null, 'user-y untouched').toBeNull();
     }
   ),
@@ -1533,6 +1582,29 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
       assertMaterial((await repo.findByUserId(owner))[0], 'findByUserId');
     }
   ),
+
+  check('passkey.create refuses a credential id it already has', ['passkey'], async (repos, h) => {
+    // An upsert here would hand the account's key over to whoever registers its
+    // credential id a second time.
+    const repo = need(repos.passkey, 'passkey');
+    const [owner, other] = await seedUserIds(repos, h.role, 'pk-first', 'pk-second');
+    const key = (byte: number) => ({
+      credentialId: 'cred-1',
+      publicKey: new Uint8Array([byte]),
+      publicKeyAlg: -7,
+      counter: 0,
+      aaguid: 'aaguid'
+    });
+    await repo.create(owner, key(1));
+
+    for (const userId of [other, owner]) {
+      await expect(repo.create(userId, key(2))).rejects.toThrow();
+    }
+    const stored = await repo.findByCredentialId('cred-1');
+    expect(stored?.userId, 'still the first owner').toBe(owner);
+    expect(Array.from(stored?.publicKey ?? []), 'still the first key').toEqual([1]);
+    expect(await repo.findByUserId(other), 'nothing under the second').toEqual([]);
+  }),
 
   check(
     'passkey.findByUserId lists only the owner’s credentials',

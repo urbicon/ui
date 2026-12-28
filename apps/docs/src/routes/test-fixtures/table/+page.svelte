@@ -271,7 +271,8 @@
 
   <!-- Remote table on the managed server source: the query is a deterministic mock
        backend with latency. The spec asserts a search / sort interaction fires a new
-       request (visible counter) and the table renders the fresh result. -->
+       request (visible counter) and the table renders the fresh result. `onRowClick`
+       is there for the row focus: only an interactive table has one. -->
   <section data-testid="table-remote">
     <h2 class="text-text-primary mb-4 text-lg font-semibold">Remote (server source)</h2>
     <p class="text-text-secondary mb-4 text-sm">
@@ -283,6 +284,7 @@
       source={{ processing: 'server', query: remoteQuery, debounceMs: 50 }}
       searchDebounceMs={50}
       viewDefaults={{ pageSize: 10 }}
+      onRowClick={() => {}}
       ariaLabel="Remote fixture table"
     />
   </section>

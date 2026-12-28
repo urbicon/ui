@@ -166,7 +166,7 @@ export function resolveValueById<T extends TableItem>(
 export function formatCellValue<T extends TableItem>(
   item: T,
   column: Column<T>,
-  locale: string
+  format: CellFormat
 ): string {
   const value = resolveColumnValue(column, item);
 
@@ -179,30 +179,37 @@ export function formatCellValue<T extends TableItem>(
     const formatted = (column.formatter as (v: unknown, item: T, locale: string) => string | null)(
       value,
       item,
-      locale
+      format.locale
     );
     if (formatted !== null) return formatted;
   }
 
-  return formatValue(value, column, locale);
+  return formatValue(value, column, format);
+}
+
+/** What the table needs to write a value: a resolved tag and its words for a boolean. */
+export interface CellFormat {
+  locale: string;
+  yes: string;
+  no: string;
 }
 
 /** What the table writes for a value when no `formatter` does. */
 export function formatValue<T extends TableItem>(
   value: unknown,
   column: Column<T>,
-  locale: string
+  format: CellFormat
 ): string {
   if (value === undefined || value === null) return '';
 
   if (typeof value === 'boolean') {
-    return value ? 'Yes' : 'No';
+    return value ? format.yes : format.no;
   }
 
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return 'Invalid Date';
     const zone = 'timezone' in column ? column.timezone : undefined;
-    return value.toLocaleDateString(locale, { timeZone: toIntlTimeZone(zone) });
+    return value.toLocaleDateString(format.locale, { timeZone: toIntlTimeZone(zone) });
   }
 
   return toText(value);
@@ -263,7 +270,7 @@ export function normalizeItems<T extends TableItem>(items: readonly T[], write?:
   // is a mere key, and yields.
   const reserved = new Set(held ? stamps.filter((_, i) => ids[i] === undefined) : []);
 
-  // Compared as text: `1` and `'1'` are two ids, but one DOM id.
+  // Compared as text: `1` and `'1'` are two ids, but one `data-row-key`.
   const taken = new Set<string>();
   let spare = rows.length;
 
@@ -303,8 +310,8 @@ export function resolveRowItemId(item: TableItem): string | number {
 }
 
 /**
- * The row's key in a list and its DOM id. Unique among the rows of one table,
- * also where an `id` is not.
+ * The row's key in a list and its `data-row-key`. Unique among the rows of one
+ * table, also where an `id` is not.
  */
 export function resolveRowKey(item: TableItem): string {
   return stampOf(item) ?? String(resolveRowItemId(item));

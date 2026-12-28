@@ -55,7 +55,8 @@ export function useFormReset(
 
   $effect(() => {
     const target = element();
-    const form = target?.closest('form');
+    // `form` first: a control outside its form names it with the `form` attribute.
+    const form = (target as Partial<HTMLInputElement> | undefined)?.form ?? target?.closest('form');
     if (!target || !form) return;
     let live = true;
 

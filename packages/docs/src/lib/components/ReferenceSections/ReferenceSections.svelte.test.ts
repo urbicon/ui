@@ -86,8 +86,8 @@ describe('ReferenceSections', () => {
     expect([...hrefs]).toEqual(['#type-ButtonIntent']);
     for (const href of hrefs) {
       const name = (href ?? '').slice('#type-'.length);
-      const row = [...target.querySelectorAll('#types tr[id]')].find((r) =>
-        r.id.startsWith(`type-${name}-`)
+      const row = [...target.querySelectorAll<HTMLElement>('#types tr[data-row-key]')].find((r) =>
+        r.dataset.rowKey?.startsWith(`type-${name}-`)
       );
       expect(row, `no Types row for ${name}`).toBeTruthy();
     }

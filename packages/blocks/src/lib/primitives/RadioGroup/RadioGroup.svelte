@@ -108,6 +108,16 @@
     if (disabled) return;
     value = itemValue;
     onValueChange?.(itemValue);
+    // The browser has checked the radio by now, and a parent that wrote another
+    // value back leaves every `checked` as it was before the click, so nothing
+    // re-renders and the refused radio would be the one that posts. Kit's form
+    // has read it off the `input` event too.
+    if (value === itemValue) return;
+    for (const radio of groupElement?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ??
+      []) {
+      if (radio.name === name) radio.checked = radio.value === value;
+    }
+    remote.push();
   }
 
   let groupElement = $state<HTMLDivElement>();

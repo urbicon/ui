@@ -27,6 +27,21 @@ export function parseDurationSeconds(value: string): number {
   }
 }
 
+const UNITS = [
+  ['day', 86_400_000],
+  ['hour', 3_600_000],
+  ['minute', 60_000],
+  ['second', 1000]
+] as const;
+
+/** A lifetime in words of `locale`, in the largest unit it fills whole: `1 hour`, `15 Minuten`. */
+export function formatDuration(ms: number, locale: string): string {
+  const [unit, size] = UNITS.find(([, length]) => ms % length === 0) ?? UNITS[3];
+  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(
+    ms / size
+  );
+}
+
 /**
  * The lifetime each mailed single-use token gets when `config.tokenTtl` leaves
  * it unset. One table rather than a literal per handler: these are the values a

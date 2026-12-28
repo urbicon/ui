@@ -92,6 +92,10 @@ export const AGENTS_WORD_BUDGET = 1613;
 export const ALLOWLIST: ReadonlyArray<readonly [what: string, why: string]> = [
   ['NOT_DECIDABLE', 'a verdict the architecture-probe skill writes, not a constant in the code'],
   ['src/runtime/server/respond.js', 'a file inside @sveltejs/kit, cited to locate its CSRF gate'],
+  ...(['ADDRESS_HEADER', 'XFF_DEPTH'] as const).map(
+    (name) =>
+      [name, 'an environment variable of @sveltejs/adapter-node, set where the app runs'] as const
+  ),
   [
     'src/routes/.well-known/jwks.json/+server.ts',
     'a route the consumer mounts in their own app — AUTH.md says "e.g."'

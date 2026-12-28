@@ -3,7 +3,13 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { de } from '../../../i18n/de.js';
-import { fetcherReturning, jsonResponse, mounter, settle } from '../__fixtures__/fetcher.js';
+import {
+  fetcherReturning,
+  jsonResponse,
+  lastRequestBody,
+  mounter,
+  settle
+} from '../__fixtures__/fetcher.js';
 import type { LoginPageProps } from './index.js';
 import LoginPage from './LoginPage.svelte';
 
@@ -102,5 +108,27 @@ describe('LoginPage passkey success body', () => {
     // portal or proxy answering the verify request with a body of its own.
     expect(onSuccess).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toContain(de.auth.errors.serverError);
+  });
+});
+
+describe('LoginPage remember me, passkey only', () => {
+  const signedIn = () =>
+    fetcherReturning(optionsResponse(), jsonResponse(200, { user: { id: 'u1' } }));
+
+  it('shows the box it reports on', async () => {
+    const fetcher = signedIn();
+    render({ rememberMe: true, fetcher });
+    await settle();
+    await userEvent.click(screen.getByLabelText(de.auth.login.rememberMe));
+    await signInWithPasskey();
+    expect(lastRequestBody(fetcher)).toMatchObject({ rememberMe: true });
+  });
+
+  it('says nothing about it without the prop', async () => {
+    const fetcher = signedIn();
+    render({ fetcher });
+    await signInWithPasskey();
+    expect(screen.queryByLabelText(de.auth.login.rememberMe)).toBeNull();
+    expect(lastRequestBody(fetcher)).not.toHaveProperty('rememberMe');
   });
 });

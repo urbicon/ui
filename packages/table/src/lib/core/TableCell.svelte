@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
   import { isHeldAtWidth } from '#lib/cells/held-cells.js';
   import SearchHighlight from '#lib/features/SearchHighlight.svelte';
-  import { getCellLocale, getTableContext } from '#lib/stores/TableStore.svelte.js';
+  import { getCellFormat, getTableContext } from '#lib/stores/TableStore.svelte.js';
   import type { Column, TableItem } from '#lib/types/tableTypes.js';
   import { customCellVariants } from '#lib/variants/index.js';
   import {
@@ -20,7 +20,7 @@
   // The default `Date` branch of `formatCellValue` needs a resolved tag —
   // `undefined` there follows the runtime and diverges across the SSR
   // boundary. Resolved once per table by `<TableProvider>`, not per cell.
-  const cellLocale = $derived(getCellLocale());
+  const cellFormat = $derived(getCellFormat());
 
   export type TableCellProps = {
     item: TableItem;
@@ -84,8 +84,8 @@
   const text = $derived.by(() => {
     if (value === undefined) return '';
     return hasSnippet || CellComponent
-      ? formatValue(value, column, cellLocale)
-      : formatCellValue(item, column, cellLocale);
+      ? formatValue(value, column, cellFormat)
+      : formatCellValue(item, column, cellFormat);
   });
 
   // Whether the content ends in an ellipsis at the column's width. Anything else
