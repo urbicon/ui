@@ -55,7 +55,8 @@ export interface PushServiceOptions {
   /**
    * How long one push endpoint may take to answer, in milliseconds. The user
    * supplies the endpoint, so without a limit one that never answers holds
-   * `sendPush` open. A push that runs out of time comes back as failed.
+   * `sendPush` open. A push that runs out of time comes back as failed. There
+   * is no value that turns the limit off.
    * @default 10_000
    */
   timeoutMs?: number;
@@ -90,6 +91,12 @@ export function createPushService(
       })
     : null;
   const timeoutMs = options?.timeoutMs ?? 10_000;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    // Zero would end every push before it starts, reported per push only.
+    throw new Error(
+      `[auth] createPushService: timeoutMs must be a positive number of milliseconds, got ${timeoutMs}.`
+    );
+  }
 
   // `manual`, because the endpoint check has only seen the first address: a
   // redirect is an answer that is not ok, never a second request.

@@ -39,7 +39,9 @@ import type { FullAuthUser, Passkey, Repositories } from './types.js';
  *
  * `setup()` MUST return a clean, isolated repository set on every call — the
  * suite calls it once per check and assumes no shared state between checks
- * (wipe the schema, use a fresh transaction, or hand back new in-memory maps).
+ * (wipe the schema, or hand back new in-memory maps). One transaction per check
+ * does not work where a refused insert aborts it, as on Postgres: some checks
+ * read again after a write your adapter has to refuse.
  * `capabilities` gates the optional-repository checks: a check whose required
  * repos you do not declare is reported as skipped rather than failing. List
  * every optional repository and set the ones you do not implement to `false` —

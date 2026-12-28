@@ -24,7 +24,8 @@ export function noteStaySignedIn(cookies: Cookies, config: JwtConfig, answer: un
   cookies.set(COOKIE_NAME, '1', {
     path: '/',
     httpOnly: true,
-    // As the session cookie, so that no request carries one without the other.
+    // As the session cookie, so that no request to this host carries one
+    // without the other.
     secure: assertCookieSameSiteSecure('jwt', sameSite, config.cookieSecure),
     sameSite
   });

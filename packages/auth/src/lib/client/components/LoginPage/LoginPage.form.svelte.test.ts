@@ -2,7 +2,13 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetcherReturning, jsonResponse, mounter, settle } from '../__fixtures__/fetcher.js';
+import {
+  fetcherReturning,
+  jsonResponse,
+  lastRequestBody,
+  mounter,
+  settle
+} from '../__fixtures__/fetcher.js';
 import { errorMessage, errorRegion, liveRegionsAround } from '../__fixtures__/live-regions.js';
 import type { LoginPageProps } from './index.js';
 import LoginPage from './LoginPage.svelte';
@@ -22,12 +28,6 @@ async function signIn(email = 'ada@example.com', password = 'hunter2hunter2') {
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   await settle();
 }
-
-const lastRequestBody = (fetcher: typeof globalThis.fetch) => {
-  const calls = vi.mocked(fetcher).mock.calls;
-  const [, init] = calls[calls.length - 1] as [string, RequestInit];
-  return JSON.parse(init.body as string);
-};
 
 describe('LoginPage — form paths', () => {
   it('renders the labelled fields and the default links', () => {

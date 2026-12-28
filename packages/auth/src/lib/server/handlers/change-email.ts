@@ -39,9 +39,10 @@ export interface ChangeEmailHandlerOptions {
 /**
  * Request an email change. Re-auth gated; verification is sent to the NEW
  * address (proving control of it) plus a notice to the OLD one. The response is
- * always `{ success: true }` after re-auth and the token/mail work runs
- * decoupled, so neither content nor timing reveals whether the target address
- * already belongs to an account (account-enumeration defense). The change only
+ * always `{ success: true }` after re-auth, the token/mail work runs decoupled
+ * and the notice goes out for a taken address too, so neither the answer nor its
+ * timing nor the asker's own mailbox reveals whether the target address already
+ * belongs to an account (account-enumeration defense). The change only
  * takes effect once confirmed via {@link createVerifyEmailChangeHandler}.
  */
 export function createChangeEmailHandler<R extends string>(
@@ -112,11 +113,25 @@ async function issueEmailChange<R extends string>(
   transport: EmailTransport,
   options: ChangeEmailHandlerOptions
 ): Promise<void> {
-  // No-op when it's already the current address (nothing to change) or already
-  // taken by another account (collision → silent: no token, no mail to the
-  // foreign address; the response already revealed nothing).
   if (newEmail === user.email) return;
-  if (await deps.repos.user.findByEmail(newEmail)) return;
+
+  const { t, locale, appName, from } = resolveEmailSettings(deps.config, deps.logger);
+
+  // Awareness notice to the OLD address so the real owner can react to a
+  // change they didn't initiate (the swap only happens after confirmation).
+  const sendNotice = () => {
+    const ctx = { name: user.name, appName, from, t, newEmail };
+    const notice = options.changeEmailEmail?.(ctx) ?? buildChangeEmailNotice(ctx, t);
+    return transport.send({ from, ...notice, to: user.email });
+  };
+
+  // An address that has an account gets no token and no mail. The notice goes
+  // out all the same: whoever asked reads that mailbox, and a missing one would
+  // tell them the address is taken.
+  if (await deps.repos.user.findByEmail(newEmail)) {
+    await sendNotice();
+    return;
+  }
 
   const token = generateSecureToken();
   const tokenHash = hashToken(token);
@@ -129,19 +144,13 @@ async function issueEmailChange<R extends string>(
   const verifyUrl = new URL('/auth/verify-email-change', deps.config.appUrl);
   verifyUrl.searchParams.set('token', token);
 
-  const { t, locale, appName, from } = resolveEmailSettings(deps.config, deps.logger);
-
   // Confirmation link to the NEW address — proves control of it.
   const expiresIn = formatDuration(ttlMs, locale);
   const confirmCtx = { name: user.name, url: verifyUrl.toString(), appName, from, t, expiresIn };
   const confirm = options.verifyEmailChangeEmail?.(confirmCtx) ?? buildChangeEmail(confirmCtx, t);
   await transport.send({ from, ...confirm, to: newEmail });
 
-  // Awareness notice to the OLD address so the real owner can react to a
-  // change they didn't initiate (the swap only happens after confirmation).
-  const noticeCtx = { name: user.name, appName, from, t, newEmail };
-  const notice = options.changeEmailEmail?.(noticeCtx) ?? buildChangeEmailNotice(noticeCtx, t);
-  await transport.send({ from, ...notice, to: user.email });
+  await sendNotice();
 
   // Token and both mails are out. Unguarded, a throw here would land in the
   // caller's catch and be filed as `onEmailChangeFailed` — the opposite of what

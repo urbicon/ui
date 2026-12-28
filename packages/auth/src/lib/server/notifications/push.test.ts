@@ -304,6 +304,10 @@ describe('a push endpoint that does not play along', () => {
     expect(repo.delete).not.toHaveBeenCalled();
   });
 
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])('refuses a limit of %s', (timeoutMs) => {
+    expect(() => createPushService(vapid, { timeoutMs })).toThrow(/timeoutMs/);
+  });
+
   it('gives up on one that never answers', async () => {
     const { sub, service } = await setup('silence');
     const [result] = await service.sendPush([sub], { title: 'hi' });

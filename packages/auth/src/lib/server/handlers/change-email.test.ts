@@ -189,7 +189,7 @@ describe('createChangeEmailHandler', () => {
     expect(notice.subject).toBe('Heads up');
   });
 
-  it('is account-enumeration safe: a taken target still returns success but stages nothing', async () => {
+  it('is account-enumeration safe: a taken target gets the same answer and the same notice', async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     const deps = createMockAuthDeps({
       user: {
@@ -207,10 +207,13 @@ describe('createChangeEmailHandler', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).success).toBe(true);
 
-    // No token, no mail to the foreign address — the response leaked nothing.
+    // The asker reads the mailbox of their own account: a notice that came for
+    // free addresses only would answer the question the response does not.
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 0));
+    expect(send.mock.calls.map(([mail]) => mail.to)).toEqual([(await currentUser()).email]);
+    expect(send.mock.calls[0][0].text).toContain('taken@test.com');
     expect(deps.repos.user.setEmailChangeToken).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
   });
 
   it('routes a decoupled failure to onEmailChangeFailed without leaking it to the user', async () => {

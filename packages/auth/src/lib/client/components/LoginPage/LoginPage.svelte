@@ -210,6 +210,12 @@
   const cls = (base: string, slot?: string) => slotClass(unstyled, base, slot);
 </script>
 
+{#snippet rememberMeBox()}
+  {#if showRememberMe}
+    <Checkbox bind:checked={rememberMeChecked} label={t.auth.login.rememberMe} {unstyled} />
+  {/if}
+{/snippet}
+
 <AuthPageShell
   title={awaitingTwoFactor ? t.twoFactor.loginTitle : t.auth.login.title}
   {error}
@@ -271,9 +277,7 @@
           class={slotClasses.field}
         />
 
-        {#if showRememberMe}
-          <Checkbox bind:checked={rememberMeChecked} label={t.auth.login.rememberMe} {unstyled} />
-        {/if}
+        {@render rememberMeBox()}
 
         <Button
           type="submit"
@@ -298,6 +302,9 @@
     {/if}
 
     {#if showPasskey}
+      {#if showRememberMe && !showPassword}
+        <div class={cls('mb-4')}>{@render rememberMeBox()}</div>
+      {/if}
       <Button
         variant="outlined"
         intent="neutral"
