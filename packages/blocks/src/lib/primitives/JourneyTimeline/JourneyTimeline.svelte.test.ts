@@ -394,7 +394,9 @@ describe.runIf(process.env.SVELTE_ASYNC === '1')('while an update waits for an a
     if (act === arrow) expect(titleOf(document.activeElement)).toBe('Beta');
 
     open();
+    // The click's own changes are applied first, the new list a turn after them.
     await settled();
+    await tick();
     window.removeEventListener('error', errors);
     expect(errors).not.toHaveBeenCalled();
     expect(triggers()).toHaveLength(next.length);

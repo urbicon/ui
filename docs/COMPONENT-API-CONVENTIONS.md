@@ -270,8 +270,6 @@ Props that represent user-controlled state support two-way binding via `bind:`. 
 good. An unbound `$bindable` keeps what is written to it, so no second state is needed: derive what
 shows from the prop and, while it is unset, from the default. Never write that default back on mount.
 
-Choosing what is chosen already is no change: the callback stays silent.
-
 When a prop has a visual-only intermediate state, that state is also bindable:
 
 ```svelte
@@ -626,12 +624,12 @@ on both arms, so there is no removal case.
 announces: the thumb of a Slider, the text field of a DatePicker, the `svg` of a Sankey. Where that is
 one element inside the root, destructure all three out of `restProps` and set them there; a root
 `<div>` without a role may not carry a name. A root that only holds several widgets, such as
-Calendar's, keeps them in `restProps`: an app that names it gives it a `role` too. A visible `label`
-wins over `aria-label`, so that what is read out is what is on screen.
+Calendar's, keeps them in `restProps`: an app that names it gives it a `role` too. Drop `aria-label`
+there while a visible `label` is set, so that what is read out is what is on screen.
 
-`src/lib/internal/app-contract.svelte.test.ts` lists the components with such an inner element, those
-that compose an app's handler, and those whose bound variable may start as `undefined`. A new one gets
-its row there.
+`src/lib/internal/app-contract.svelte.test.ts` holds a row for many of the components with such an
+inner element, that compose an app's handler, or whose bound variable may start as `undefined`. Add one
+for a new component.
 
 ## Stability
 

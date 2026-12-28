@@ -62,6 +62,10 @@
     ondragover: ondragoverProp,
     ondragleave: ondragleaveProp,
     ondrop: ondropProp,
+    // Onto the text field; `label` is its name otherwise.
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
+    'aria-describedby': ariaDescribedby,
     ...restProps
   }: PromptInputProps = $props();
 
@@ -134,10 +138,10 @@
   });
 
   // ── Value ──────────────────────────────────────────────────────────────────
-  function handleInput(event: Event & { currentTarget: HTMLTextAreaElement }) {
-    value = event.currentTarget.value;
-    onValueChange?.(value);
-    adjustHeight();
+  /** What the text field writes. A text the app replaces is read back from `value`. */
+  function acceptText(text: string) {
+    value = text;
+    onValueChange?.(text);
   }
 
   const canSubmit = $derived((value.trim().length > 0 || attachments.length > 0) && !disabled);
@@ -384,14 +388,15 @@
     bind:this={textareaRef}
     id={fieldId}
     class={cls('textarea')}
-    bind:value
+    bind:value={() => value, acceptText}
     {placeholder}
     {disabled}
     rows={minRows}
-    aria-label={label}
+    aria-label={ariaLabel ?? label}
+    aria-labelledby={ariaLabelledby}
     aria-keyshortcuts={keyshortcuts}
-    aria-describedby={error ? errorId : undefined}
-    oninput={handleInput}
+    aria-describedby={[error && errorId, ariaDescribedby].filter(Boolean).join(' ') || undefined}
+    oninput={adjustHeight}
     onkeydown={handleKeydown}
     onpaste={handlePaste}></textarea>
 

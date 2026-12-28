@@ -136,7 +136,9 @@
 
   function activate(item: JourneyNode, key: string, header: HTMLElement) {
     rovingKey = key;
-    if (key === focusedKey) return;
+    // Of a node that shows because the one `focusId` names is gone, the app has
+    // not heard yet.
+    if (key === focusedKey && (focusId === undefined || focusId === item.id)) return;
     picked = { key, id: item.id };
     focusId = item.id;
     onFocusChange?.(item.id);

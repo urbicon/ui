@@ -29,7 +29,9 @@
     <TabItem value="c" aria-controls="own-panel">Tab C</TabItem>
   {/snippet}
   {#snippet panels()}
-    <TabPanel value="a" transition={false} aria-labelledby="elsewhere">Panel A</TabPanel>
+    <TabPanel value="a" transition={false} aria-labelledby="elsewhere" tabindex={-1}
+      >Panel A</TabPanel
+    >
   {/snippet}
 </Tab>
 

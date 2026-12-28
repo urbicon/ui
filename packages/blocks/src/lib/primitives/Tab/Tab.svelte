@@ -199,7 +199,9 @@
     },
 
     selectTab(tabValue: string) {
-      if (disabled || tabValue === activeValue) return;
+      // Compared with `value` and not with what shows: the default counts as
+      // chosen, and reaches a bound variable, once the user clicks it.
+      if (disabled || tabValue === value) return;
       value = tabValue;
       onValueChange?.(tabValue);
     },

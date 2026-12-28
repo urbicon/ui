@@ -16,6 +16,7 @@
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
     preset,
+    tabindex,
     ...restProps
   }: TabPanelProps = $props();
 
@@ -86,7 +87,7 @@
       ? resolveClassChain(slotClasses?.panel, className)
       : styles.panel({ class: [slotClasses?.panel, className] })}
     hidden={!isActive}
-    tabindex={isActive ? 0 : -1}
+    tabindex={isActive ? (tabindex ?? 0) : -1}
     data-state={isActive ? 'active' : 'inactive'}
   >
     {#if transition && isActive}

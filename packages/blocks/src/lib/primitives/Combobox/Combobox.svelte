@@ -76,6 +76,7 @@
     id: idProp,
     'aria-describedby': ariaDescribedby,
     'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
     ...restProps
   }: ComboboxProps<T> = $props();
 
@@ -1185,9 +1186,9 @@
   is transient search text (cleared after each pick), so a native `required` on
   it would wrongly block submit even with tags selected.
 
-  A consumer `aria-label` is forwarded onto the input (destructured out of
-  restProps so it never lands on the role-less wrapper `<div>` — axe
-  aria-prohibited-attr), but ONLY when no visible `label` renders. Unlike Select —
+  A consumer `aria-label` or `aria-labelledby` is forwarded onto the input
+  (destructured out of restProps so it never lands on the role-less wrapper `<div>` —
+  axe aria-prohibited-attr), the first ONLY when no visible `label` renders. Unlike Select —
   which names its trigger via `aria-labelledby` (HIGHER ARIA precedence than
   aria-label) — Combobox names the input via a native `<label for>` (LOWER
   precedence than aria-label), so an unconditional aria-label would override a
@@ -1210,6 +1211,7 @@
     aria-invalid={ff.invalid ? 'true' : undefined}
     aria-describedby={describedBy}
     aria-label={label ? undefined : ariaLabel}
+    aria-labelledby={ariaLabelledby}
     autocomplete="off"
     class={cls}
     placeholder={effectivePlaceholder}

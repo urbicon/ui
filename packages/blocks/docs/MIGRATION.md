@@ -20,12 +20,19 @@ for the v8 view-state rewrite.
 `let tab = $state()` with `<Tab bind:value={tab}>` stayed `undefined` whatever the user chose. It now
 holds the choice. The same goes for `bind:value` on Accordion, Planner and ResourceTimeline, `bind:open`
 on Collapsible, ToolCallCard and ReasoningDisclosure, and `bind:focusId` on JourneyTimeline. Nothing is
-written before the user does something. Look for code that reads such a variable and has only ever seen
-`undefined`:
+written before the user does something, except by a ToolCallCard that opens itself when its call fails.
+Look for code that reads such a variable and has only ever seen `undefined`:
 
 ```sh
-rg -nU '<(Tab|Accordion|Planner|ResourceTimeline|Collapsible|ToolCallCard|ReasoningDisclosure|JourneyTimeline)\b(?:=>|[^>])*?\bbind:' --glob '*.svelte' src
+rg -nU '<(Tab|Accordion|Planner|ResourceTimeline|Collapsible|ToolCallCard|ReasoningDisclosure|JourneyTimeline)\b(?:"[^"]*"|=>| [<>]=? |[^>"])*?\bbind:' --glob '*.svelte' src
 ```
+
+- **What you bind has to be reactive.** `bind:value={data.tab}` with a plain `data` from `load` used to
+  switch tabs while `data.tab` was missing, as the component kept the choice to itself. Now the click
+  goes to `data.tab`, and nothing shows it. Svelte warns of it in development
+  (`binding_property_non_reactive`). Copy the value into a `$state` of your own.
+- **JourneyTimeline shows its default node** when the one the user opened is removed, also while
+  `focusId` is bound. It used to show none.
 
 ### `onclick` on TabItem and SegmentItem no longer replaces the selection
 
@@ -33,17 +40,26 @@ Your `onclick` used to take the place of the component's own, so a click selecte
 component selects first and your handler runs after it. If it selected by hand, drop that part.
 
 What the component sets on TabItem, TabPanel and SegmentItem can no longer be overridden: `id`, `role`,
-`type`, `tabindex`, `aria-selected`, `aria-checked`, `aria-labelledby` on a panel, and `aria-controls`
-on a tab that has a TabPanel. Each such attribute could break the link between tab and panel.
+`type`, `data-state`, `aria-selected`, `aria-checked`, `tabindex` on a tab or a segment, `hidden` and
+`aria-labelledby` on a panel, and `aria-controls` on a tab that has a TabPanel. Each could contradict
+the selection or break the link between tab and panel.
 
 ```sh
-rg -nU '<(TabItem|TabPanel|SegmentItem)\b(?:=>|[^>])*?\b(onclick|id|role|type|tabindex|aria-(selected|checked|labelledby|controls))=' --glob '*.svelte' src
+rg -nU '<(TabItem|TabPanel|SegmentItem)\b(?:"[^"]*"|=>| [<>]=? |[^>"])*?[\s{](onclick|id|role|type|tabindex|hidden|data-state|aria-(selected|checked|labelledby|controls))[=}>\s]' --glob '*.svelte' src
 ```
 
 ### Clicking the active tab or segment calls nothing
 
 `onValueChange` on Tab and SegmentGroup fired for a click on what was selected already. It now fires
-for a change only. To react to every click, use `onclick` on the TabItem or SegmentItem.
+only when the click changes `value`. To react to every click, use `onclick` on the TabItem or
+SegmentItem. Two cases need a look:
+
+- **You pass a fallback**, as in `value={tabs.includes(chosen) ? chosen : tabs[0]}`. A click on the
+  fallback used to set `chosen`, and does not reach it now.
+- **You refuse a change by not taking it over**, as in `onValueChange={(v) => { if (confirm('Leave?')) tab
+= v; }}` with `value={tab}`. The component shows the new tab nevertheless, and a second click on it no
+  longer asks. Refuse with `bind:value={() => tab, (v) => { if (confirm('Leave?')) tab = v; }}`, which
+  keeps the old one.
 
 ### More native handlers run
 
@@ -56,15 +72,15 @@ These used to be dropped or to replace the component's own. They now run after i
 - `ondragover`, `ondragleave` and `ondrop` on PromptInput: were never called.
 
 ```sh
-rg -nU '<(Toggle|RadioItem|RadioGroup|Badge|Avatar|PromptInput)\b(?:=>|[^>])*?\bon(change|keydown|mouse(enter|leave)|drag(over|leave)|drop)=' --glob '*.svelte' src
+rg -nU '<(Toggle|RadioItem|RadioGroup|Badge|Avatar|PromptInput)\b(?:"[^"]*"|=>| [<>]=? |[^>"])*?\bon(change|keydown|mouse(enter|leave)|drag(over|leave)|drop)[=}]' --glob '*.svelte' src
 ```
 
 ### `aria-label` sits on the element it names
 
 `aria-label`, `aria-labelledby` and `aria-describedby` landed on a `<div>` without a role, where no
-screen reader reads them. They are now on the thumb of Slider, the text field of DatePicker and
-DateRangePicker, the diagram of Sankey and CompositionBar, and the list of JourneyTimeline. (Slider had
-the last two right, DatePicker too.) On Sankey, CompositionBar and JourneyTimeline your name replaces
+screen reader reads them. They are now on the thumb of Slider, the text field of DatePicker,
+DateRangePicker, Combobox and PromptInput, the group of PinInput, the diagram of Sankey and
+CompositionBar, and the list of JourneyTimeline. (Some had one or two of the three right.) On Sankey, CompositionBar and JourneyTimeline your name replaces
 the built-in one, which on the first two lists the data. A range Slider reads "Price minimum" and
 "Price maximum"; a visible `label` still wins.
 

@@ -428,7 +428,7 @@
       : undefined}
     oninputcapture={handleInput}
     {@attach reportRefusal}
-    aria-label={ariaLabel}
+    aria-label={label ? undefined : ariaLabel}
     aria-labelledby={ariaLabelledby}
     aria-describedby={ariaDescribedby}
     aria-haspopup="dialog"

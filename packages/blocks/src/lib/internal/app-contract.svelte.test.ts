@@ -5,7 +5,9 @@ import PromptInput from '#lib/components/Chat/PromptInput/PromptInput.svelte';
 import CompositionBar from '#lib/components/CompositionBar/CompositionBar.svelte';
 import DatePicker from '#lib/components/DatePicker/DatePicker.svelte';
 import DateRangePicker from '#lib/components/DatePicker/DateRangePicker.svelte';
+import PinInput from '#lib/components/PinInput/PinInput.svelte';
 import Sankey from '#lib/components/Sankey/Sankey.svelte';
+import Combobox from '#lib/primitives/Combobox/Combobox.svelte';
 import JourneyTimeline from '#lib/primitives/JourneyTimeline/JourneyTimeline.svelte';
 import SegmentHarness from '#lib/primitives/SegmentGroup/__fixtures__/SegmentHarness.svelte';
 import Slider from '#lib/primitives/Slider/Slider.svelte';
@@ -122,6 +124,36 @@ describe('a JourneyTimeline node that is gone', () => {
     warn.mockRestore();
   });
 
+  it('gives way in the variable to the one that shows, once the user clicks that', () => {
+    let focusId = $state<string | undefined>('b');
+    const onFocusChange = vi.fn();
+    const props = $state({ items: nodes, node, onFocusChange });
+    const bound = {
+      get items() {
+        return props.items;
+      },
+      node,
+      onFocusChange,
+      get focusId() {
+        return focusId;
+      },
+      set focusId(next) {
+        focusId = next;
+      }
+    };
+    render(JourneyTimeline as Component<any>, bound);
+    click('C');
+    props.items = nodes.filter(({ id }) => id !== 'c');
+    flushSync();
+    expect(expanded()).toEqual(['A']);
+    click('A');
+    expect(focusId).toBe('a');
+    expect(onFocusChange.mock.calls).toEqual([['c'], ['a']]);
+    props.items = nodes;
+    flushSync();
+    expect(expanded()).toEqual(['A']);
+  });
+
   it('opens none where the app names it, and says so', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(JourneyTimeline as Component<any>, { items: nodes, node, focusId: 'gone' });
@@ -140,6 +172,17 @@ describe('choosing what is chosen already', () => {
     render(component as Component<any>, { ...props, onValueChange });
     click(label);
     expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('is one for the tab that shows by default, which the app has not heard of', () => {
+    const onValueChange = vi.fn();
+    render(TabHarness as Component<any>, { onValueChange });
+    const shown = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    for (let i = 0; i < 2; i++) {
+      shown?.click();
+      flushSync();
+    }
+    expect(onValueChange).toHaveBeenCalledOnce();
   });
 });
 
@@ -175,6 +218,13 @@ describe("an app's handler on an event the component listens to", () => {
     const panel = document.querySelector('[role="tabpanel"]') as HTMLElement;
     expect(panel.getAttribute('aria-labelledby')).toBe(byText('Tab A').id);
   });
+
+  it('leaves the tab stop of the open panel to the app', () => {
+    render(OwnHandlers as Component<any>, { heard: [] });
+    const panel = document.querySelector('[role="tabpanel"]') as HTMLElement;
+    expect(panel.hidden).toBe(false);
+    expect(panel.getAttribute('tabindex')).toBe('-1');
+  });
 });
 const byRole = (text: string) =>
   [...document.querySelectorAll('[role="button"]')].find((el) =>
@@ -192,6 +242,8 @@ describe('aria-label, aria-labelledby and aria-describedby', () => {
     ['Slider', Slider as Component<any>, {}, '[role="slider"]'],
     ['DatePicker', DatePicker as Component<any>, {}, 'input:not([type="hidden"])'],
     ['DateRangePicker', DateRangePicker as Component<any>, {}, 'input:not([type="hidden"])'],
+    ['Combobox', Combobox as Component<any>, {}, '[role="combobox"]'],
+    ['PromptInput', PromptInput as Component<any>, { onSubmit: () => {} }, 'textarea'],
     [
       'Sankey',
       Sankey as Component<any>,
@@ -229,6 +281,25 @@ describe('aria-label, aria-labelledby and aria-describedby', () => {
     }
   });
 
+  it('name the group of a PinInput, and describe each of its cells', () => {
+    render(PinInput as Component<any>, { ...aria, length: 2 });
+    const group = document.querySelector('[role="group"]');
+    expect([...document.querySelectorAll('[aria-labelledby]')]).toEqual([group]);
+    expect(group?.getAttribute('aria-labelledby')).toBe('own-label');
+    expect(document.querySelectorAll('[aria-describedby="own-hint"]')).toHaveLength(2);
+  });
+
+  it.each([
+    ['DatePicker', DatePicker as Component<any>],
+    ['DateRangePicker', DateRangePicker as Component<any>],
+    ['Combobox', Combobox as Component<any>]
+  ])('leave the visible label of %s its name', (_, component) => {
+    render(component, { label: 'Start', 'aria-label': 'Other' });
+    expect(document.querySelectorAll('[aria-label="Other"]')).toHaveLength(0);
+    const field = document.querySelector<HTMLInputElement>('input:not([type="hidden"])');
+    expect(field?.labels?.[0]?.textContent).toContain('Start');
+  });
+
   it('name each thumb of a range Slider, below a visible label', () => {
     const names = () =>
       [...document.querySelectorAll('[role="slider"]')].map((el) => el.getAttribute('aria-label'));
@@ -261,6 +332,30 @@ describe('PromptInput', () => {
       flushSync();
       expect(box.value).toBe('abcde');
     }
+  });
+
+  it('writes once per change, and keeps the cursor where the app drops a letter', async () => {
+    let value = $state('abcd');
+    const set = vi.fn((next: string) => {
+      value = next.replaceAll('Z', '');
+    });
+    render(PromptInput as Component<any>, {
+      onSubmit: () => {},
+      get value() {
+        return value;
+      },
+      set value(next) {
+        set(next);
+      }
+    });
+    const box = document.querySelector('textarea') as HTMLTextAreaElement;
+    box.focus();
+    box.value = 'abZcd';
+    box.setSelectionRange(3, 3);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => expect(box.value).toBe('abcd'));
+    expect(set).toHaveBeenCalledOnce();
+    expect(box.selectionStart).toBeLessThan(4);
   });
 
   it('leaves a drop to the app where it takes no attachments', () => {

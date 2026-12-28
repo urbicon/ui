@@ -588,7 +588,13 @@
     >
       {#snippet tabs()}
         {#each tabItems as item (item.value)}
-          <TabItem unstyled={context.unstyled} value={item.value}>{item.title}</TabItem>
+          <!-- Tab reports a change of `value`. The tab it falls back to is chosen by a
+               click too, and stays once the one chosen before is back. -->
+          <TabItem
+            unstyled={context.unstyled}
+            value={item.value}
+            onclick={() => (selectedTab = item.value)}>{item.title}</TabItem
+          >
         {/each}
       {/snippet}
       {#snippet panels()}
