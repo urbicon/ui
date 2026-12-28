@@ -213,6 +213,8 @@ describe('chartNumberFormatter', () => {
     [100, 100 - 99.9 - 0.1],
     [2_000_000, 1_234_567.1 - 1_234_567 - 0.1],
     [0.3, 0.1 + 0.2 - 0.3],
+    // The rest of amounts up to 50,000, in a chart of differences below 10.
+    [8.4, 50_000.1 - 50_000 - 0.1],
     [0, -0]
   ])('writes 0 for what a sum of numbers up to %d misses it by, %d', (largest, value) => {
     expect(chartNumberFormatter('en-US', { largest })(value)).toBe('0');
@@ -220,6 +222,7 @@ describe('chartNumberFormatter', () => {
 
   it('keeps a small number next to a large one', () => {
     expect(chartNumberFormatter('en-US', { largest: 2_000_000 })(0.0004)).toBe('0.0004');
+    expect(chartNumberFormatter('en-US', { largest: 2e15 })(3)).toBe('3');
   });
 
   it.each([

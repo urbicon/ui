@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Locale } from '@urbicon-ui/i18n';
 import { type Component, flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import AreaChart from '#lib/components/AreaChart/AreaChart.svelte';
 import BarChart from '#lib/components/BarChart/BarChart.svelte';
 import DonutChart from '#lib/components/DonutChart/DonutChart.svelte';
@@ -16,6 +16,7 @@ afterEach(() => {
   dispose?.();
   dispose = undefined;
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
 });
 
 type AnyChart = Component<any>;
@@ -56,6 +57,20 @@ describe.each<[string, AnyChart]>([
     const target = render(chart, { width: 400, data: single(0, 1234.5) }, 'de');
     expect(axisTexts(target, 'value')).toContain('1.000');
     expect(dataTable(target).rows[2]).toEqual(['th[row] D2', 'td 1.234,5']);
+  });
+
+  it('takes a label that is no string, as rows from an API can have', () => {
+    const rows: any[] = [2024, null, undefined].map((label) => ({ label, values: [1] }));
+    const formatValue: any = (value: number) => Math.round(value);
+    const target = render(chart, { width: 400, data: rows, formatValue });
+    expect(axisTexts(target, 'category')).toEqual(['2024', '', '']);
+    expect(axisTexts(target, 'value')).toContain('1');
+  });
+
+  it('draws at a fixed `width` where there is no ResizeObserver', () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    const target = render(chart, { width: 400, data: single(1, 2) });
+    expect(axisTexts(target, 'category')).toEqual(['D1', 'D2']);
   });
 
   it('lets `locale` win over the provider', () => {

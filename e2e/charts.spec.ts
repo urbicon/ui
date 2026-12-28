@@ -22,6 +22,13 @@ const labels = (charts: Locator) =>
     })
   );
 
+const expectApart = (charts: Locator) =>
+  expect
+    .poll(async () =>
+      (await labels(charts)).flatMap((chart) => [chart.touching, chart.outside].flat())
+    )
+    .toEqual([]);
+
 for (const width of [360, 720, 1280]) {
   test(`axis labels neither touch nor leave the chart at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -53,9 +60,36 @@ test('a chart measures its labels when it is shown later', async ({ page }) => {
   await page.goto(URL, { waitUntil: 'networkidle' });
   const section = page.getByTestId('shown-later');
   await section.evaluate((element) => element.removeAttribute('hidden'));
-  await expect
-    .poll(() => labels(section.locator('svg')))
-    .toMatchObject([{ touching: [], outside: [] }]);
+  await expectApart(section.locator('svg'));
+});
+
+test('a chart measures its labels again in a larger text size', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 900 });
+  await page.goto(URL, { waitUntil: 'networkidle' });
+  const section = page.getByTestId('axes-large');
+  // Another width would have it measure too.
+  await section.evaluate((element) => {
+    element.style.width = '600px';
+  });
+  await expectApart(section.locator('svg'));
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '24px';
+  });
+  await expectApart(section.locator('svg'));
+});
+
+test('a chart measures its labels again when the font has arrived', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 900 });
+  let fonts = 0;
+  await page.route('**/*.woff2', async (route) => {
+    fonts += 1;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await page.goto(URL, { waitUntil: 'load' });
+  await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loaded');
+  expect(fonts).toBeGreaterThan(0);
+  await expectApart(page.locator('[data-testid^="axes-"] svg'));
 });
 
 test('a ring with a sliver missing is drawn', async ({ page }) => {

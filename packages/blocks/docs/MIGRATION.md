@@ -30,7 +30,8 @@ throws now, where the numbers used to come out unformatted. `CompositionBar` and
   screen readers get to it: where every label counts, use shorter ones or a wider chart.
 - **The plot starts further right when the value labels are long.** For the old position set
   `margin={{ left: 40 }}`, or shorten the labels with `formatValue`.
-- **A small value shows its digits**: `0.0004` read `0`.
+- **A small value shows its digits**: `0.0004` read `0`. Below `0.000000001` it still does, because that
+  is what a sum misses zero by.
 
 A test that compares such a text needs the new one.
 

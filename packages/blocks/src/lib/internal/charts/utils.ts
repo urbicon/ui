@@ -233,8 +233,8 @@ export function numberFormatter(
 }
 
 /**
- * The formatter the charts write their numbers with: up to three decimals, and as many as it takes to
- * show three digits of a smaller number (`0.000412`).
+ * The formatter the charts write their numbers with: up to three decimals, and as many as
+ * it takes to show three digits of a smaller number (`0.000412`).
  *
  * `largest` is the largest number of the chart. What a sum of such numbers misses zero
  * by, `-0.0000000000000568` for a balance, reads `0`. With `decimals`, every number gets
@@ -245,7 +245,9 @@ export function chartNumberFormatter(
   { largest = 1, decimals }: { largest?: number; decimals?: number } = {}
 ): (value: number) => string {
   const byDecimals = new Map<number, Intl.NumberFormat>();
-  const noise = 1e-12 * Math.max(1, Math.abs(largest));
+  // At least 1e-9: a small difference can be the rest of large amounts, which are not in
+  // the chart. At most half of the third decimal, which would read `0` anyway.
+  const noise = Math.min(5e-4, Math.max(1e-9, 1e-12 * Math.abs(largest)));
   return (raw) => {
     const value = Math.abs(raw) < noise ? 0 : raw;
     const size = Math.abs(value);
@@ -269,7 +271,8 @@ const WIDE =
   /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]|\p{Extended_Pictographic}/u;
 
 /**
- * About how wide a label is in px, for the server, which has no font to measure. Across system-ui, Verdana and Georgia a character of a word or a number takes 0.42 to 0.65em,
+ * About how wide a label is in px, for the server, which has no font to measure. Across
+ * system-ui, Verdana and Georgia a character of a word or a number takes 0.42 to 0.65em,
  * a capital 0.75em and a CJK character 1em.
  */
 export function estimateLabelWidth(text: string): number {
