@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib/i18n/index.js';
   import CheckIconDefault from '#lib/icons/CheckIcon.svelte';
   import CopyIconDefault from '#lib/icons/CopyIcon.svelte';
@@ -55,6 +56,7 @@
   }: ChatMessageProps = $props();
 
   const bt = useBlocksI18n();
+  const i18n = useI18n();
   const blocksConfig = getBlocksConfig();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);
 
@@ -96,7 +98,9 @@
   }
 
   const status = $derived(message.status ?? 'complete');
-  const lastIndex = $derived(message.parts.length - 1);
+  // The part that is still growing. Sources are not in the flow: a citation that
+  // arrives while the text goes on stands behind it in `parts`.
+  const lastIndex = $derived(message.parts.findLastIndex((part) => part.type !== 'source'));
 
   // Sources are collected out of the flow into a single numbered footer row and
   // also feed StreamingMarkdown so `[id]` markers resolve to chips. Deduped by
@@ -117,9 +121,9 @@
     message.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n\n')
   );
 
-  // Zero-parts streaming placeholder. An empty *trailing* text part already gets
-  // StreamingMarkdown's cursor, so only the genuinely empty message needs this.
-  const showPlaceholder = $derived(message.status === 'streaming' && message.parts.length === 0);
+  // Streaming placeholder while nothing is in the flow. An empty *trailing* text part
+  // already gets StreamingMarkdown's cursor.
+  const showPlaceholder = $derived(message.status === 'streaming' && lastIndex === -1);
 
   const DEFAULT_ROLE_LABELS: Record<ChatRole, string> = {
     user: 'You',
@@ -130,7 +134,10 @@
 
   const createdAtIso = $derived(message.createdAt?.toISOString());
   const createdAtTime = $derived(
-    message.createdAt?.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    message.createdAt?.toLocaleTimeString(resolveDateLocale(undefined, i18n.locale), {
+      hour: '2-digit',
+      minute: '2-digit'
+    })
   );
 
   // ── Copy interaction ─────────────────────────────────────────────────────

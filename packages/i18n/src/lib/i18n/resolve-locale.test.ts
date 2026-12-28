@@ -18,6 +18,11 @@ describe('resolveLocale', () => {
     ).toBe('de');
   });
 
+  it.each(['%', '%zz', '%c0', 'de%'])('falls through on the undecodable cookie %s', (value) => {
+    const source = { cookie: `urbicon-locale=${value}`, acceptLanguage: 'de' };
+    expect(resolveLocale(source, opts)).toBe('de');
+  });
+
   it('honours Accept-Language q-weighting, skipping unsupported tags', () => {
     expect(resolveLocale({ acceptLanguage: 'fr;q=0.9, de;q=0.8, en;q=0.7' }, opts)).toBe('de');
   });

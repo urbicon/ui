@@ -224,18 +224,6 @@
      would have been invisible on light variants had it matched. Removed rather
      than tokenised; see the ripple note in `mint/styles.css`. */
 
-  :global(.sr-only) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border-width: 0;
-  }
-
   /* No reduced-motion rule for the ripple here either: `mint/ripple.ts` bails at
      click time on `prefers-reduced-motion`, and `mint/styles.css` hides
      `.blocks-mint-ripple` outright — both on the class that actually exists. */

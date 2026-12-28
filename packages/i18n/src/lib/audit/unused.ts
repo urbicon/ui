@@ -4,7 +4,8 @@
  * A key counts as used if ANY usage layer reaches it, biased hard toward "used"
  * so a live key is never flagged for deletion: exact static call, dynamic-prefix
  * coverage, the loose literal-pool harvest (any string literal equal to a key),
- * an explicit dynamic-key allowlist, or a runtime-observed key. What survives all
+ * an explicit dynamic-key allowlist, or a runtime-observed key. A `<key>_plural` entry
+ * is used where its key is: `plural(key)` looks it up. What survives all
  * layers is reported — `confirmed` when no opaque `t(variable)` site could be
  * hiding it, else `suspect`. Separately, static render keys absent from the
  * defined set surface as `used-but-undefined` (a typo / stale rename that renders
@@ -66,13 +67,14 @@ export function findUnusedKeys(
   const hasOpaqueSites = scan.opaqueSites.length > 0;
 
   const matchesPrefix = (key: string): boolean => prefixes.some((prefix) => key.startsWith(prefix));
-  const isUsed = (key: string): boolean =>
-    scan.staticKeys.has(key) || // layer 1 — exact static render call
+  const isNamed = (key: string): boolean =>
+    scan.staticKeys.has(key) || // exact static render call
     scan.probeKeys.has(key) || //  exists() probe
-    matchesPrefix(key) || //        layer 2 — dynamic-prefix coverage
-    scan.literalPool.has(key) || // layer 3 — loose literal harvest
-    isAllowlisted(key) || //        layer 4 — explicit dynamic allowlist
-    runtimeUsed.has(key); //        layer 5 — runtime-observed
+    scan.literalPool.has(key) || // loose literal harvest
+    isAllowlisted(key) || //        explicit dynamic allowlist
+    runtimeUsed.has(key) || //      runtime-observed
+    (key.endsWith('_plural') && isNamed(key.slice(0, -'_plural'.length)));
+  const isUsed = (key: string): boolean => isNamed(key) || matchesPrefix(key);
 
   const unused: UnusedKeyFinding[] = [];
   for (const key of defined) {
@@ -94,14 +96,7 @@ export function findUnusedKeys(
       // Keys this prefix is the SOLE reason for keeping (no other usage layer hits
       // them); a prefix that shields nothing (e.g. a non-i18n template) is dropped.
       shieldedKeys: [...defined].filter(
-        (key) =>
-          key.startsWith(prefix) &&
-          !isIgnored(key) &&
-          !scan.staticKeys.has(key) &&
-          !scan.probeKeys.has(key) &&
-          !scan.literalPool.has(key) &&
-          !isAllowlisted(key) &&
-          !runtimeUsed.has(key)
+        (key) => key.startsWith(prefix) && !isIgnored(key) && !isNamed(key)
       ).length
     }))
     .filter((coverage) => coverage.shieldedKeys > 0)

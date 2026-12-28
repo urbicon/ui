@@ -10,6 +10,7 @@
   import { EmptyState } from '../../EmptyState';
   import ChatMessage from '../ChatMessage/ChatMessage.svelte';
   import type { ChatMessageData, ChatMessageStatus } from '../chat.types';
+  import { markdownToText } from '../markdown/plain-text';
   import { chatMessageListVariants } from './chat-message-list.variants';
   import {
     appendedCount,
@@ -203,11 +204,13 @@
   // ── Screen-reader strategy ───────────────────────────────────────────────
   // The visible log is aria-live="off" — announcing every streamed token is
   // spam. A visually hidden status region announces the start of generation
-  // and, when a reply settles, its full text once (a deliberate trade-off:
+  // and, when a reply settles, its full text once, as it is shown (a deliberate trade-off:
   // the answer is what the user asked for; a short cue would force a manual
   // hunt through the log). Transitions settling in the SAME tick collapse to
   // the last one — accepted: parallel assistant streams are out of scope.
-  let announcement = $state('');
+  // An object, because two replies can say the same: a region whose text stays as
+  // it is announces nothing, so each announcement is a new element in it.
+  let announcement = $state.raw({ text: '' });
   // biome-ignore lint/nursery/useSvelteReactiveClasses: read and written only inside the effect below — a SvelteMap would re-trigger that very effect
   const announcedStatus = new Map<string, ChatMessageStatus | undefined>();
   // First effect run only REGISTERS the mounted history — announcing it would
@@ -215,7 +218,10 @@
   let announceSyncDone = false;
 
   function messageText(msg: ChatMessageData): string {
-    return msg.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n\n');
+    const citationIds = new Set(msg.parts.flatMap((p) => (p.type === 'source' ? [p.id] : [])));
+    return msg.parts
+      .flatMap((p) => (p.type === 'text' ? [markdownToText(p.text, { citationIds })] : []))
+      .join('\n');
   }
 
   function settledAnnouncement(msg: ChatMessageData): string {
@@ -235,15 +241,16 @@
       const prev = announcedStatus.get(key);
       const known = announcedStatus.has(key);
       if (msg.status === 'streaming' && prev !== 'streaming') {
-        if (announceable || !known) announcement = generatingLabel;
+        if (announceable || !known) announcement = { text: generatingLabel };
       } else if (known && prev === 'streaming' && msg.status !== 'streaming') {
         // Settle: text when there is any, the error/aborted label otherwise —
         // never leave a stale "generating" in the region (review finding).
-        announcement = settledAnnouncement(msg) || '';
+        announcement = { text: settledAnnouncement(msg) };
       } else if (announceable && !known && msg.status !== 'streaming') {
         // A reply that arrives already settled (fast/cached models stream
         // nothing) must still be announced (review finding).
-        announcement = settledAnnouncement(msg) || announcement;
+        const text = settledAnnouncement(msg);
+        if (text) announcement = { text };
       }
       announcedStatus.set(key, msg.status);
     }
@@ -330,5 +337,7 @@
     </button>
   {/if}
 
-  <div class="sr-only" role="status">{announcement}</div>
+  <div class="sr-only" role="status">
+    {#key announcement}<span>{announcement.text}</span>{/key}
+  </div>
 </div>

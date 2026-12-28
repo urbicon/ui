@@ -1,4 +1,4 @@
-import { type EmphasisMarker, OpenerStack } from './openers';
+import { type EmphasisMarker, flanking, isWordChar, OpenerStack } from './openers';
 import type { InlineNode, MarkdownParseOptions } from './types';
 import { checkImageUrl, checkLinkUrl } from './url-policy';
 
@@ -10,8 +10,8 @@ import { checkImageUrl, checkLinkUrl } from './url-policy';
  *
  * Two passes: tokenize into a flat list (code/link/image/citation/break/text
  * and emphasis delimiter runs), then match delimiter runs into a tree. The
- * delimiter rules are CommonMark-lite: `*` needs non-space on the inner side,
- * `_` additionally must not sit inside a word, `~~` only pairs as a double.
+ * delimiter rules are CommonMark-lite ({@link flanking}); `~~` only pairs as a
+ * double.
  *
  * Both passes take time linear in the input. Whatever searches ahead either
  * consumes what it searched or reads the answer from an index built once.
@@ -62,14 +62,8 @@ type Token =
 
 const PUNCT_BANG = '!';
 
-function isWordChar(ch: string | undefined): boolean {
-  if (ch === undefined) return false;
-  return /[\p{L}\p{N}_]/u.test(ch);
-}
-
-function isSpaceLike(ch: string | undefined): boolean {
-  return ch === undefined || /\s/.test(ch);
-}
+/** What a backslash escapes (CommonMark § 2.4). Before anything else it is one. */
+const ESCAPABLE = /[!-/:-@[-`{-~]/;
 
 /** Read `pattern`, which is sticky, at exactly `at`. */
 function matchAt(pattern: RegExp, input: string, at: number): RegExpExecArray | null {
@@ -99,14 +93,14 @@ function tokenize(input: string, ctx: InlineContext, insideLink: boolean): Token
     const ch = input[i];
 
     // Backslash escapes — the escaped char becomes literal text.
-    if (ch === '\\' && i + 1 < input.length) {
-      const next = input[i + 1];
-      if (next === '\n') {
-        flush();
-        tokens.push({ t: 'node', node: { kind: 'break' } });
-      } else {
-        text += next;
-      }
+    if (ch === '\\' && input[i + 1] === '\n') {
+      flush();
+      tokens.push({ t: 'node', node: { kind: 'break' } });
+      i += 2;
+      continue;
+    }
+    if (ch === '\\' && ESCAPABLE.test(input[i + 1] ?? '')) {
+      text += input[i + 1];
       i += 2;
       continue;
     }
@@ -161,7 +155,7 @@ function tokenize(input: string, ctx: InlineContext, insideLink: boolean): Token
     }
 
     // Fullwidth citation markers 【id】 (some models emit these).
-    if (ch === '【') {
+    if (ch === '【' && !insideLink) {
       const parsed = tryFullwidthCitation(input, i, ctx);
       if (parsed) {
         flush();
@@ -175,17 +169,7 @@ function tokenize(input: string, ctx: InlineContext, insideLink: boolean): Token
     if (ch === '*' || ch === '_' || ch === '~') {
       let runLen = 1;
       while (input[i + runLen] === ch) runLen += 1;
-      const before = i > 0 ? input[i - 1] : undefined;
-      const after = input[i + runLen];
-      let canOpen = !isSpaceLike(after);
-      let canClose = !isSpaceLike(before);
-      if (ch === '_') {
-        // No intraword emphasis for underscores (snake_case stays intact).
-        if (isWordChar(before) && isWordChar(after)) {
-          canOpen = false;
-          canClose = false;
-        }
-      }
+      const { canOpen, canClose } = flanking(ch, input[i - 1], input[i + runLen]);
       if (ch === '~' && runLen < 2) {
         // Single tilde is plain text (20~25°C).
         text += input.slice(i, i + runLen);
@@ -203,11 +187,9 @@ function tokenize(input: string, ctx: InlineContext, insideLink: boolean): Token
     }
 
     // GFM-style autolinks (opt-in).
-    if (ctx.options.autolink && (ch === 'h' || ch === 'H') && !isWordChar(input[i - 1])) {
-      const match = matchAt(AUTOLINK, input, i);
-      if (match) {
-        let end = i + match[0].length;
-        while ('.,;:!?)]'.includes(input[end - 1])) end -= 1;
+    if (ctx.options.autolink && !insideLink) {
+      const end = endOfBareUrl(input, i);
+      if (end !== -1) {
         const url = input.slice(i, end);
         flush();
         tokens.push({ t: 'link', href: url, label: [{ t: 'text', text: url }], source: url });
@@ -251,7 +233,18 @@ function findCodeSpanClose(input: string, from: number, runLen: number): number 
 
 // ── Bracket constructs: links, images, references, citations ────────────────
 
-const AUTOLINK = /https?:\/\/[^\s<>]+/iy;
+const BARE_URL = /https?:\/\/[^\s<>]+/iy;
+
+/** Where the bare URL that starts at `at` ends, or -1. Closing punctuation is not part of it. */
+export function endOfBareUrl(input: string, at: number): number {
+  if ((input[at] !== 'h' && input[at] !== 'H') || isWordChar(input[at - 1])) return -1;
+  const match = matchAt(BARE_URL, input, at);
+  if (!match) return -1;
+  let end = at + match[0].length;
+  while ('.,;:!?)]*_~'.includes(input[end - 1])) end -= 1;
+  return end;
+}
+
 const CITATION_FULLWIDTH = /【([^】\n]{1,64})】/y;
 /** `<…>` around a link destination; an inner `<`, escaped or not, makes it text. */
 const ANGLE_DESTINATION = /<([^<>]*)>/y;
@@ -263,7 +256,7 @@ interface Bracket {
 }
 
 /** The `]` that closes each `[`, by the position of the `[`. */
-function matchBrackets(input: string): Map<number, Bracket> {
+export function matchBrackets(input: string): Map<number, Bracket> {
   const pairs = new Map<number, Bracket>();
   const open: number[] = [];
   let lastClose = -1;
@@ -356,7 +349,8 @@ export function tryFullwidthCitation(
   return null;
 }
 
-function parseDestination(
+/** The destination behind `](`, or `null` when it is none. `from` is behind the `(`. */
+export function parseDestination(
   input: string,
   from: number
 ): { href: string; title?: string; end: number } | null {
@@ -372,7 +366,7 @@ function parseDestination(
   } else {
     while (i < input.length) {
       const ch = input[i];
-      if (ch === '\\' && i + 1 < input.length) {
+      if (ch === '\\' && ESCAPABLE.test(input[i + 1] ?? '')) {
         href += input[i + 1];
         i += 2;
         continue;

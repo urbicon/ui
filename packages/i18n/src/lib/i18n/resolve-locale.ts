@@ -43,7 +43,12 @@ function parseCookie(header: string | null | undefined, name: string): string | 
     const eq = part.indexOf('=');
     if (eq === -1) continue;
     if (part.slice(0, eq).trim() === name) {
-      return decodeURIComponent(part.slice(eq + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim());
+      } catch {
+        // A stray `%`. The browser sends the cookie with every request until it is replaced.
+        return undefined;
+      }
     }
   }
   return undefined;

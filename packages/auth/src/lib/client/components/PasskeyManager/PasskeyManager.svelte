@@ -8,6 +8,7 @@
     Separator,
     Spinner
   } from '@urbicon-ui/blocks';
+  import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { onMount, tick } from 'svelte';
   import { MAX_DISPLAY_NAME_LENGTH } from '../../../display-name.js';
   import { mergeAuthLocale, useAuthLocale } from '../../../i18n/index.js';
@@ -36,8 +37,14 @@
     resolveAuthSlotClasses(blocksConfig, 'PasskeyManager', preset, slotClassesProp)
   );
 
+  const i18n = useI18n();
   const authLocale = useAuthLocale();
   const t = $derived(mergeAuthLocale(authLocale(), tProp));
+  const formatDay = (iso: string) =>
+    new Date(iso).toLocaleDateString(resolveDateLocale(undefined, i18n.locale), {
+      // The month as a word: `en` serves readers of `4/3` and of `3/4`.
+      dateStyle: 'medium'
+    });
 
   interface PasskeyItem {
     credentialId: string;
@@ -578,11 +585,9 @@
                 >{passkey.name}</span
               >
               <span class={cls('text-text-tertiary text-xs')}>
-                {new Date(passkey.createdAt).toLocaleDateString()}
+                {formatDay(passkey.createdAt)}
                 {#if passkey.lastUsedAt}
-                  &middot; {t.passkeys.lastUsed}: {new Date(
-                    passkey.lastUsedAt
-                  ).toLocaleDateString()}
+                  &middot; {t.passkeys.lastUsed}: {formatDay(passkey.lastUsedAt)}
                 {/if}
               </span>
             </div>

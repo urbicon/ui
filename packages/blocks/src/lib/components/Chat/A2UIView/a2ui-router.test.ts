@@ -156,6 +156,60 @@ describe('A2uiSurfaceRouter', () => {
       expect(router.route(B, [orphan]).own).toEqual([orphan]);
     });
 
+    it('gives a surface back that the withdrawn source had deleted', () => {
+      const router = new A2uiSurfaceRouter();
+      router.route(A, [create('s1')]);
+      const gone = remove('s1');
+      router.route(B, [gone]);
+      expect(router.ownerOf('s1')).toBeUndefined();
+
+      expect(router.revoke(B)).toEqual([{ targetKey: A, envelopes: [gone] }]);
+
+      expect(router.ownerOf('s1')).toBe(A);
+      expect(router.surfaceIds()).toEqual(['s1']);
+      const patch = data('s1', 1);
+      expect(router.route(C, [patch]).patches).toEqual([{ targetKey: A, envelopes: [patch] }]);
+    });
+
+    it('gives a surface back that the withdrawn source had created again', () => {
+      const router = new A2uiSurfaceRouter();
+      router.route(A, [create('s1')]);
+      router.route(B, [data('s1', 1)]);
+      router.route(C, [create('s1')]);
+      expect(router.ownerOf('s1')).toBe(C);
+      expect(router.isLongLived('s1')).toBe(false);
+
+      router.revoke(C);
+
+      expect(router.ownerOf('s1')).toBe(A);
+      // The patch of the turn in between is still there, and so is what it proved.
+      expect(router.isLongLived('s1')).toBe(true);
+    });
+
+    it('gives it back to a turn that is rebuilt without the delete', () => {
+      const router = new A2uiSurfaceRouter();
+      router.route(A, [create('s1')]);
+      router.route(B, [remove('s1')]);
+
+      const patch = data('s1', 1);
+      const result = router.route(B, [patch]);
+
+      expect(result.patches).toEqual([{ targetKey: A, envelopes: [patch] }]);
+      expect(result.promoted).toEqual(['s1']);
+    });
+
+    it('leaves a surface deleted that another turn has deleted', () => {
+      const router = new A2uiSurfaceRouter();
+      router.route(A, [create('s1'), create('s2')]);
+      router.route(B, [data('s1', 1)]);
+      router.route(C, [remove('s1')]);
+
+      router.revoke(B);
+
+      expect(router.ownerOf('s1')).toBeUndefined();
+      expect(router.surfaceIds()).toEqual(['s2']);
+    });
+
     it('revoking an unknown source is a no-op', () => {
       expect(new A2uiSurfaceRouter().revoke('nope')).toEqual([]);
     });

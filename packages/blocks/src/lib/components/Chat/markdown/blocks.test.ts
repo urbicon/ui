@@ -84,3 +84,66 @@ describe('link targets', () => {
     expect(inline('[a [b](/x)')).toMatchObject([{ kind: 'text', text: '[a ' }, { kind: 'link' }]);
   });
 });
+
+describe('a backslash', () => {
+  it.each([
+    ['Pfad C:\\Users\\neu\\Desktop', 'Pfad C:\\Users\\neu\\Desktop'],
+    ['Regex \\d+', 'Regex \\d+'],
+    ['$$\\frac{a}{b}$$', '$$\\frac{a}{b}$$'],
+    ['am Ende \\', 'am Ende \\'],
+    ['\\*kein Sternchen\\*', '*kein Sternchen*'],
+    ['\\[x\\]', '[x]'],
+    ['a\\\\b', 'a\\b']
+  ])('%j', (source, text) => {
+    expect(inline(source)).toEqual([{ kind: 'text', text }]);
+  });
+
+  it('stays in a link target ahead of a letter', () => {
+    expect(inline('[a](x\\yz\\))')).toMatchObject([{ kind: 'link', href: 'x\\yz)' }]);
+  });
+});
+
+describe('a link label', () => {
+  const first = (source: string) => {
+    const [block] = parseMarkdown(source, { autolink: true, citationIds: new Set(['1']) }).blocks;
+    return block.kind === 'paragraph' ? block.children : [];
+  };
+
+  it('holds no second link', () => {
+    expect(first('[https://example.com](https://example.com)')).toMatchObject([
+      { kind: 'link', children: [{ kind: 'text', text: 'https://example.com' }] }
+    ]);
+    expect(first('[Quelle 【1】](https://example.com)')).toMatchObject([
+      { kind: 'link', children: [{ kind: 'text', text: 'Quelle 【1】' }] }
+    ]);
+  });
+
+  it('leaves both on beside it', () => {
+    expect(first('https://example.com 【1】').map((node) => node.kind)).toEqual([
+      'link',
+      'text',
+      'citation'
+    ]);
+    expect(first('**https://example.com**')).toMatchObject([
+      { kind: 'strong', children: [{ kind: 'link', href: 'https://example.com/' }] }
+    ]);
+  });
+});
+
+describe('a rule of stars or dashes with spaces', () => {
+  it.each(['* * *', '- - -', '*  *  *  *'])('%j is no list', (line) => {
+    expect(blocks(line)).toEqual([{ kind: 'hr' }]);
+    expect(blocks(`a\n\n${line}\n\nb`).map((b) => b.kind)).toEqual([
+      'paragraph',
+      'hr',
+      'paragraph'
+    ]);
+  });
+
+  it('ends the list ahead of it, and only at its level', () => {
+    expect(blocks('- a\n- b\n* * *\n- c').map((b) => b.kind)).toEqual(['list', 'hr', 'list']);
+    expect(blocks('- a\n  * * *\n- b')).toMatchObject([
+      { kind: 'list', items: [{ children: [{ kind: 'paragraph' }, { kind: 'hr' }] }, {}] }
+    ]);
+  });
+});

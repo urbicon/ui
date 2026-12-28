@@ -170,13 +170,15 @@ export interface CalendarProps
    * Initial displayed month (0–11). Used only when `value` and `defaultDate`
    * are unset; when `value` is provided, the calendar opens on the value's
    * month. Best for month/year views — for week/day views prefer `defaultDate`.
-   * Defaults to current month.
+   * Defaults to the month of today. With `defaultYear` unset too, that is the
+   * month of the nearest day `minDate` and `maxDate` allow.
    */
   defaultMonth?: number;
   /**
    * Initial displayed year. Used only when `value` is unset; when
    * `value` is provided, the calendar opens on the value's year.
-   * Defaults to current year.
+   * Defaults to the year of today. With `defaultMonth` unset too, that is the
+   * year of the nearest day `minDate` and `maxDate` allow.
    */
   defaultYear?: number;
 
@@ -332,7 +334,8 @@ export interface CalendarProps
   // === Agenda ===
   /**
    * How many days the agenda lists, counted **from the reference date** — the
-   * day `value`/`defaultDate` anchors on, or today. So `agendaDays={1}` next to
+   * day `value`/`defaultDate` anchors on, or today, or the nearest day
+   * `minDate` and `maxDate` allow. So `agendaDays={1}` next to
    * a `defaultDate` is one day's list, and the default is roughly a month ahead
    * of that day rather than the calendar month it sits in.
    *

@@ -178,7 +178,7 @@
   //   3. `defaultMonth` / `defaultYear` — month/year anchor (resolves to the 1st;
   //      fine for month/year views, but a week/day view then opens on the 1st's
   //      week, which can fall mostly in the prior month — use `defaultDate` there)
-  //   4. today
+  //   4. today, or the nearest day the bounds allow
   // Read at mount time only; the user navigates freely afterwards. Remount (e.g.
   // via DatePicker's popover open/close) to re-anchor on the current selection.
   function firstDateOf(v: CalendarProps['value']): Date | undefined {
@@ -196,7 +196,7 @@
     const anchor = firstDateOf(v) ?? date;
     if (anchor) return stripTime(anchor);
     const today = stripTime(new Date());
-    if (month == null && year == null) return today;
+    if (month == null && year == null) return clampDate(today, minDate, maxDate);
     return new Date(year ?? today.getFullYear(), month ?? today.getMonth(), 1);
   }
   // Uncontrolled seed: capture only the initial default*; later changes to the

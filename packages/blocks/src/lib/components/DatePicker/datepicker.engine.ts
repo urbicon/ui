@@ -44,20 +44,6 @@ function dateFormatter(locale: string, options: DateFormatOptions): Intl.DateTim
 }
 
 /**
- * The locale tag with the calendar the field writes in, for the `Calendar` below
- * it: untagged, its header under `th` would read 2569 beside a field that reads
- * 2026.
- */
-export function gregorianLocale(locale: string): string {
-  try {
-    return new Intl.Locale(locale, { calendar: 'gregory' }).toString();
-  } catch {
-    // Not a BCP 47 tag; `Intl` reports it where the tag is formatted with.
-    return locale;
-  }
-}
-
-/**
  * Format a Date as a locale-aware string. Guards Invalid Date and Intl
  * errors with logging instead of silent fallback.
  */

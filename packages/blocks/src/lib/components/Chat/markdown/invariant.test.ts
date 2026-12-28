@@ -52,29 +52,6 @@ const documents = [
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-/**
- * Deep-clone a document with every `key` property removed, so the streaming
- * result and the one-shot parse can be compared purely on structure. The clone
- * protects the live parser objects from mutation (the referential-stability
- * suite depends on them). `linkRefs` survives as a `Map`, which vitest's
- * `toEqual` compares by contents.
- */
-function stripKeys(doc: MarkdownDocument): { blocks: unknown; linkRefs: unknown } {
-  const clone = structuredClone({ blocks: doc.blocks, linkRefs: doc.linkRefs });
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) {
-      for (const child of node) walk(child);
-      return;
-    }
-    if (node && typeof node === 'object') {
-      delete (node as { key?: number }).key;
-      for (const value of Object.values(node)) walk(value);
-    }
-  };
-  walk(clone.blocks);
-  return { blocks: clone.blocks, linkRefs: clone.linkRefs };
-}
-
 /** Feed a chunk sequence through a fresh incremental parser. */
 function streamParse(chunks: string[]): MarkdownDocument {
   const parser = createIncrementalParser();
@@ -108,22 +85,71 @@ function collectByKind<K extends InlineNode['kind']>(
 
 describe('streaming invariant: incremental parse === one-shot parse', () => {
   for (const fixture of documents) {
-    const expected = () => stripKeys(parseMarkdown(fixture.text));
+    const expected = () => parseMarkdown(fixture.text);
     for (const strategy of chunkings(fixture.text)) {
       it(`${fixture.name} · ${strategy.name}`, () => {
-        const streamed = stripKeys(streamParse(strategy.chunks));
+        const streamed = streamParse(strategy.chunks);
         expect(streamed).toEqual(expected());
       });
     }
   }
 });
 
+// ── Suite 1b: … and after `end()` for a text that stops anywhere ─────────────
+
+/** Texts that repair would change although they are complete. */
+const COMPLETE = [
+  'Der Wertebereich ist [0, 1).',
+  'Ein Feld wie `a[0]` und danach [offen',
+  'Preis 10 € *zzgl. MwSt.',
+  '2 * 3 und 4 *5',
+  'Ein Satz mit ** am Rand **',
+  '`offen',
+  'Ein Pfad endet auf C:\\',
+  'Siehe [Doku][d] und [mehr][m].\n\n[d]: https://example.com/_next/a\n[m]: https://example.com/_next/b',
+  'Erst [x][r].\n\nZwei.\n\nDrei.\n\nVier.\n\n[r]: https://example.com/',
+  '- eins\n- [zwei',
+  '| a | b |\n| - | - |\n| *1 | 2 |'
+];
+
+describe('streaming invariant: end() === one-shot parse', () => {
+  for (const [index, text] of [...documents.map((d) => d.text), ...COMPLETE].entries()) {
+    const name = documents[index]?.name ?? JSON.stringify(text);
+    for (const strategy of chunkings(text)) {
+      it(`${name} · ${strategy.name}`, () => {
+        const parser = createIncrementalParser();
+        for (const chunk of strategy.chunks.slice(0, -1)) parser.append(chunk);
+        const last = strategy.chunks.at(-1);
+        expect(parser.end(last)).toEqual(parseMarkdown(text));
+      });
+    }
+  }
+
+  it('holds at every point of a text, and the text may go on from there', () => {
+    const text = COMPLETE.join('\n\n');
+    const parser = createIncrementalParser();
+    for (let at = 0; at < text.length; at += 1) {
+      parser.append(text[at]);
+      expect(parser.end()).toEqual(parseMarkdown(text.slice(0, at + 1)));
+    }
+  });
+
+  it('reports a blocked URL once for a text given whole', () => {
+    const blocked: string[] = [];
+    const parser = createIncrementalParser({
+      urlPolicy: { onBlocked: (_, url) => blocked.push(url) }
+    });
+    parser.end(`![a](https://example.com/a.png)${'\n\nx'.repeat(5)}\n\n[r]: /x`);
+    expect(blocked).toEqual(['https://example.com/a.png']);
+  });
+});
+
 // ── Suite 2: settled blocks keep referential identity ────────────────────────
 
 /**
  * A reference definition appearing *after* its first use legitimately
- * invalidates settled blocks once it streams in (full re-parse with key
- * reconciliation — the Astryx lesson). For such fixtures object identity is
+ * invalidates settled blocks once it streams in (full re-parse — the Astryx
+ * lesson). For such fixtures object identity is
  * expected to break exactly there; keys must still survive, so the keyed
  * `{#each}` patches instead of remounting.
  */
@@ -177,13 +203,11 @@ describe('referential stability across appends (per-line)', () => {
 
 // ── Suite 2b: key continuity through a late-ref invalidation ─────────────────
 
-describe('key continuity across computeFresh reconciliation', () => {
+describe('key continuity across a late definition', () => {
   it('keeps every block key stable from first display to the end', () => {
     // A reference used before its definition forces the one legitimate
-    // invalidation (computeFresh). Keys must survive it for settled AND tail
-    // blocks — and must not jump when tail blocks settle afterwards
-    // (regression: the settle path used to mint fresh nextKey values above
-    // the keys the blocks were displayed under, remounting their DOM).
+    // invalidation. Keys must survive it for settled AND tail blocks — and must
+    // not jump when tail blocks settle afterwards.
     const chunks = [
       'Use [x][r].\n\n',
       'B1\n\n',
@@ -212,6 +236,23 @@ describe('key continuity across computeFresh reconciliation', () => {
           keyByText.set(text, block.key);
         }
       }
+    }
+  });
+
+  // Two definitions, each in a chunk behind its use, and blocks that change their
+  // kind in between: two blocks shared a key, which throws in a keyed `{#each}`.
+  it('gives no two blocks one key when definitions arrive one after the other', () => {
+    const chunks = [
+      '1. eins\n2. zwei\n\nText [a][r] hier.\n\n> Zitat\n\n- si',
+      'ehe [q]\n\n[r]: https://example.com/r\n\n',
+      '- eins\n- zwei\n\n> ',
+      'Zitat\n\n[q]: https://example.com/q\n\nEin *Satz.\n',
+      '\nNoch ein Absatz.\n\nUnd noch einer.'
+    ];
+    const parser = createIncrementalParser();
+    for (const chunk of chunks) {
+      const keys = parser.append(chunk).blocks.map((block) => block.key);
+      expect(new Set(keys).size).toBe(keys.length);
     }
   });
 });
@@ -244,5 +285,43 @@ describe('URL policy on the hostile fixture', () => {
     const relative = collectByKind(doc, 'link').find((l) => l.href.includes('guide.md'));
     expect(relative).toBeDefined();
     expect(relative?.blocked).toBeFalsy();
+  });
+});
+
+// ── Suite: an open list or table keeps what it already has ───────────────────
+
+describe('referential stability inside the block that is growing', () => {
+  const grow = (first: string, ...rest: string[]) => {
+    const parser = createIncrementalParser();
+    const before = parser.append(first).blocks[0];
+    let after = before;
+    for (const chunk of rest) after = parser.append(chunk).blocks[0];
+    return [before, after];
+  };
+
+  it('keeps the finished items of a list', () => {
+    const [before, after] = grow('- **a**\n- b\n', '- c', ' d', '\n- e');
+    if (before.kind !== 'list' || after.kind !== 'list') throw new Error('no list');
+    expect(after.items).toHaveLength(4);
+    expect(after.items[0]).toBe(before.items[0]);
+    expect(after.items[1]).toBe(before.items[1]);
+  });
+
+  it('keeps the finished rows of a table', () => {
+    const [before, after] = grow('| a | b |\n|---|---|\n| 1 | 2 |\n', '| 3 | *4', '* |\n');
+    if (before.kind !== 'table' || after.kind !== 'table') throw new Error('no table');
+    expect(after.rows).toHaveLength(2);
+    expect(after.header).toBe(before.header);
+    expect(after.align).toBe(before.align);
+    expect(after.rows[0]).toBe(before.rows[0]);
+  });
+
+  it('parses an item again once the link in it has a definition', () => {
+    const [before, after] = grow('- [x][r]\n- b\n', '\n[r]: /there\n');
+    if (before.kind !== 'list' || after.kind !== 'list') throw new Error('no list');
+    expect(before.items[0].children).toMatchObject([{ children: [{ kind: 'text' }] }]);
+    expect(after.items[0].children).toMatchObject([
+      { children: [{ kind: 'link', href: '/there' }] }
+    ]);
   });
 });

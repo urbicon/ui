@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createIncrementalParser } from './blocks';
 import { repairMarkdownTail } from './repair';
 
 /** Every input/expected pair fed to the transformation tables — reused by the idempotency sweep. */
@@ -346,5 +347,80 @@ describe('repairMarkdownTail — idempotency', () => {
     for (const { expected } of settled) {
       expect(repairMarkdownTail(expected)).toBe(expected);
     }
+  });
+});
+
+// ── Repair and parser agree on what opens and closes ─────────────────────────
+
+const SAME_RULE: Case[] = [
+  {
+    name: 'a word right behind the closer',
+    input: '**서울(Seoul)**은 수도',
+    expected: '**서울(Seoul)**은 수도'
+  },
+  { name: 'a colon ahead of the closer', input: '**Hinweis:**Text', expected: '**Hinweis:**Text' },
+  { name: 'an underscore between non-ASCII letters', input: 'über_größe', expected: 'über_größe' },
+  { name: 'a space behind an open marker', input: '**fett ', expected: '**fett** ' },
+  { name: 'a line break behind an open marker', input: '*kursiv\n', expected: '*kursiv*\n' }
+];
+
+const URLS: Case[] = [
+  {
+    name: 'an underscore in a link target',
+    input: '[a](https://example.com/_next/a.js) und',
+    expected: '[a](https://example.com/_next/a.js) und'
+  },
+  {
+    name: 'an underscore in a bare URL',
+    input: 'https://example.com/_next/a.js',
+    expected: 'https://example.com/_next/a.js'
+  },
+  {
+    name: 'a bare URL inside an open marker',
+    input: '**https://example.com/_next',
+    expected: '**https://example.com/_next**'
+  },
+  {
+    name: 'a bare URL inside a closed marker',
+    input: '**https://example.com** und *mehr',
+    expected: '**https://example.com** und *mehr*'
+  },
+  ...['„**http://localhost:5173**“. Öffne', '"**https://a.b**" und', '**https://a.b**은'].map(
+    (input) => ({
+      name: `a closed marker with no space behind it: ${input}`,
+      input,
+      expected: input
+    })
+  ),
+  {
+    name: 'a marker that a bare URL closes, as in the parser',
+    input: '_siehe https://example.com/_a und',
+    expected: '_siehe https://example.com/_a und'
+  }
+];
+
+const ESCAPES: Case[] = [
+  { name: 'half an escape', input: 'a \\', expected: 'a ' },
+  { name: 'half an escape inside an open marker', input: '**a\\', expected: '**a**' },
+  { name: 'an escaped backslash', input: 'a \\\\', expected: 'a \\\\' },
+  { name: 'a backslash in code', input: '`C:\\', expected: '`C:\\`' }
+];
+
+describe('repairMarkdownTail — reads markers as the parser does', () => {
+  for (const { name, input, expected } of [...SAME_RULE, ...URLS, ...ESCAPES]) {
+    it(name, () => {
+      expect(repairMarkdownTail(input)).toBe(expected);
+      expect(repairMarkdownTail(expected)).toBe(expected);
+    });
+  }
+
+  it('and with `autolink` takes a bare URL for a link, which closes none', () => {
+    const text = '_Quelle: https://example.com/_next/a.js, Stand';
+    expect(repairMarkdownTail(text)).toBe(text);
+    expect(repairMarkdownTail(text, { autolink: true })).toBe(`${text}_`);
+    const parser = createIncrementalParser({ autolink: true });
+    expect(parser.append(text).blocks).toMatchObject([
+      { kind: 'paragraph', children: [{ kind: 'em' }] }
+    ]);
   });
 });

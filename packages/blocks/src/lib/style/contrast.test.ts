@@ -152,9 +152,7 @@ function readDecl(css: string, name: string): string | null {
  * Drop every `@media` block. `readDecl` takes the LAST declaration, so the
  * `@media (prefers-contrast: more)` overrides in semantic.css would otherwise
  * masquerade as the default value of --color-secondary / --color-neutral.
- * Those are a conditional scenario this suite deliberately does NOT measure
- * (an HC-mode audit would be its own pass with its own grounds), not the
- * cascade a default user sees.
+ * They have a describe of their own below.
  */
 function stripMediaBlocks(css: string): string {
   let out = '';
@@ -405,6 +403,50 @@ describe('CSS token graph — resolver', () => {
 
   it('still sees the high-contrast block in the raw file (guard is meaningful)', () => {
     expect(read('./semantic.css')).toMatch(/@media\s*\(prefers-contrast:\s*more\)/);
+  });
+});
+
+describe('prefers-contrast: more', () => {
+  const contrastRules = ['./semantic.css', './interaction.css']
+    .flatMap((file) => read(file).split('@media (prefers-contrast: more)').slice(1))
+    .map((rest) => rest.slice(0, rest.indexOf('\n}')))
+    .join('\n');
+  /** Without `--color-border-hairline`, whose normal value is a film and no colour. */
+  const tokens = [...new Set(contrastRules.match(/--color-[a-z-]+(?=:)/g))].filter(
+    (token) => token !== '--color-border-hairline'
+  );
+
+  const FILLS = ['--color-secondary', '--color-neutral'];
+
+  it('finds what the media blocks set', () => {
+    expect(tokens).toEqual([
+      '--color-text-primary',
+      '--color-text-secondary',
+      '--color-border-default',
+      '--color-interactive-focus',
+      '--color-secondary',
+      '--color-neutral',
+      '--color-border-subtle'
+    ]);
+  });
+
+  it.each(
+    (['default', ...THEMES] as Theme[]).flatMap((theme) =>
+      MODES.map((mode) => [theme, mode] as const)
+    )
+  )('lowers the contrast of no token it sets (%s, %s)', (theme, mode) => {
+    const normal = stylesheetFor(theme);
+    const more = `${normal}\n${contrastRules}`;
+    const against = (css: string, token: string, ground: string) =>
+      ratioOf(resolveToken(css, token, mode), resolveToken(css, ground, mode));
+
+    const lowered = tokens
+      .flatMap((token) => [
+        [token, '--color-surface-base'],
+        ...(FILLS.includes(token) ? [[token, '--color-text-on-fill']] : [])
+      ])
+      .filter(([token, ground]) => against(more, token, ground) < against(normal, token, ground));
+    expect(lowered).toEqual([]);
   });
 });
 

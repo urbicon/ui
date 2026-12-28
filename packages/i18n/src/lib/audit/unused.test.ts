@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { scanSource } from './scan/scanner';
 import type { KeyUsageSite, UsageScan } from './scan/types';
 import { findUnusedKeys } from './unused';
 
@@ -43,6 +44,32 @@ describe('findUnusedKeys — usage layers', () => {
     const report = findUnusedKeys(DEFINED, scanOf({ ...BASE_SCAN, opaqueSites: [site] }));
     expect(report.unused[0]?.tier).toBe('suspect');
     expect(report.opaqueSiteCount).toBe(1);
+  });
+});
+
+describe('findUnusedKeys — plural entries', () => {
+  const FRUIT = ['apple', 'apple_plural', 'pear', 'pear_plural'];
+  const unusedIn = async (code: string, options = {}) =>
+    findUnusedKeys(FRUIT, await scanSource(code, 'a.ts', options), options).unused.map(
+      (finding) => finding.key
+    );
+
+  it('are used where `plural` names their key, and unused with it', async () => {
+    expect(await unusedIn(`i18n.plural('apple', { count: 3 });`)).toEqual(['pear', 'pear_plural']);
+    expect(await unusedIn('i18n.plural(`app${rest}`, { count: 3 });')).toEqual([
+      'pear',
+      'pear_plural'
+    ]);
+    expect(await unusedIn(`const key = 'apple';`)).toEqual(['pear', 'pear_plural']);
+  });
+
+  it('are used where an option names their key', async () => {
+    expect(await unusedIn('', { dynamicKeys: ['apple'], runtimeUsedKeys: ['pear'] })).toEqual([]);
+  });
+
+  it('are not counted as shielded by a prefix when their key is named', async () => {
+    const scan = await scanSource(`t('apple'); const id = \`apple_\${kind}\`;`, 'a.ts');
+    expect(findUnusedKeys(FRUIT, scan).dynamicPrefixCoverage).toEqual([]);
   });
 });
 

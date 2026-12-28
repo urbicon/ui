@@ -15,6 +15,29 @@ for the v8 view-state rewrite.
 
 ## 8.56.0
 
+### Your styles on `<body>` win
+
+The library's ground and text colour for the `<body>` stood outside every CSS layer and beat most of
+what an app wrote there. They are in `@layer base` now, so rules and classes that did nothing until now
+take effect: `<body class="bg-white">`, or a `<style>body { background: #fff }</style>` in `app.html`.
+Such a ground stays white in dark mode, under light text. Look through `app.html` and your CSS:
+
+```sh
+rg -nU -g '*.{html,css,svelte}' '<body[^>]*class=|(^|[\s,{}>(])body\)?\s*[,{]' src
+```
+
+Remove what you do not want, or write it with a token: `bg-surface-base`.
+
+### `QRCode frame="card"` with a ground of your own: a fixed colour
+
+The card has fixed colours now, so that it stays light in dark mode in every build. If you give it a
+ground through `class` or `slotClasses`, take a fixed colour as well, such as `bg-white`. A role such as
+`bg-surface-elevated` can turn dark under the dark modules, and no scanner reads that.
+
+```sh
+rg -nU '<QRCode[^>]*frame="card"' --glob '*.svelte' .
+```
+
 ### A disabled field posts nothing
 
 `disabled` on NumberInput, CurrencyInput, DatePicker, DateRangePicker, TimeInput, PinInput, Select,
@@ -65,11 +88,46 @@ Decimal steps no longer drift: three steps of 0.1 are 0.3.
 Text typed without picking an option posted an empty value and passed `required`. The field is
 invalid now until an option is picked. Without `required` nothing changes.
 
+### Dates: one calendar and the provider's language
+
+- **`Calendar`, `Planner` and `ResourceTimeline` name Gregorian dates in every locale**, as `DatePicker`
+  does. The grid counts Gregorian days, but under `fa` its title and the names of its days were Persian, and under
+  `th` the title read 2569. The same goes for the functions of `@urbicon-ui/blocks/date`;
+  `formatDate(date, locale, { calendar: 'buddhist' })` still gives another calendar.
+- **`Calendar` and `DatePicker` open on the nearest day the bounds allow** when today is outside `minDate`
+  and `maxDate` and neither the value nor a `default*` prop names a day. They opened on this month, even
+  where none of its days can be picked.
+- **`ChatMessage` writes `createdAt` in the locale of the `I18nProvider`**, not in that of the browser.
+  Without a provider that is English: `02:05 PM`.
+
 ### Two new translation keys
 
 `numberInput.invalidNumber` ("Invalid number") and `combobox.pickOption` are messages a reader sees.
 The `en` and `de` bundles have them. A bundle of your own shows the English text until it does, and a
 type that asks for every key stops compiling.
+
+### StreamingMarkdown: set `streaming` while the text grows
+
+While a reply arrives, a marker that is still open is closed and half a link is shown as its text, so
+nothing flickers. That also happened to a finished text: `The range is [0, 1).` stayed without its
+bracket. The finished text is shown as it stands now, and `streaming` says which of the two it is.
+
+- **If you stream into `StreamingMarkdown` without `streaming`,** set it until the last chunk. Without it
+  the reader sees `**` until the closing one arrives. `ChatMessage` and `ChatMessageList` take it from
+  the `status` of the message.
+- **A reply that was cut off inside a marker shows that marker**, where it used to look bold to its end.
+- **If you use `createIncrementalParser` yourself,** call `parser.end()` when the stream is over, or
+  `parser.end(chunk)` with the last chunk. `append()` returns the document with the markers closed, as before.
+
+Finished and growing texts also read differently here:
+
+- A backslash stays unless it is in front of punctuation: `C:\Users`, `\d+` and `\frac{a}{b}` keep it.
+- `* * *` and `- - -` are a rule. They were text, and behind a list item an empty list in it.
+- A link inside the text of a link is text, with `autolink` and with `【1】`.
+
+```bash
+rg -n "<StreamingMarkdown|createIncrementalParser" .
+```
 
 ### Charts: numbers follow the provider
 

@@ -1087,6 +1087,26 @@ describe('A2UIView — hardening (review regressions)', () => {
     expect((document.querySelector('input') as HTMLInputElement).value).toBe('B');
   });
 
+  it('keeps nothing typed when a surface is deleted and created again', async () => {
+    const user = userEvent.setup();
+    const field = (value: string) =>
+      comps([{ id: 'root', component: 'TextField', label: 'Name', value }]);
+    const props = render({ payload: [surface(), field('A')] });
+    await user.type(document.querySelector('input') as HTMLInputElement, 'bc');
+    expect(document.querySelector('input')?.value).toBe('Abc');
+
+    const before = props.payload as unknown[];
+    flushSync(() => {
+      props.payload = [
+        ...before,
+        { version: '1.0', deleteSurface: { surfaceId: 's' } },
+        surface(),
+        field('Z')
+      ];
+    });
+    expect(document.querySelector('input')?.value).toBe('Z');
+  });
+
   it('opens a policy-allowed openUrl action and no-ops a blocked one', async () => {
     const user = userEvent.setup();
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);

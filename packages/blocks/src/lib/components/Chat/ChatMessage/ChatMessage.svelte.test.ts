@@ -2,6 +2,7 @@
 import { screen } from '@testing-library/dom';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import ChartLocaleHost from '#lib/internal/charts/__fixtures__/ChartLocaleHost.svelte';
 import type { ChatMessageData } from '../chat.types';
 import ChatMessage from './ChatMessage.svelte';
 import type { ChatMessageProps } from './index';
@@ -255,6 +256,21 @@ describe('ChatMessage', () => {
     expect(document.querySelector('.animate-pulse, [class*="skeleton"]')).not.toBeNull();
   });
 
+  // A citation comes while the text goes on, and stands behind it in `parts`.
+  it('keeps the text in front of a source growing', () => {
+    const source = { type: 'source', id: 's1', title: 'src', url: 'https://example.com' } as const;
+    const parts = [{ type: 'text', text: 'Das ist **sehr wich' } as const, source];
+    render({ message: msg({ parts, status: 'streaming' }) });
+    expect(document.querySelector('strong')?.textContent).toBe('sehr wich');
+    expect(document.body.textContent).not.toContain('**');
+  });
+
+  it('renders the placeholder while only a source has arrived', () => {
+    const source = { type: 'source', id: 's1', title: 'src', url: 'https://example.com' } as const;
+    render({ message: msg({ parts: [source], status: 'streaming' }) });
+    expect(document.querySelector('.animate-pulse, [class*="skeleton"]')).not.toBeNull();
+  });
+
   it('copies the concatenated text parts to the clipboard', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
@@ -305,5 +321,19 @@ describe('ChatMessage', () => {
     dispose?.();
     render({ message: msg({ parts: [{ type: 'text', text: 'x' }] }) });
     expect(document.querySelector('time')).toBeNull();
+  });
+
+  it.each([
+    ['en', /^02:05\sPM$/],
+    ['de', /^14:05$/]
+  ] as const)('writes the time the way the provider locale %s does', (locale, text) => {
+    const message = msg({ createdAt: new Date(2026, 6, 23, 14, 5) });
+    const instance = mount(ChartLocaleHost, {
+      target: document.body,
+      props: { locale, chart: ChatMessage, props: { message } }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+    expect(document.querySelector('time')?.textContent?.trim()).toMatch(text);
   });
 });

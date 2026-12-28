@@ -21,7 +21,6 @@
   import type { DatePickerProps } from '.';
   import {
     formatDateInput,
-    gregorianLocale,
     isDateAllowed,
     parseDateInput,
     type RefusedText
@@ -500,7 +499,7 @@
         animated={false}
         variant={calendarVariant}
         size={calendarSize}
-        locale={gregorianLocale(resolvedLocale)}
+        locale={resolvedLocale}
         {weekStartsOn}
         {showWeekNumbers}
         {showOutsideDays}

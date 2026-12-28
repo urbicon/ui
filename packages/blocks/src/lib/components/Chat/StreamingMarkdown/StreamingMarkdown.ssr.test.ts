@@ -12,8 +12,10 @@ describe('StreamingMarkdown on the server', () => {
     expect(body).toContain(`${marker.repeat(3)}x`);
   });
 
-  it('closes 5000 open markers of a message that ends early', () => {
-    const { body } = render(StreamingMarkdown, { props: { content: `${'*a '.repeat(5_000)}x` } });
+  it('closes 5000 open markers of a message on its way', () => {
+    const { body } = render(StreamingMarkdown, {
+      props: { content: `${'*a '.repeat(5_000)}x`, streaming: true }
+    });
     expect(body.split('<em>')).toHaveLength(33);
   });
 });

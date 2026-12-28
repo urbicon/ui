@@ -147,6 +147,24 @@ describe('StreamingMarkdown (renderer)', () => {
     expect(document.querySelector('[aria-hidden="true"]')).toBeNull();
   });
 
+  it('completes markup only while streaming', () => {
+    const text = () => document.querySelector('p')?.textContent?.trim();
+    const props = render({ content: 'Der Wertebereich ist [0, 1).', streaming: true });
+    expect(text()).toBe('Der Wertebereich ist 0, 1).');
+
+    flushSync(() => {
+      props.streaming = false;
+    });
+    expect(text()).toBe('Der Wertebereich ist [0, 1).');
+
+    // A message that goes on after all.
+    flushSync(() => {
+      props.streaming = true;
+      props.content += ' Und **wei';
+    });
+    expect(document.querySelector('strong')?.textContent).toBe('wei');
+  });
+
   it('keeps settled block DOM nodes identical across appends', () => {
     const props = render({ content: 'First paragraph.\n\nSecond paragraph.\n\n' });
     props.content += 'Third paragraph.\n\nFourth paragraph.\n\n';
