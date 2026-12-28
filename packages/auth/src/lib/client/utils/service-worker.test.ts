@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { subscribeToPush } from './service-worker.js';
+import { subscribeToPush, unsubscribeFromPush } from './service-worker.js';
 
 /**
  * subscribeToPush's discriminated result exists so that a broken VAPID key, a
@@ -101,5 +101,28 @@ describe('subscribeToPush', () => {
     const result = await subscribeToPush(VAPID, { readyTimeoutMs: 20 });
     expect(result.status).toBe('error');
     expect(String((result as { error: unknown }).error)).toMatch(/never became ready/);
+  });
+});
+
+describe('unsubscribeFromPush', () => {
+  function stubRegistration(registration: unknown) {
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        ready: new Promise(() => {}),
+        getRegistration: async () => registration
+      }
+    });
+  }
+
+  it('ends the subscription of this browser', async () => {
+    const unsubscribe = vi.fn(async () => true);
+    stubRegistration({ pushManager: { getSubscription: async () => ({ unsubscribe }) } });
+    await unsubscribeFromPush();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('lets a sign-out go on where no worker is registered', async () => {
+    stubRegistration(undefined);
+    await expect(unsubscribeFromPush()).resolves.toBeUndefined();
   });
 });

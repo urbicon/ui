@@ -7,6 +7,7 @@ import { hashPassword, verifyPasswordWithMigration } from '../password.js';
 import { enforceRateLimit, sharedLimiter } from '../rate-limit.js';
 import { failedLoginLock, lockoutFor } from '../security-defaults.js';
 import { establishSession, resolveSessionMeta } from '../session.js';
+import { noteStaySignedIn } from '../stay-signed-in.js';
 import { createPending2faToken, setPending2faCookie } from '../two-factor.js';
 import { validateLoginInput } from '../validation.js';
 import { notifyHook, parseBody, privateEndpoints } from './_shared.js';
@@ -111,7 +112,7 @@ export function createLoginHandler<R extends string>(deps: AuthDeps<R>): { POST:
 
       const body = await parseBody(request, validateLoginInput);
       if (body instanceof Response) return body;
-      const { email, password } = body.data;
+      const { email, password, rememberMe } = body.data;
 
       const user = await deps.repos.user.findByEmail(email);
       if (!user) {
@@ -215,6 +216,9 @@ export function createLoginHandler<R extends string>(deps: AuthDeps<R>): { POST:
       // logins behind one address are twenty 200s, and four failures plus a
       // success still leave one failure in the window (login.test.ts).
       await rateLimiter?.refund(clientAddress);
+
+      // Ahead of the 2FA gate, whose second request does not carry the answer.
+      noteStaySignedIn(cookies, deps.config.jwt, rememberMe);
 
       // 2FA gate: the password is correct, but if the account has TOTP enabled
       // we must NOT establish a session yet. Gate on `totpEnabled` ALONE (not on

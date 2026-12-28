@@ -95,7 +95,7 @@
     <CodeExample
       title="Range bounds"
       previewClass="flex w-full flex-col"
-      description="Type 06:00 and click away: values below min or above max clamp back into range on blur, and onValueChange fires with the corrected time. There is no out-of-range state: if 19:30 must be rejected rather than moved, leave max out and check the value yourself."
+      description="Type 06:00 and click away: values below min or above max clamp back into range on blur and on Enter, and onValueChange fires with the corrected time. There is no out-of-range state: if 19:30 must be rejected rather than moved, leave max out and check the value yourself."
       code={`<script>
   let officeTime = $state('09:00');
 <\/script>
@@ -247,7 +247,8 @@
         goes to 00 without carrying the hour. With <code>step</code> it moves to the segment's next
         raster value instead, and a segment the raster fixes is read-only and skipped.
         <strong>Arrow Left / Right</strong> moves between segments; typing digits auto-advances to
-        the next. <code>min</code> and <code>max</code> do not limit stepping; they apply on blur.
+        the next. <code>min</code> and <code>max</code> do not limit stepping; they apply on blur and
+        on Enter.
       </p>
     </Note>
     <Note title="The AM/PM segment">

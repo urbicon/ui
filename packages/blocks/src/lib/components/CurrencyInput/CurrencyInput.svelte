@@ -32,6 +32,9 @@
     symbolPosition = 'suffix',
     precision = 2,
     name: nameProp,
+    // Out of the bag for the hidden input, which is the one that posts.
+    form,
+    disabled = false,
     field,
     error: errorProp,
     onValueChange,
@@ -310,6 +313,8 @@
 
 <Input
   {...restProps}
+  {form}
+  {disabled}
   {variant}
   {size}
   {intent}
@@ -328,5 +333,11 @@
 
 {#if name}
   <!-- Only a real amount is submittable; `NaN` would post the string "NaN". -->
-  <input type="hidden" {name} value={value != null && Number.isFinite(value) ? value : ''} />
+  <input
+    type="hidden"
+    {name}
+    {form}
+    {disabled}
+    value={value != null && Number.isFinite(value) ? value : ''}
+  />
 {/if}

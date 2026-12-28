@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import ClockIconDefault from '#lib/icons/ClockIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
@@ -493,6 +493,15 @@
           moveFocus(el, -1);
         }
         break;
+      // Enter submits the form without the field losing focus. From a fixed
+      // segment too: what is settled is the whole time.
+      case 'Enter':
+        if (readonly) break;
+        settle();
+        // A handler further up may submit the form in this very event
+        // (Cmd+Enter), before Svelte would write the time into it.
+        flushSync();
+        break;
     }
   }
 
@@ -536,11 +545,16 @@
     }
   }
 
-  // Once focus leaves the whole field, clamp to [min, max] without leaving the
-  // raster: `min` is its origin, and `max` rounds down to the last point under it.
   function handleFocusOut(e: FocusEvent) {
     const nextTarget = e.relatedTarget as Node | null;
     if (nextTarget && (e.currentTarget as HTMLElement).contains(nextTarget)) return;
+    settle();
+  }
+
+  // The time is final once focus leaves the whole field or Enter submits its
+  // form: clamp to [min, max] without leaving the raster. `min` is its origin,
+  // and `max` rounds down to the last point under it.
+  function settle() {
     commitSegment('hour');
     commitSegment('minute');
     commitSegment('second');
@@ -738,6 +752,6 @@
   />
 
   {#if name}
-    <input type="hidden" {name} value={value ?? ''} />
+    <input type="hidden" {name} {disabled} value={value ?? ''} />
   {/if}
 </div>

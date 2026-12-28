@@ -68,6 +68,7 @@ const HOOK_CLASS = {
   onLoginFailed: 'catch',
   onPasswordResetFailed: 'catch',
   onInvitationEmailFailed: 'catch',
+  onVerificationEmailFailed: 'catch',
   onEmailChangeRequested: 'catch',
   onEmailChangeFailed: 'catch',
   onEmailChanged: 'catch',

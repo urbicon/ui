@@ -9,6 +9,13 @@ export interface SSEManager {
   notifyAll(data: unknown): void;
   isOnline(userId: string): boolean;
   getOnlineUserIds(): string[];
+  /**
+   * Close the streams a user has open in this process. A stream is authorised
+   * when it opens and not again, so call this where a session has to end at
+   * once, for one from `hooks.onPasswordChanged`. `<NotificationListener>`
+   * reconnects in the browsers that are still signed in.
+   */
+  closeUser(userId: string): void;
 }
 
 /**
@@ -99,6 +106,18 @@ export function createSSEManager(): SSEManager {
 
     getOnlineUserIds() {
       return Array.from(connections.keys());
+    },
+
+    closeUser(userId) {
+      const set = connections.get(userId);
+      connections.delete(userId);
+      for (const controller of set ?? []) {
+        try {
+          controller.close();
+        } catch {
+          // Closed from the other side already.
+        }
+      }
     }
   };
 }

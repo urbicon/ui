@@ -5,7 +5,8 @@ import { expect, type Page, test } from '@playwright/test';
  * picker posts the date it shows, or the form does not go out. A Combobox with
  * a value shows that value's label once focus has left it. One without a value
  * posts as empty whatever its text says, a label typed out in full included:
- * only a pick selects.
+ * only a pick selects. A number, an amount, a time and a radio group post what
+ * they show, a disabled field posts nothing.
  *
  * Half of it is the browser's own work that jsdom does not do: holding a submit
  * back over an invalid control, and running microtasks between the listeners of
@@ -205,6 +206,116 @@ test.describe('Form values', () => {
       await expect(fruit(page)).toHaveValue('');
     });
   }
+
+  const share = (page: Page) => page.getByRole('spinbutton', { name: 'Share' });
+  const pickCountry = async (page: Page) => {
+    await page.getByRole('combobox', { name: 'Country' }).fill('Ban');
+    await page.getByRole('option', { name: 'Banana' }).click();
+  };
+  const NUMBERS = {
+    extra: '7',
+    share: '',
+    refund: '',
+    start: '',
+    size: 'apple',
+    level: '150',
+    country: 'banana',
+    plan: 'free'
+  };
+
+  for (const key of ['Enter', 'ControlOrMeta+Enter']) {
+    test(`${key} posts a number and a time within their bounds`, async ({ page }) => {
+      await setupPage(page);
+      await pickCountry(page);
+      await share(page).fill('150,559');
+      await page.keyboard.press(key);
+      await expect(submitted(page)).toHaveText(JSON.stringify({ ...NUMBERS, share: '100' }));
+      await expect(share(page)).toHaveValue('100.00');
+
+      await page.getByRole('spinbutton', { name: 'Hours' }).focus();
+      await page.keyboard.type('0600');
+      await page.keyboard.press(key);
+      await expect(submitted(page)).toHaveText(
+        JSON.stringify({ ...NUMBERS, share: '100', start: '08:00' })
+      );
+    });
+  }
+
+  for (const by of ['Enter', 'click']) {
+    test(`text that is no number holds the form back: ${by}`, async ({ page }) => {
+      await setupPage(page);
+      await pickCountry(page);
+      await share(page).fill('1.23,45');
+      if (by === 'Enter') await page.keyboard.press('Enter');
+      else await press(page, 'Send');
+      await expect(share(page)).toBeFocused();
+      await expect(share(page)).toHaveValue('1.23,45');
+      await expect(share(page)).toHaveAttribute('aria-invalid', 'true');
+      await expect(submitted(page)).toHaveText('');
+
+      await share(page).fill('1.234,50');
+      await expect(share(page)).not.toHaveAttribute('aria-invalid');
+      await share(page).fill('12,50 %');
+      expect(await submit(page, 'Send')).toEqual({ ...NUMBERS, share: '12.5' });
+    });
+  }
+
+  test('a parent that answers null with a number does not cut the text short', async ({ page }) => {
+    await setupPage(page);
+    const amount = page.getByRole('spinbutton', { name: 'Count' });
+    for (const [text, number] of [
+      ['-5', '-5'],
+      ['.75', '0.75']
+    ]) {
+      await amount.click();
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.type(text);
+      await expect(amount).toHaveValue(text);
+      await expect(amount).toHaveAttribute('aria-valuenow', number);
+    }
+  });
+
+  test('an amount pasted with the minus sign of its locale stays negative', async ({ page }) => {
+    await setupPage(page);
+    await pickCountry(page);
+    await page.getByRole('textbox', { name: 'Refund' }).fill('\u22125,00');
+    expect(await submit(page, 'Send')).toEqual({ ...NUMBERS, refund: '-500' });
+  });
+
+  test('a choice the parent refuses is not posted, by mouse or by keyboard', async ({ page }) => {
+    await setupPage(page);
+    await pickCountry(page);
+    await page.getByText('Pro', { exact: true }).click();
+    await expect(page.getByRole('radio', { name: 'Free' })).toBeChecked();
+    expect(await submit(page, 'Send')).toEqual(NUMBERS);
+
+    await page.getByRole('radio', { name: 'Free' }).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('radio', { name: 'Free' })).toBeChecked();
+    expect(await submit(page, 'Send')).toEqual(NUMBERS);
+  });
+
+  test('a required Combobox with text and no pick holds the form back', async ({ page }) => {
+    await setupPage(page);
+    const country = page.getByRole('combobox', { name: 'Country' });
+    await country.fill('Banana');
+    await page.keyboard.press('Tab');
+    await press(page, 'Send');
+    await expect(submitted(page)).toHaveText('');
+    await expect(country).toBeFocused();
+
+    await pickCountry(page);
+    expect(await submit(page, 'Send')).toEqual(NUMBERS);
+  });
+
+  test('a disabled part of a form posts nothing', async ({ page }) => {
+    await setupPage(page);
+    await pickCountry(page);
+    await share(page).fill('5');
+    expect(await submit(page, 'Send')).toEqual({ ...NUMBERS, share: '5' });
+    await page.getByRole('checkbox', { name: 'Locked' }).check();
+    expect(await submit(page, 'Send')).toEqual({});
+  });
 
   test('the server renders the texts the form posts', async ({ request }) => {
     const html = await (await request.get(FIXTURE_URL)).text();

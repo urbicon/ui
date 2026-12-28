@@ -63,13 +63,17 @@ export interface SliderRangeStatusText {
 export interface SliderProps
   extends Omit<SliderVariants, 'error' | 'messageType' | 'rangeStatus'>,
     Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'class'> {
-  /** Current value. Number for single, [min, max] tuple for range. Supports `bind:value`. */
+  /**
+   * Current value. Number for single, [min, max] tuple for range. Supports `bind:value`.
+   * Without one the thumb stands in the middle of `min` and `max`, as a native
+   * range input's does, and a range spans both; that is what a form posts.
+   */
   value?: number | [number, number];
 
   /** Minimum allowed value. @default 0 */
   min?: number;
 
-  /** Maximum allowed value. @default 100 */
+  /** Maximum allowed value. The thumb reaches it also where the steps from `min` do not. @default 100 */
   max?: number;
 
   /** Snap to increments of this value. @default 1 */

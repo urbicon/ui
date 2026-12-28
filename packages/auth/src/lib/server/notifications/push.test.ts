@@ -1,5 +1,7 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PushSubscriptionData } from '../adapters/types.js';
+import type { PushSubscriptionData, PushSubscriptionRepository } from '../adapters/types.js';
 import { base64UrlEncode } from '../encoding.js';
 import { createPushService } from './push.js';
 import { generateVapidKeys } from './web-push-crypto.js';
@@ -246,5 +248,78 @@ describe('sendPush wire format', () => {
     expect(rejected.success).toBe(false);
     expect(rejected.error).toContain('payload too large');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The endpoint is a URL its user chose. These run the platform's own `fetch`
+// against a local server; only the host name is swapped on the way out.
+describe('a push endpoint that does not play along', () => {
+  const originalFetch = globalThis.fetch;
+  let server: Server;
+  let seen: string[];
+
+  beforeEach(async () => {
+    seen = [];
+    server = createServer((request, response) => {
+      seen.push(`${request.method} ${request.url}`);
+      const status = Number(request.url?.slice(1));
+      if (!status) return; // never answers
+      response.writeHead(status, status < 400 ? { Location: '/admin' } : {}).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    globalThis.fetch = ((url: string, init: RequestInit) =>
+      originalFetch(
+        url.replace('https://push.example.com', `http://127.0.0.1:${port}`),
+        init
+      )) as typeof fetch;
+  });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    server.closeAllConnections();
+    server.close();
+  });
+
+  async function setup(path: string) {
+    const ua = await makeTestUserAgent();
+    const sub = {
+      userId: 'u1',
+      endpoint: `https://push.example.com/${path}`,
+      keys: { p256dh: base64UrlEncode(ua.publicRaw), auth: base64UrlEncode(ua.authSecret) }
+    };
+    const keys = { ...(await generateVapidKeys()), subject: 'mailto:test@example.com' };
+    return { sub, service: createPushService(keys, { timeoutMs: 100 }) };
+  }
+
+  it.each(['301', '302', '307', '308'])('does not follow a %s', async (status) => {
+    const { sub, service } = await setup(status);
+    const [result] = await service.sendPush([sub], { title: 'hi' });
+    expect(result).toMatchObject({ success: false });
+    expect(result.expired).toBeUndefined();
+    expect(seen).toEqual([`POST /${status}`]);
+
+    const repo = { delete: vi.fn() } as unknown as PushSubscriptionRepository;
+    await service.cleanupExpired(repo, [sub]);
+    expect(seen).toEqual([`POST /${status}`, `POST /${status}`]);
+    expect(repo.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([0, -1, 100.5, 3e9, Number.NaN, Number.POSITIVE_INFINITY])(
+    'refuses a limit of %s',
+    (timeoutMs) => {
+      expect(() => createPushService(vapid, { timeoutMs })).toThrow(/timeoutMs/);
+    }
+  );
+
+  it('gives up on one that never answers', async () => {
+    const { sub, service } = await setup('silence');
+    const [result] = await service.sendPush([sub], { title: 'hi' });
+    expect(result.success).toBe(false);
+    expect(result.error).toBeTruthy();
+
+    const repo = { delete: vi.fn() } as unknown as PushSubscriptionRepository;
+    await service.cleanupExpired(repo, [sub]);
+    expect(seen).toHaveLength(2);
+    expect(repo.delete).not.toHaveBeenCalled();
   });
 });

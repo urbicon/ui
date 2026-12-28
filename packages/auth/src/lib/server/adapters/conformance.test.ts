@@ -21,7 +21,9 @@ import {
 import type {
   FailedLoginLock,
   FullAuthUser,
+  PasskeyRepository,
   RefreshTokenRepository,
+  Repositories,
   UserRepository
 } from './types.js';
 
@@ -1236,5 +1238,62 @@ describe('recordFailedLogin error handling (prisma adapter)', () => {
     await expect(
       repos.user.recordFailedLogin('any-user', { maxAttempts: 5, lockedUntil: new Date() })
     ).rejects.toThrow('cannot reach database');
+  });
+});
+
+// === Negative control — a second look at what sign-in and revocation rely on
+
+describe('conformance suite — negative control (partial rows, partial revokes, upserts)', () => {
+  const run = (name: string, change: (repos: Repositories) => Partial<Repositories>) => {
+    const check = conformanceChecks.find((c) => c.name === name);
+    if (!check) throw new Error(`no check named ${name}`);
+    return check.run({
+      role: 'USER',
+      setup: () => {
+        const repos = createInMemoryRepos();
+        return { ...repos, ...change(repos) };
+      }
+    });
+  };
+
+  it('rejects a findByEmail that leaves out a column', async () => {
+    const broken = run('user.findByEmail returns the row findById returns', ({ user }) => ({
+      user: {
+        ...user,
+        findByEmail: async (email) => {
+          const row = await user.findByEmail(email);
+          return row && ({ ...row, totpEnabled: undefined } as unknown as FullAuthUser);
+        }
+      }
+    }));
+    await expect(broken).rejects.toThrow(/totpEnabled is the same by email/);
+  });
+
+  it('rejects a revokeAllForUser that ends one family', async () => {
+    const broken = run(
+      'refreshToken.revokeFamily / revokeAllForUser are correctly scoped',
+      ({ refreshToken }) => {
+        const repo = refreshToken as RefreshTokenRepository;
+        const revokeAllForUser = async (userId: string) => {
+          const [first] = await repo.listActiveByUser(userId);
+          if (first) await repo.revokeFamily(first.family);
+        };
+        return { refreshToken: { ...repo, revokeAllForUser } };
+      }
+    );
+    await expect(broken).rejects.toThrow(/every family of user-x/);
+  });
+
+  it('rejects a passkey.create that replaces the stored key', async () => {
+    const broken = run('passkey.create refuses a credential id it already has', ({ passkey }) => {
+      const repo = passkey as PasskeyRepository;
+      const create: PasskeyRepository['create'] = async (userId, data) => {
+        const stored = await repo.findByCredentialId(data.credentialId);
+        if (stored) await repo.delete(stored.userId, data.credentialId);
+        return repo.create(userId, data);
+      };
+      return { passkey: { ...repo, create } };
+    });
+    await expect(broken).rejects.toThrow();
   });
 });

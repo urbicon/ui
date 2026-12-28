@@ -145,7 +145,8 @@ export default {
   combobox: {
     // Die `allowCustom`-Zeile: das Label ist eine Aufforderung, nicht das Label
     // des Werts — ausgewählt wird die rohe Eingabe gespeichert.
-    useQuery: '„{{query}}“ übernehmen'
+    useQuery: '„{{query}}“ übernehmen',
+    pickOption: 'Bitte eine Option aus der Liste wählen'
   },
   commandPalette: {
     label: 'Befehlspalette',
@@ -215,6 +216,9 @@ export default {
     invalidDate: 'Ungültiges Datum',
     outOfRange: 'Datum liegt außerhalb des zulässigen Bereichs',
     invalidRange: 'Ungültiger Zeitraum'
+  },
+  numberInput: {
+    invalidNumber: 'Ungültige Zahl'
   },
   fileUpload: {
     exists: 'Datei bereits hinzugefügt',
