@@ -46,6 +46,9 @@
     <LineChart data={dates} height={120} slotClasses={{ axisLabel: 'text-lg uppercase' }} />
     <AreaChart data={months} height={120} slotClasses={{ axisLabel: 'text-lg tracking-widest' }} />
   </section>
+  <section data-testid="no-values">
+    <LineChart data={dates} height={120} formatValue={() => ''} />
+  </section>
   <!-- `width` keeps the frame from reporting a new size when the test shows it. -->
   <section data-testid="shown-later" hidden>
     <LineChart data={dates} height={120} width={600} slotClasses={{ axisLabel: 'text-lg' }} />

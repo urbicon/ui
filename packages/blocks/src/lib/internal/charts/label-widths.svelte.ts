@@ -18,9 +18,10 @@ export class LabelWidths {
   }
 
   /**
-   * For a group that holds a label, which is copied for its styles. Measures again when
-   * something `labels` reads has changed, and when the labels get another size: from a
-   * breakpoint, the root font size, a font that has arrived, or by being shown at all.
+   * For the group of the value labels, which that of the categories follows. A label is
+   * copied for its styles. Measures again when something `labels` reads has changed, and
+   * when the labels get another size: from a breakpoint, the root font size, a font that
+   * has arrived, or by being shown at all.
    */
   measure(labels: () => readonly string[]): Attachment<SVGGElement> {
     return (group) => {
@@ -46,19 +47,37 @@ export class LabelWidths {
         for (const copy of copies) copy.remove();
       };
 
-      // Reports once at the start, before the first paint, and not when only the chart gets
-      // wider. An element without a size reports nothing, so it is a label with a text.
-      const size = new ResizeObserver(() => {
-        measure();
+      // Reports once at the start, before the first paint. It also does while the chart gets
+      // another width, because the browser rounds the glyphs anew: by up to 1.7px in Firefox.
+      const measured = new WeakMap<Element, number>();
+      let frame = 0;
+      const size = new ResizeObserver((entries) => {
+        const changed = entries.filter(({ target, contentRect: { width } }) => {
+          return Math.abs(width - (measured.get(target) ?? 0)) > 2;
+        });
+        if (changed.length === 0) return;
+        const again = changed.every(({ target }) => measured.has(target));
+        for (const { target, contentRect } of changed) measured.set(target, contentRect.width);
+        // A plot that moves rounds its labels anew too. In here Safari would report that as
+        // an error, "ResizeObserver loop completed with undelivered notifications".
+        cancelAnimationFrame(frame);
+        if (again) frame = requestAnimationFrame(measure);
+        else measure();
         // Safari does not send `loadingdone`.
         if (document.fonts?.status === 'loading') void document.fonts.ready.then(measure);
       });
-      const label = [...group.querySelectorAll('text')].find((text) => text.textContent?.trim());
-      const observed = label ?? group.ownerSVGElement;
-      if (observed) size.observe(observed);
-      // The font of a script that only the category labels use leaves `label` as it is.
+      // The longest value, because a `0` can be as wide in another font, and the first
+      // category, which is always drawn. A label without a text has no size to report.
+      const drawn = (axis: Element | null) =>
+        [...(axis?.querySelectorAll('text') ?? [])].filter((text) => text.textContent?.trim());
+      const length = (text: Element) => text.textContent?.length ?? 0;
+      const [longest] = drawn(group).sort((a, b) => length(b) - length(a));
+      const [first] = drawn(group.nextElementSibling);
+      for (const label of [longest, first]) if (label) size.observe(label);
+      // The font of a script that no observed label uses.
       document.fonts?.addEventListener('loadingdone', measure);
       return () => {
+        cancelAnimationFrame(frame);
         size.disconnect();
         document.fonts?.removeEventListener('loadingdone', measure);
       };

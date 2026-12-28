@@ -66,16 +66,44 @@ test('a chart measures its labels when it is shown later', async ({ page }) => {
 test('a chart measures its labels again in a larger text size', async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 900 });
   await page.goto(URL, { waitUntil: 'networkidle' });
-  const section = page.getByTestId('axes-large');
-  // Another width would have it measure too.
-  await section.evaluate((element) => {
-    element.style.width = '600px';
+  const charts = page.locator('[data-testid="axes-large"] svg, [data-testid="no-values"] svg');
+  // Another width would leave out other labels.
+  await page.locator('section').evaluateAll((sections) => {
+    for (const section of sections) section.style.width = '600px';
   });
-  await expectApart(section.locator('svg'));
+  await expectApart(charts);
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '24px';
   });
-  await expectApart(section.locator('svg'));
+  await expectApart(charts);
+});
+
+test('a chart does not measure its labels while its width changes', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(URL, { waitUntil: 'networkidle' });
+  const measured = await page.evaluate(async () => {
+    let count = 0;
+    const append = Element.prototype.append;
+    // Measuring is the one thing that appends to a group in here.
+    SVGGElement.prototype.append = function (...nodes) {
+      count += 1;
+      append.apply(this, nodes);
+    };
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const main = document.querySelector('main');
+    for (let width = 1200; width >= 400; width -= 40) {
+      if (main) main.style.width = `${width}px`;
+      await frame();
+      await frame();
+    }
+    const narrower = count;
+    document.documentElement.style.fontSize = '24px';
+    await frame();
+    await frame();
+    return { narrower, larger: count - narrower };
+  });
+  expect(measured.narrower).toBe(0);
+  expect(measured.larger).toBeGreaterThan(0);
 });
 
 test('a chart measures its labels again when the font has arrived', async ({ page }) => {
