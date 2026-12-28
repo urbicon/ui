@@ -23,9 +23,9 @@ import type {
  *   so once a *complete* further block plus the start of another exists, it
  *   can no longer change — the two-block buffer covers loose lists, lazy
  *   continuation and table assembly.
- * - `repairMarkdownTail` runs on the *last block only*. Repairing earlier
- *   text could close markers that the one-shot parse would render literally,
- *   which would break `stream(chunks) === parse(fullText)`.
+ * - `repairMarkdownTail` runs on the *last block only*, and only until `end()`.
+ *   Repairing earlier text could close markers that the one-shot parse would
+ *   render literally, which would break `stream(chunks) === parse(fullText)`.
  * - Whether a container still nests is decided from its raw lines and its depth
  *   alone, so both parsers stop at the same level ({@link MAX_DEPTH}).
  * - Late link-reference definitions (`[ref]: url` streaming in after use —
@@ -57,7 +57,10 @@ function splitLines(text: string): Line[] {
 
 // ── Phase A: raw block scan ──────────────────────────────────────────────────
 
-type RawBlock =
+/** `end` is the offset behind the last line that is not blank. */
+type RawBlock = { end: number } & RawContent;
+
+type RawContent =
   | { type: 'paragraph'; start: number; lines: string[] }
   | { type: 'heading'; start: number; level: 1 | 2 | 3 | 4 | 5 | 6; text: string }
   | { type: 'fence'; start: number; lang?: string; meta?: string; code: string[]; open: boolean }
@@ -116,6 +119,14 @@ export function scanBlocks(text: string): ScanResult {
   let unstableRefLabel: string | undefined;
 
   let i = 0;
+  /** Add a block that reaches up to line `next`, and go on there. */
+  const add = (block: RawContent, next: number) => {
+    let last = next - 1;
+    while (last > i && isBlank(lines[last].text)) last -= 1;
+    blocks.push({ ...block, end: lines[last].start + lines[last].text.length });
+    i = next;
+  };
+
   while (i < lines.length) {
     const line = lines[i];
     if (isBlank(line.text)) {
@@ -137,26 +148,27 @@ export function scanBlocks(text: string): ScanResult {
         code.push(lines[j].text);
       }
       const { lang, meta } = fence;
-      blocks.push({ type: 'fence', start: line.start, lang, meta, code, open });
-      i = j;
+      add({ type: 'fence', start: line.start, lang, meta, code, open }, j);
       continue;
     }
 
     const heading = HEADING.exec(line.text);
     if (heading) {
-      blocks.push({
-        type: 'heading',
-        start: line.start,
-        level: heading[1].length as 1 | 2 | 3 | 4 | 5 | 6,
-        text: headingText(line.text.slice(heading[0].length))
-      });
-      i += 1;
+      add(
+        {
+          type: 'heading',
+          start: line.start,
+          level: heading[1].length as 1 | 2 | 3 | 4 | 5 | 6,
+          text: headingText(line.text.slice(heading[0].length))
+        },
+        i + 1
+      );
       continue;
     }
 
-    if (HR.test(line.text) && !LIST_MARKER.test(line.text)) {
-      blocks.push({ type: 'hr', start: line.start });
-      i += 1;
+    // Before the list: `* * *` is both (CommonMark § 4.1).
+    if (HR.test(line.text)) {
+      add({ type: 'hr', start: line.start }, i + 1);
       continue;
     }
 
@@ -167,13 +179,12 @@ export function scanBlocks(text: string): ScanResult {
         quoteLines.push(lines[j].text);
         j += 1;
       }
-      blocks.push({ type: 'quote', start: line.start, lines: quoteLines });
-      i = j;
+      add({ type: 'quote', start: line.start, lines: quoteLines }, j);
       continue;
     }
 
     const listMatch = LIST_MARKER.exec(line.text);
-    if (listMatch && !HR.test(line.text)) {
+    if (listMatch) {
       const baseIndent = listMatch[1].length;
       const ordered = /\d/.test(listMatch[2]);
       const startNumber = ordered ? Number.parseInt(listMatch[2], 10) : undefined;
@@ -189,6 +200,7 @@ export function scanBlocks(text: string): ScanResult {
         }
         const marker = LIST_MARKER.exec(current);
         const indent = /^\s*/.exec(current)?.[0].length ?? 0;
+        if (indent < baseIndent + 2 && HR.test(current)) break;
         const isSameKindMarker =
           marker && marker[1].length <= baseIndent + 1 && /\d/.test(marker[2]) === ordered;
         const isContinuation = indent >= baseIndent + 2;
@@ -201,8 +213,7 @@ export function scanBlocks(text: string): ScanResult {
         }
         break;
       }
-      blocks.push({ type: 'list', start: line.start, ordered, startNumber, lines: listLines });
-      i = j;
+      add({ type: 'list', start: line.start, ordered, startNumber, lines: listLines }, j);
       continue;
     }
 
@@ -227,14 +238,8 @@ export function scanBlocks(text: string): ScanResult {
         rows.push(lines[j].text);
         j += 1;
       }
-      blocks.push({
-        type: 'table',
-        start: line.start,
-        header: line.text,
-        delimiter: lines[i + 1].text,
-        rows
-      });
-      i = j;
+      const delimiter = lines[i + 1].text;
+      add({ type: 'table', start: line.start, header: line.text, delimiter, rows }, j);
       continue;
     }
 
@@ -257,8 +262,7 @@ export function scanBlocks(text: string): ScanResult {
       paragraphLines.push(current);
       j += 1;
     }
-    blocks.push({ type: 'paragraph', start: line.start, lines: paragraphLines });
-    i = j;
+    add({ type: 'paragraph', start: line.start, lines: paragraphLines }, j);
   }
 
   return { blocks, refs, unstableRefLabel };
@@ -268,18 +272,26 @@ export function scanBlocks(text: string): ScanResult {
 
 interface MaterializeContext extends InlineContext {
   onUnresolvedRef?: (label: string) => void;
+  /**
+   * The list item or table row that this source gave the last time, else `make()`.
+   * An open list is parsed again with every chunk, and the renderer skips what is
+   * the same object.
+   */
+  reuse?: Reuse;
 }
+
+type Reuse = <T>(source: string, make: () => T) => T;
 
 function parseContext(
   linkRefs: MaterializeContext['linkRefs'],
   options: MarkdownParseOptions,
-  onUnresolvedRef?: (label: string) => void
+  hooks: Pick<MaterializeContext, 'onUnresolvedRef' | 'reuse'> = {}
 ): MaterializeContext {
   let longestCitationId = 0;
   for (const id of options.citationIds ?? []) {
     longestCitationId = Math.max(longestCitationId, id.length);
   }
-  return { linkRefs, options, longestCitationId, onUnresolvedRef };
+  return { linkRefs, options, longestCitationId, ...hooks };
 }
 
 /** `depth` is the number of containers around the block. */
@@ -340,11 +352,13 @@ function materializeList(
 
   const flush = () => {
     if (currentContent === null) return;
-    const inner = scanBlocks(currentContent.join('\n'));
-    items.push({
-      children: inner.blocks.map((b) => materialize(b, ctx, depth + 1)),
-      ...(currentChecked !== undefined ? { checked: currentChecked } : {})
+    const source = currentContent.join('\n');
+    const checked = currentChecked;
+    const make = (): ListItem => ({
+      children: scanBlocks(source).blocks.map((b) => materialize(b, ctx, depth + 1)),
+      ...(checked !== undefined ? { checked } : {})
     });
+    items.push(ctx.reuse ? ctx.reuse(`item ${depth} ${checked} ${source}`, make) : make());
   };
 
   for (const line of raw.lines) {
@@ -407,15 +421,21 @@ function materializeTable(
   ctx: MaterializeContext,
   depth: number
 ): BlockNode {
-  const align = splitTableRow(raw.delimiter).map((cell) => {
-    const left = cell.startsWith(':');
-    const right = cell.endsWith(':');
-    if (left && right) return 'center' as const;
-    if (right) return 'right' as const;
-    if (left) return 'left' as const;
-    return null;
-  });
-  const cells = (row: string) => splitTableRow(row).map((cell) => parseInlines(cell, ctx, depth));
+  const reuse: Reuse = ctx.reuse ?? ((_, make) => make());
+  const align = reuse(`align ${raw.delimiter}`, () =>
+    splitTableRow(raw.delimiter).map((cell) => {
+      const left = cell.startsWith(':');
+      const right = cell.endsWith(':');
+      if (left && right) return 'center' as const;
+      if (right) return 'right' as const;
+      if (left) return 'left' as const;
+      return null;
+    })
+  );
+  const cells = (row: string) =>
+    reuse(`row ${depth} ${row}`, () =>
+      splitTableRow(row).map((cell) => parseInlines(cell, ctx, depth))
+    );
   const header = cells(raw.header);
   const rows = raw.rows.map(cells);
   return { kind: 'table', align, header, rows };
@@ -463,6 +483,11 @@ export function createIncrementalParser(
   let unresolvedLabels = new Set<string>();
   let nextKey = 0;
   let doc: MarkdownDocument = { blocks: [], linkRefs: settledRefs };
+  /** Set by `end()`: `doc` is the source as it stands, with nothing completed. */
+  let ended = false;
+  /** What {@link MaterializeContext.reuse} gave out for `doc`, and the definitions it was made with. */
+  let made = new Map<string, unknown>();
+  let madeWith = '';
 
   function mergeRefs(
     tailRefs: Map<string, { href: string; title?: string }>
@@ -526,8 +551,10 @@ export function createIncrementalParser(
     const rawBlocks = scan.blocks;
 
     // Settle everything before the second-to-last block. Never settle while
-    // the raw text ends in a bare CR (its normalization could still change).
-    if (rawBlocks.length > TAIL_BUFFER && !endsWithCR) {
+    // the raw text ends in a bare CR (its normalization could still change), nor
+    // when `end()` shows a last line as a definition that may still grow.
+    const mayGrow = endsWithCR || (ended && scan.unstableRefLabel !== undefined);
+    if (rawBlocks.length > TAIL_BUFFER && !mayGrow) {
       const settleCount = rawBlocks.length - TAIL_BUFFER;
       const boundary = rawBlocks[settleCount].start;
       // Settling must never bake in a half-streamed definition — resolve
@@ -537,7 +564,9 @@ export function createIncrementalParser(
       if (scan.unstableRefLabel !== undefined && !settledRefs.has(scan.unstableRefLabel)) {
         stableRefs.delete(scan.unstableRefLabel);
       }
-      const settleCtx = parseContext(stableRefs, options, (label) => unresolvedLabels.add(label));
+      const settleCtx = parseContext(stableRefs, options, {
+        onUnresolvedRef: (label) => unresolvedLabels.add(label)
+      });
       for (let k = 0; k < settleCount; k += 1) {
         // A settling block must keep the key it was *displayed* under, or the
         // keyed {#each} remounts it. In the steady state nextKey coincides
@@ -561,19 +590,37 @@ export function createIncrementalParser(
     }
 
     // Display path: repair only the last block's slice, then parse the buffer.
-    let displayText = tail;
-    if (rawBlocks.length > 0) {
-      const lastStart = rawBlocks[rawBlocks.length - 1].start;
-      displayText = tail.slice(0, lastStart) + repairMarkdownTail(tail.slice(lastStart));
+    const last = rawBlocks.at(-1);
+    if (ended || !last) {
+      const late = [...unresolvedLabels].some((label) => scan.refs.has(label));
+      if (late) show([], scanBlocks(norm));
+      else show(settled, scan);
+      return;
     }
-    const displayScan = scanBlocks(displayText);
-    const displayRefs = mergeRefs(displayScan.refs);
-    const ctx = parseContext(displayRefs, options);
+    // Up to its end only: behind it stand blank lines and definitions, and a marker
+    // added there would close nothing or change a URL.
+    const repaired = repairMarkdownTail(tail.slice(last.start, last.end));
+    show(settled, scanBlocks(tail.slice(0, last.start) + repaired + tail.slice(last.end)));
+  }
+
+  /** Make `doc` out of the blocks in `kept` and the scan of what follows them. */
+  function show(kept: MarkdownBlock[], scan: ScanResult): void {
+    const refs = mergeRefs(scan.refs);
+    const definitions = `${settledRefs.size} ${JSON.stringify([...scan.refs])}`;
+    const before = definitions === madeWith ? made : undefined;
+    const now = new Map<string, unknown>();
+    const reuse: Reuse = <T>(source: string, make: () => T): T => {
+      const known = now.get(source) ?? before?.get(source);
+      const value = known === undefined ? make() : (known as T);
+      now.set(source, value);
+      return value;
+    };
+    const ctx = parseContext(refs, options, { reuse });
     // Tail keys mirror the settle path: reuse the key each position was last
     // displayed under (kept stable across computeFresh reconciliation); fresh
     // positions draw collision-free keys above nextKey without persisting the
     // counter — the same position deterministically redraws the same key.
-    const usedKeys = new Set(settled.map((block) => block.key));
+    const usedKeys = new Set(kept.map((block) => block.key));
     let alloc = nextKey;
     const takeFresh = (): number => {
       while (usedKeys.has(alloc)) alloc += 1;
@@ -581,9 +628,9 @@ export function createIncrementalParser(
       alloc += 1;
       return key;
     };
-    const tailBlocks = displayScan.blocks.map((rawBlock, index) => {
+    const tailBlocks = scan.blocks.map((rawBlock, index) => {
       const block = materialize(rawBlock, ctx, 0) as MarkdownBlock;
-      const prevShown = doc.blocks[settled.length + index];
+      const prevShown = doc.blocks[kept.length + index];
       block.key =
         prevShown && prevShown.kind === block.kind && !usedKeys.has(prevShown.key)
           ? prevShown.key
@@ -591,17 +638,29 @@ export function createIncrementalParser(
       usedKeys.add(block.key);
       return block;
     });
-    doc = { blocks: [...settled, ...tailBlocks], linkRefs: displayRefs };
+    made = now;
+    madeWith = definitions;
+    doc = { blocks: [...kept, ...tailBlocks], linkRefs: refs };
+  }
+
+  function take(chunk: string): MarkdownDocument {
+    raw += chunk;
+    const normalized = normalizeChunk(chunk, endsWithCR);
+    norm += normalized.text;
+    endsWithCR = normalized.endsWithCR;
+    compute();
+    return doc;
   }
 
   return {
     append(chunk: string): MarkdownDocument {
-      raw += chunk;
-      const normalized = normalizeChunk(chunk, endsWithCR);
-      norm += normalized.text;
-      endsWithCR = normalized.endsWithCR;
-      compute();
-      return doc;
+      ended = false;
+      return take(chunk);
+    },
+    end(chunk = ''): MarkdownDocument {
+      if (ended && chunk === '') return doc;
+      ended = true;
+      return take(chunk);
     },
     get document(): MarkdownDocument {
       return doc;
@@ -618,6 +677,9 @@ export function createIncrementalParser(
       settledRefs = new Map();
       unresolvedLabels = new Set();
       nextKey = 0;
+      ended = false;
+      made = new Map();
+      madeWith = '';
       doc = { blocks: [], linkRefs: settledRefs };
     }
   };

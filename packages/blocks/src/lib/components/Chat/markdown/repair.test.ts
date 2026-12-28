@@ -348,3 +348,56 @@ describe('repairMarkdownTail — idempotency', () => {
     }
   });
 });
+
+// ── Repair and parser agree on what opens and closes ─────────────────────────
+
+const SAME_RULE: Case[] = [
+  {
+    name: 'a word right behind the closer',
+    input: '**서울(Seoul)**은 수도',
+    expected: '**서울(Seoul)**은 수도'
+  },
+  { name: 'a colon ahead of the closer', input: '**Hinweis:**Text', expected: '**Hinweis:**Text' },
+  { name: 'an underscore between non-ASCII letters', input: 'über_größe', expected: 'über_größe' },
+  { name: 'a space behind an open marker', input: '**fett ', expected: '**fett** ' },
+  { name: 'a line break behind an open marker', input: '*kursiv\n', expected: '*kursiv*\n' }
+];
+
+const URLS: Case[] = [
+  {
+    name: 'an underscore in a link target',
+    input: '[a](https://example.com/_next/a.js) und',
+    expected: '[a](https://example.com/_next/a.js) und'
+  },
+  {
+    name: 'an underscore in a bare URL',
+    input: 'https://example.com/_next/a.js',
+    expected: 'https://example.com/_next/a.js'
+  },
+  {
+    name: 'a bare URL inside an open marker',
+    input: '**https://example.com/_next',
+    expected: '**https://example.com/_next**'
+  },
+  {
+    name: 'a bare URL inside a closed marker',
+    input: '**https://example.com** und *mehr',
+    expected: '**https://example.com** und *mehr*'
+  }
+];
+
+const ESCAPES: Case[] = [
+  { name: 'half an escape', input: 'a \\', expected: 'a ' },
+  { name: 'half an escape inside an open marker', input: '**a\\', expected: '**a**' },
+  { name: 'an escaped backslash', input: 'a \\\\', expected: 'a \\\\' },
+  { name: 'a backslash in code', input: '`C:\\', expected: '`C:\\`' }
+];
+
+describe('repairMarkdownTail — reads markers as the parser does', () => {
+  for (const { name, input, expected } of [...SAME_RULE, ...URLS, ...ESCAPES]) {
+    it(name, () => {
+      expect(repairMarkdownTail(input)).toBe(expected);
+      expect(repairMarkdownTail(expected)).toBe(expected);
+    });
+  }
+});

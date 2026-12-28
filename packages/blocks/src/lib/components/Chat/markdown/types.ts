@@ -8,7 +8,8 @@
  * Streaming model: `createIncrementalParser()` accepts append-only chunks.
  * Settled blocks keep object identity across appends (Svelte's keyed `{#each}`
  * then skips re-rendering them); only the unsettled tail is re-parsed per
- * append, after running `repairMarkdownTail` over it.
+ * append, after running `repairMarkdownTail` over it. `end()` leaves that step
+ * out once the text has arrived.
  */
 
 // ── Inline nodes ─────────────────────────────────────────────────────────────
@@ -129,7 +130,13 @@ export interface IncrementalMarkdownParser {
    * `repairMarkdownTail(tail)`.
    */
   append(chunk: string): MarkdownDocument;
-  /** Current document (same value the last `append` returned). */
+  /**
+   * Append the last chunk, if there is one, and get the document for the text as it
+   * stands, equal to `parseMarkdown(source)`: no marker is closed and no `[` dropped
+   * that might have been a link on its way. A later `append` goes on as before.
+   */
+  end(chunk?: string): MarkdownDocument;
+  /** Current document (same value the last `append` or `end` returned). */
   readonly document: MarkdownDocument;
   /** Full text received so far. */
   readonly source: string;

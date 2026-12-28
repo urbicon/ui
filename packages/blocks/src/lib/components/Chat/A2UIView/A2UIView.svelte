@@ -17,6 +17,7 @@
   } from './a2ui-render';
   import {
     type A2uiProcessor,
+    type A2uiSurfaceState,
     applyA2uiEnvelope,
     collectA2uiIssues,
     createA2uiProcessor,
@@ -108,12 +109,6 @@
   let consumed: unknown[] = [];
   let normalizeIssue = $state.raw<A2uiValidationIssue | undefined>(undefined);
   let version = $state(0);
-  // Bumped ONLY on a full rebuild (payload replaced, not appended). It keys the
-  // surface `{#each}`, so a rebuild remounts the node tree and A2UINode's local
-  // input fallbacks reset — otherwise a typed-then-replaced literal input keeps
-  // the stale text (a rebuild is documented to discard local edits). An
-  // incremental append leaves it unchanged, so focus and edits survive.
-  let generation = $state(0);
 
   function bump(): void {
     version++;
@@ -133,7 +128,6 @@
       if (!prefixMatches) {
         processor = createA2uiProcessor({ catalogs, dataSchema, surfaceRequirements });
         consumed = [];
-        generation++;
       }
       for (let i = consumed.length; i < envelopes.length; i++) {
         applyA2uiEnvelope(processor, envelopes[i], i);
@@ -200,7 +194,8 @@
 
   // ── Render tree + issue collection (re-derives on every version bump) ────
   interface SurfaceView {
-    surfaceId: string;
+    /** The processor's own object: a new one per `createSurface`, kept while patches arrive. */
+    surface: A2uiSurfaceState;
     root: A2uiRenderNode | null;
     context: A2uiRenderContext;
   }
@@ -255,7 +250,7 @@
           pending: pendingLabel
         }
       };
-      surfaces.push({ surfaceId: surface.surfaceId, root, context });
+      surfaces.push({ surface, root, context });
     }
     return { surfaces, summaryIssues, allIssues };
   });
@@ -332,10 +327,14 @@
     </Alert>
   {/if}
 
-  {#each view.surfaces as surface (`${surface.surfaceId}#${generation}`)}
+  <!--
+    By the surface object, not its id: a surface that is deleted and created again, or
+    built anew from a replaced payload, must not take over what was typed into the old one.
+  -->
+  {#each view.surfaces as { surface, root, context } (surface)}
     <div class={classes.surface}>
-      {#if surface.root}
-        {@render renderNode(surface.root, surface.context)}
+      {#if root}
+        {@render renderNode(root, context)}
       {:else if streamingProp}
         {@render pendingSkeleton()}
       {:else}

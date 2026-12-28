@@ -6,10 +6,10 @@
  * form instead of flickering (a dangling `**bold` shows as bold immediately, not
  * as two literal asterisks that vanish on the next chunk).
  *
- * Hard invariant: on text that already ends in complete syntax the function is an
- * exact no-op (returns the input unchanged). That is what keeps the streamed end
- * state identical to a one-shot parse of the full source. The function is also
- * idempotent — `repairMarkdownTail(repairMarkdownTail(x)) === repairMarkdownTail(x)`.
+ * A guess about what comes next, so it is for a text that is still growing: the
+ * `[` of `[0, 1)` reads as a link on its way. The parser leaves it out once the
+ * text has ended. On text that ends in complete syntax it changes nothing, and it
+ * is idempotent — `repairMarkdownTail(repairMarkdownTail(x)) === repairMarkdownTail(x)`.
  *
  * Scope: this operates on the CommonMark/GFM subset the engine renders. Raw HTML
  * is plain text here (no tag balancing), and `$$` math is ordinary text — neither
@@ -18,34 +18,10 @@
  */
 
 import { closesFence, type Fence, openFence } from './fence';
-import { type EmphasisMarker, OpenerStack } from './openers';
+import { endOfBareUrl, matchBrackets, parseDestination } from './inline';
+import { type EmphasisMarker, flanking, OpenerStack } from './openers';
 
-// ── Character classes ────────────────────────────────────────────────────────
-
-function isWs(ch: string | undefined): boolean {
-  // Undefined = start/end of string, which flanking rules treat as whitespace.
-  return (
-    ch === undefined ||
-    ch === ' ' ||
-    ch === '\t' ||
-    ch === '\n' ||
-    ch === '\r' ||
-    ch === '\f' ||
-    ch === '\v'
-  );
-}
-
-/** ASCII punctuation (the CommonMark flanking set; sufficient for this subset). */
-function isPunct(ch: string | undefined): boolean {
-  if (ch === undefined) return false;
-  const c = ch.charCodeAt(0);
-  return (
-    (c >= 0x21 && c <= 0x2f) ||
-    (c >= 0x3a && c <= 0x40) ||
-    (c >= 0x5b && c <= 0x60) ||
-    (c >= 0x7b && c <= 0x7e)
-  );
-}
+// ── Runs ─────────────────────────────────────────────────────────────────────
 
 function runLength(s: string, i: number, ch: string): number {
   let n = 0;
@@ -232,37 +208,37 @@ interface OpenMarker {
   remaining: number;
 }
 
-function flanking(
-  marker: EmphasisMarker,
-  before: string | undefined,
-  after: string | undefined
-): { canOpen: boolean; canClose: boolean } {
-  const leftFlanking = !isWs(after) && (!isPunct(after) || isWs(before) || isPunct(before));
-  const rightFlanking = !isWs(before) && (!isPunct(before) || isWs(after) || isPunct(after));
-  if (marker === '_') {
-    // Underscore cannot open/close intra-word (so `snake_case` stays literal).
-    return {
-      canOpen: leftFlanking && (!rightFlanking || isPunct(before)),
-      canClose: rightFlanking && (!leftFlanking || isPunct(after))
-    };
-  }
-  return { canOpen: leftFlanking, canClose: rightFlanking };
-}
-
 /**
- * Tokenize inline markers, skipping escapes and closed code spans. `openCode` is
+ * Tokenize inline markers, skipping escapes, closed code spans, complete links and
+ * bare URLs: the `_` of `/_next/` opens nothing. `openCode` is
  * the length of a trailing unclosed backtick run (0 if none); when set, scanning
  * stops there — everything after an unclosed run is code, not markup.
  */
 function scanInline(s: string): { tokens: Delim[]; openCode: number } {
   const tokens: Delim[] = [];
   let openCode = 0;
+  let brackets: ReturnType<typeof matchBrackets> | undefined;
   let i = 0;
   const n = s.length;
   while (i < n) {
     const c = s[i];
     if (c === '\\') {
       i += 2; // escaped char is literal — the marker after `\` does not count
+      continue;
+    }
+    if (c === '[') {
+      brackets ??= matchBrackets(s);
+      const close = brackets.get(i)?.close;
+      const destination =
+        close !== undefined && s[close + 1] === '(' ? parseDestination(s, close + 2) : null;
+      if (destination) {
+        i = destination.end;
+        continue;
+      }
+    }
+    const urlEnd = endOfBareUrl(s, i);
+    if (urlEnd !== -1) {
+      i = urlEnd;
       continue;
     }
     if (c === '`') {
@@ -331,24 +307,34 @@ function resolveOpenMarkers(tokens: Delim[]): OpenMarker[] {
 
 // ── Public API ───────────────────────────────────────────────────────────────
 
+/** Whether the text ends in half an escape. */
+function endsInEscape(text: string): boolean {
+  let from = text.length;
+  while (text[from - 1] === '\\') from -= 1;
+  return (text.length - from) % 2 === 1;
+}
+
 function repairInline(text: string): string {
-  const stripped = stripDanglingLinkOrImage(text);
+  const linked = stripDanglingLinkOrImage(text);
+  // In code a backslash is one.
+  const stripped =
+    endsInEscape(linked) && scanInline(linked).openCode === 0 ? linked.slice(0, -1) : linked;
   const { tokens, openCode } = scanInline(stripped);
   const openMarkers = resolveOpenMarkers(tokens);
   if (openCode === 0 && openMarkers.length === 0) return stripped;
-  let out = stripped;
   // Innermost first: an open code span sits inside any open emphasis, and the
-  // emphasis stack is innermost-at-top.
-  if (openCode > 0) out += '`'.repeat(openCode);
+  // emphasis stack is innermost-at-top. A marker behind a space closes nothing.
+  let out = openCode > 0 ? stripped + '`'.repeat(openCode) : stripped.trimEnd();
+  const space = openCode > 0 ? '' : stripped.slice(out.length);
   for (let k = openMarkers.length - 1; k >= 0; k--) {
     out += openMarkers[k].marker.repeat(openMarkers[k].remaining);
   }
-  return out;
+  return out + space;
 }
 
 /**
  * Repair the unsettled tail of a streamed markdown source: close unpaired inline
- * markers and drop half-arrived links/images. A no-op on complete syntax.
+ * markers and drop half-arrived links, images and escapes. A no-op on complete syntax.
  */
 export function repairMarkdownTail(text: string): string {
   if (text.length === 0) return text;

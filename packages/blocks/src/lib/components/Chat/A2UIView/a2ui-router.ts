@@ -82,8 +82,13 @@ interface SourceState {
   own: unknown[];
   /** What this source sent to other payloads, so a rebuild can take it back. */
   sent: Map<string, unknown[]>;
-  /** Surfaces this source patched from the outside (drives the promotion count). */
-  patched: Set<string>;
+}
+
+/** What happened to a surface: who sent it, and whose payload it is in. */
+interface SurfaceEvent {
+  op: 'create' | 'patch' | 'delete';
+  by: string;
+  in: string;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -131,6 +136,8 @@ function readTarget(
  * - Any operation on an UNKNOWN surface stays with the caller, so the
  *   processor's `NO_SURFACE` error surfaces instead of vanishing here.
  * - `deleteSurface` routes to the owner and then frees the id for re-use.
+ * - What a rebuilt or revoked source did is undone: a surface it had deleted or
+ *   re-created belongs to the earlier source again.
  *
  * @example One assistant turn, wired into the transcript
  * ```ts
@@ -141,33 +148,30 @@ function readTarget(
  * ```
  */
 export class A2uiSurfaceRouter {
-  /** surfaceId → owning sourceKey. */
-  #owners = new Map<string, string>();
   #sources = new Map<string, SourceState>();
   /**
-   * surfaceId → the sources that patched it from the outside. Counting the
-   * patchers (rather than flagging a boolean) keeps the promotion signal honest
-   * when a turn is regenerated: take the last outside patch away and the
-   * surface stops being long-lived, so a later patch promotes it afresh.
+   * surfaceId → what happened to it, oldest first. The owner and the promotion are
+   * read off it, so taking a source's events out gives back what they had covered.
    */
-  #patchedBy = new Map<string, Set<string>>();
+  #events = new Map<string, SurfaceEvent[]>();
+
+  #record(surfaceId: string, event: SurfaceEvent): void {
+    const events = this.#events.get(surfaceId) ?? [];
+    // An id that comes back goes behind the surfaces created since (`surfaceIds`).
+    if (this.ownerOf(surfaceId) === undefined) this.#events.delete(surfaceId);
+    events.push(event);
+    this.#events.set(surfaceId, events);
+  }
 
   /**
-   * Detach a source: release the surfaces it owns, undo its share of every
-   * promotion, and report the envelopes it had pushed elsewhere.
+   * Detach a source: undo what it did to surfaces, forget what was done in its
+   * payload, and report the envelopes it had pushed elsewhere.
    */
   #detach(sourceKey: string, source: SourceState): A2uiRoutePatch[] {
-    for (const [surfaceId, owner] of this.#owners) {
-      if (owner === sourceKey) {
-        this.#owners.delete(surfaceId);
-        this.#patchedBy.delete(surfaceId);
-      }
-    }
-    for (const surfaceId of source.patched) {
-      const patchers = this.#patchedBy.get(surfaceId);
-      if (!patchers) continue;
-      patchers.delete(sourceKey);
-      if (patchers.size === 0) this.#patchedBy.delete(surfaceId);
+    for (const [surfaceId, events] of this.#events) {
+      const left = events.filter((event) => event.by !== sourceKey && event.in !== sourceKey);
+      if (left.length > 0) this.#events.set(surfaceId, left);
+      else this.#events.delete(surfaceId);
     }
     const patches: A2uiRoutePatch[] = [];
     for (const [targetKey, envelopes] of source.sent) {
@@ -206,7 +210,7 @@ export class A2uiSurfaceRouter {
       // Rebuild: hand back whatever this source had pushed into other payloads
       // and drop the surfaces it owned, so re-routing re-establishes them.
       if (previous) revoked.push(...this.#detach(sourceKey, previous));
-      source = { seen: [], own: [], sent: new Map(), patched: new Set() };
+      source = { seen: [], own: [], sent: new Map() };
       this.#sources.set(sourceKey, source);
       startIndex = 0;
     }
@@ -225,7 +229,7 @@ export class A2uiSurfaceRouter {
         continue;
       }
       const { op, surfaceId } = target;
-      const owner = this.#owners.get(surfaceId);
+      const owner = this.ownerOf(surfaceId);
 
       if (op === 'createSurface') {
         if (owner !== undefined && owner !== sourceKey) {
@@ -243,8 +247,7 @@ export class A2uiSurfaceRouter {
         // Last writer wins either way: the newest source owns the id, so its
         // surface renders and later patches follow it. A recreated surface is
         // a fresh one — its promotion history goes with the old incarnation.
-        this.#owners.set(surfaceId, sourceKey);
-        this.#patchedBy.delete(surfaceId);
+        this.#record(surfaceId, { op: 'create', by: sourceKey, in: sourceKey });
         source.own.push(envelope);
         continue;
       }
@@ -253,7 +256,9 @@ export class A2uiSurfaceRouter {
       // processor rather than silently dropping the envelope.
       if (owner === undefined || owner === sourceKey) {
         source.own.push(envelope);
-        if (op === 'deleteSurface' && owner === sourceKey) this.#owners.delete(surfaceId);
+        if (op === 'deleteSurface' && owner === sourceKey) {
+          this.#record(surfaceId, { op: 'delete', by: sourceKey, in: sourceKey });
+        }
         continue;
       }
 
@@ -265,16 +270,11 @@ export class A2uiSurfaceRouter {
       sent.push(envelope);
       source.sent.set(owner, sent);
 
-      const patchers = this.#patchedBy.get(surfaceId) ?? new Set<string>();
-      const wasLongLived = patchers.size > 0;
-      patchers.add(sourceKey);
-      this.#patchedBy.set(surfaceId, patchers);
-      source.patched.add(surfaceId);
-      if (!wasLongLived) promoted.push(surfaceId);
-
+      if (!this.isLongLived(surfaceId)) promoted.push(surfaceId);
       if (op === 'deleteSurface') {
-        this.#owners.delete(surfaceId);
-        this.#patchedBy.delete(surfaceId);
+        this.#record(surfaceId, { op: 'delete', by: sourceKey, in: owner });
+      } else if (this.#events.get(surfaceId)?.at(-1)?.by !== sourceKey) {
+        this.#record(surfaceId, { op: 'patch', by: sourceKey, in: owner });
       }
     }
 
@@ -302,7 +302,8 @@ export class A2uiSurfaceRouter {
 
   /** The source whose payload currently holds `surfaceId`, if any. */
   ownerOf(surfaceId: string): string | undefined {
-    return this.#owners.get(surfaceId);
+    const last = this.#events.get(surfaceId)?.at(-1);
+    return last === undefined || last.op === 'delete' ? undefined : last.in;
   }
 
   /**
@@ -311,12 +312,12 @@ export class A2uiSurfaceRouter {
    * {@link A2uiRouteResult.promoted}.
    */
   isLongLived(surfaceId: string): boolean {
-    return (this.#patchedBy.get(surfaceId)?.size ?? 0) > 0;
+    return this.#events.get(surfaceId)?.at(-1)?.op === 'patch';
   }
 
   /** Every surface currently owned by a source, in creation order. */
   surfaceIds(): string[] {
-    return [...this.#owners.keys()];
+    return [...this.#events.keys()].filter((id) => this.ownerOf(id) !== undefined);
   }
 
   /**
@@ -332,8 +333,7 @@ export class A2uiSurfaceRouter {
 
   /** Drop all bookkeeping (new conversation). */
   reset(): void {
-    this.#owners.clear();
     this.#sources.clear();
-    this.#patchedBy.clear();
+    this.#events.clear();
   }
 }

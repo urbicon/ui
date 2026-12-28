@@ -92,15 +92,10 @@
       parserOptionsKey = optionsKey;
       parserPolicy = urlPolicy;
     }
-    if (content !== parser.source) {
-      if (content.startsWith(parser.source)) {
-        parser.append(content.slice(parser.source.length));
-      } else {
-        parser.reset();
-        parser.append(content);
-      }
-    }
-    return parser.document;
+    if (!content.startsWith(parser.source)) parser.reset();
+    const chunk = content.slice(parser.source.length);
+    if (!streaming) return parser.end(chunk);
+    return chunk ? parser.append(chunk) : parser.document;
   });
 
   const ctx = $derived<MdRenderContext>({

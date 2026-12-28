@@ -118,6 +118,55 @@ describe('streaming invariant: incremental parse === one-shot parse', () => {
   }
 });
 
+// ── Suite 1b: … and after `end()` for a text that stops anywhere ─────────────
+
+/** Texts that repair would change although they are complete. */
+const COMPLETE = [
+  'Der Wertebereich ist [0, 1).',
+  'Ein Feld wie `a[0]` und danach [offen',
+  'Preis 10 € *zzgl. MwSt.',
+  '2 * 3 und 4 *5',
+  'Ein Satz mit ** am Rand **',
+  '`offen',
+  'Ein Pfad endet auf C:\\',
+  'Siehe [Doku][d] und [mehr][m].\n\n[d]: https://example.com/_next/a\n[m]: https://example.com/_next/b',
+  'Erst [x][r].\n\nZwei.\n\nDrei.\n\nVier.\n\n[r]: https://example.com/',
+  '- eins\n- [zwei',
+  '| a | b |\n| - | - |\n| *1 | 2 |'
+];
+
+describe('streaming invariant: end() === one-shot parse', () => {
+  for (const [index, text] of [...documents.map((d) => d.text), ...COMPLETE].entries()) {
+    const name = documents[index]?.name ?? JSON.stringify(text);
+    for (const strategy of chunkings(text)) {
+      it(`${name} · ${strategy.name}`, () => {
+        const parser = createIncrementalParser();
+        for (const chunk of strategy.chunks.slice(0, -1)) parser.append(chunk);
+        const last = strategy.chunks.at(-1);
+        expect(stripKeys(parser.end(last))).toEqual(stripKeys(parseMarkdown(text)));
+      });
+    }
+  }
+
+  it('holds at every point of a text, and the text may go on from there', () => {
+    const text = COMPLETE.join('\n\n');
+    const parser = createIncrementalParser();
+    for (let at = 0; at < text.length; at += 1) {
+      parser.append(text[at]);
+      expect(stripKeys(parser.end())).toEqual(stripKeys(parseMarkdown(text.slice(0, at + 1))));
+    }
+  });
+
+  it('reports a blocked URL once for a text given whole', () => {
+    const blocked: string[] = [];
+    const parser = createIncrementalParser({
+      urlPolicy: { onBlocked: (_, url) => blocked.push(url) }
+    });
+    parser.end(`![a](https://example.com/a.png)${'\n\nx'.repeat(5)}\n\n[r]: /x`);
+    expect(blocked).toEqual(['https://example.com/a.png']);
+  });
+});
+
 // ── Suite 2: settled blocks keep referential identity ────────────────────────
 
 /**
@@ -244,5 +293,43 @@ describe('URL policy on the hostile fixture', () => {
     const relative = collectByKind(doc, 'link').find((l) => l.href.includes('guide.md'));
     expect(relative).toBeDefined();
     expect(relative?.blocked).toBeFalsy();
+  });
+});
+
+// ── Suite: an open list or table keeps what it already has ───────────────────
+
+describe('referential stability inside the block that is growing', () => {
+  const grow = (first: string, ...rest: string[]) => {
+    const parser = createIncrementalParser();
+    const before = parser.append(first).blocks[0];
+    let after = before;
+    for (const chunk of rest) after = parser.append(chunk).blocks[0];
+    return [before, after];
+  };
+
+  it('keeps the finished items of a list', () => {
+    const [before, after] = grow('- **a**\n- b\n', '- c', ' d', '\n- e');
+    if (before.kind !== 'list' || after.kind !== 'list') throw new Error('no list');
+    expect(after.items).toHaveLength(4);
+    expect(after.items[0]).toBe(before.items[0]);
+    expect(after.items[1]).toBe(before.items[1]);
+  });
+
+  it('keeps the finished rows of a table', () => {
+    const [before, after] = grow('| a | b |\n|---|---|\n| 1 | 2 |\n', '| 3 | *4', '* |\n');
+    if (before.kind !== 'table' || after.kind !== 'table') throw new Error('no table');
+    expect(after.rows).toHaveLength(2);
+    expect(after.header).toBe(before.header);
+    expect(after.align).toBe(before.align);
+    expect(after.rows[0]).toBe(before.rows[0]);
+  });
+
+  it('parses an item again once the link in it has a definition', () => {
+    const [before, after] = grow('- [x][r]\n- b\n', '\n[r]: /there\n');
+    if (before.kind !== 'list' || after.kind !== 'list') throw new Error('no list');
+    expect(before.items[0].children).toMatchObject([{ children: [{ kind: 'text' }] }]);
+    expect(after.items[0].children).toMatchObject([
+      { children: [{ kind: 'link', href: '/there' }] }
+    ]);
   });
 });
