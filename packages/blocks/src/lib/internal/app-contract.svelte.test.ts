@@ -336,11 +336,13 @@ describe('PromptInput', () => {
 
   it('writes once per change, and keeps the cursor where the app drops a letter', async () => {
     let value = $state('abcd');
+    const onValueChange = vi.fn();
     const set = vi.fn((next: string) => {
       value = next.replaceAll('Z', '');
     });
     render(PromptInput as Component<any>, {
       onSubmit: () => {},
+      onValueChange,
       get value() {
         return value;
       },
@@ -355,6 +357,7 @@ describe('PromptInput', () => {
     box.dispatchEvent(new Event('input', { bubbles: true }));
     await vi.waitFor(() => expect(box.value).toBe('abcd'));
     expect(set).toHaveBeenCalledOnce();
+    expect(onValueChange.mock.calls).toEqual([['abcd']]);
     expect(box.selectionStart).toBeLessThan(4);
   });
 

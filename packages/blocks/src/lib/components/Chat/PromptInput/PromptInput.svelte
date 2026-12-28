@@ -141,7 +141,8 @@
   /** What the text field writes. A text the app replaces is read back from `value`. */
   function acceptText(text: string) {
     value = text;
-    onValueChange?.(text);
+    // As a function binding has taken it over, which may be shorter.
+    onValueChange?.(value);
   }
 
   const canSubmit = $derived((value.trim().length > 0 || attachments.length > 0) && !disabled);

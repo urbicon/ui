@@ -80,7 +80,11 @@ interface TabBaseProps
    */
   defaultValue?: string;
 
-  /** Fires when the active tab changes, not when the active one is clicked again. Receives the new value. */
+  /**
+   * Fires when the user changes `value`, and receives the new one. A click on the
+   * active tab is silent, except the first on the tab that shows by default while
+   * `value` is unset.
+   */
   onValueChange?: (value: string) => void;
 
   /**
