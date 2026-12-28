@@ -47,7 +47,9 @@ export interface QRCodeProps
   /**
    * Colour of the dark modules — any CSS colour. Defaults to `currentColor` so
    * the code inherits the surrounding text colour. For reliable scanning keep a
-   * high-contrast dark-on-light pairing (see `frame="card"`).
+   * high-contrast dark-on-light pairing (see `frame="card"`). A ground of your own
+   * on that card is a fixed colour too (`bg-white`): a role such as
+   * `bg-surface-elevated` can turn dark under the dark modules.
    * @default 'currentColor'
    */
   foreground?: string;

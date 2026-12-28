@@ -15,6 +15,29 @@ for the v8 view-state rewrite.
 
 ## 8.56.0
 
+### Your styles on `<body>` win
+
+The library's ground and text colour for the `<body>` stood outside every CSS layer and beat most of
+what an app wrote there. They are in `@layer base` now, so rules and classes that did nothing until now
+take effect: `<body class="bg-white">`, or a `<style>body { background: #fff }</style>` in `app.html`.
+Such a ground stays white in dark mode, under light text. Look through `app.html` and your CSS:
+
+```sh
+rg -nU -g '*.{html,css,svelte}' '<body[^>]*class=|(^|[\s,{}>(])body\)?\s*[,{]' src
+```
+
+Remove what you do not want, or write it with a token: `bg-surface-base`.
+
+### `QRCode frame="card"` with a ground of your own: a fixed colour
+
+The card has fixed colours now, so that it stays light in dark mode in every build. If you give it a
+ground through `class` or `slotClasses`, take a fixed colour as well, such as `bg-white`. A role such as
+`bg-surface-elevated` can turn dark under the dark modules, and no scanner reads that.
+
+```sh
+rg -nU '<QRCode[^>]*frame="card"' --glob '*.svelte' .
+```
+
 ### A disabled field posts nothing
 
 `disabled` on NumberInput, CurrencyInput, DatePicker, DateRangePicker, TimeInput, PinInput, Select,
