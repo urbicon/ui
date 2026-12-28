@@ -5,9 +5,18 @@
  * to — the two forms resolve alike here, which is how the writers came to
  * disagree without a test noticing.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
-import { navigationLog, resetMockApp } from '../test-support/app-harness.svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  back,
+  cancelNextNavigation,
+  link,
+  navigationLog,
+  page,
+  resetMockApp,
+  setNavigationLatency
+} from '../test-support/app-harness.svelte';
 import { createUrlParam, updateUrlSearchParams, useUrlArrayParam, useUrlParam } from './url.svelte';
+import { __resetUrlWriterForTests } from './url-writer';
 
 const START = 'films?sort=title&page=3';
 
@@ -19,6 +28,7 @@ const pageParam = createUrlParam<number>('page', {
 
 beforeEach(() => {
   resetMockApp(START);
+  __resetUrlWriterForTests();
 });
 
 describe('updateUrlSearchParams', () => {
@@ -43,6 +53,7 @@ describe('createUrlParam().set', () => {
 /** What `write` hands `goto` when the page is at `start`. */
 function targetsFrom(start: string, write: () => void): string[] {
   resetMockApp(start);
+  __resetUrlWriterForTests();
   write();
   return [...navigationLog.targets];
 }
@@ -86,7 +97,94 @@ it('both writers reach the same address for the same patch', () => {
   const viaPatch = navigationLog.targets[0];
 
   resetMockApp(START);
+  __resetUrlWriterForTests();
   pageParam.set(4);
 
   expect(navigationLog.targets).toEqual([viaPatch]);
+});
+
+describe('a change while another one is still loading', () => {
+  const [sort, setSort] = useUrlParam<string>('sort', {
+    parse: (sp) => sp.get('sort'),
+    serialize: (value) => value,
+    initial: 'title'
+  });
+  const [tags, setTags] = useUrlArrayParam('tag', { initial: [] });
+  const settle = () => vi.advanceTimersByTimeAsync(1000);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    setNavigationLatency(400);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps both, in one handler and across handlers', async () => {
+    setSort('year');
+    pageParam.set(1);
+    await vi.advanceTimersByTimeAsync(100);
+    updateUrlSearchParams({ q: 'noir' });
+    await settle();
+    expect(page.url.search).toBe('?sort=year&page=1&q=noir');
+  });
+
+  it('hands a function the value set last, and the getter the one that landed', async () => {
+    for (const tag of ['noir', 'silent', 'war']) {
+      setTags((current) => [...current, tag]);
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(tags()).toEqual([]);
+    await settle();
+    expect(tags()).toEqual(['noir', 'silent', 'war']);
+
+    setSort((current) => `${current}-desc`);
+    await settle();
+    expect(sort()).toBe('title-desc');
+  });
+
+  it('does not build on one that was refused', async () => {
+    cancelNextNavigation();
+    setSort('year');
+    await vi.advanceTimersByTimeAsync(0);
+    pageParam.set(1);
+    await settle();
+    expect(page.url.search).toBe('?sort=title&page=1');
+  });
+
+  it('does not build on one that a link overtook', async () => {
+    setSort('year');
+    link('/archive?tab=2');
+    pageParam.set(1);
+    await settle();
+    expect(page.url.href).toBe('http://localhost/archive?tab=2&page=1');
+  });
+
+  it('keeps the history entry of the one it replaces', async () => {
+    const pushed = createUrlParam<string>('tab', {
+      parse: (sp) => sp.get('tab'),
+      serialize: (value) => value,
+      initial: 'a',
+      replaceState: false
+    });
+    pushed.set('b');
+    pageParam.set(1);
+    await settle();
+    expect(page.url.search).toBe('?sort=title&page=1&tab=b');
+    back();
+    expect(page.url.search).toBe('?sort=title&page=3');
+  });
+});
+
+describe.each(['repeat', 'csv'] as const)('useUrlArrayParam, %s, with an `initial`', (strategy) => {
+  const [status, setStatus] = useUrlArrayParam('s', { initial: ['open', 'due'], strategy });
+
+  it('reads it where the param is absent, and an empty selection as empty', async () => {
+    expect(status()).toEqual(['open', 'due']);
+    setStatus([]);
+    await vi.waitFor(() => expect(page.url.searchParams.get('s')).toBe(''));
+    expect(status()).toEqual([]);
+    setStatus(['paid', 'due']);
+    await vi.waitFor(() => expect(status()).toEqual(['paid', 'due']));
+  });
 });

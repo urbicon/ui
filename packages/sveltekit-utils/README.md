@@ -39,10 +39,12 @@ Bind a typed, reactive value to a URL search param. When the value changes, the 
   const [categories, setCategories] = useUrlArrayParam('cat', { initial: [], strategy: 'csv' });
 </script>
 
-<button onclick={() => setPage(page() + 1)}>Next — current: {page()}</button>
+<button onclick={() => setPage((n) => n + 1)}>Next — current: {page()}</button>
 ```
 
-`serialize` returns the entries of the one key the setter manages — a string, an array for a repeated key, or `null` to remove the key — and every other param keeps its value and its position. An empty array removes the key too. `useUrlArrayParam` removes its key for an empty selection under either strategy: `setTags([])` leaves no `tag` in the URL.
+`serialize` returns the entries of the one key the setter manages — a string, an array for a repeated key, or `null` to remove the key — and every other param keeps its value and its position. An empty array removes the key too. `useUrlArrayParam` removes its key for an empty selection under either strategy: `setTags([])` leaves no `tag` in the URL. With a non-empty `initial`, which is what the getter returns without the key, it writes `?tag=` instead, and that reads as `[]`.
+
+The getter follows the page, so it still returns the old value while the navigation of a setter is loading. To build on the value set last, hand the setter a function: `setTags((tags) => [...tags, 'noir'])` keeps every tag of three quick clicks, `setTags([...tags(), 'noir'])` only the last.
 
 Low-level escape hatch if you prefer to update multiple params at once:
 
@@ -106,7 +108,8 @@ Link or binding: an `href` from `withSearchParams` where the reader picks a dest
 
 - URL updates use `goto()` with `replace: true` and `reset: false` (scroll position and focus stay put) — suited for filter/pagination UIs, not full page transitions.
 - `updateUrlSearchParams` and `createUrlParam`'s setter hand `goto` the pathname-qualified address `withSearchParams` returns, never a bare `?query`. `goto` resolves a relative target against `document.baseURI`, which equals the page's own URL only while the document carries no `<base href>` — with one, `?page=2` keeps the base's path, not the page's.
-- `bindViewToUrl` is a third URL writer and does **not** go through `withSearchParams`: it merges the view axes itself and carries the URL hash across, where `withSearchParams` drops it. Do not read one policy off the other.
+- A change made while another one is still loading builds on that one's address, whichever of the setters or `bindViewToUrl` sent it, so neither is lost. `goto`, links and the back button are not part of this: the later navigation wins, as always in SvelteKit.
+- `bindViewToUrl` does **not** go through `withSearchParams`: it merges the view axes itself and carries the URL hash across, where `withSearchParams` drops it. Do not read one policy off the other.
 - `useUrlParam` returns getters (not Svelte stores) so consumers can read the value lazily inside `$derived`/`$effect`.
 
 ## Table View ↔ URL (`url.svelte` + `table-view`)
@@ -161,14 +164,16 @@ export const load: PageServerLoad = async ({ url }) => ({
 });
 ```
 
+The page size is the reader's to choose: `?size=1000000` arrives as asked. Cap it where the query runs, `Math.min(query.pageSize, 100)`.
+
 The `./table-query` subpath that used to hold a second copy of this codec — same URL scheme, wire-vocabulary spellings, no field for a default filter set — retired with the vocabulary split it served (#162).
 
 **Design notes**
 
 - **Default elision** — an axis whose value equals its default is not written; a table in its default state leaves the URL clean. The baseline _is_ `view.defaults`, read off the object the binding decorates, so there is no second copy of the defaults to keep in step with the table's own.
 - **Read tolerant, write strict** — an unparsable value on a param the URL actually carries falls back to that axis' default, and malformed `filter` entries are skipped individually. `assertValidViewSnapshot` is the strict half: it throws on a structurally invalid view (non-positive page, unknown operator) instead of writing corrupt state, and `applyViewToSearchParams` calls it. `viewSnapshotToSearchParams` deliberately does not — it runs inside the binding on every view change, where a throw would cost the page rather than the URL.
-- **Namespacing** — `prefix: 't_'` scopes all keys (`?t_q=…`) for multiple bound tables on one page; unrelated params are always preserved. Two prefixless bindings would manage the same keys, so that throws at registration instead of producing a link that loads the wrong table.
-- **One writer per page** — every binding submits into one coalescing URL writer, so two tables land in a single navigation, each replacing only its own keys. A landing URL the writer itself sent is not applied back onto the view: an edit made while that navigation was in flight survives instead of being overwritten by the URL it raced.
+- **Namespacing** — `prefix: 't_'` scopes all keys (`?t_q=…`) for multiple bound tables on one page; unrelated params are always preserved. Two prefixless bindings on one page would manage the same keys, so the second one throws when it mounts instead of producing a link that loads the wrong table. The next page may bind the same keys.
+- **One writer per page** — every binding submits into one coalescing URL writer, so two tables land in a single navigation, each replacing only its own keys. A landing URL the writer itself sent is not applied back onto the view: an edit made while that navigation was in flight survives instead of being overwritten by the URL it raced. When a setter writes a key of the binding (`updateUrlSearchParams({ page: null })`), the view takes the value at once.
 - **Types** — `TableViewLike`, `TableViewSnapshot` and `TableViewFilter` mirror the table's view object structurally, so this package carries no dependency on `@urbicon-ui/table`. A parity test in the table package (`viewMirror.parity.test.ts`) pins the mirror: the shapes must stay mutually assignable, and the real `TableView` must satisfy `TableViewLike`, which is the entire mechanism by which this binding decorates a view it never imports.
 
 ## Cron Runner (`cron`)
@@ -360,7 +365,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 - **Chunk-decomposition-invariant** — the emitted event sequence is identical no matter how the byte stream splits into network chunks, including a split inside a CRLF pair or in the middle of a multi-byte UTF-8 character. Implements the core of the WHATWG SSE parser: `\r\n`/`\n`/`\r` terminators, multi-`data:` join with `\n`, one-leading-space stripping, `:`-comment lines, `id` persistence (NUL-poisoned ids ignored), leading-BOM strip, no dispatch without a `data` line or a final blank line.
 - **Not an `EventSource`** — it POSTs a body and takes an injectable `fetch` (pass SvelteKit's `load` fetch to stream during SSR). It deliberately does **not** reconnect; `retry:` and unknown fields are parsed and ignored, and a dropped connection surfaces as the underlying `fetch`/read error.
-- **Fail loud** — a non-2xx status, or a 2xx response with no body, throws `SseRequestError` carrying the `status` and a best-effort raw `body`. An abort propagates as an `AbortError` rather than ending the loop silently.
+- **Fail loud** — a non-2xx status, a 2xx response with no body or with another `content-type` than `text/event-stream` (a redirect to the login page ends in one), throws `SseRequestError` carrying the `status` and a best-effort raw `body`. An abort propagates as an `AbortError` rather than ending the loop silently.
 - **Body shaping** — a string body is sent verbatim (no forced content-type); any other value is JSON-stringified with `content-type: application/json`. `accept: text/event-stream` is always sent; caller `headers` override both defaults.
 
 ## Exports

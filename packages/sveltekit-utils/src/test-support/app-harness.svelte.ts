@@ -1,12 +1,14 @@
 /**
  * Test double for the `$app/state` / `$app/navigation` / `$app/env`
- * trio, wired up via `test.alias` in vitest.config.ts. Models the one
- * property that makes URL ownership racy in real SvelteKit: `goto` applies
- * **asynchronously** (a microtask by default; `setNavigationLatency` stretches
- * it into a timer, standing in for a navigation's load phase), while reads of
- * `page.url` are reactive. Keeps a history stack so the back button is
- * testable.
+ * trio, wired up via `test.alias` in vitest.config.ts. Models what makes URL
+ * ownership racy in real SvelteKit: `goto` applies **asynchronously** (a
+ * microtask by default; `setNavigationLatency` stretches it into a timer,
+ * standing in for a navigation's load phase), while reads of `page.url` are
+ * reactive. A later navigation keeps an earlier one from landing, and `goto`
+ * settles after the effects of its landing, or without one. Keeps a history
+ * stack so the back button is testable.
  */
+import { settled } from 'svelte';
 
 class MockPageUrl {
   #url = $state(new URL('http://localhost/'));
@@ -24,6 +26,10 @@ export const page = new MockPageUrl();
 
 let history: string[] = ['http://localhost/'];
 let latencyMs = 0;
+/** The navigation that may land. */
+let current = {};
+/** Set to have the next `goto` refused, like `cancel()` in a `beforeNavigate`. */
+let cancelNext = false;
 
 export const navigationLog = {
   /**
@@ -45,7 +51,13 @@ export function setNavigationLatency(ms: number): void {
   latencyMs = ms;
 }
 
+export function cancelNextNavigation(): void {
+  cancelNext = true;
+}
+
 export function resetMockApp(initial = ''): void {
+  current = {};
+  cancelNext = false;
   const href = `http://localhost/${initial}`;
   history = [href];
   latencyMs = 0;
@@ -55,28 +67,37 @@ export function resetMockApp(initial = ''): void {
   page._set(new URL(href));
 }
 
-export function goto(path: string, opts: GotoOptions = {}): Promise<void> {
+export async function goto(path: string, opts: GotoOptions = {}): Promise<void> {
   navigationLog.targets.push(path);
   const href = new URL(path, page.url).href;
-  const apply = () => {
-    if (opts.replace) {
-      history[history.length - 1] = href;
-    } else {
-      history.push(href);
-      navigationLog.pushCount += 1;
-    }
-    page._set(new URL(href));
-  };
-  if (latencyMs > 0) {
-    setTimeout(apply, latencyMs);
-  } else {
-    queueMicrotask(apply);
+  if (cancelNext) {
+    cancelNext = false;
+    return;
   }
-  return Promise.resolve();
+  const mine = {};
+  current = mine;
+  await (latencyMs > 0 ? new Promise((resolve) => setTimeout(resolve, latencyMs)) : null);
+  if (current !== mine) return;
+  if (opts.replace) {
+    history[history.length - 1] = href;
+  } else {
+    history.push(href);
+    navigationLog.pushCount += 1;
+  }
+  page._set(new URL(href));
+  await settled();
+}
+
+/** A link that lands at once. */
+export function link(path: string): void {
+  current = {};
+  history.push(new URL(path, page.url).href);
+  page._set(new URL(path, page.url));
 }
 
 /** The back button — synchronous, like a popstate delivering a new URL. */
 export function back(): void {
+  current = {};
   if (history.length > 1) {
     history.pop();
     page._set(new URL(history[history.length - 1]));

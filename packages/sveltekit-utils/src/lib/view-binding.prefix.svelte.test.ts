@@ -23,7 +23,8 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { back, navigationLog, page, resetMockApp } from '../test-support/app-harness.svelte';
 import { TestView } from '../test-support/test-view.svelte';
-import { __resetUrlWriterForTests, bindViewToUrl } from './view-binding.svelte';
+import { __resetUrlWriterForTests } from './url-writer';
+import { bindViewToUrl } from './view-binding.svelte';
 
 const search = () => page.url.search;
 const params = () => new URLSearchParams(search());

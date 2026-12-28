@@ -66,8 +66,9 @@ export interface StreamSseOptions {
 }
 
 /**
- * Thrown by {@link streamSse} when the response is not usable: a non-2xx status,
- * or a 2xx response with no readable body. Carries the HTTP {@link status} and a
+ * Thrown by {@link streamSse} when the response is not usable: a non-2xx status, a
+ * 2xx response of another type than `text/event-stream` (a redirect to a login page
+ * ends in one), or one with no readable body. Carries the HTTP {@link status} and a
  * best-effort {@link body} text (raw — the consumer decides how to interpret it,
  * e.g. extract a JSON `message`).
  */
@@ -103,7 +104,9 @@ function buildRequest(options: StreamSseOptions): {
     }
   }
 
-  if (options.headers) Object.assign(headers, options.headers);
+  for (const [name, value] of Object.entries(options.headers ?? {})) {
+    headers[name.toLowerCase()] = value;
+  }
   return { headers, body };
 }
 
@@ -121,7 +124,7 @@ function buildRequest(options: StreamSseOptions): {
  * @param url - Endpoint to stream from.
  * @param options - Method, headers, body, abort signal, injectable `fetch`.
  * @returns An async generator of {@link SseEvent}s.
- * @throws {SseRequestError} when the response is non-2xx or has no body.
+ * @throws {SseRequestError} when the response is non-2xx, is no event stream or has no body.
  * @example
  * ```typescript
  * import { streamSse } from '@urbicon-ui/sveltekit-utils/sse';
@@ -153,6 +156,18 @@ export async function* streamSse(
   if (!response.ok) {
     const text = await response.text().catch(() => '');
     throw new SseRequestError(response.status, text);
+  }
+  // A server that names no type is taken at its word that this is the stream.
+  const type = response.headers.get('content-type');
+  if (type !== null && !/^\s*text\/event-stream\s*(;|$)/i.test(type)) {
+    // Not read: it may be a stream of another kind, which never ends.
+    await response.body?.cancel().catch(() => {});
+    const from = response.redirected ? ` from ${response.url}` : '';
+    throw new SseRequestError(
+      response.status,
+      '',
+      `Expected text/event-stream, got ${type}${from}`
+    );
   }
   if (response.body == null) {
     throw new SseRequestError(

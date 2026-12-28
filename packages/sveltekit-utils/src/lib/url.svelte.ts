@@ -1,11 +1,7 @@
 import { building } from '$app/env';
-import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import {
-  type ReadableSearchParams,
-  type SearchParamsPatch,
-  withSearchParams
-} from './search-params';
+import type { ReadableSearchParams, SearchParamsPatch } from './search-params';
+import { currentSearch, sendPatch } from './url-writer';
 
 // The pure core of the two writers below, re-exported so this import path
 // carries it next to them. Its own module — and its own `./search-params`
@@ -60,7 +56,8 @@ export type UrlParamOptions<T> = {
  * Low-level escape hatch to update several params at once via `goto` (without a
  * full navigation). Navigates to the address {@link withSearchParams} builds
  * from the current URL and `next`, so every unrelated param is kept; the merge
- * semantics per key are documented there.
+ * semantics per key are documented there. While another change made here is still
+ * loading, it builds on that one.
  *
  * @param next - Params to apply, as `URLSearchParams` or a plain record. A
  *   record value of `null`/`undefined` deletes that key.
@@ -82,10 +79,7 @@ export type UrlParamOptions<T> = {
 // The address is not a route id either, so no `resolve()` here; callers are
 // free to call it at their composition point.
 export function updateUrlSearchParams(next: SearchParamsPatch, opts?: { replaceState?: boolean }) {
-  goto(withSearchParams(page.url, next), {
-    replace: opts?.replaceState ?? true,
-    reset: false
-  });
+  sendPatch(next, opts?.replaceState ?? true);
 }
 
 /**
@@ -98,20 +92,24 @@ export function updateUrlSearchParams(next: SearchParamsPatch, opts?: { replaceS
  * `set` replaces `key` with what `options.serialize` returns and keeps every
  * other param, then navigates with `goto` to the address
  * {@link withSearchParams} builds (`replace` per `replaceState`, `reset: false`).
+ * Given a function, it calls it with the value set last, which `get` does not
+ * return before its navigation has landed.
  *
  * @param key - The param the setter manages. `options.parse` receives all
  *   params, so it reads this key by name itself.
  * @param options - Parse/serialize codec, initial value, history behaviour.
  * @returns `{ get, set }` — `get(sp)` reads a value from the given params
- *   (falling back to `initial`), `set(value)` writes it to the URL.
+ *   (falling back to `initial`), `set(value)` or `set((current) => value)` writes
+ *   it to the URL.
  */
 export function createUrlParam<T>(key: string, options: UrlParamOptions<T>) {
   const get = (sp: ReadableSearchParams) => options.parse(sp) ?? options.initial;
-  function setValue(next: T) {
-    goto(withSearchParams(page.url, { [key]: options.serialize(next) }), {
-      replace: options.replaceState ?? true,
-      reset: false
-    });
+  function setValue(next: T | ((current: T) => T)) {
+    const value =
+      typeof next === 'function'
+        ? (next as (current: T) => T)(get(new URLSearchParams(currentSearch())))
+        : next;
+    sendPatch({ [key]: options.serialize(value) }, options.replaceState ?? true);
   }
   return { get, set: setValue } as const;
 }
@@ -137,7 +135,8 @@ export function createUrlParam<T>(key: string, options: UrlParamOptions<T>) {
  * @typeParam T - The decoded value type.
  * @param key - The param the setter manages; see {@link createUrlParam}.
  * @param options - Parse/serialize codec, initial value, history behaviour.
- * @returns `[get, set]` — `get()` reads the live value, `set(value)` writes it.
+ * @returns `[get, set]` — `get()` reads the live value, `set(value)` writes it, and
+ *   `set((current) => value)` builds on the value set last.
  * @example
  * ```svelte
  * <script lang="ts">
@@ -150,7 +149,7 @@ export function createUrlParam<T>(key: string, options: UrlParamOptions<T>) {
  *   });
  * </script>
  *
- * <button onclick={() => setPage(page() + 1)}>Next — {page()}</button>
+ * <button onclick={() => setPage((n) => n + 1)}>Next — {page()}</button>
  * ```
  */
 export function useUrlParam<T>(key: string, options: UrlParamOptions<T>) {
@@ -163,15 +162,15 @@ export function useUrlParam<T>(key: string, options: UrlParamOptions<T>) {
  * {@link useUrlParam} specialised for a `string[]`, with the encoding handled
  * for you. Reactive read + `goto`-based write, same as {@link useUrlParam}.
  *
- * Under either strategy an empty array removes the param, so an empty
- * selection leaves the URL clean; `csv` also drops empty segments on read
- * (`?tag=` → `[]`).
+ * Without the param the getter returns `initial`. An empty array removes the
+ * param, so an empty selection leaves the URL clean; with a non-empty `initial`
+ * it writes `?tag=`, which reads as `[]`. `csv` also drops empty segments on read.
  *
  * @param key - The param key.
  * @param opts - `initial` seed, `strategy` (default `'repeat'`), and
  *   `delimiter` for `csv` (default `','`). See {@link UrlArrayStrategy}.
  * @returns `[get, set]` — `get()` reads the current `string[]`, `set(values)`
- *   writes it.
+ *   writes it. Add to it with a function: `set((tags) => [...tags, 'noir'])`.
  * @example
  * ```typescript
  * const [tags, setTags] = useUrlArrayParam('tag', { initial: [] });            // ?tag=a&tag=b
@@ -189,15 +188,17 @@ export function useUrlArrayParam(
   const strategy = opts.strategy ?? 'repeat';
   const delimiter = opts.delimiter ?? ',';
 
-  const parse = (sp: ReadableSearchParams): string[] => {
-    if (strategy === 'repeat') return sp.getAll(key);
-    const raw = sp.get(key);
-    return raw ? raw.split(delimiter).filter(Boolean) : [];
+  const parse = (sp: ReadableSearchParams): string[] | null => {
+    const entries = sp.getAll(key);
+    if (entries.length === 0) return null;
+    if (strategy === 'csv') return entries[0].split(delimiter).filter(Boolean);
+    return entries.length === 1 && entries[0] === '' ? [] : entries;
   };
 
   const serialize = (values: string[]): string | string[] | null => {
-    if (strategy === 'repeat') return values;
-    return values.length ? values.join(delimiter) : null;
+    // Without its key the param would read as `initial` again.
+    if (values.length === 0) return opts.initial.length ? '' : null;
+    return strategy === 'repeat' ? values : values.join(delimiter);
   };
 
   return useUrlParam<string[]>(key, { parse, serialize, initial: opts.initial });

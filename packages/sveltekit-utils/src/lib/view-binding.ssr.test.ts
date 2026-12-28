@@ -1,18 +1,9 @@
 /**
- * The URL binding under SSR — two consecutive server requests against the
- * same route (the B1 blocker of the v8 review). Runs in the **ssr** vitest
- * project: deliberately WITHOUT `resolve.conditions: ['browser']`, so Svelte
- * resolves to its server build, where `$effect` is a no-op — exactly the SSR
- * situation, in which the destroy teardown (`releaseAxes` +
- * `writer.unregister`) does not exist. `$app/env` resolves to the
- * server half (`browser: false`); see vitest.config.ts.
- *
- * Red seen (2026-08-06, pre-fix): with `writer.register(owner, managedKeys)`
- * called unconditionally in the constructor, "request 2" threw
- * `[bindViewToUrl] two url bindings on this page manage the URL key "q"` and
- * the module-global live-key registry grew by one entry per request — the
- * measured 500-on-every-request-after-the-first for a Node-adapter consumer,
- * and the unbounded leak across disjoint routes.
+ * The URL binding on the server. Runs in the **ssr** vitest project, deliberately WITHOUT
+ * `resolve.conditions: ['browser']`: Svelte resolves to its server build, where `$effect`
+ * is a no-op and no teardown ever runs, so nothing a request leaves in a module is
+ * released. `$app/env` resolves to the server half (`browser: false`); see
+ * vitest.config.ts.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // The relative import resolves to the same file the `$app/env`
@@ -21,11 +12,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { __setBuilding } from '../test-support/app-env.server';
 import { page, resetMockApp } from '../test-support/app-harness.svelte';
 import { TestView } from '../test-support/test-view.svelte';
-import {
-  __resetUrlWriterForTests,
-  __urlWriterLiveKeyCountForTests,
-  bindViewToUrl
-} from './view-binding.svelte';
+import { __resetUrlWriterForTests, __urlWriterLiveKeyCountForTests } from './url-writer';
+import { bindViewToUrl } from './view-binding.svelte';
 
 beforeEach(() => {
   resetMockApp();

@@ -15,20 +15,14 @@
  *
  * ## One URL writer per page
  *
- * All bindings share a module-scope, coalescing URL writer: jobs submitted
- * in the same tick land in ONE `goto`, each job replacing only its own keys
- * and preserving everything else. That is what makes two bindings (two
- * tables with distinct `prefix`es) composable — every navigation carries
- * both bindings' slices current, so neither ever sees a "foreign" URL from
- * its sibling — and it is where the **self-navigation marker** lives: a
- * landing URL the writer itself sent is not applied back onto the view, so
- * a user edit made while the navigation was in flight survives instead of
- * being overwritten by the landing (stale) URL — the measured lost-update
- * window of the spike review.
+ * All bindings and the setters of `url.svelte` navigate through `url-writer`, which
+ * starts each change from the address sent last. Bindings coalesce: jobs submitted in
+ * the same tick land in ONE `goto`, each replacing only its own keys. A landing the
+ * writer sent is not applied back onto the view, so an edit made while it was under way
+ * survives.
  */
 import { untrack } from 'svelte';
-import { browser, building } from '$app/env';
-import { goto } from '$app/navigation';
+import { building } from '$app/env';
 import { page } from '$app/state';
 import {
   searchParamsToViewPartial,
@@ -40,6 +34,7 @@ import {
   viewAxisKeys,
   viewSnapshotToSearchParams
 } from './table-view';
+import { bindKeys, currentSearch, isOwnLanding, releaseKeys, send } from './url-writer';
 
 /** Order-insensitive canonical form, for echo comparison only. */
 function canonical(sp: URLSearchParams): string {
@@ -67,144 +62,30 @@ interface WriterJob {
   replaceState: boolean;
 }
 
-/**
- * The app-global coalescing URL writer (module scope — it outlives route
- * changes). Safe on the server because every touch is browser-gated: flushes
- * and teardowns live in effects and timer callbacks, which never run there,
- * and registration is explicitly `browser`-gated in `bindViewToUrl` — an
- * unconditional register leaked across requests (the map outlives the
- * request, and only an effect teardown releases an entry), so request 2 of
- * the same route threw the claims error below.
- *
- * While a navigation is in flight, `page.url` is stale — so the writer keeps
- * `intendedSearch`, the last search string it sent, and uses it as BOTH the
- * merge basis and the cancels-out comparison. Without it, a flush issued
- * inside the in-flight window merged onto the stale URL: a revert during a
- * slow navigation was swallowed as "cancels out" (permanent view↔URL
- * divergence), and a sibling binding's slice was erased from the URL — the
- * two red counter-examples of the adversarial review.
- */
-const writer = {
-  jobs: [] as WriterJob[],
-  flushQueued: false,
-  /** Search strings sent via `goto` and not yet acknowledged by a landing. */
-  sentPending: new Set<string>(),
-  /** The last sent search string — the true URL basis while anything is pending. */
-  intendedSearch: null as string | null,
-  /** Memoized verdict for the most recent landing, so every binding on the
-   *  page classifies one landing identically (the first query consumes the
-   *  `sentPending` entry, the rest read the memo). */
-  lastClassified: null as { search: string; self: boolean } | null,
-  /**
-   * The URL keys of every live url binding, by owner. Two prefixless
-   * bindings on two views would silently manage the same keys (last flush
-   * wins, a shared link loads the wrong table) — a key intersection at
-   * registration is a programming error, caught here because the writer is
-   * the one place that sees every binding on the page.
-   */
-  liveKeys: new Map<object, readonly string[]>(),
+/** Jobs of one tick. Filled from timers only, which never run on the server. */
+let jobs: WriterJob[] = [];
 
-  register(owner: object, keys: readonly string[]): void {
-    for (const [other, otherKeys] of this.liveKeys) {
-      if (other === owner) continue;
-      const clash = keys.find((key) => otherKeys.includes(key));
-      if (clash) {
-        throw new Error(
-          `[bindViewToUrl] two url bindings on this page manage the URL key "${clash}" — give one of them a \`prefix\`.`
-        );
-      }
-    }
-    this.liveKeys.set(owner, keys);
-  },
-
-  unregister(owner: object): void {
-    this.liveKeys.delete(owner);
-    // Withdraw unflushed jobs: a debounce that fired in the same task as the
-    // unmount must not navigate with the dead binding's params.
-    this.jobs = this.jobs.filter((job) => job.owner !== owner);
-  },
-
-  submit(job: WriterJob): void {
-    this.jobs.push(job);
-    if (this.flushQueued) return;
-    this.flushQueued = true;
-    queueMicrotask(() => this.flush());
-  },
-
-  flush(): void {
-    this.flushQueued = false;
-    if (this.jobs.length === 0) return;
-    const jobs = this.jobs;
-    this.jobs = [];
-    const baseline = this.intendedSearch ?? page.url.search;
-    const next = new URLSearchParams(baseline);
-    let replaceState = true;
-    for (const job of jobs) {
-      for (const key of job.keys) next.delete(key);
-      for (const [key, value] of job.params) next.append(key, value);
-      replaceState &&= job.replaceState;
-    }
-    const qs = next.toString();
-    const search = qs ? `?${qs}` : '';
-    if (search === baseline) return; // coalesced jobs cancelled out
-    this.sentPending.add(search);
-    this.intendedSearch = search;
-    void goto(`${page.url.pathname}${search}${page.url.hash}`, {
-      replace: replaceState,
-      reset: false
-    });
-  },
-
-  /**
-   * Classify a landing URL: did this writer send it? Consumes the pending
-   * entry on first query (so a later back-navigation to the same string is
-   * foreign, as it should be) and memoizes the verdict for the flush so
-   * every binding agrees. A foreign landing invalidates everything pending —
-   * SvelteKit has cancelled those navigations. When the *intended* (last
-   * sent) navigation lands, every older pending entry is cleared too: those
-   * navigations were superseded and will never land, and a stale entry
-   * would misclassify a later back-landing on the same string as self.
-   */
-  classify(search: string): 'self' | 'foreign' {
-    if (this.lastClassified?.search === search) {
-      return this.lastClassified.self ? 'self' : 'foreign';
-    }
-    const self = this.sentPending.delete(search);
-    if (!self) {
-      this.sentPending.clear();
-      this.intendedSearch = null;
-    } else if (search === this.intendedSearch) {
-      this.sentPending.clear();
-      this.intendedSearch = null;
-    }
-    this.lastClassified = { search, self };
-    return self ? 'self' : 'foreign';
-  }
-};
-
-/**
- * Reset the module-scope writer between tests. The writer's pending-set and
- * memo are keyed to a page's navigation stream; a test runner reusing the
- * module across tests would otherwise leak one test's in-flight markers into
- * the next.
- * @internal test-only — not part of the public API.
- */
-export function __resetUrlWriterForTests(): void {
-  writer.jobs = [];
-  writer.flushQueued = false;
-  writer.sentPending.clear();
-  writer.intendedSearch = null;
-  writer.lastClassified = null;
-  writer.liveKeys.clear();
+function submit(job: WriterJob): void {
+  jobs.push(job);
+  if (jobs.length === 1) queueMicrotask(flush);
 }
 
-/**
- * Size of the writer's live-key registry — lets the SSR suite assert that
- * the module-global registry does not grow across simulated server requests.
- * @internal test-only — not part of the public API.
- */
-export function __urlWriterLiveKeyCountForTests(): number {
-  return writer.liveKeys.size;
+function flush(): void {
+  const batch = jobs;
+  jobs = [];
+  if (batch.length === 0) return;
+  const baseline = currentSearch();
+  const next = new URLSearchParams(baseline);
+  let replaceState = true;
+  for (const job of batch) {
+    for (const key of job.keys) next.delete(key);
+    for (const [key, value] of job.params) next.append(key, value);
+    replaceState &&= job.replaceState;
+  }
+  const qs = next.toString();
+  const search = qs ? `?${qs}` : '';
+  if (search === baseline) return; // coalesced jobs cancelled out
+  send(`${page.url.pathname}${search}${page.url.hash}`, replaceState);
 }
 
 /** Options for {@link bindViewToUrl}. */
@@ -290,14 +171,33 @@ export function bindViewToUrl(view: TableViewLike, options: UrlViewBindingOption
   const owner = {};
 
   view.claimAxes('url', axes);
-  // The writer registry serves the CLIENT writer only. Registering during
-  // SSR would leak the request: the module-global map outlives the request
-  // and only the effect teardown below — which never runs on the server —
-  // releases an entry, so request 2 of the same route would throw the claims
-  // error (and disjoint routes would grow the map without bound). The
-  // fail-loud purpose — two prefixless bindings are a programming error —
-  // is fully preserved client-side, where the same page renders again.
-  if (browser) writer.register(owner, managedKeys);
+  /** Applies what a query says about `applied`: what it does not name is at its default. */
+  function applyQuery(search: string, applied: readonly TableViewAxis[]): void {
+    const partial = searchParamsToViewPartial(new URLSearchParams(search), view.defaults, prefix);
+    const full: Partial<TableViewSnapshot> = {};
+    for (const axis of applied) {
+      (full as Record<TableViewAxis, unknown>)[axis] =
+        partial[axis] !== undefined ? partial[axis] : view.defaults[axis];
+    }
+    view.applyExternal(full, 'external');
+  }
+
+  // A setter wrote some of the keys. The view takes those axes at once, not when the
+  // navigation lands: until then it would write its old values over them.
+  function receive(search: string, written: readonly string[]): void {
+    lastSubmitted = canonical(ownSlice(search, managedKeys));
+    applyQuery(
+      search,
+      axes.filter((axis) => viewAxisKeys([axis], prefix).some((key) => written.includes(key)))
+    );
+  }
+
+  // In an effect, not at once: Svelte creates the next page, or the other branch of an
+  // `{#if}`, before it destroys this one, and both may bind the same keys.
+  $effect(() => {
+    bindKeys(owner, { keys: managedKeys, pathname: page.url.pathname, receive });
+    return () => releaseKeys(owner);
+  });
 
   // ── Init phase: URL → view, synchronous. Absence means "not claimed" here
   // (storage may seed the axis later) — the only moment presence matters.
@@ -328,20 +228,12 @@ export function bindViewToUrl(view: TableViewLike, options: UrlViewBindingOption
     if (search === lastSeenSearch) return;
     lastSeenSearch = search;
     untrack(() => {
-      // The self-navigation marker: a landing the writer itself sent is not
-      // applied back. The view already holds this state — or a NEWER one,
-      // when the reader kept editing while the navigation was in flight, and
-      // applying the stale landing would overwrite their edit.
-      if (writer.classify(search) === 'self') return;
+      // The view already holds what the writer sent — or a NEWER state, when the
+      // reader kept editing while the navigation was in flight, and applying the
+      // stale landing would overwrite their edit.
+      if (isOwnLanding(search)) return;
       lastSubmitted = null; // the URL basis changed under the binding
-      const params = new URLSearchParams(search);
-      const partial = searchParamsToViewPartial(params, view.defaults, prefix);
-      const full: Partial<TableViewSnapshot> = {};
-      for (const axis of axes) {
-        (full as Record<TableViewAxis, unknown>)[axis] =
-          partial[axis] !== undefined ? partial[axis] : view.defaults[axis];
-      }
-      view.applyExternal(full, 'external');
+      applyQuery(search, axes);
     });
   });
 
@@ -397,7 +289,7 @@ export function bindViewToUrl(view: TableViewLike, options: UrlViewBindingOption
         pendingHasUserChange = false;
         if (latestCanonical === currentBaseline()) return;
         lastSubmitted = latestCanonical;
-        writer.submit({
+        submit({
           owner,
           keys: managedKeys,
           params: latest,
@@ -421,7 +313,9 @@ export function bindViewToUrl(view: TableViewLike, options: UrlViewBindingOption
         timer = null;
       }
       view.releaseAxes('url', axes);
-      writer.unregister(owner);
+      // A debounce that fired in the same task as the unmount must not navigate with
+      // the dead binding's params.
+      jobs = jobs.filter((job) => job.owner !== owner);
     };
   });
 }
