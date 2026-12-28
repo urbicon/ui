@@ -346,7 +346,9 @@ describe('buildViews', () => {
 const count = Number(document.title);
 let rounds = 0;
 for (let i = 0; i < !--rounds; i++) break;
-document.body.append(['<!--', \`<!--\${count}<script>\`, /<!--/.test('<!--'), rounds].join(' '));`
+const tests = [/<!--/.test('<!--'), /\\<!--/.test('<!--'), /[<!--]/.test('-')];
+const bare = 'a --a'.replace(/(?<!--)a/g, 'b');
+document.body.append(['<!--', \`<!--\${count}<script>\`, tests, bare, rounds].join(' '));`
       });
       const outDir = tempDir();
       await buildViews({ root, outDir, views: ['solo'] });
@@ -356,7 +358,7 @@ document.body.append(['<!--', \`<!--\${count}<script>\`, /<!--/.test('<!--'), ro
       const code = html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1] ?? '';
       const said: string[] = [];
       new Function('document', code)({ title: '7', body: { append: (t: string) => said.push(t) } });
-      expect(said).toEqual(['<!-- <!--7<script> true -1']);
+      expect(said).toEqual(['<!-- <!--7<script> true,true,true b --a -1']);
     },
     BUILD_TIMEOUT
   );
@@ -606,7 +608,7 @@ describe('inlineIntoHtml', () => {
   it('leaves no comment opener in the script, which would swallow its closing tag', () => {
     const bundle = run(plugin(), bundleOf({ js: 'x("<!--", /<!--/, `<!--${1}`, "<script>")' }));
     const html = String((bundle['v.html'] as { source: string }).source);
-    expect(html).toContain('x("\\x3C!--", /\\x3C!--/, `\\x3C!--${1}`, "<script>")</script>');
+    expect(html).toContain('x("<!-\\x2D", /<!-\\x2D/, `<!-\\x2D${1}`, "<script>")</script>');
   });
 
   it('stops on a placeholder of Vite left in the script', () => {
