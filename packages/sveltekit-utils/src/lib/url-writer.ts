@@ -4,8 +4,8 @@
  * `page.url` is the old address: a change built on it would drop the one still under
  * way. So each change starts from the address sent last.
  *
- * Module state, touched in the browser only: SvelteKit's `goto` throws on the server, and
- * `bindViewToUrl` registers in an effect.
+ * The state of this module is that of one page, so nothing may touch it on the server:
+ * `send` calls `goto` first, which throws there, and `bindViewToUrl` registers in an effect.
  */
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
@@ -44,9 +44,11 @@ export function send(address: string, replace: boolean): void {
     // It takes the place of the one under way, and with it that one's history entry.
     replace: replace && (underWay()?.replace ?? true)
   };
+  // First, because it throws on the server, where this module serves every request.
+  const landing = goto(address, { replace: sent.replace, reset: false });
   unsettled.add(sent);
   latest = sent;
-  void goto(address, { replace: sent.replace, reset: false }).finally(() => {
+  void landing.finally(() => {
     unsettled.delete(sent);
     if (latest === sent) latest = null;
   });
