@@ -36,6 +36,13 @@ describe('PinInput', () => {
     expect(c[1].getAttribute('autocomplete')).toBe('off');
   });
 
+  it('mounts without a warning of Svelte', () => {
+    const warn = vi.spyOn(console, 'warn');
+    render();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('seeds cells from an initial value', () => {
     render({ length: 4, value: '12' });
     const c = cells();

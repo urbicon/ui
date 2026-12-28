@@ -335,7 +335,7 @@
            successful remote form submit) puts back what the cells hold and keeps
            the code, which the hidden input never stopped posting. -->
       <input
-        bind:this={inputs[i]}
+        bind:this={() => inputs[i], (el) => (inputs[i] = el ?? undefined)}
         id={i === 0 ? fieldId : undefined}
         value={cells[i]}
         defaultValue={cells[i]}

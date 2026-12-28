@@ -609,13 +609,16 @@
   --neutral-chrome-hue: 240;
 }
 
-/* Body styling — `color-scheme` activates the UA's auto pick between
-   light and dark; the toggle classes only override the scheme. */
-body {
-  color: var(--color-text-primary);
-  background-color: var(--color-surface-base);
+/* In the base layer, so that a utility on the app's `<body>` wins. */
+@layer base {
+  body {
+    color: var(--color-text-primary);
+    background-color: var(--color-surface-base);
+  }
 }
 
+/* `color-scheme` activates the UA's auto pick between light and dark; the
+   toggle classes only override the scheme. */
 :root {
   color-scheme: light dark;
 }
@@ -638,16 +641,11 @@ body {
     /* hairline becomes a real border in high-contrast — otherwise structural
        trennlinien (table rows, Card dividers) disappear entirely. */
     --color-border-hairline: light-dark(var(--color-neutral-700), var(--color-neutral-300));
-    --color-border-default: light-dark(var(--color-neutral-900), var(--color-neutral-900));
-    --color-interactive-focus: light-dark(var(--color-neutral-900), var(--color-neutral-900));
-    --color-secondary: light-dark(var(--color-secondary-700), var(--color-secondary-700));
-    /* The dark branch was -700 like the light one, which is backwards: on the
-       dark surfaces a DARKER neutral means LESS contrast — text-neutral
-       measured 1.49:1 in the mode that asked for more (found by adversarial
-       review of the intent-text-role change; the normal-cascade gate strips
-       @media blocks by design and could not see it). -200 steps one rung
-       lighter than the normal dark value's -400-derived resting tone, the
-       same direction every other override in this block takes. */
+    --color-border-default: var(--color-text-primary);
+    --color-interactive-focus: var(--color-text-primary);
+    /* The ramps do not flip with the scheme: on the dark surfaces a DARKER rung
+       means LESS contrast. */
+    --color-secondary: light-dark(var(--color-secondary-700), var(--color-secondary-200));
     --color-neutral: light-dark(
       oklch(from var(--color-warm-neutral-700) l c var(--neutral-chrome-hue)),
       oklch(from var(--color-warm-neutral-200) l c var(--neutral-chrome-hue))

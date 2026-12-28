@@ -54,6 +54,13 @@ describe('QRCode', () => {
     expect((el.querySelector('rect') as SVGRectElement).getAttribute('fill')).toBe('#ffffff');
   });
 
+  it('draws the card in colours that dark mode does not change', () => {
+    render({ frame: 'card' });
+    const card = (svg().parentElement as HTMLElement).className;
+    const colours = card.match(/\b(?:bg|text|border)-(?:[a-z]+-)+\w+/g);
+    expect(colours).toEqual(['bg-neutral-0', 'text-neutral-900', 'border-neutral-200']);
+  });
+
   it('omits the background rect when transparent', () => {
     render({ background: 'transparent' });
     expect(svg().querySelector('rect')).toBeNull();
