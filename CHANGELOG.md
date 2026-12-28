@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.56.0](https://github.com/urbicon/ui/compare/v8.55.0...v8.56.0) - 2026-12-28
+
+### Breaking Changes
+- **auth**: Keep push, mail and "Remember me" to what they promise ([#691](https://github.com/urbicon/ui/issues/691))
+> **BREAKING:** see "Breaking in 8.56.0" in AUTH.md.
+- **blocks**: Post what number, choice and time fields show ([#690](https://github.com/urbicon/ui/issues/690))
+> **BREAKING:** disabled fields no longer post a value, and NumberInput sets `value` to `null` for text that spells no number.
+- **table**: Keep the keyboard's place, move the column it is on ([#692](https://github.com/urbicon/ui/issues/692))
+> **BREAKING:** a row has a `data-row-key` and a group header a `data-group-key` instead of an `id`, and `onSelectionChange` does not fire at the start with nothing selected.
+- **blocks**: Show a finished reply as it was written ([#693](https://github.com/urbicon/ui/issues/693))
+> **BREAKING:** whoever streams into StreamingMarkdown has to set `streaming`. ChatMessage and ChatMessageList already do.
+- **blocks**: Leave the app's own classes on the body and skip links alone ([#697](https://github.com/urbicon/ui/issues/697))
+> **BREAKING:** styles for the `<body>` that did nothing until now take effect.
+- Write dates in the reader's language and the grid's calendar ([#695](https://github.com/urbicon/ui/issues/695))
+> **BREAKING:** dates change their calendar or language where the provider says another one than the browser, and `DateCell` reads `0` as a date.
+- **blocks**: Write chart numbers in the reader's language ([#694](https://github.com/urbicon/ui/issues/694))
+> **BREAKING:** numbers in charts follow the locale of the provider.
+- **sveltekit-utils**: Keep every change to the URL while one is loading ([#696](https://github.com/urbicon/ui/issues/696))
+> **BREAKING:** `useUrlArrayParam` with a non-empty `initial` returns it when its key is absent. A bookmark without the key opens with `initial` selected, and an empty selection writes `?tag=`. Pass `initial: []` for the old behaviour.
+> **BREAKING:** `streamSse` throws an `SseRequestError` for a 2xx response whose content type is not `text/event-stream`.
+
+### Bug Fixes
+- **mcp-app**: Build views whose code holds an HTML comment and a script tag ([#698](https://github.com/urbicon/ui/issues/698))
+
 ## [8.55.0](https://github.com/urbicon/ui/compare/v8.54.0...v8.55.0) - 2026-12-27
 
 ### Breaking Changes
