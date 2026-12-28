@@ -115,16 +115,18 @@ export interface NumberInputProps
   /** Shared `name` for a hidden input for native form submission. */
   name?: string;
   /**
-   * A SvelteKit remote form field to post the number to (`form.fields.quantity`),
-   * for a schema that types it as a number. The hidden input takes the field's
-   * name, so the server receives a number and an empty field as `undefined`.
-   * `error` defaults to the field's first issue message; an explicit `error`
-   * wins, `""` included. The number reaches the field's `set()` on every change
-   * after mount, so its `value()` and `dirty()` follow the input; a `set()` from
-   * your code does not reach the input, so write `value` instead. A form reset
-   * keeps the number, so Kit's reset after a successful submit reads it back
-   * into `value()`. With `field` set, `name` is ignored, with a warning in
-   * development.
+   * A SvelteKit remote form field to post the number to
+   * (`form.fields.quantity`), for a schema that types it as a number. The hidden
+   * input takes the field's name, so the server receives a number and an empty
+   * field as `undefined`. `error` defaults to the field's first issue message;
+   * an explicit `error` wins, `""` included. The hidden input fires `input` for
+   * what the user enters, and `change` and `focusout` when focus leaves, so
+   * `value()`, `dirty()` and `touched()` follow and a form can validate in
+   * `oninput` or `onchange`. A change from your code goes to the field's `set()`
+   * without an event; a `set()` from your code does not reach the input, so
+   * write `value` instead. A form reset keeps the number, so Kit's reset after a
+   * successful submit reads it back into `value()`. With `field` set, `name` is
+   * ignored, with a warning in development.
    */
   field?: RemoteNumberField;
   /** Fires after the value changes (typing, stepper, Arrow, wheel, or clamp). */
