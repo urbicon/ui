@@ -120,11 +120,24 @@ describe('the arrow keys step from the row they are pressed in', () => {
     await press(find('[data-in]'), 'ArrowUp');
     expect(focused()).toBe('1');
   });
+
+  it('on a control in a table inside a detail, whose rows are not the grid’s', async () => {
+    const inner =
+      '<table><tbody><tr data-row-index="0"><td><button data-in>in</button></td></tr></tbody></table>';
+    mountTable({ expandedRowContent: createRawSnippet(() => ({ render: () => inner })) });
+    ctx.toggleExpand(3);
+    flushSync();
+    await press(find('[data-in]'), 'ArrowDown');
+    expect(focusedKey()).toBe('4');
+  });
 });
 
 describe('a field in a cell keeps its keys', () => {
+  // On the middle one of three pages, so that the page keys have somewhere to go.
   const cellWith = (html: string) =>
     mountTable({
+      viewDefaults: { pageSize: 3, page: 2 },
+      items: rowsOf(1, 9),
       columns: [
         ...COLUMNS,
         { id: 'own', title: 'Own', cell: createRawSnippet(() => ({ render: () => html })) }
@@ -146,7 +159,19 @@ describe('a field in a cell keeps its keys', () => {
       const event = await press(field, key);
       expect([key, event.defaultPrevented]).toEqual([key, false]);
       expect(document.activeElement).toBe(field);
+      expect(ctx.view.page).toBe(2);
     }
+  });
+
+  it('a text field in the shadow DOM of a custom element', async () => {
+    cellWith('<span data-host></span>');
+    const field = document.createElement('input');
+    row(1).querySelector('[data-host]')?.attachShadow({ mode: 'open' }).append(field);
+    for (const key of KEYS) {
+      const event = await press(field, key, { composed: true });
+      expect([key, event.defaultPrevented]).toEqual([key, false]);
+    }
+    expect(ctx.view.page).toBe(2);
   });
 
   it.each([
@@ -233,6 +258,57 @@ describe('the place in the list', () => {
     }
   );
 
+  it('is the first row of the next page also when the rows have no `id`', async () => {
+    const nameless = (from: number) => rowsOf(from, 6).map(({ id: _, ...rest }) => rest as Row);
+    let source = $state.raw(page(nameless(1)));
+    mountTable({
+      items: undefined,
+      viewDefaults: PAGED,
+      get source() {
+        return source;
+      }
+    });
+    await press(row(3), 'PageDown');
+    source = page(nameless(1), { loading: true });
+    flushSync();
+    source = page(nameless(7));
+    flushSync();
+    await tick();
+    expect(focused()).toBe('0');
+    expect(row(0).textContent).toContain('n7');
+  });
+
+  // Neither moves the focus off `<body>`, where the lost row has left it.
+  it.each([
+    ['pointerdown', true],
+    ['pointerdown', false],
+    ['wheel', true],
+    ['wheel', false]
+  ])('is left alone after a %s on the page (loading state: %s)', async (type, loading) => {
+    const text = document.createElement('p');
+    let source = $state.raw(page(rowsOf(1, 6)));
+    mountTable({
+      items: undefined,
+      viewDefaults: PAGED,
+      get source() {
+        return source;
+      }
+    });
+    document.body.append(text);
+    await press(row(0), 'PageDown');
+    if (loading) {
+      source = page(rowsOf(1, 6), { loading: true });
+      flushSync();
+    }
+    text.dispatchEvent(new Event(type, { bubbles: true }));
+    (document.activeElement as HTMLElement).blur();
+    source = page(rowsOf(7, 6));
+    flushSync();
+    await tick();
+    expect(row(0).textContent).toContain('n7');
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('is left alone when the reader has gone elsewhere meanwhile', async () => {
     const elsewhere = document.createElement('input');
     let source = $state.raw(page(rowsOf(1, 6)));
@@ -295,6 +371,18 @@ describe('Shift and an arrow on a column header', () => {
     flushSync();
     await press(control('c'), 'ArrowLeft', { shiftKey: true });
     expect(headers()).toEqual(['a', 'c', 'd']);
+  });
+
+  it('leaves a hidden column where it is when one moves past it and back', async () => {
+    mountTable({
+      columns: COLS,
+      enableColumnReorder: true,
+      prefs: { defaults: { hiddenColumns: ['b'] } }
+    });
+    await press(control('a'), 'ArrowRight', { shiftKey: true });
+    expect(ctx.columnOrder).toEqual(['c', 'b', 'a', 'd']);
+    await press(control('a'), 'ArrowLeft', { shiftKey: true });
+    expect(ctx.columnOrder).toEqual(['a', 'b', 'c', 'd']);
   });
 });
 

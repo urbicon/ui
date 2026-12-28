@@ -492,13 +492,28 @@
       tableContext.goToPage(page);
       return;
     }
-    if (tableContext.pageInfo.serverProcessed) {
-      turnedFrom = { firstId: getItemIdAtIndex(0), loading: false };
-    }
+    if (tableContext.pageInfo.serverProcessed) awaitPage();
     tableContext.goToPage(page);
     await tick();
     focusRow(0);
   }
+
+  function awaitPage() {
+    turnedFrom = { firstId: getItemIdAtIndex(0), loading: false };
+    // A reader who clicks or scrolls meanwhile has gone elsewhere, and the focus
+    // does not tell: a click on text leaves it on `<body>`, where the lost row
+    // has left it too. Keys do not count, the next one may be another page key.
+    window.addEventListener('pointerdown', stopAwaiting, { capture: true });
+    window.addEventListener('wheel', stopAwaiting, { capture: true, passive: true });
+  }
+
+  function stopAwaiting() {
+    turnedFrom = null;
+    window.removeEventListener('pointerdown', stopAwaiting, { capture: true });
+    window.removeEventListener('wheel', stopAwaiting, { capture: true });
+  }
+
+  $effect(() => stopAwaiting);
 
   $effect(() => {
     const firstId = getItemIdAtIndex(0);
@@ -509,8 +524,8 @@
       return;
     }
     if (firstId === turnedFrom.firstId && !turnedFrom.loading) return;
-    turnedFrom = null;
-    // The reader may have gone elsewhere while the page was on its way.
+    stopAwaiting();
+    // Tab or a script may have moved the focus while the page was on its way.
     if (document.activeElement !== document.body && !focusIsInRow()) return;
     void tick().then(() => moveToRow(0));
   });
@@ -591,8 +606,10 @@
       'button, input, select, textarea, a[href], [contenteditable]'
     );
 
-    // A field needs the arrow keys, Home and End for its own text or value.
-    if (target.closest(FIELD)) return;
+    // A field needs the arrow keys, Home and End for its own text or value. One
+    // in the shadow DOM of a custom element shows up as that element out here.
+    const origin = e.composedPath()[0];
+    if (target.closest(FIELD) || (origin instanceof Element && origin.closest(FIELD))) return;
 
     // Any other control in a cell keeps its keys except those: they mean nothing
     // to a button or a link, and lead back out to the rows.

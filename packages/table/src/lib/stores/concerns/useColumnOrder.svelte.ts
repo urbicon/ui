@@ -46,19 +46,23 @@ export function useColumnOrder(
   }
 
   /**
-   * Move a column to the place of another; the columns between them close up.
+   * Move a visible column to the place of another; those between them close up.
    *
    * By id, because a position on screen is not one in the order: hidden columns
-   * keep their place in it, and so do ids of columns that are no longer declared.
+   * and ids of columns that are no longer declared are in it too. They keep their
+   * index, whatever moves past them, so a move and the move back change nothing.
    */
   function reorderColumn(id: string, targetId: string) {
-    const next = [...new Set([...columnOrder, ...getAllColumns().map(resolveColumnId)])];
-    const from = next.indexOf(id);
-    const to = next.indexOf(targetId);
+    const all = [...new Set([...columnOrder, ...getAllColumns().map(resolveColumnId)])];
+    const visible = new Set(state.columns.map(resolveColumnId));
+    const shown = all.filter((each) => visible.has(each));
+    const from = shown.indexOf(id);
+    const to = shown.indexOf(targetId);
     if (from === to || from === -1 || to === -1) return;
-    next.splice(from, 1);
-    next.splice(to, 0, id);
-    columnOrder = next;
+    shown.splice(from, 1);
+    shown.splice(to, 0, id);
+    let next = 0;
+    columnOrder = all.map((each) => (visible.has(each) ? shown[next++] : each));
   }
 
   /** Reset column order to the original (as defined by `columns` prop). */

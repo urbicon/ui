@@ -49,7 +49,7 @@
 
   /**
    * Row id per prop, so `TypesReference` can link back to a specific row.
-   * `<Table>` renders `<tr id={item.id}>`.
+   * `<Table>` renders it as the `data-row-key` of the `<tr>`.
    */
   const tableItems = $derived(
     sortedProps.map((prop) => ({ ...prop, id: `prop-${prop.name}` })) as unknown as Record<

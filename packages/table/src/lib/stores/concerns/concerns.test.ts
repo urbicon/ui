@@ -1449,12 +1449,12 @@ describe('useColumnOrder', () => {
   });
 
   it('contract: reorderColumn moves the column it is given while others are hidden', () => {
-    // On screen `email` is second, in the order it is third.
+    // On screen `email` is second, in the order it is third. `age` stays second.
     const visible = columns.filter((column) => column.accessor !== 'age');
     const co = useColumnOrder(fakeState({ columns: visible }), () => columns);
 
     co.reorderColumn('role', 'name');
-    expect(co.columnOrder).toEqual(['role', 'name', 'age', 'email']);
+    expect(co.columnOrder).toEqual(['role', 'age', 'name', 'email']);
     co.reorderColumn('role', 'email');
     expect(co.columnOrder).toEqual(['name', 'age', 'email', 'role']);
   });
