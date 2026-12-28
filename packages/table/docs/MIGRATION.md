@@ -20,6 +20,9 @@ which ships in the same tarball. The components the table is built from break se
 without one. The number `0` is the first moment of 1970 here, as it is for sorting and filtering; it
 drew the fallback before. If your data uses `0` for "never", make it `null`.
 
+The cell still writes the calendar of its locale: under `th` it shows 2569 where the `DatePicker` and
+the `Calendar` of blocks show 2026.
+
 ## 8.55.0
 
 ### Row actions show their intent under the pointer

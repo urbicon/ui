@@ -41,7 +41,10 @@
   const authLocale = useAuthLocale();
   const t = $derived(mergeAuthLocale(authLocale(), tProp));
   const formatDay = (iso: string) =>
-    new Date(iso).toLocaleDateString(resolveDateLocale(undefined, i18n.locale));
+    new Date(iso).toLocaleDateString(resolveDateLocale(undefined, i18n.locale), {
+      // The month as a word: `en` serves readers of `4/3` and of `3/4`.
+      dateStyle: 'medium'
+    });
 
   interface PasskeyItem {
     credentialId: string;

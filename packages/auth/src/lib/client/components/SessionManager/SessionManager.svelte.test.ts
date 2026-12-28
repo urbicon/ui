@@ -152,8 +152,8 @@ describe('SessionManager (component)', () => {
 
 describe('SessionManager — dates', () => {
   it.each([
-    ['en', '3/15/2026'],
-    ['de', '15.3.2026']
+    ['en', 'Mar 15, 2026'],
+    ['de', '15.03.2026']
   ] as const)('are written the way the provider locale %s does', async (locale, day) => {
     const lastActive = new Date(2026, 2, 15, 12).toISOString();
     const fetcher = fetcherReturning(jsonResponse(200, { sessions: [session({ lastActive })] }));

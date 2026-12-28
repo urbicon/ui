@@ -39,6 +39,9 @@
   const authLocale = useAuthLocale();
   const t = $derived(mergeAuthLocale(authLocale(), tProp));
   const locale = $derived(resolveDateLocale(undefined, i18n.locale));
+  // The month as a word: `en` serves readers of `4/3` and of `3/4`.
+  const formatTime = (iso: string) =>
+    new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 
   interface SessionRow {
     id: string;
@@ -224,7 +227,7 @@
               {/if}
             </span>
             <span class={cls('text-text-tertiary text-xs')}>
-              {t.sessions.lastActive}: {new Date(session.lastActive).toLocaleString(locale)}
+              {t.sessions.lastActive}: {formatTime(session.lastActive)}
               {#if session.ip}&middot; {session.ip}{/if}
             </span>
           </div>

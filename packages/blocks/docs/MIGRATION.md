@@ -17,8 +17,8 @@ for the v8 view-state rewrite.
 
 ### Dates: one calendar and the provider's language
 
-- **`Calendar` and `ResourceTimeline` name Gregorian dates in every locale**, as `DatePicker` does. The
-  grid counts Gregorian days, but under `fa` its title and the names of its days were Persian, and under
+- **`Calendar`, `Planner` and `ResourceTimeline` name Gregorian dates in every locale**, as `DatePicker`
+  does. The grid counts Gregorian days, but under `fa` its title and the names of its days were Persian, and under
   `th` the title read 2569. The same goes for the functions of `@urbicon-ui/blocks/date`;
   `formatDate(date, locale, { calendar: 'buddhist' })` still gives another calendar.
 - **`Calendar` and `DatePicker` open on the nearest day the bounds allow** when today is outside `minDate`

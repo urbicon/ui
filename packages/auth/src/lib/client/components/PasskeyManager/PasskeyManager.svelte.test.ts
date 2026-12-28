@@ -904,8 +904,8 @@ describe('PasskeyManager — the rename form does not leak events to its surroun
 
 describe('PasskeyManager — dates', () => {
   it.each([
-    ['en', ['3/15/2026', '4/2/2026']],
-    ['de', ['15.3.2026', '2.4.2026']]
+    ['en', ['Mar 15, 2026', 'Apr 2, 2026']],
+    ['de', ['15.03.2026', '02.04.2026']]
   ] as const)('are written the way the provider locale %s does', async (locale, days) => {
     const item = passkey({
       createdAt: new Date(2026, 2, 15, 12).toISOString(),
