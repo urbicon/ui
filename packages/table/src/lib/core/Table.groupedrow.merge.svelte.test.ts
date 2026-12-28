@@ -112,9 +112,10 @@ describe('grouped rows render through TableRow (#232)', () => {
     expect(after).not.toBe(before);
   });
 
-  it('grouped rows carry an id attribute', () => {
+  it('grouped rows carry their key', () => {
     const el = mountGrouped();
-    expect(el.querySelector('[data-testid="grouped-item-1"]')?.id).toBe('1');
+    const row = el.querySelector<HTMLElement>('[data-testid="grouped-item-1"]');
+    expect(row?.dataset.rowKey).toBe('1');
   });
 
   it('the checkbox column sits under its header — group indent first', () => {

@@ -121,7 +121,7 @@ describe('TypesReference', () => {
     target.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
     flushSync();
     expect(
-      target.querySelectorAll('[data-table-layout=desktop] tbody tr[id^="type-"]')
+      target.querySelectorAll('[data-table-layout=desktop] tbody tr[data-row-key^="type-"]')
     ).toHaveLength(1);
     expect(counts()).toEqual([undefined, '3 types']);
   });
@@ -136,7 +136,9 @@ describe('TypesReference', () => {
     // item of its own, set off by the gap on both sides ("view , views").
     const target = render({ types: USED });
     target
-      .querySelector<HTMLElement>('[data-table-layout=desktop] tr[id^="type-CalendarView-"]')
+      .querySelector<HTMLElement>(
+        '[data-table-layout=desktop] tr[data-row-key^="type-CalendarView-"]'
+      )
       ?.click();
     flushSync();
 
@@ -173,7 +175,7 @@ describe('TypesReference', () => {
       ]
     });
     const row = target.querySelector<HTMLElement>(
-      '[data-table-layout=desktop] tr[id^="type-MintProp-"]'
+      '[data-table-layout=desktop] tr[data-row-key^="type-MintProp-"]'
     );
 
     expect(row?.textContent).toContain('1');

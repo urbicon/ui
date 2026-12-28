@@ -3,7 +3,12 @@ import { BASE_LOCALE } from '@urbicon-ui/i18n';
 import { SvelteSet } from 'svelte/reactivity';
 import type { Column, TableItem } from '#lib';
 import type { TableContext } from '#lib/core/table/index.js';
-import { findColumnById, normalizeItems, resolveColumnId } from '#lib/utils/index.js';
+import {
+  type CellFormat,
+  findColumnById,
+  normalizeItems,
+  resolveColumnId
+} from '#lib/utils/index.js';
 import type { SummaryType } from '#lib/utils/summary-types.js';
 import { resolveSource, type TableSource } from '#lib/view/source.js';
 import { createTableView, type TableView } from '#lib/view/view.svelte.js';
@@ -605,7 +610,7 @@ export function createTableState(
   const selection = useSelection(state, () => filtering.filteredItems, {
     onPersist: () => prefsStore.syncSelection()
   });
-  const columnOrder = useColumnOrder(state);
+  const columnOrder = useColumnOrder(state, () => state.allColumns);
 
   /**
    * Whether a summary row draws anything: an aggregation is in force AND one of
@@ -801,8 +806,8 @@ export function createTableState(
     prefsStore.syncHiddenColumns([]);
   }
 
-  function reorderColumn(fromIndex: number, toIndex: number) {
-    columnOrder.reorderColumn(fromIndex, toIndex);
+  function reorderColumn(id: string, targetId: string) {
+    columnOrder.reorderColumn(id, targetId);
     prefsStore.syncColumnOrder(columnOrder.columnOrder);
   }
 
@@ -939,6 +944,9 @@ export function createTableState(
     // Column visibility — the declared list is NOT here: it is
     // `state.allColumns` (#253), for the same reason `effectiveSummaryConfigs`
     // is only on `state` (#252). One value, one address.
+    get hiddenColumnCount() {
+      return columnVisibility.hiddenColumnCount;
+    },
     get hiddenColumnKeys() {
       return columnVisibility.hiddenColumnKeys;
     },
@@ -984,8 +992,6 @@ export function createTableState(
     },
     resetFocus: focus.resetFocus,
     setFocusedRow: focus.setFocusedRow,
-    moveFocus: focus.moveFocus,
-    isFocusedRow: focus.isFocusedRow,
 
     // Remote data (internal wiring — the managed-fetch sink)
     setServerResult: remoteData.setServerResult,
@@ -1049,7 +1055,7 @@ const [getTableContextRaw, setTableContextRaw] = createOptionalContext<InternalT
  * fresh `useI18n()` object (eight getters) for each one, thousands of times,
  * to answer a question with the same answer every time.
  */
-const [getCellLocaleRaw, setCellLocaleRaw] = createOptionalContext<() => string>();
+const [getCellFormatRaw, setCellFormatRaw] = createOptionalContext<() => CellFormat>();
 
 /**
  * Called by `<TableProvider>` once, alongside {@link attachTableContext}.
@@ -1059,8 +1065,8 @@ const [getCellLocaleRaw, setCellLocaleRaw] = createOptionalContext<() => string>
  * subtree. `getCellLocale()` is the half worth reaching for — a custom
  * `column.component` cell wants the table's resolved tag.
  */
-export function attachCellLocale(resolve: () => string) {
-  setCellLocaleRaw(resolve);
+export function attachCellFormat(resolve: () => CellFormat) {
+  setCellFormatRaw(resolve);
 }
 
 /**
@@ -1070,7 +1076,14 @@ export function attachCellLocale(resolve: () => string) {
  * sides of hydration.
  */
 export function getCellLocale(): string {
-  return getCellLocaleRaw()?.() ?? BASE_LOCALE;
+  return getCellFormat().locale;
+}
+
+const BASE_FORMAT: CellFormat = { locale: BASE_LOCALE, yes: 'Yes', no: 'No' };
+
+/** {@link getCellLocale} with the words the table writes for a boolean. */
+export function getCellFormat(): CellFormat {
+  return getCellFormatRaw()?.() ?? BASE_FORMAT;
 }
 
 /**

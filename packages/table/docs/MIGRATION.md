@@ -12,6 +12,61 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.56.0
+
+### A row has a `data-row-key`, no `id`
+
+The `id` of a row was the DOM `id` of its `<tr>`, so a row with `id: 'main'` was a second `#main` beside
+the `<main id="main">` of the page, and two tables could hold the same `id`. The value is in
+`data-row-key` now, and the name of a group in the `data-group-key` of its header, which was
+`id="grouped-item-…"`.
+
+```sh
+rg -n "getElementById|querySelector(All)?(<[^>]*>)?\(.#|href=\{?.#|#grouped-item-|tr\[id" --glob '*.{svelte,ts,js,css}' .
+```
+
+It finds the usual ways to look something up by `id` or link to it; those that name a row are affected.
+Look for `location.hash` and the locators of your tests as well. The `data-testid` of the rows is as it
+was.
+
+- **You look a row up by its `id`:** ask the table for it, `table.querySelector('tr[data-row-key="42"]')`.
+- **You link to a row with `#42`:** put the `id` on an element in a cell of your own.
+
+### `onSelectionChange` stays quiet at the start
+
+It fired once when the table appeared, with nothing selected. It waits for a selection now. One that
+is there from the start (`selectedIds`, `initialSelectedIds` or a stored one) is still reported.
+
+```sh
+rg -n "onSelectionChange" --glob '*.{svelte,ts,js}' .
+```
+
+- **You relied on that first call** to set a state of yours: start it with an empty list.
+
+### A `StatusBadge` with `onClick` is a button
+
+Without `interactive: true` beside it, `onClick` answered the pointer only: the badge had no role, no
+tab stop and no Enter. It has them now, as `DateCell` and `NumberCell` do, and its hover style.
+
+```sh
+rg -n "component: ?StatusBadge|<StatusBadge|\.status[<(]" --glob '*.{svelte,ts,js}' .
+```
+
+- **You pass `interactive: false` with an `onClick`:** the click goes to the row now and no longer calls it.
+
+### A boolean is written in the language of the table
+
+A column without a `formatter` wrote "Yes" and "No" in every language. A German table writes "Ja" and
+"Nein". A group of booleans is headed by the same words instead of `true` and `false`, and the group
+"Unassigned" by "Nicht zugeordnet". `groupOrder` still takes `'true'`, `'false'` and `'Unassigned'`.
+
+```sh
+rg -n "groupBy|groupOrder" --glob '*.{svelte,ts,js}' .
+rg -n "\b(Yes|No|Unassigned)\b" --glob '*.{test,spec}.*' .
+```
+
+- **A test looks for the English words in a German table:** use the German ones.
+
 ## 8.55.0
 
 ### Row actions show their intent under the pointer

@@ -513,6 +513,56 @@ test.describe('Table core flows', () => {
       .toEqual(['column-header-name', 'column-header-category', 'column-header-score']);
   });
 
+  test('a column moved by keyboard keeps the focus, step after step', async ({ page }) => {
+    await setupPage(page);
+
+    const reorder = page.getByTestId('table-reorder');
+    const headerOrder = () =>
+      reorder
+        .locator('[data-testid^="column-header-"]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')?.slice(14)));
+    const control = reorder.getByTestId('column-header-name').locator('[role="button"]');
+
+    // The keys go to whatever has the focus, so a lost one ends the walk.
+    await control.focus();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect.poll(headerOrder).toEqual(['category', 'name', 'score']);
+    await expect(control).toBeFocused();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect.poll(headerOrder).toEqual(['category', 'score', 'name']);
+    await page.keyboard.press('Shift+ArrowLeft');
+    await expect.poll(headerOrder).toEqual(['category', 'name', 'score']);
+    await expect(control).toBeFocused();
+  });
+
+  test('Page Down on a server page lands on the first row of the page that arrives', async ({
+    page
+  }) => {
+    await setupPage(page);
+
+    const rows = page.getByTestId('table-remote').locator('tr[data-row-index]');
+    await expect(rows).toHaveCount(10);
+    await rows.nth(3).focus();
+    for (const first of ['Item 0010', 'Item 0020']) {
+      await page.keyboard.press('PageDown');
+      await expect(rows.first()).toContainText(first);
+      await expect(rows.first()).toBeFocused();
+    }
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(1)).toBeFocused();
+  });
+
+  test('the arrow keys step from the row that was clicked', async ({ page }) => {
+    await setupPage(page);
+
+    const rows = page.getByTestId('table-remote').locator('tr[data-row-index]');
+    await expect(rows).toHaveCount(10);
+    await rows.nth(4).click();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(5)).toBeFocused();
+    await expect(rows.nth(5)).toHaveAttribute('tabindex', '0');
+  });
+
   test('server mode issues a request per interaction and renders the fresh result', async ({
     page
   }) => {

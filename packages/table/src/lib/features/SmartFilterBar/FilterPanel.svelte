@@ -231,9 +231,9 @@
   }
 
   function toggleQuickFilter(optionKey: string, value: string) {
-    const isActive = hasFilterForColumn(optionKey, 'contains', value);
-    if (isActive) {
-      removeFiltersByColumn(optionKey, 'contains', value);
+    const operator = filterStates.get(optionKey)?.selectedOperator ?? 'contains';
+    if (hasFilterForColumn(optionKey, operator, value)) {
+      removeFiltersByColumn(optionKey, operator, value);
     } else {
       handleApplyFilter(optionKey, value);
     }
@@ -390,7 +390,7 @@
                       <div class={styles.quickValues()}>
                         {#each uniqueValues.slice(0, 20) as value (value)}
                           {const isActive = $derived(
-                            hasFilterForColumn(option.key, 'contains', value)
+                            hasFilterForColumn(option.key, state.selectedOperator, value)
                           )}
                           <Button
                             variant={isActive ? 'filled' : 'outlined'}

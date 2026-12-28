@@ -105,7 +105,7 @@
   // store's (#252); this used to be one of three hand-written copies, while
   // five other surfaces carried none.
   const summaryCount = $derived(tableState.effectiveSummaryConfigs.length);
-  const hiddenCount = $derived(tableContext.hiddenColumnKeys.size);
+  const hiddenCount = $derived(tableContext.hiddenColumnCount);
 
   // Sort and grouping are single-valued, so a count would forever read "1". The
   // section head carries the column NAME instead — which is the thing actually

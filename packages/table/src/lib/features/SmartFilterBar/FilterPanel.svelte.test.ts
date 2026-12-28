@@ -2,7 +2,7 @@
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TableContext } from '#lib/core/table/index.js';
 import type { Column } from '#lib/types/tableTypes.js';
 import ToolSurfacesHarness from './__fixtures__/ToolSurfacesHarness.svelte';
@@ -34,11 +34,11 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function renderPanel() {
+function renderPanel(props: Record<string, unknown> = {}) {
   let ctx: TableContext | undefined;
   const instance = mount(ToolSurfacesHarness, {
     target: document.body,
-    props: { items: ROWS, columns: COLUMNS, onReady: (c: TableContext) => (ctx = c) }
+    props: { items: ROWS, columns: COLUMNS, onReady: (c: TableContext) => (ctx = c), ...props }
   });
   dispose = () => unmount(instance);
   flushSync();
@@ -86,5 +86,57 @@ describe('FilterPanel — the add form', () => {
     flushSync();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(section.queryByRole('button', { name: 'Vienna' })).toBeNull();
+  });
+
+  it('filters by a quick value with the operator that is chosen', async () => {
+    const user = userEvent.setup();
+    const { panel, ctx } = renderPanel();
+    const section = within(
+      panel.getByRole('heading', { name: 'Location' }).closest('div')?.parentElement as HTMLElement
+    );
+    await user.click(section.getByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: 'equals' }));
+    await user.click(section.getByRole('button', { name: 'Quick values (2)' }));
+
+    await user.click(section.getByRole('button', { name: 'Vienna' }));
+    flushSync();
+    expect(ctx().view.filters).toEqual([{ column: 'city', operator: 'equals', value: 'Vienna' }]);
+
+    // The second click takes it back instead of adding it again.
+    await user.click(section.getByRole('button', { name: 'Vienna' }));
+    flushSync();
+    expect(ctx().view.filters).toEqual([]);
+  });
+});
+
+describe('SmartFilterBar', () => {
+  it('writes no search after it is gone', () => {
+    vi.useFakeTimers();
+    try {
+      const { ctx } = renderPanel();
+      const view = ctx().view;
+      const search = document.querySelector('input[type="search"]') as HTMLInputElement;
+      search.value = 'Ada';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      dispose?.();
+      dispose = undefined;
+      vi.runAllTimers();
+      expect(view.search).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('counts the hidden columns there are, not the ids it was given', () => {
+    const count = (hiddenColumns: string[]) => {
+      renderPanel({ prefs: { defaults: { hiddenColumns } }, enableColumnVisibility: true });
+      const trigger = screen.getByLabelText('Column visibility');
+      const text = trigger.textContent?.match(/\d+/)?.[0];
+      dispose?.();
+      return text;
+    };
+    expect(count(['city'])).toBe('1');
+    expect(count(['city', 'gone'])).toBe('1');
+    expect(count(['gone'])).toBeUndefined();
   });
 });

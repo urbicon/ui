@@ -9,6 +9,7 @@
     findDropTarget,
     resolveIcon
   } from '@urbicon-ui/blocks';
+  import { tick } from 'svelte';
   import { getInternalTableContext } from '#lib/stores/TableStore.svelte.js';
   import { isColumnSortable } from '#lib/utils/column-capabilities.js';
   import { resolveColumnId } from '#lib/utils/index.js';
@@ -76,6 +77,15 @@
   // case the flag used to cover.
   const displayColumns = $derived(tableContext.orderedColumns);
 
+  /** Move a column to where another one stands; both are positions on screen. */
+  function moveColumn(from: number, to: number) {
+    const column = displayColumns[from];
+    const target = displayColumns[to];
+    if (column && target) {
+      tableContext.reorderColumn(resolveColumnId(column), resolveColumnId(target));
+    }
+  }
+
   function makeDraggable(colIndex: number) {
     if (!enableColumnReorder) {
       // No-op attachment when reorder is disabled.
@@ -105,7 +115,7 @@
           dropIndicatorIndex !== null &&
           dragFromIndex !== dropIndicatorIndex
         ) {
-          tableContext.reorderColumn(dragFromIndex, dropIndicatorIndex);
+          moveColumn(dragFromIndex, dropIndicatorIndex);
         }
         dragFromIndex = null;
         dropIndicatorIndex = null;
@@ -113,17 +123,20 @@
     });
   }
 
-  function handleHeaderKeyDown(e: KeyboardEvent, colIndex: number) {
+  async function handleHeaderKeyDown(e: KeyboardEvent, colIndex: number) {
     if (!enableColumnReorder) return;
     if (!e.shiftKey) return;
 
-    if (e.key === 'ArrowLeft' && colIndex > 0) {
-      e.preventDefault();
-      tableContext.reorderColumn(colIndex, colIndex - 1);
-    } else if (e.key === 'ArrowRight' && colIndex < displayColumns.length - 1) {
-      e.preventDefault();
-      tableContext.reorderColumn(colIndex, colIndex + 1);
-    }
+    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    const target = colIndex + step;
+    if (step === 0 || target < 0 || target >= displayColumns.length) return;
+    e.preventDefault();
+    const held = document.activeElement as HTMLElement | null;
+    moveColumn(colIndex, target);
+    // To the right it is this cell that moves in the document, and an element
+    // that is moved loses the focus.
+    await tick();
+    if (document.activeElement !== held) held?.focus();
   }
 
   function hasActiveFilter(columnKey: string): boolean {
