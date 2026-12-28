@@ -36,8 +36,9 @@ What it means for anyone on 8.x:
   upgrade: read `CHANGELOG.md` → **Breaking Changes** and the `MIGRATION.md` shipped inside the
   package (`node_modules/@urbicon-ui/blocks/docs/MIGRATION.md`, `…/table/docs/MIGRATION.md`).
   `sv add @urbicon-ui` writes `~`.
-- **The packages move together.** `table`, `auth` and `docs` name `blocks` as a peer of their own
-  minor (`~8.57.0`), so raise all of them in one install. After raising one alone npm stops with
+- **The packages move together, patches too.** `table`, `auth` and `docs` name `blocks` as a peer of
+  their own minor that is no older than they are (`~8.57.1` in 8.57.1), so raise all of them in one
+  install. After raising one alone npm stops with
   `ERESOLVE` and pnpm 11 warns; Bun 1.5 says nothing.
 - **`MIGRATION.md` groups entries by the release that shipped the change** (`## 8.14.0`), never by
   a future major.

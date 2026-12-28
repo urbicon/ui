@@ -137,7 +137,7 @@ leftover:
   app's.
 
 `@urbicon-ui/blocks` stays only a peer of `table`, `auth` and `docs`, and their install lines name
-it: an app imports blocks itself. i18n it may never import. That peer is `workspace:~`, the same minor:
+it: an app imports blocks itself. i18n it may never import. That peer is `workspace:~`, the same minor and no older patch:
 a minor may break, and a new table on an older blocks installed without a word and failed in the build,
 on an export that blocks did not have yet. As it is no dependency, a mismatch installs no second copy.
 

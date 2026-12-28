@@ -16,7 +16,8 @@ which ships in the same tarball. The components the table is built from break se
 
 ### The table asks for a `blocks` of the same minor
 
-The peer range is `~8.57.0`, no longer `^8.0.0`. A new table on an older `@urbicon-ui/blocks` could fail
+The peer range is `~` and the version of the table, `~8.57.0` in this release, no longer `^8.0.0`: the
+same minor, and no older patch. A new table on an older `@urbicon-ui/blocks` could fail
 in the build on an export that `blocks` did not have yet, and nothing said why. Raise both in one install.
 npm refuses the table alone with `ERESOLVE`, and pnpm 11 warns. Bun 1.5 says nothing, so check it
 yourself there.

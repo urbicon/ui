@@ -376,8 +376,9 @@ block a password-reset mail.
 
 ### Breaking in 8.57.0
 
-**The package asks for a `@urbicon-ui/blocks` of the same minor.** The peer range is `~8.57.0`, no longer
-`^8.0.0`. Raise both in one install: npm refuses `auth` alone with `ERESOLVE`, pnpm 11 warns, and Bun 1.5
+**The package asks for a `@urbicon-ui/blocks` of the same minor.** The peer range is `~` and
+the version of this package, `~8.57.0` in this release, no longer `^8.0.0`: the same minor, and no older
+patch. Raise both in one install: npm refuses `auth` alone with `ERESOLVE`, pnpm 11 warns, and Bun 1.5
 says nothing.
 
 ### Breaking in 8.56.0
