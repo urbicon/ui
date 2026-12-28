@@ -47,7 +47,7 @@
     cellTestIdPrefix = 'cell'
   } = $props();
 
-  let isFocused = $derived(tableContext.isFocusedRow(rowIndex));
+  let isFocused = $derived(tableContext.focusedRowIndex === rowIndex);
   let interactive = $derived(selectable || expandable || !!onRowClick);
   const selectsOnClick = $derived(tableState.rowClickSelects && selectable);
   const clickable = $derived(expandable || !!onRowClick || selectsOnClick);
@@ -137,7 +137,6 @@
      themselves from their content instead (measured on a four-column body:
      61/101/84/33 where the tracks called for equal quarters). -->
 <tr
-  id={resolveRowKey(item)}
   onclick={handleRowClick}
   class={resolveSlotClass(
     rowStyles.row,
@@ -163,6 +162,7 @@
   aria-selected={selectable ? isRowSelected : undefined}
   aria-current={isActiveRow ? 'true' : undefined}
   data-row-index={rowIndex}
+  data-row-key={resolveRowKey(item)}
   data-active={isActiveRow ? '' : undefined}
   data-testid={testId ?? `table-row-${itemId}`}
 >

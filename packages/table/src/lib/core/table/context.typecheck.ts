@@ -174,10 +174,6 @@ void pub.focusedRowIndex;
 void pub.resetFocus;
 // @ts-expect-error setFocusedRow is internal
 void pub.setFocusedRow;
-// @ts-expect-error moveFocus is internal
-void pub.moveFocus;
-// @ts-expect-error isFocusedRow is internal
-void pub.isFocusedRow;
 
 // Managed-fetch sink — the consumer path is a `processing: 'server'` source.
 // @ts-expect-error setServerResult is internal

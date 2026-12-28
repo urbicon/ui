@@ -1,7 +1,5 @@
 import type { TableState } from './types';
 
-export type FocusDirection = 'up' | 'down' | 'first' | 'last';
-
 /**
  * Focus management concern: tracks which row is focused for keyboard navigation.
  * Uses the roving tabindex pattern (WAI-ARIA Grid).
@@ -9,44 +7,22 @@ export type FocusDirection = 'up' | 'down' | 'first' | 'last';
  * @param getVisibleItemCount - Getter for the number of currently visible rows.
  */
 export function useFocusManagement(_state: TableState, getVisibleItemCount: () => number) {
-  let focusedRowIndex = $state(0);
+  let held = $state(0);
+
+  const clamp = (index: number) => Math.max(0, Math.min(index, getVisibleItemCount() - 1));
+
+  // Clamped on the way out as well: rows can leave without a page, sort or
+  // filter change, and an index past the last row would leave the table without
+  // a tab stop.
+  const focusedRowIndex = $derived(clamp(held));
 
   /** Reset focus to first row when data changes */
   function resetFocus() {
-    focusedRowIndex = 0;
+    held = 0;
   }
 
   function setFocusedRow(index: number) {
-    const count = getVisibleItemCount();
-    if (count === 0) {
-      focusedRowIndex = 0;
-      return;
-    }
-    focusedRowIndex = Math.max(0, Math.min(index, count - 1));
-  }
-
-  function moveFocus(direction: FocusDirection) {
-    const count = getVisibleItemCount();
-    if (count === 0) return;
-
-    switch (direction) {
-      case 'up':
-        setFocusedRow(focusedRowIndex - 1);
-        break;
-      case 'down':
-        setFocusedRow(focusedRowIndex + 1);
-        break;
-      case 'first':
-        setFocusedRow(0);
-        break;
-      case 'last':
-        setFocusedRow(count - 1);
-        break;
-    }
-  }
-
-  function isFocusedRow(index: number): boolean {
-    return focusedRowIndex === index;
+    held = clamp(index);
   }
 
   return {
@@ -54,8 +30,6 @@ export function useFocusManagement(_state: TableState, getVisibleItemCount: () =
       return focusedRowIndex;
     },
     resetFocus,
-    setFocusedRow,
-    moveFocus,
-    isFocusedRow
+    setFocusedRow
   };
 }

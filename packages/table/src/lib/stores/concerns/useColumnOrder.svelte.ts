@@ -6,9 +6,14 @@ import type { TableState } from './types';
 /**
  * Column order concern: manages column reordering.
  * Maintains an ordered list of column ids and provides reorder operations.
- * @param state - Shared table state (reads `columns` for initial order).
+ * @param state - Shared table state (reads `columns`, the visible ones).
+ * @param getAllColumns - Every declared column, hidden ones included. The order
+ *   covers them too, so a column that is shown again comes back to its place.
  */
-export function useColumnOrder(state: TableState) {
+export function useColumnOrder(
+  state: TableState,
+  getAllColumns: () => Column[] = () => state.columns
+) {
   let columnOrder = $state.raw<string[]>([]);
 
   /** Columns sorted by the current order. Falls back to original order for unknown ids. */
@@ -40,18 +45,24 @@ export function useColumnOrder(state: TableState) {
     columnOrder = columns.map((col) => resolveColumnId(col));
   }
 
-  /** Move a column from one index to another. */
-  function reorderColumn(fromIndex: number, toIndex: number) {
-    if (fromIndex === toIndex) return;
-    if (columnOrder.length === 0) {
-      columnOrder = state.columns.map((col) => resolveColumnId(col));
-    }
-
-    const next = [...columnOrder];
-    if (fromIndex < 0 || fromIndex >= next.length || toIndex < 0 || toIndex > next.length) return;
-    const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
-    columnOrder = next;
+  /**
+   * Move a visible column to the place of another; those between them close up.
+   *
+   * By id, because a position on screen is not one in the order: hidden columns
+   * and ids of columns that are no longer declared are in it too. They keep their
+   * index, whatever moves past them, so a move and the move back change nothing.
+   */
+  function reorderColumn(id: string, targetId: string) {
+    const all = [...new Set([...columnOrder, ...getAllColumns().map(resolveColumnId)])];
+    const visible = new Set(state.columns.map(resolveColumnId));
+    const shown = all.filter((each) => visible.has(each));
+    const from = shown.indexOf(id);
+    const to = shown.indexOf(targetId);
+    if (from === to || from === -1 || to === -1) return;
+    shown.splice(from, 1);
+    shown.splice(to, 0, id);
+    let next = 0;
+    columnOrder = all.map((each) => (visible.has(each) ? shown[next++] : each));
   }
 
   /** Reset column order to the original (as defined by `columns` prop). */

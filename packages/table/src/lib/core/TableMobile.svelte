@@ -2,15 +2,17 @@
   import { headingTag } from '@urbicon-ui/blocks';
   import type { Snippet } from 'svelte';
   import { useTableI18n } from '#lib/i18n/index.js';
-  import { getInternalTableContext } from '#lib/stores/TableStore.svelte.js';
+  import { getCellFormat, getInternalTableContext } from '#lib/stores/TableStore.svelte.js';
   import type { Column, TableItem } from '#lib/types/tableTypes.js';
   import { resolveColumnLabelById, resolveRowKey } from '#lib/utils/index.js';
   import { mobileListVariants } from '#lib/variants/index.js';
   import { groupCountText } from './group-count';
+  import { groupLabel } from './group-label';
   import MobileCard from './MobileCard.svelte';
   import { getTableStyleConfig, resolveSlotClass } from './table-style-context';
 
   const tt = useTableI18n();
+  const cellFormat = $derived(getCellFormat());
 
   let {
     tableStyles,
@@ -147,9 +149,10 @@
     </div>
   {:else if tableState.effectiveGroupBy}
     {#each grouped as [groupName, groupItems] (groupName)}
+      {const label = $derived(groupLabel(groupName, groupItems, tableState, cellFormat, tt))}
       <div class={listStyles.group()}>
         <svelte:element this={headingTag(headingLevel)} class={listStyles.groupHeader()}>
-          <span class={listStyles.groupTitle()}>{groupName}</span>
+          <span class={listStyles.groupTitle()}>{label}</span>
           <span class={listStyles.groupCount()}>
             {groupCountText(groupItems.length, tableState.mode, tt)}
           </span>
@@ -172,7 +175,7 @@
           <!-- No trailing colon: the band's title is a label in the list's
                uppercase register, not a sentence introducing the rows. -->
           {@render summaryBand(
-            `${tt('group.summaryFor')} ${groupName}`,
+            `${tt('group.summaryFor')} ${label}`,
             groupedSummaryData[groupName],
             1
           )}

@@ -124,9 +124,8 @@ describe('TableProvider — onSelectionChange', () => {
       onSelectionChange: (items: Array<{ id: number; name: string }>) => seen.push(items)
     });
 
-    // The effect runs once on mount with the (empty) initial selection.
-    expect(seen.length).toBeGreaterThanOrEqual(1);
-    expect(seen.at(-1)).toEqual([]);
+    // An empty selection at mount is no change.
+    expect(seen).toEqual([]);
 
     clickRow(el, 1);
     expect(seen.at(-1)).toEqual([expect.objectContaining({ id: 1, name: 'Ada' })]);

@@ -83,6 +83,10 @@ export function useColumnVisibility(sourceColumns?: () => Column[]) {
     get hiddenColumnKeys() {
       return hiddenColumnKeys;
     },
+    /** Of the declared columns: a stored id can name one that is gone. */
+    get hiddenColumnCount() {
+      return allColumns.length - visibleColumns.length;
+    },
     setColumns,
     setHiddenIds,
     hideColumn,

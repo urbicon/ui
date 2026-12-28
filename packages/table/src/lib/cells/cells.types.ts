@@ -237,6 +237,7 @@ export type StatusBadgeProps<Item> = {
   className?: string;
   testId?: string;
   align?: CustomCellVariantProps['align'];
+  /** `false` takes `onClick` out of action, for a status this reader may not change. @default true */
   interactive?: boolean;
 };
 

@@ -113,7 +113,7 @@
 
       <CodeExample
         title="Grouping with Custom Order"
-        description="`groupOrder` names the groups that come first; every other group follows in the order its rows arrive, and a name with no rows is skipped. Rows with no value in that column land in a group called Unassigned."
+        description="`groupOrder` names the groups that come first; every other group follows in the order its rows arrive, and a name with no rows is skipped. Rows with no value in that column land in a group of their own, which `groupOrder` calls 'Unassigned' in every language."
         code={`<Table
   {items}
   {columns}

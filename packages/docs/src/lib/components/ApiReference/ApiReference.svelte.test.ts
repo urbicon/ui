@@ -42,7 +42,7 @@ const LONG: ApiProp = {
 
 /** Expands a prop row by clicking it, then lets the effects settle. */
 function expandRow(target: HTMLElement, rowId: string) {
-  const row = target.querySelector<HTMLElement>(`tr[id="${CSS.escape(rowId)}"]`);
+  const row = target.querySelector<HTMLElement>(`tr[data-row-key="${CSS.escape(rowId)}"]`);
   expect(row, `row ${rowId} not rendered`).toBeTruthy();
   row?.click();
   flushSync();
@@ -139,14 +139,14 @@ describe('ApiReference', () => {
       types: [{ name: 'InteractiveTier' }]
     });
 
-    const tier = target.querySelector('tr[id="prop-tier"]');
+    const tier = target.querySelector('tr[data-row-key="prop-tier"]');
     expect(tier?.querySelector('a[href="#type-InteractiveTier"]')?.textContent).toBe(
       'InteractiveTier'
     );
     expect(tier?.textContent).toContain('commit');
     expect(tier?.textContent).toContain('modify');
 
-    const placement = target.querySelector('tr[id="prop-placement"]');
+    const placement = target.querySelector('tr[data-row-key="prop-placement"]');
     const link = placement?.querySelector('a[href="/blocks/primitives/popover#type-Placement"]');
     expect(link?.textContent?.trim()).toBe('Placement');
     expect(placement?.textContent).toContain('bottom');
@@ -167,7 +167,7 @@ describe('ApiReference', () => {
       ]
     });
 
-    const size = target.querySelector('tr[id="prop-size"]');
+    const size = target.querySelector('tr[data-row-key="prop-size"]');
     expect(size?.textContent).toContain('sm');
     expect(size?.textContent).not.toContain("'sm' | 'md'");
   });

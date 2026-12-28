@@ -281,10 +281,10 @@ describe('groups', () => {
   /** Group names on the desktop, top to bottom. */
   const groups = () =>
     [
-      ...document.querySelectorAll(
-        '[data-table-layout="desktop"] tbody tr[id^="grouped-item-"]:not([data-row-index])'
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-table-layout="desktop"] tbody tr[data-group-key]'
       )
-    ].map((row) => row.id.slice('grouped-item-'.length));
+    ].map((row) => row.dataset.groupKey);
 
   const items = [
     { id: 1, name: 'a', team: 'Öl', v: 2 },

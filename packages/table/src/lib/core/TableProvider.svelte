@@ -6,7 +6,7 @@
   import { ColumnValidation } from '#lib/factories/ColumnValidation.js';
   import { useTableI18n } from '#lib/i18n/index.js';
   import {
-    attachCellLocale,
+    attachCellFormat,
     attachTableContext,
     createTableState,
     type TablePrefsConfig
@@ -25,11 +25,12 @@
   const tt = useTableI18n();
 
   // Resolved once per table and published on the context, not read per cell —
-  // see `attachCellLocale`. A getter, so a locale switch re-renders the cells
+  // see `attachCellFormat`. A getter, so a locale switch re-renders the cells
   // and re-orders the rows: the store sorts by the same one.
   const i18n = useI18n();
   const locale = () => resolveDateLocale('auto', i18n.locale);
-  attachCellLocale(locale);
+  const cellFormat = $derived({ locale: locale(), yes: tt('cell.yes'), no: tt('cell.no') });
+  attachCellFormat(() => cellFormat);
 
   export type TableProviderProps = {
     /** Shorthand for `source={{ processing: 'client', items }}` — just the rows. */
@@ -246,8 +247,14 @@
   // The ids go out beside the items because they are the part the table can
   // always answer for: in server mode `selectedItems` can only ever resolve the
   // rows currently loaded, so a controlled parent has to round-trip the ids.
+  //
+  // Empty at first is where every selection starts, not a change. One that is
+  // there from the start, seeded or controlled, is reported.
+  let reported = false;
   $effect(() => {
     const ids = [...state.selectedIds];
+    if (!reported && ids.length === 0) return;
+    reported = true;
     if (onSelectionChange && state.selectionMode !== 'none') {
       untrack(() => onSelectionChange?.(tableState.selectedItems, ids));
     }

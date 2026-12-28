@@ -14,7 +14,7 @@ import TableHarness from './__fixtures__/TableHarness.svelte';
  *   updates match on. It is the row's `id`, so two rows with one `id` are one
  *   row to all four; a row without a usable `id` gets a string no numeric id
  *   can equal.
- * - The **key** is what the lists and the row's DOM id are built on, and it is
+ * - The **key** is what the lists and the row's `data-row-key` are built on, and it is
  *   unique whatever the data says: a repeated `{#each}` key throws, and takes
  *   the whole table with it.
  */
@@ -207,14 +207,14 @@ afterEach(async () => {
 
 describe.each(Object.entries(LAYOUTS))('%s', (layout, propsFor) => {
   describe.each(Object.entries(ROW_SETS))('%s', (_, set) => {
-    it('draws every row once, in both layouts, each under a DOM id of its own', () => {
+    it('draws every row once, in both layouts, each under a key of its own', () => {
       mountTable(propsFor(set.rows));
 
       expect(names()).toEqual(['a', 'b', 'c', 'd']);
       expect(cards()).toHaveLength(4);
 
-      const domIds = desktopRows().map((row) => row.id);
-      expect(new Set(domIds).size).toBe(4);
+      const keys = desktopRows().map((row) => row.dataset.rowKey);
+      expect(new Set(keys).size).toBe(4);
     });
 
     it('selects by identity: the clicked row and the rows that share its id', () => {
@@ -309,7 +309,7 @@ describe.each(Object.entries(LAYOUTS))('%s', (layout, propsFor) => {
       ctx.applyAllUpdates();
       flushSync();
       expect(names()).toEqual(['a', 'b', 'c', 'd', 'with id', 'without id'].sort());
-      expect(new Set(desktopRows().map((row) => row.id)).size).toBe(6);
+      expect(new Set(desktopRows().map((row) => row.dataset.rowKey)).size).toBe(6);
 
       ctx.pushUpdate(set.ids[0], { team: 'y' });
       ctx.applyAllUpdates();
@@ -492,7 +492,7 @@ describe('the fallback identity', () => {
     });
     items = [items[0], { ...ctx.state.items[1], id: 42 }];
     flushSync();
-    expect(rowNamed('b').id).toBe('42');
+    expect(rowNamed('b').dataset.rowKey).toBe('42');
     ctx.selectItem(42);
     flushSync();
     expect(namesWhere('[aria-selected="true"]')).toEqual(['b']);
