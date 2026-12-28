@@ -117,13 +117,13 @@ test.for(testCases)('urbicon-ui in the $kind.type template ($variant)', async (t
   const now = manifest(cwd);
   const added = (field: keyof Manifest) =>
     Object.fromEntries(Object.entries(now[field]).filter(([name]) => !(name in template[field])));
-  expect(added('dependencies')).toEqual({ '@urbicon-ui/blocks': `^${version}` });
+  expect(added('dependencies')).toEqual({ '@urbicon-ui/blocks': `~${version}` });
   expect(Object.keys(added('devDependencies')).sort()).toEqual([
     '@tailwindcss/vite',
     '@urbicon-ui/design',
     'tailwindcss'
   ]);
-  expect(now.devDependencies['@urbicon-ui/design']).toBe(`^${version}`);
+  expect(now.devDependencies['@urbicon-ui/design']).toBe(`~${version}`);
 
   // `sv add @urbicon-ui` in a project that already has it runs both add-ons again.
   const before = snapshot(cwd);

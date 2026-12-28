@@ -53,8 +53,8 @@ describe('the urbicon-ui add-on', () => {
   it('adds blocks (runtime) + design (dev), pinned to its own lockstep version', async () => {
     const sv = mockSv();
     await addon.run({ sv, file: { stylesheet: 'src/app.css' } } as unknown as RunApi);
-    expect(sv.dependency).toHaveBeenCalledWith('@urbicon-ui/blocks', `^${version}`);
-    expect(sv.devDependency).toHaveBeenCalledWith('@urbicon-ui/design', `^${version}`);
+    expect(sv.dependency).toHaveBeenCalledWith('@urbicon-ui/blocks', `~${version}`);
+    expect(sv.devDependency).toHaveBeenCalledWith('@urbicon-ui/design', `~${version}`);
   });
 
   it("edits sv's canonical stylesheet, wherever the template puts it", async () => {
