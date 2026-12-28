@@ -374,6 +374,24 @@ describe('Slider (the values it can hold)', () => {
     expect(document.body.textContent).toContain('150');
   });
 
+  it('leaves a bound variable undefined until the thumb moves', async () => {
+    const user = userEvent.setup();
+    let value = $state<SliderProps['value']>();
+    renderSlider({
+      get value() {
+        return value;
+      },
+      set value(next) {
+        value = next;
+      }
+    });
+    expect(value).toBeUndefined();
+    slider().focus();
+    await user.keyboard('{ArrowRight}');
+    expect(value).toBe(51);
+    expect(valueNow(slider())).toBe('51');
+  });
+
   it('spans its bounds without a range', async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();

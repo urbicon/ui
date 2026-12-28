@@ -149,7 +149,7 @@
 
     <CodeExample
       title="In a form"
-      description="`name` renders a hidden input carrying the selected value, so a plain form submits the choice without any JavaScript. `required` adds the asterisk to the label and nothing else: the hidden input carries no native constraint, so check the value on submit and hand the message back as `error`, which takes the place of the helper text and switches the field to its danger styling."
+      description="`name` renders a hidden input carrying the selected value, so a plain form submits the choice without any JavaScript. `required` adds the asterisk to the label and holds back an empty submit, with the focus on the field. The browser shows no message for it, so hand one in as `error`, which takes the place of the helper text and switches the field to its danger styling. A disabled field submits nothing."
       isolate
       previewClass="flex flex-col gap-3 max-w-xs"
     >

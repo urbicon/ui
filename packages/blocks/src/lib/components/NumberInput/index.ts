@@ -10,9 +10,15 @@ import type { NumberInputSlots } from './numberinput.variants';
  * labels, validation, sizes and variants. Values are plain numbers (not minor
  * units) — {@link CurrencyInput} is the domain-specific specialization for money.
  *
- * The field accepts a leading `-`, a single decimal separator (`.` or `,`), and
- * clamps to `[min, max]` on blur; the stepper and Arrow keys clamp immediately.
- * Set {@link precision} to fix the number of decimal places.
+ * One separator, `.` or `,`, is the decimal one. With both in the text the last
+ * one is and the other groups (`1.234,50`, `1,234.50`), as spaces and
+ * apostrophes do, and a unit behind the number is left out (`85 m²`). Text that
+ * spells no number stays in the field: `value` is `null`, the submit is held
+ * back, and leaving the field shows a message, over which your `error` wins.
+ *
+ * The field clamps to `[min, max]` when it is left after an edit and on Enter;
+ * the stepper and Arrow keys clamp immediately. Set {@link precision} to fix the
+ * number of decimal places.
  *
  * @tag form
  * @related Input
@@ -42,7 +48,8 @@ export interface NumberInputProps
   // NumberInput's own.
   extends Omit<InputProps, 'value' | 'type' | 'inputmode' | 'clearable' | 'onClear' | 'children'> {
   /**
-   * Current numeric value. `null` when the field is empty. Supports `bind:value`.
+   * Current numeric value. `null` when the field is empty or its text spells no
+   * number. Supports `bind:value`.
    * A reset of the surrounding form (Kit's default after a successful remote
    * form submit) keeps it; to clear the field on reset, set `value` from the
    * form's `onreset`.
@@ -89,9 +96,9 @@ export interface NumberInputProps
    * the wrong state — #360.
    */
   preset?: string;
-  /** Minimum allowed value. Clamped on step / Arrow / blur. */
+  /** Minimum allowed value. Clamped on step / Arrow / Enter, and on blur after an edit. */
   min?: number;
-  /** Maximum allowed value. Clamped on step / Arrow / blur. */
+  /** Maximum allowed value. Clamped on step / Arrow / Enter, and on blur after an edit. */
   max?: number;
   /** Increment applied by the stepper buttons, Arrow keys, and wheel. @default 1 */
   step?: number;

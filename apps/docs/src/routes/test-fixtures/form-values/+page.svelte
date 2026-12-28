@@ -1,5 +1,17 @@
 <script lang="ts">
-  import { Combobox, DatePicker, type DateRange, DateRangePicker } from '@urbicon-ui/blocks';
+  import {
+    Combobox,
+    CurrencyInput,
+    DatePicker,
+    type DateRange,
+    DateRangePicker,
+    NumberInput,
+    RadioGroup,
+    RadioItem,
+    Select,
+    Slider,
+    TimeInput
+  } from '@urbicon-ui/blocks';
   import { onMount } from 'svelte';
   // E2E fixture for what a form posts against what its fields show
   // (e2e/form-values.spec.ts). Rendered on the server, unlike most fixtures, so
@@ -26,6 +38,13 @@
     start: new Date(2026, 0, 7),
     end: new Date(2026, 0, 8)
   });
+
+  let share = $state<number | null>(null);
+  let refund = $state<number | null>(null);
+  let start = $state<string | null | undefined>();
+  let plan = $state('free');
+  let country = $state<string | null>(null);
+  let locked = $state(false);
 
   let hydrated = $state(false);
   let changes = $state(0);
@@ -147,6 +166,55 @@
     </div>
     <button type="submit">Plan</button>
     <button type="reset">Reset plan</button>
+  </form>
+
+  <!-- Outside its form on purpose: `form` has to reach the input that posts. -->
+  <div class="mt-6 w-xs">
+    <NumberInput label="Extra" name="extra" form="numbers" value={7} disabled={locked} />
+  </div>
+  <form id="numbers" class="mt-6 flex items-start gap-8" {onsubmit}>
+    <div class="w-xs space-y-6">
+      <label><input type="checkbox" bind:checked={locked} /> Locked</label>
+      <NumberInput
+        label="Share"
+        name="share"
+        bind:value={share}
+        max={100}
+        precision={2}
+        disabled={locked}
+      />
+      <CurrencyInput
+        label="Refund"
+        name="refund"
+        locale="sv"
+        currency="SEK"
+        bind:value={refund}
+        disabled={locked}
+      />
+      <TimeInput label="Start" name="start" min="08:00" bind:value={start} disabled={locked} />
+      <Select label="Size" name="size" options={fruit} value="apple" disabled={locked} />
+      <Slider label="Level" name="level" min={100} max={200} disabled={locked} />
+      <Combobox
+        label="Country"
+        name="country"
+        required
+        options={fruit}
+        bind:value={country}
+        disabled={locked}
+      />
+      <!-- The parent keeps the plan whatever is picked. -->
+      <RadioGroup
+        label="Plan"
+        name="plan"
+        bind:value={plan}
+        onValueChange={() => (plan = 'free')}
+        disabled={locked}
+      >
+        <RadioItem value="free" label="Free" />
+        <RadioItem value="pro" label="Pro" />
+      </RadioGroup>
+    </div>
+    <button type="submit">Send</button>
   </form>
 
   <output data-testid="fv-changes">{changes}</output>
