@@ -260,6 +260,21 @@ test.describe('Form values', () => {
     });
   }
 
+  test('a parent that answers null with a number does not cut the text short', async ({ page }) => {
+    await setupPage(page);
+    const amount = page.getByRole('spinbutton', { name: 'Count' });
+    for (const [text, number] of [
+      ['-5', '-5'],
+      ['.75', '0.75']
+    ]) {
+      await amount.click();
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.type(text);
+      await expect(amount).toHaveValue(text);
+      await expect(amount).toHaveAttribute('aria-valuenow', number);
+    }
+  });
+
   test('an amount pasted with the minus sign of its locale stays negative', async ({ page }) => {
     await setupPage(page);
     await pickCountry(page);

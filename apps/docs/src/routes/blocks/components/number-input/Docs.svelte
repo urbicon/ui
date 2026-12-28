@@ -100,7 +100,9 @@
       <p>
         <Kbd keys="↑" /> / <Kbd keys="↓" /> step by <code class="text-text-primary">step</code> and
         clamp immediately. A typed number clamps to the range when you leave the field, and on
-        <Kbd keys="Enter" />, which submits the form around it.
+        <Kbd keys="Enter" />, which submits the form around it. A
+        <code class="text-text-primary">value</code> from your code that nobody has edited stays as it
+        is.
       </p>
     </Note>
     <Note title="What the text may look like">
@@ -118,6 +120,12 @@
         <code class="text-text-primary">null</code> then, the field says "Invalid number" once you
         leave it, and the browser holds the form back. Your own
         <code class="text-text-primary">error</code> takes the place of that message.
+      </p>
+      <p>
+        Setting <code class="text-text-primary">value</code> to
+        <code class="text-text-primary">null</code> does not remove such a text, because it is
+        <code class="text-text-primary">null</code> already. A form reset does, and so does a
+        <code class="text-text-primary">{'{#key}'}</code> around the field where it shows another record.
       </p>
     </Note>
     <Note title="The steppers stay out of the tab order">

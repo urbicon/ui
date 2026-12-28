@@ -35,15 +35,18 @@ rg -nU '<(NumberInput|CurrencyInput|DatePicker|DateRangePicker|TimeInput|PinInpu
 the way. It now reads grouped numbers (`1.234,50`, `1,234.50`, `1 234,50`) and the minus sign that
 `Intl` writes in some locales. Text that spells no number at all makes the field invalid:
 
-- `value` is `null` and `onValueChange(null)` fires while the text is unreadable. It used to stay at
-  the number before.
+- `value` is `null` and `onValueChange(null)` fires while the text is unreadable, so also for the `-`
+  a negative number starts with. It used to stay at the number before. A handler that puts a number
+  in place of `null` runs that early now; the text stays as it is typed.
 - The field keeps the text when it is left, with the message "Invalid number" under it, where it went
   back to a number before. The browser holds the submit back, and a `novalidate` form posts `""`.
+- Setting `value` to `null` leaves such a text in place, because `value` is `null` already. Reset the
+  form to clear it, or put the field in a `{#key}` where it shows another record.
 - One separator is still the decimal one: `1.234` is 1.234 in every locale.
 
-The number is also clamped and rounded on Enter, which submits a form without leaving the field.
-Leaving a field nobody typed in no longer clamps or rounds: a `value` outside `min` and `max` stays
-until it is edited.
+A number that was typed is also clamped and rounded on Enter, which submits a form without leaving
+the field. One that was not typed no longer is, by Enter or by leaving the field: a `value` outside
+`min` and `max` stays, and is posted, until someone edits it.
 
 ### TimeInput: Enter applies `min` and `max`
 
@@ -61,6 +64,12 @@ Decimal steps no longer drift: three steps of 0.1 are 0.3.
 
 Text typed without picking an option posted an empty value and passed `required`. The field is
 invalid now until an option is picked. Without `required` nothing changes.
+
+### Two new translation keys
+
+`numberInput.invalidNumber` ("Invalid number") and `combobox.pickOption` are messages a reader sees.
+The `en` and `de` bundles have them. A bundle of your own shows the English text until it does, and a
+type that asks for every key stops compiling.
 
 ## 8.55.0
 

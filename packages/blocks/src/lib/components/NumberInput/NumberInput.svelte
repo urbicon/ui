@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { flushSync } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import ChevronDownIconDefault from '#lib/icons/ChevronDownIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
@@ -52,7 +53,6 @@
     rightIcon: userRightIcon,
     // Out of the bag too, so the handlers below run them after their own
     // instead of replacing them.
-    oninput: oninputProp,
     onfocus: onfocusProp,
     onblur: onblurProp,
     onkeydown: onkeydownProp,
@@ -128,9 +128,10 @@
     node.setCustomValidity(parseError ?? '');
   }
 
-  // Whether the text was edited since it was last settled. Leaving a field that
-  // was only tabbed through must not write a clamped or rounded number.
-  let edited = false;
+  // The text as it was last typed, until it is settled. Leaving a field that was
+  // only tabbed through, or whose text your code has replaced since, must not
+  // write a clamped or rounded number.
+  let typed: string | undefined;
 
   // `formatted` is also the text field's default text, which a form reset (Kit's
   // after a successful remote form submit) restores, so the reset keeps the
@@ -169,14 +170,14 @@
       onValueChange?.(next);
     }
     display = next == null ? '' : formatNumber(next);
-    edited = false;
+    typed = undefined;
     left = false;
   }
 
   // The typed text is final: the field is left, or Enter submits its form, which
   // blurs nothing. The number is clamped then, and text that is none says so.
   function settle() {
-    if (!edited) return;
+    if (display !== typed) return;
     if (unreadable) left = true;
     else commit(clampValue(value));
   }
@@ -196,9 +197,11 @@
   }
 
   // Every write to the field's text, a keystroke or not: Input restoring a
-  // `persistKey` entry writes the bound text without an `input` event, and
-  // left to `handleInput` alone the field would show one number while `value`,
-  // `aria-valuenow` and the hidden `name` input held another.
+  // `persistKey` entry writes the bound text without an `input` event.
+  //
+  // Once per write. By a second call for the same text the parent may have
+  // answered the first with a number of its own, which would replace the text
+  // while it is being typed.
   //
   // A write while a form reset is in flight is the reset's, and the number it
   // spells is already held, unless the form's `onreset` set another one, which
@@ -208,20 +211,16 @@
     left = false;
     if (formReset.resetting()) {
       display = formatted;
-      edited = false;
+      typed = undefined;
       return;
     }
-    edited = true;
+    typed = raw;
     const parsed = readNumber(raw) ?? null;
     if (parsed !== value) {
       value = parsed;
       onValueChange?.(parsed);
     }
     display = raw; // keep the raw text; clamp/format happens on blur
-  }
-
-  function handleInput(event: Event) {
-    acceptText((event.currentTarget as HTMLInputElement).value);
   }
 
   function handleFocus() {
@@ -245,6 +244,9 @@
       stepBy(-1);
     } else if (event.key === 'Enter' && !event.isComposing) {
       settle();
+      // A handler further up may submit the form in this very event
+      // (Cmd+Enter), before Svelte would write the number into it.
+      flushSync();
     }
   }
 
@@ -312,7 +314,6 @@
   defaultValue={formatted}
   {@attach holdTextEl}
   {@attach reportUnreadable}
-  oninput={composeHandlers(handleInput, oninputProp)}
   onfocus={composeHandlers(handleFocus, onfocusProp)}
   onblur={composeHandlers(handleBlur, onblurProp)}
   onkeydown={composeHandlers(handleKeydown, onkeydownProp)}

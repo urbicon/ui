@@ -56,7 +56,8 @@ describe('readNumber', () => {
     ['5 €', 5],
     ['50%', 50],
     ['12abc', 12],
-    ['1.234,50 €', 1234.5]
+    ['1.234,50 €', 1234.5],
+    ['5,-', 5]
   ])('leaves a unit behind the number out: %s', (text, number) => {
     expect(readNumber(text)).toBe(number);
   });
@@ -75,6 +76,9 @@ describe('readNumber', () => {
     '€ 5',
     '--5',
     '5-3',
+    '5-',
+    '1.234,50 -',
+    '5\u2212',
     '12a5',
     '1.23,45',
     '1,23.456,7',

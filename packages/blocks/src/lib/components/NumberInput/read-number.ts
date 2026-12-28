@@ -29,7 +29,8 @@ function ungroup(integer: string, mark: string | RegExp): string | undefined {
  * groups; one that repeats groups too, as spaces and apostrophes do. Groups that
  * do not add up (`1.23,45`) make the text unreadable rather than a guess.
  *
- * What follows the last digit is a unit (`85 m²`, `5 €`) and is left out.
+ * What follows the last digit is a unit (`85 m²`, `5 €`) and is left out. A
+ * minus there is none: bookkeeping writes `5-` for minus five. `5,-` is a price.
  */
 export function readNumber(raw: string): number | null | undefined {
   // `Intl` writes the sign as U+2212 in `sv`, `nb`, `fi` and others.
@@ -37,7 +38,7 @@ export function readNumber(raw: string): number | null | undefined {
   if (text === '') return null;
 
   let end = text.search(/\d\D*$/) + 1;
-  if (end === 0) return undefined;
+  if (end === 0 || /^\s*-/.test(text.slice(end))) return undefined;
   // Still being typed: `1.234,` is a thousand once the comma is there.
   if (text[end] === '.' || text[end] === ',') end++;
   const body = text.slice(0, end);

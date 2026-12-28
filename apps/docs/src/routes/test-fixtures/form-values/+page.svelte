@@ -39,6 +39,7 @@
     end: new Date(2026, 0, 8)
   });
 
+  let amount = $state<number | null>(5);
   let share = $state<number | null>(null);
   let refund = $state<number | null>(null);
   let start = $state<string | null | undefined>();
@@ -193,6 +194,8 @@
       />
       <TimeInput label="Start" name="start" min="08:00" bind:value={start} disabled={locked} />
       <Select label="Size" name="size" options={fruit} value="apple" disabled={locked} />
+      <!-- No name, so it posts nothing. The parent wants a number and never null. -->
+      <NumberInput label="Count" value={amount} onValueChange={(next) => (amount = next ?? 0)} />
       <Slider label="Level" name="level" min={100} max={200} disabled={locked} />
       <Combobox
         label="Country"

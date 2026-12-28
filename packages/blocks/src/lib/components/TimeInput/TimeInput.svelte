@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import ClockIconDefault from '#lib/icons/ClockIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
@@ -493,9 +493,14 @@
           moveFocus(el, -1);
         }
         break;
-      // Enter submits the form without the field losing focus.
+      // Enter submits the form without the field losing focus. From a fixed
+      // segment too: what is settled is the whole time.
       case 'Enter':
-        if (!locked) settle();
+        if (readonly) break;
+        settle();
+        // A handler further up may submit the form in this very event
+        // (Cmd+Enter), before Svelte would write the time into it.
+        flushSync();
         break;
     }
   }

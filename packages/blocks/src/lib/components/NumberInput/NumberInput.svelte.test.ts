@@ -496,6 +496,52 @@ describe('NumberInput (text that is typed, and what is posted for it)', () => {
     expect(spin().value).toBe('100.00');
   });
 
+  it('has the number in the form when a handler submits on the same Enter', async () => {
+    const user = userEvent.setup();
+    const form = renderInForm({ max: 100 });
+    let sent: unknown;
+    form.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') sent = posted(form);
+    });
+    await user.type(spin(), '150{Enter}');
+    expect(sent).toBe('100');
+  });
+
+  // `-` and `.` spell no number yet, so the parent hears `null` on the way.
+  it.each(['-5', '.75', '1 234,5'])(
+    'keeps typing whole when the parent answers null with a number: %s',
+    async (text) => {
+      const expected = { '-5': -5, '.75': 0.75, '1 234,5': 1234.5 }[text];
+      const props = $state<NumberInputProps>({ value: 5 });
+      props.onValueChange = (next) => {
+        props.value = next ?? 0;
+      };
+      const instance = mount(NumberInput, { target: document.body, props });
+      dispose = () => unmount(instance);
+      flushSync();
+      const user = userEvent.setup();
+      await user.type(spin(), text, { initialSelectionStart: 0, initialSelectionEnd: 1 });
+      expect(spin().value).toBe(text);
+      expect(props.value).toBe(expected);
+    }
+  );
+
+  it('does not settle a number the code has set over a typed text', async () => {
+    const user = userEvent.setup();
+    const props = $state<NumberInputProps>({ max: 100 });
+    const instance = mount(NumberInput, { target: document.body, props });
+    dispose = () => unmount(instance);
+    flushSync();
+    await user.type(spin(), 'abc');
+    await user.tab();
+    props.value = 500;
+    flushSync();
+    await user.click(spin());
+    await user.tab();
+    expect(props.value).toBe(500);
+    expect(spin().value).toBe('500');
+  });
+
   it('leaves the number alone when it is only tabbed through', async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();

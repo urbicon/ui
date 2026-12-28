@@ -16,7 +16,7 @@ import type { NumberInputSlots } from './numberinput.variants';
  * spells no number stays in the field: `value` is `null`, the submit is held
  * back, and leaving the field shows a message, over which your `error` wins.
  *
- * The field clamps to `[min, max]` when it is left after an edit and on Enter;
+ * After an edit the field clamps to `[min, max]` when it is left and on Enter;
  * the stepper and Arrow keys clamp immediately. Set {@link precision} to fix the
  * number of decimal places.
  *
@@ -50,6 +50,8 @@ export interface NumberInputProps
   /**
    * Current numeric value. `null` when the field is empty or its text spells no
    * number. Supports `bind:value`.
+   * Because of that, setting `null` does not remove a text that spells none: a
+   * form reset does, and so does a `{#key}` around the field.
    * A reset of the surrounding form (Kit's default after a successful remote
    * form submit) keeps it; to clear the field on reset, set `value` from the
    * form's `onreset`.
@@ -96,9 +98,9 @@ export interface NumberInputProps
    * the wrong state — #360.
    */
   preset?: string;
-  /** Minimum allowed value. Clamped on step / Arrow / Enter, and on blur after an edit. */
+  /** Minimum allowed value. Clamped on step / Arrow, and on blur / Enter after an edit. */
   min?: number;
-  /** Maximum allowed value. Clamped on step / Arrow / Enter, and on blur after an edit. */
+  /** Maximum allowed value. Clamped on step / Arrow, and on blur / Enter after an edit. */
   max?: number;
   /** Increment applied by the stepper buttons, Arrow keys, and wheel. @default 1 */
   step?: number;
