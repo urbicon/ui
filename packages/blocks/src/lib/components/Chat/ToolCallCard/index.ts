@@ -54,13 +54,13 @@ export interface ToolCallCardProps
    */
   variant?: 'plain' | 'card';
   /**
-   * Whether the card is expanded. Supports `bind:open`. Left uncontrolled, the
+   * Whether the card is expanded. Supports `bind:open`. Left unset, the
    * card starts collapsed for `pending` / `running` / `complete` and expanded
    * for `error`.
    */
   open?: boolean;
   /**
-   * Initial expanded state for uncontrolled usage. Defaults to `true` when the
+   * Whether the card is expanded while `open` is unset. Defaults to `true` when the
    * call is already in the `error` state, `false` otherwise.
    */
   defaultOpen?: boolean;

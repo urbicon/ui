@@ -3,6 +3,8 @@
   // bound the way an app does it. `read` hands the variables to the test.
   import ReasoningDisclosure from '#lib/components/Chat/ReasoningDisclosure/ReasoningDisclosure.svelte';
   import ToolCallCard from '#lib/components/Chat/ToolCallCard/ToolCallCard.svelte';
+  import Planner from '#lib/components/Planner/Planner.svelte';
+  import ResourceTimeline from '#lib/components/ResourceTimeline/ResourceTimeline.svelte';
   import {
     Accordion,
     AccordionItem,
@@ -21,6 +23,8 @@
     tool: boolean | undefined;
     reasoning: boolean | undefined;
     focus: string | undefined;
+    planner: Date | undefined;
+    timeline: Date | undefined;
   }
 
   let { read }: { read: (bound: Bound) => void } = $props();
@@ -32,7 +36,9 @@
     collapsible: undefined,
     tool: undefined,
     reasoning: undefined,
-    focus: undefined
+    focus: undefined,
+    planner: undefined,
+    timeline: undefined
   });
   // svelte-ignore state_referenced_locally
   read(bound);
@@ -81,3 +87,12 @@
 >
   {#snippet node(item)}{item.title} detail{/snippet}
 </JourneyTimeline>
+
+<div data-testid="planner"><Planner view="week" bind:value={bound.planner} /></div>
+<div data-testid="timeline">
+  <ResourceTimeline
+    resources={[{ id: 'r', name: 'Room' }]}
+    items={[]}
+    bind:value={bound.timeline}
+  />
+</div>

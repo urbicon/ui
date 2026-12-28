@@ -59,9 +59,12 @@ export interface AccordionProps
   variant?: 'default' | 'card' | 'ghost';
   /** Size @default 'md' */
   size?: 'sm' | 'md' | 'lg';
-  /** Controlled open item(s) – string for single, string[] for multiple */
+  /**
+   * Open item(s): a string for `single` (`""` with all closed), a `string[]` for
+   * `multiple`. Supports `bind:value`; the variable may start as `undefined`.
+   */
   value?: string | string[];
-  /** Default open item(s) */
+  /** Item(s) open while `value` is unset */
   defaultValue?: string | string[];
   /** Callback when open items change */
   onValueChange?: (value: string | string[]) => void;

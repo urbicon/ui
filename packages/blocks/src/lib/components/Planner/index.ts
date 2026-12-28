@@ -128,7 +128,11 @@ export interface PlannerProps<T = unknown>
   fixedWeeks?: boolean;
 
   // ── State ────────────────────────────────────────────
-  /** Reference date the view is anchored on. Supports `bind:value`. @default today */
+  /**
+   * Reference date the view is anchored on. Supports `bind:value`; the variable
+   * may start as `undefined`.
+   * @default today
+   */
   value?: Date;
   /** The active highlighted day. Supports `bind:selectedDate`. */
   selectedDate?: Date;

@@ -53,8 +53,8 @@
   let tabListElement = $state<HTMLDivElement>();
   let indicatorStyle = $state('');
 
-  // Capture only the initial `defaultValue`; later changes
-  // must not clobber user interaction.
+  // Capture only the initial `defaultValue`; later changes must not clobber user
+  // interaction.
   // svelte-ignore state_referenced_locally
   let seed = $state(defaultValue || '');
 

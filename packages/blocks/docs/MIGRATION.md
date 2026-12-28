@@ -13,6 +13,63 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.57.0
+
+### A variable bound while it is `undefined` is filled
+
+`let tab = $state()` with `<Tab bind:value={tab}>` stayed `undefined` whatever the user chose. It now
+holds the choice. The same goes for `bind:value` on Accordion, Planner and ResourceTimeline, `bind:open`
+on Collapsible, ToolCallCard and ReasoningDisclosure, and `bind:focusId` on JourneyTimeline. Nothing is
+written before the user does something. Look for code that reads such a variable and has only ever seen
+`undefined`:
+
+```sh
+rg -nU '<(Tab|Accordion|Planner|ResourceTimeline|Collapsible|ToolCallCard|ReasoningDisclosure|JourneyTimeline)\b(?:=>|[^>])*?\bbind:' --glob '*.svelte' src
+```
+
+### `onclick` on TabItem and SegmentItem no longer replaces the selection
+
+Your `onclick` used to take the place of the component's own, so a click selected nothing. Now the
+component selects first and your handler runs after it. If it selected by hand, drop that part.
+
+What the component sets on TabItem, TabPanel and SegmentItem can no longer be overridden: `id`, `role`,
+`type`, `tabindex`, `aria-selected`, `aria-checked`, `aria-labelledby` on a panel, and `aria-controls`
+on a tab that has a TabPanel. Each such attribute could break the link between tab and panel.
+
+```sh
+rg -nU '<(TabItem|TabPanel|SegmentItem)\b(?:=>|[^>])*?\b(onclick|id|role|type|tabindex|aria-(selected|checked|labelledby|controls))=' --glob '*.svelte' src
+```
+
+### Clicking the active tab or segment calls nothing
+
+`onValueChange` on Tab and SegmentGroup fired for a click on what was selected already. It now fires
+for a change only. To react to every click, use `onclick` on the TabItem or SegmentItem.
+
+### More native handlers run
+
+These used to be dropped or to replace the component's own. They now run after it:
+
+- `onchange` on Toggle and RadioItem, `onkeydown` on RadioGroup: were never called.
+- `onkeydown`, `onmouseenter` and `onmouseleave` on Badge and Avatar: `onkeydown` switched off Enter and
+  Space, the other two `onHover`. If your `onkeydown` activates the badge itself, drop that part, or it
+  happens twice.
+- `ondragover`, `ondragleave` and `ondrop` on PromptInput: were never called.
+
+```sh
+rg -nU '<(Toggle|RadioItem|RadioGroup|Badge|Avatar|PromptInput)\b(?:=>|[^>])*?\bon(change|keydown|mouse(enter|leave)|drag(over|leave)|drop)=' --glob '*.svelte' src
+```
+
+### `aria-label` sits on the element it names
+
+`aria-label`, `aria-labelledby` and `aria-describedby` landed on a `<div>` without a role, where no
+screen reader reads them. They are now on the thumb of Slider, the text field of DatePicker and
+DateRangePicker, the diagram of Sankey and CompositionBar, and the list of JourneyTimeline. (Slider had
+the last two right, DatePicker too.) On Sankey, CompositionBar and JourneyTimeline your name replaces
+the built-in one, which on the first two lists the data. A range Slider reads "Price minimum" and
+"Price maximum"; a visible `label` still wins.
+
+A test or a style that finds the component by `[aria-label="…"]` now gets that inner element.
+
 ## 8.56.0
 
 ### Your styles on `<body>` win

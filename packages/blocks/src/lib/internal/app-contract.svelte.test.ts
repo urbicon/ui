@@ -50,7 +50,7 @@ describe('a variable bound while it is undefined', () => {
   }
 
   it('stays undefined until the user does something', () => {
-    expect(Object.values({ ...mountBound() })).toEqual(Array(7).fill(undefined));
+    expect(Object.values({ ...mountBound() })).toEqual(Array(9).fill(undefined));
   });
 
   it.each<[keyof Bound, string, unknown, unknown]>([
@@ -67,6 +67,22 @@ describe('a variable bound while it is undefined', () => {
     expect(bound[key]).toEqual(first);
     click(control);
     expect(bound[key]).toEqual(second);
+  });
+
+  it.each(['planner', 'timeline'] as const)('%s hears each step to the next week', (key) => {
+    const bound = mountBound();
+    const next = document.querySelector<HTMLElement>(
+      `[data-testid="${key}"] button[aria-label^="Next"]`
+    );
+    next?.click();
+    flushSync();
+    const first = bound[key];
+    expect(first).toBeInstanceOf(Date);
+    next?.click();
+    flushSync();
+    const days = (Number(bound[key]) - Number(first)) / 86_400_000;
+    // A week, give or take the hour of a clock change.
+    expect(Math.round(days)).toBe(7);
   });
 
   it('shows the default again once the app sets it back to undefined', () => {

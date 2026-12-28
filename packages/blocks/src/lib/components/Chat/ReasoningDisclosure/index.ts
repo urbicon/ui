@@ -46,7 +46,7 @@ export interface ReasoningDisclosureProps
    */
   open?: boolean;
   /**
-   * Initial expanded state for uncontrolled usage. Reasoning stays collapsed by
+   * Whether the trace is expanded while `open` is unset. Reasoning stays collapsed by
    * default, even while streaming.
    * @default false
    */
