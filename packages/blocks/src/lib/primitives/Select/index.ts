@@ -457,8 +457,9 @@ export interface SelectMultipleProps<T extends SelectValue = string> extends Sel
    * defaults to the field's first issue message; an explicit `error` wins, `""`
    * included. The hidden input fires `input` and `change` for what the user
    * picks and `focusout` when focus leaves, so `value()`, `dirty()` and
-   * `touched()` follow and a form can validate in `oninput` or `onchange`. A
-   * change from your code goes to the field's `set()` without an event; a
+   * `touched()` follow and a form can validate in `oninput` or `onchange`. An
+   * empty selection has no input to leave, so `touched()` stays `false` with it.
+   * A change from your code goes to the field's `set()` without an event; a
    * `set()` from your code does not reach the Select, so write `value` instead.
    * With `field` set, `name` is ignored, with a warning in development.
    */

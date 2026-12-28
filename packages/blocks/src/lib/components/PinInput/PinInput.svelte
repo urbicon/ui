@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { flushSync, tick, untrack } from 'svelte';
   import { useBlocksI18n } from '#lib';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
-  import { markMounted, servedElement } from '#lib/utils/served-element.js';
+  import { isRevisited, markMounted, servedElement } from '#lib/utils/served-element.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { PinInputProps } from './index';
   import { type PinInputVariants, pinInputVariants } from './pin-input.variants';
@@ -100,12 +100,14 @@
   // since `onComplete` may well submit the form.
   const served = untrack(() => servedElement(fieldId)?.closest('[role="group"]'));
   const early = [...(served?.querySelectorAll('input') ?? [])];
-  if (early.some((cell) => cell.value !== cell.defaultValue)) {
+  // The browser puts back the first cell alone, the only one that it may fill.
+  const entered = isRevisited() ? early.slice(1) : early;
+  if (entered.some((cell) => cell.value !== cell.defaultValue)) {
     const typed = early.map((cell) => sanitize(cell.value).slice(0, 1));
     $effect(() => {
       untrack(() => {
         cells = typed;
-        emit();
+        emit(true);
       });
     });
   }
@@ -178,7 +180,7 @@
     if (el) el.value = '';
   }
 
-  function emit() {
+  function emit(inEffect = false) {
     const joined = cells.join('');
     if (joined !== value) {
       value = joined;
@@ -186,8 +188,17 @@
       remote.edited();
     }
     const complete = cells.every((c) => c !== '');
-    if (complete && !wasComplete) onComplete?.(joined);
+    const isNew = complete && !wasComplete;
     wasComplete = complete;
+    if (!isNew) return;
+    // `onComplete` may well submit the form, so the posted input holds the code
+    // first. An effect cannot flush, and waits for its own to end.
+    if (inEffect) {
+      void tick().then(() => onComplete?.(joined));
+    } else {
+      flushSync();
+      onComplete?.(joined);
+    }
   }
 
   // Distribute a run of characters across cells starting at `start` (typing more

@@ -103,7 +103,9 @@
   const acceptString = $derived(Array.isArray(accept) ? accept.join(',') : (accept ?? ''));
 
   // Files picked before hydration are in the input and nowhere else. Ahead of
-  // the mirroring, whose first run empties the input.
+  // the mirroring, whose first run empties the input. They are the user's own:
+  // `autocomplete="off"` keeps the browser from putting back those of an earlier
+  // visit, which an app that uploads in `onFileAccept` has uploaded already.
   $effect(() => {
     untrack(() => {
       if (files.length === 0 && inputEl?.files?.length) processFiles(Array.from(inputEl.files));
@@ -446,6 +448,7 @@
     {@attach remote.control}
     id={idProp}
     type="file"
+    autocomplete="off"
     accept={acceptString || undefined}
     multiple={effectiveMultiple}
     {disabled}

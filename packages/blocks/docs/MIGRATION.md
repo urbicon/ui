@@ -24,10 +24,14 @@ them, as a native control does.
 
 - A form with `oninput` or `onchange` hears these blocks. Validation there starts to work for them. A
   form that saves on every `input` now also saves when one of them changes, and can drop the
-  `onValueChange` that did it. Typing in one of them fires a second `input` from the visible text field,
-  which has no `name`.
-- `touched()` becomes true when the user leaves the block, not with the first keystroke. With
-  `validate()` an issue appears from then on. To show it earlier, call `validate({ all: true })`.
+  `onValueChange` that did it.
+- Typing in one of them fires two `input` events: the first from the visible text field, which has no
+  `name`, and the second once the posted input has the new value. A form that saves on each of them
+  sends the value before the keystroke, too. `onchange` runs once, with the final value.
+- `touched()` becomes true when the user leaves the block, not with the first keystroke, and `validate()`
+  shows no issue before that. Call it in `onchange`, and the issue appears as the user leaves. In
+  `oninput` it appears with the next input anywhere in the form, as with a native control. To show it
+  while the user types, call `validate({ all: true })`.
 - A value your code writes still goes to `set()` and fires no event.
 
 ```sh
@@ -42,7 +46,8 @@ returns the current value. `allIssues()` is optional.
 DatePicker, DateRangePicker, TimeInput, PinInput, RadioGroup and FileUpload lost what the user had
 entered while the page's JavaScript was still loading. They take it over now and report it through
 their callbacks (`onValueChange`, `onComplete`, `onFilesChange`), as Checkbox and Toggle now do through
-`onCheckedChange`. A callback can therefore run right after the component mounts.
+`onCheckedChange`. A callback can therefore run right after the component mounts. None runs for
+what the browser itself puts back into the page after a reload or on the way back.
 
 ## 8.56.0
 

@@ -4,7 +4,7 @@
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
-  import { markMounted, servedElement } from '#lib/utils/served-element.js';
+  import { isRevisited, markMounted, servedElement } from '#lib/utils/served-element.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { RadioGroupProps } from './index';
   import { setRadioGroupContext } from './radioGroup.context';
@@ -116,11 +116,15 @@
   if (sent !== undefined) value = String(sent);
   if (served) {
     const radios = [...served.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
-    const picked = radios.some((radio) => radio.checked !== radio.defaultChecked)
-      ? radios.find((radio) => radio.checked)?.value
-      : value;
+    const changed = radios.some((radio) => radio.checked !== radio.defaultChecked);
+    const picked = changed ? radios.find((radio) => radio.checked)?.value : value;
+    const quiet = changed && isRevisited();
     $effect(() => {
-      if (picked !== undefined && picked !== start) untrack(() => select(picked));
+      if (picked === undefined || picked === start) return;
+      untrack(() => {
+        if (quiet) value = picked;
+        else select(picked);
+      });
     });
   }
 

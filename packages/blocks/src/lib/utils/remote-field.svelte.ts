@@ -1,4 +1,4 @@
-import { tick, untrack } from 'svelte';
+import { settled, tick, untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import { on } from 'svelte/events';
 
@@ -20,9 +20,9 @@ export interface RemoteFieldIssue {
  * - `allIssues()`: read instead where there is one, because an issue of one
  *   array element (`['tags', 1]`) is not among `issues()`. Kit has it on every
  *   field and types it only on nested ones.
- * - `value()`: read once, when the server renders the form again after refusing
- *   a submit the browser made without the page's JavaScript, and compared with
- *   the posted value after each change.
+ * - `value()`: read when the server renders the page and when the browser takes
+ *   that page over, for what a submit that the server refused has sent, and
+ *   compared with the posted value after each change.
  * - `set(value)`: called with the value the component posts, for a change the
  *   form has not read itself: one your code made, one that leaves no input to
  *   post (an emptied multiple choice), or one in an input outside the form's
@@ -31,7 +31,9 @@ export interface RemoteFieldIssue {
  *
  * What the user changes reaches the form as it does from a native control,
  * through events on the posted input: `input`, then `change`, and `focusout`
- * once focus leaves the component.
+ * once focus leaves the component. A change that comes without focus, such as a
+ * file dropped on it, is followed by all three. An empty multiple choice has no
+ * input, so no `focusout` tells the form that the user has left it.
  */
 export interface RemoteField<Value, Type extends string> {
   as(type: Type): { readonly name: string };
@@ -75,7 +77,10 @@ export interface RemoteFieldBinding {
   readonly block: Attachment<HTMLElement>;
   /** Whether a binding fired this event, as opposed to the browser. */
   announced(event: Event): boolean;
-  /** Call after writing a value the user chose, so the form hears of it by events. */
+  /**
+   * Call right after writing a value the user chose, so the form hears of it by
+   * events.
+   */
   edited(): void;
   /**
    * What the browser submitted, when the server refused it and rendered the
@@ -165,6 +170,10 @@ export function useRemoteField<Value, Type extends string>(
   const parts = new Set<HTMLElement>();
   // An `input` event is out whose `change` is still to come.
   let changePending = false;
+  let leaving = false;
+
+  const hasFocus = () =>
+    [...parts, ...controls].some((part) => part.contains(document.activeElement));
 
   function announce(type: 'input' | 'change') {
     const event = new Event(type, { bubbles: true });
@@ -192,13 +201,19 @@ export function useRemoteField<Value, Type extends string>(
       if (!heard) announce('input');
       if (change === 'each') announce('change');
       else changePending = true;
+      // Nothing is left to leave: a stepper button that takes no focus, a drop,
+      // a value that was committed late.
+      if (!hasFocus()) void leave(null);
     });
   }
 
   async function leave(to: EventTarget | null) {
-    // The component may settle its value in this very event.
+    if (leaving) return;
+    leaving = true;
+    // The component may settle its value in this very event, or move focus.
     await tick();
-    if ([...parts].some((part) => part.contains(document.activeElement))) return;
+    leaving = false;
+    if (hasFocus()) return;
     untrack(() => {
       if (!inputs().field) return;
       if (changePending) {
@@ -214,17 +229,18 @@ export function useRemoteField<Value, Type extends string>(
 
   // Unset until the first run, which is the mount.
   let last: { value: Value } | undefined;
-  // The posted value of the last change that was the user's.
-  let users: { value: Value } | undefined;
+  // The posted values of the user's changes that no run below has seen yet. More
+  // than one where an `await` in the page holds them back, and each has its run.
+  let users: { value: Value }[] = [];
   $effect(() => {
     const value = posted();
     const previous = last;
-    const byUser = users !== undefined && samePosted(users.value, value);
+    const at = users.findIndex((entry) => samePosted(entry.value, value));
     last = { value };
-    users = undefined;
+    users = users.slice(at + 1);
     if (!previous || samePosted(previous.value, value)) return;
-    if (byUser) report(value);
-    else write(value);
+    if (at === -1) write(value);
+    else report(value);
   });
 
   return {
@@ -258,7 +274,15 @@ export function useRemoteField<Value, Type extends string>(
       };
     },
     edited() {
-      users = { value: untrack(posted) };
+      const entry = { value: untrack(posted) };
+      users.push(entry);
+      // It may never get a run: a value equal to the last one, or one that the
+      // app has replaced at once. Kept, it would pass a later change from code
+      // off as the user's.
+      const drop = () => {
+        users = users.filter((other) => other !== entry);
+      };
+      settled().then(drop, drop);
     },
     sent(hydrating) {
       if (!hydrating && typeof document !== 'undefined') return undefined;

@@ -30,6 +30,8 @@ describe('the page answering a refused submit', () => {
       checked(inputs(component, { label: 'Agree', ...props })).length;
     expect(count({ field: field('on') })).toBe(1);
     expect(count({ field: field(undefined) })).toBe(0);
+    // `set(true)` in the app's code, which reaches no box that is mounted later.
+    expect(count({ field: field(true) })).toBe(0);
     // Nothing was sent: the value the page gives is the one shown.
     expect(count({ field: field(undefined), checked: true })).toBe(1);
   });

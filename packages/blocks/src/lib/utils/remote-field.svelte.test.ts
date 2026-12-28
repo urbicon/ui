@@ -14,6 +14,7 @@ import RadioHarness from '#lib/primitives/RadioGroup/__fixtures__/RadioHarness.s
 import Select from '#lib/primitives/Select/Select.svelte';
 import Slider from '#lib/primitives/Slider/Slider.svelte';
 import Toggle from '#lib/primitives/Toggle/Toggle.svelte';
+import { compileAsync } from './__fixtures__/compile-async';
 import { remoteField, remoteForm } from './__fixtures__/remote-form.svelte';
 import { createIntakeEntry } from './file-intake';
 
@@ -1805,6 +1806,51 @@ describe('a change the user makes', () => {
     expect(fields[0].sets).toHaveLength(sets);
   });
 
+  // A stepper button leaves the focus where it is, and a drop moves none.
+  it('is over at once where the block has no focus: a step of NumberInput', async () => {
+    const { kit, form, heard } = mountForUser(keeper('NumberInput'));
+    const left: unknown[] = [];
+    form.addEventListener('focusout', (event) => left.push(event.target), true);
+    const step = [...form.querySelectorAll('button')].at(-1) as HTMLElement;
+    const before = kit.field('qty').value();
+    for (const clicks of [1, 2]) {
+      step.click();
+      await settle();
+      const events = ['input n:qty/f1', 'change n:qty/f1'];
+      expect(heard).toEqual(Array(clicks).fill(events).flat());
+      expect(left).toHaveLength(clicks);
+    }
+    expect(kit.field('qty').value()).not.toBe(before);
+    expect(kit.field('qty').touched()).toBe(true);
+  });
+
+  it('is over at once where the block has no focus: a file dropped on FileUpload', async () => {
+    const { kit, form, heard } = mountForUser({
+      component: FileUpload,
+      fields: { field: 'attachments' },
+      props: { files: [] }
+    });
+    pickableFiles(form.querySelector('input[type="file"]') as HTMLInputElement);
+    const dropped = new File(['x'], 'a.txt');
+    const drop = new Event('drop', { bubbles: true, cancelable: true });
+    Object.assign(drop, { dataTransfer: { files: [dropped], types: ['Files'] } });
+    form.querySelector('[data-blocks-dropzone-state]')?.dispatchEvent(drop);
+    await settle();
+    expect(heard).toEqual(['input attachments[]/f1', 'change attachments[]/f1']);
+    expect(kit.field('attachments').value()).toEqual([dropped]);
+    expect(kit.field('attachments').touched()).toBe(true);
+  });
+
+  it('still holds the code when onComplete submits the form', () => {
+    const posts: string[][] = [];
+    const { form } = mountForUser({
+      ...keeper('PinInput'),
+      props: { ...keeper('PinInput').props, onComplete: () => posts.push(posted('code/f1')) }
+    });
+    keeper('PinInput').act(form);
+    expect(posts).toEqual([['1234']]);
+  });
+
   it('reaches the field where no input is left to post it, and the form still hears of it', async () => {
     const { kit, form, fields } = mountForUser({
       component: Select,
@@ -1820,6 +1866,45 @@ describe('a change the user makes', () => {
     expect(fields[0].sets).toEqual([[]]);
     expect(kit.field('tags').value()).toEqual([]);
     expect(inputs).toHaveBeenCalledOnce();
+  });
+});
+
+// The page has an `await` that depends on the value, so nothing of a change is
+// applied before it has resolved, and the next keystroke comes in between.
+describe.runIf(process.env.SVELTE_ASYNC === '1')('changes that an await holds back', () => {
+  const Page = compileAsync(
+    `<script>
+      let { field, price } = $props();
+      let qty = $state(null);
+    </script>
+    <svelte:boundary>
+      <NumberInput {field} bind:value={qty} />
+      <output>{await price(qty)}</output>
+      {#snippet pending()}…{/snippet}
+    </svelte:boundary>`,
+    { NumberInput }
+  );
+  const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it.each([0, 5, 60])("are the user's, with %i ms between the keys", async (gap) => {
+    const { kit, form, mountIn } = inRemoteForm();
+    const field = kit.field('qty');
+    const heard = listen(form);
+    mountIn(Page, { field, price: (qty: number) => later(20).then(() => qty) });
+    await later(60);
+    const box = textInput(form);
+    box.focus();
+    for (const text of ['1', '12', '123']) {
+      typeText(box, text);
+      await later(gap);
+    }
+    box.blur();
+    await later(120);
+    expect(field.sets).toEqual([]);
+    expect(field.value()).toBe(123);
+    expect(new Set(heard)).toEqual(new Set(['input n:qty/f1', 'change n:qty/f1']));
+    expect(heard.at(-1)).toBe('change n:qty/f1');
+    expect(field.touched()).toBe(true);
   });
 });
 

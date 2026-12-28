@@ -6,7 +6,7 @@
   import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
-  import { markMounted, servedElement } from '#lib/utils/served-element.js';
+  import { isRevisited, markMounted, servedElement } from '#lib/utils/served-element.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { ToggleProps } from './index';
   import { type ToggleVariants, toggleVariants } from './toggle.variants';
@@ -58,13 +58,14 @@
 
   // `served` is the box in the server's page while this instance hydrates it.
   // A page rendered again after a refused submit shows the box as it was sent,
-  // which Kit hands back raw. A box clicked before hydration keeps the click
-  // through Svelte's binding. Neither has a `change` event to report it.
+  // which Kit hands back raw: `true` would be from a `set()` in the app's code. A
+  // box clicked before hydration keeps the click through Svelte's binding.
+  // Neither has a `change` event to report it.
   const served = untrack(() => servedElement(id));
   const start = !!untrack(() => checked);
   const sent = remote.sent(served !== undefined);
-  if (sent !== undefined) checked = sent === true || sent === 'on';
-  if (served) {
+  if (sent === 'on') checked = true;
+  if (served && (sent === 'on' || !isRevisited())) {
     $effect(() => {
       untrack(() => {
         if (checked !== start) onCheckedChange?.(checked);
