@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { mintAttachment, useBlocksI18n } from '#lib';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
+  import { markMounted, servedElement } from '#lib/utils/served-element.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { ToggleProps } from './index';
   import { type ToggleVariants, toggleVariants } from './toggle.variants';
@@ -53,6 +55,22 @@
   // ARIA wiring is shared with every form primitive — see `useFormField`.
   const propsId = $props.id();
   const id = $derived(idProp ?? propsId);
+
+  // `served` is the box in the server's page while this instance hydrates it.
+  // A page rendered again after a refused submit shows the box as it was sent,
+  // which Kit hands back raw. A box clicked before hydration keeps the click
+  // through Svelte's binding. Neither has a `change` event to report it.
+  const served = untrack(() => servedElement(id));
+  const start = !!untrack(() => checked);
+  const sent = remote.sent(served !== undefined);
+  if (sent !== undefined) checked = sent === true || sent === 'on';
+  if (served) {
+    $effect(() => {
+      untrack(() => {
+        if (checked !== start) onCheckedChange?.(checked);
+      });
+    });
+  }
   const ff = useFormField(() => ({
     fieldId: id,
     helper,
@@ -162,6 +180,7 @@
       bind:checked={() => checked, acceptChecked}
       defaultChecked={checked}
       {@attach holdBox}
+      {@attach markMounted}
       {disabled}
       {required}
       class="peer sr-only"

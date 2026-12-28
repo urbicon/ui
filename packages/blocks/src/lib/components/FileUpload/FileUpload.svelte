@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { quintOut } from 'svelte/easing';
   import { fly } from 'svelte/transition';
   import { mintAttachment, useBlocksI18n } from '#lib';
@@ -102,6 +102,28 @@
   const effectiveMultiple = $derived(multiple || maxFiles > 1);
   const acceptString = $derived(Array.isArray(accept) ? accept.join(',') : (accept ?? ''));
 
+  // Files picked before hydration are in the input and nowhere else. Ahead of
+  // the mirroring, whose first run empties the input.
+  $effect(() => {
+    untrack(() => {
+      if (files.length === 0 && inputEl?.files?.length) processFiles(Array.from(inputEl.files));
+    });
+  });
+
+  // Mirror `files` into the native `<input type="file">` so files added
+  // via drag/drop, paste, or programmatic `bind:files` participate in
+  // FormData submits — not just files picked through the file dialog.
+  // Assigning `inputEl.files` programmatically does not fire `change`,
+  // so this never re-enters `handleInputChange`. Ahead of the field's binding,
+  // whose events have the form read the input.
+  function mirrorFiles() {
+    if (!inputEl) return;
+    const dt = new DataTransfer();
+    for (const entry of files) dt.items.add(entry.file);
+    inputEl.files = dt.files;
+  }
+  $effect(mirrorFiles);
+
   // The list reaches the field on each change: a drop and a paste change it
   // without an `input` event, and a pick's `input` event carries the files
   // picked, not the list they are added to.
@@ -190,19 +212,6 @@
   // mirror to `file`) or from `file` itself (external, mirror to `files`).
   let lastSyncedFile = $state<File | null>(null);
 
-  // Mirror `files` into the native `<input type="file">` so files added
-  // via drag/drop, paste, or programmatic `bind:files` participate in
-  // FormData submits — not just files picked through the file dialog.
-  // Assigning `inputEl.files` programmatically does not fire `change`,
-  // so this never re-enters `handleInputChange`.
-  function mirrorFiles() {
-    if (!inputEl) return;
-    const dt = new DataTransfer();
-    for (const entry of files) dt.items.add(entry.file);
-    inputEl.files = dt.files;
-  }
-  $effect(mirrorFiles);
-
   // A form reset empties the native input, as it does any file input, and
   // takes the list with it. The form reads the emptied input back itself, so
   // the field is not handed the empty list: after a reset button the read can
@@ -263,6 +272,7 @@
       files = [...files, ...accepted];
       onFileAccept?.(accepted);
       onFilesChange?.(files);
+      remote.edited();
     }
 
     if (rejected.length > 0) {
@@ -275,6 +285,7 @@
     files = files.filter((f) => f.id !== entry.id);
     onFileRemove?.(entry);
     onFilesChange?.(files);
+    remote.edited();
   }
 
   onDestroy(() => {
@@ -329,6 +340,7 @@
   // event has handed those to a remote form. Accepted or rejected, the list
   // goes back into both, so the input, the list and the field agree.
   function handleInputChange(e: Event) {
+    if (remote.announced(e)) return;
     const target = e.target as HTMLInputElement;
     const selected = Array.from(target.files ?? []);
     if (selected.length > 0) processFiles(selected);
@@ -431,6 +443,7 @@
   <!-- biome-ignore lint/a11y/useAriaPropsSupportedByRole: ARIA in HTML allows aria-required on input type=file, which has no implicit role -->
   <input
     bind:this={inputEl}
+    {@attach remote.control}
     id={idProp}
     type="file"
     accept={acceptString || undefined}

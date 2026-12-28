@@ -69,7 +69,8 @@
   const remoteSingle = useRemoteField(
     'Slider',
     () => ({ field: range ? undefined : field, type: 'number', name: range ? undefined : name }),
-    () => singleValue
+    () => singleValue,
+    { change: 'leave' }
   );
   const remoteMin = useRemoteField(
     'Slider',
@@ -78,7 +79,8 @@
       type: 'number',
       name: range && name ? `${name}_min` : undefined
     }),
-    () => rangeValue[0]
+    () => rangeValue[0],
+    { change: 'leave' }
   );
   const remoteMax = useRemoteField(
     'Slider',
@@ -87,7 +89,8 @@
       type: 'number',
       name: range && name ? `${name}_max` : undefined
     }),
-    () => rangeValue[1]
+    () => rangeValue[1],
+    { change: 'leave' }
   );
 
   // All three are read, not short-circuited: Kit warns in development about
@@ -358,6 +361,7 @@
       value = newVal;
     }
     onValueChange?.(value);
+    for (const remote of [remoteSingle, remoteMin, remoteMax]) remote.edited();
   }
 
   function handlePointerDown(event: PointerEvent, target: 'single' | 'start' | 'end') {
@@ -460,6 +464,9 @@
     ? resolveClassChain(slotClasses?.wrapper, className)
     : styles.wrapper({ class: [slotClasses?.wrapper, className] })}
   {...restProps}
+  {@attach remoteSingle.block}
+  {@attach remoteMin.block}
+  {@attach remoteMax.block}
 >
   {#if label || showValue}
     <div
@@ -601,13 +608,31 @@
   </div>
 
   {#if remoteSingle.name}
-    <input type="hidden" name={remoteSingle.name} {disabled} value={singleValue} />
+    <input
+      type="hidden"
+      {@attach remoteSingle.control}
+      name={remoteSingle.name}
+      {disabled}
+      value={singleValue}
+    />
   {/if}
   {#if remoteMin.name}
-    <input type="hidden" name={remoteMin.name} {disabled} value={rangeValue[0]} />
+    <input
+      type="hidden"
+      {@attach remoteMin.control}
+      name={remoteMin.name}
+      {disabled}
+      value={rangeValue[0]}
+    />
   {/if}
   {#if remoteMax.name}
-    <input type="hidden" name={remoteMax.name} {disabled} value={rangeValue[1]} />
+    <input
+      type="hidden"
+      {@attach remoteMax.control}
+      name={remoteMax.name}
+      {disabled}
+      value={rangeValue[1]}
+    />
   {/if}
 
   {#if hasRangeConstraints}

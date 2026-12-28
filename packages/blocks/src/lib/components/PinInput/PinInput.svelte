@@ -5,6 +5,7 @@
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
+  import { markMounted, servedElement } from '#lib/utils/served-element.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { PinInputProps } from './index';
   import { type PinInputVariants, pinInputVariants } from './pin-input.variants';
@@ -56,7 +57,8 @@
   const remote = useRemoteField(
     'PinInput',
     () => ({ field, type: 'text', name: nameProp }),
-    () => value ?? ''
+    () => value ?? '',
+    { change: 'leave' }
   );
   const name = $derived(remote.name);
   const error = $derived(errorProp ?? remote.issue);
@@ -92,6 +94,21 @@
   // Read only by the focus moves, never by the template, so it holds no state.
   const inputs: (HTMLInputElement | undefined)[] = [];
   let wasComplete = $state(false);
+
+  // Characters typed before hydration, which writes the cells' state over them.
+  // Ahead of the re-seeding below, which would drop them, and in an effect,
+  // since `onComplete` may well submit the form.
+  const served = untrack(() => servedElement(fieldId)?.closest('[role="group"]'));
+  const early = [...(served?.querySelectorAll('input') ?? [])];
+  if (early.some((cell) => cell.value !== cell.defaultValue)) {
+    const typed = early.map((cell) => sanitize(cell.value).slice(0, 1));
+    $effect(() => {
+      untrack(() => {
+        cells = typed;
+        emit();
+      });
+    });
+  }
 
   // Re-seeds the buffer when it disagrees with the props: a different normalized
   // join (an external value, a filter change) or a different cell count (a
@@ -166,6 +183,7 @@
     if (joined !== value) {
       value = joined;
       onValueChange?.(joined);
+      remote.edited();
     }
     const complete = cells.every((c) => c !== '');
     if (complete && !wasComplete) onComplete?.(joined);
@@ -294,6 +312,7 @@
 
 <div
   {...restProps}
+  {@attach remote.block}
   class={unstyled
     ? resolveClassChain(slotClasses?.root, className)
     : styles.root({ class: [slotClasses?.root, className] })}
@@ -336,6 +355,7 @@
            the code, which the hidden input never stopped posting. -->
       <input
         bind:this={() => inputs[i], (el) => (inputs[i] = el ?? undefined)}
+        {@attach markMounted}
         id={i === 0 ? fieldId : undefined}
         value={cells[i]}
         defaultValue={cells[i]}
@@ -373,6 +393,6 @@
   />
 
   {#if name}
-    <input type="hidden" {name} {disabled} {value} />
+    <input type="hidden" {@attach remote.control} {name} {disabled} {value} />
   {/if}
 </div>

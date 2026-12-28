@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
+  import { markMounted, servedElement } from '#lib/utils/served-element.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { RadioGroupProps } from './index';
   import { setRadioGroupContext } from './radioGroup.context';
@@ -103,6 +105,24 @@
       radioGroupVariants.config
     )
   );
+
+  // `served` is the group in the server's page while this instance hydrates it.
+  // A page rendered again after a refused submit shows the choice that was
+  // sent. A radio picked before hydration outranks that, and is read here
+  // because each radio's own hydration checks it by `value`.
+  const served = untrack(() => servedElement(groupId));
+  const start = untrack(() => value);
+  const sent = remote.sent(served !== undefined);
+  if (sent !== undefined) value = String(sent);
+  if (served) {
+    const radios = [...served.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    const picked = radios.some((radio) => radio.checked !== radio.defaultChecked)
+      ? radios.find((radio) => radio.checked)?.value
+      : value;
+    $effect(() => {
+      if (picked !== undefined && picked !== start) untrack(() => select(picked));
+    });
+  }
 
   function select(itemValue: string) {
     if (disabled) return;
@@ -206,6 +226,7 @@
   <div
     {...restProps}
     bind:this={groupElement}
+    {@attach markMounted}
     role="radiogroup"
     id={groupId}
     class={unstyled ? (slotClasses?.group ?? '') : styles.group({ class: slotClasses?.group })}

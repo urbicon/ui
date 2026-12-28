@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { mintAttachment } from '#lib';
   import CheckIconDefault from '#lib/icons/CheckIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
@@ -9,6 +10,7 @@
   import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
+  import { markMounted, servedElement } from '#lib/utils/served-element.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { CheckboxProps } from './index';
 
@@ -62,6 +64,22 @@
   // ARIA wiring is shared with every form primitive — see `useFormField`.
   const propsId = $props.id();
   const id = $derived(idProp ?? propsId);
+
+  // `served` is the box in the server's page while this instance hydrates it.
+  // A page rendered again after a refused submit shows the box as it was sent,
+  // which Kit hands back raw. A box clicked before hydration keeps the click
+  // through Svelte's binding. Neither has a `change` event to report it.
+  const served = untrack(() => servedElement(id));
+  const start = !!untrack(() => checked);
+  const sent = remote.sent(served !== undefined);
+  if (sent !== undefined) checked = sent === true || sent === 'on';
+  if (served) {
+    $effect(() => {
+      untrack(() => {
+        if (checked !== start) onCheckedChange?.(checked);
+      });
+    });
+  }
   const ff = useFormField(() => ({
     fieldId: id,
     helper,
@@ -169,6 +187,7 @@
     <input
       {...restProps}
       bind:this={inputRef}
+      {@attach markMounted}
       {id}
       type="checkbox"
       {name}
