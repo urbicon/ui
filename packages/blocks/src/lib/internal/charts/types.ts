@@ -60,7 +60,10 @@ export interface ChartSeries {
 
 /** One category (x-axis tick) with one value per series — shared by the cartesian charts. */
 export interface CartesianDatum {
-  /** Category label rendered on the x-axis. */
+  /**
+   * Category label on the x-axis. Where they would overlap, the axis shows every second,
+   * third … of them; the data table has all.
+   */
   label: string;
   /** Values in series order; missing entries are treated as 0. */
   values: number[];

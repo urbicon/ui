@@ -51,7 +51,7 @@ export interface DonutChartProps extends Omit<HTMLAttributes<HTMLElement>, 'chil
   padAngle?: number;
   /** Format values for the center total, tooltips, and the data table. */
   formatValue?: (value: number) => string;
-  /** BCP-47 locale for the default number formatter. */
+  /** BCP-47 locale for the default number formatter; without it, the one of the `I18nProvider`. */
   locale?: string;
   /** Show the summed total in the center hole. @default false */
   showTotal?: boolean;

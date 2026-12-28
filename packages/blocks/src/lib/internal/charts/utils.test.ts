@@ -5,11 +5,14 @@ import {
   bandScale,
   chartPalette,
   extent,
+  labelStep,
+  labelWidth,
   linearScale,
   linePath,
   niceScale,
   numberFormatter,
-  seriesColor
+  seriesColor,
+  valueAxisMargin
 } from './utils';
 
 describe('extent', () => {
@@ -162,9 +165,18 @@ describe('arcPath', () => {
     expect((d.match(/A/g) ?? []).length).toBe(1);
   });
 
-  it('renders a full circle as two arcs (no collapse to a point)', () => {
-    const d = arcPath(50, 50, 50, 30, 0, Math.PI * 2);
-    expect((d.match(/A/g) ?? []).length).toBe(4);
+  it.each([
+    ['half a circle', Math.PI, 1],
+    ['more than half', Math.PI * 1.01, 2],
+    ['a circle but for a sliver', Math.PI * 2 - 1e-5, 2],
+    ['a circle', Math.PI * 2, 2]
+  ])('draws %s without an arc between two equal points', (_name, sweep, arcsPerEdge) => {
+    for (const inner of [30, 0]) {
+      const d = arcPath(50, 50, 50, inner, 0, sweep);
+      const at = [...d.matchAll(/([\d.]+),([\d.]+)(?=[ALZ])/g)].map(([, x, y]) => `${+x},${+y}`);
+      expect(d.match(/A/g)).toHaveLength(inner ? arcsPerEdge * 2 : arcsPerEdge);
+      expect(at.filter((point, i) => i > 0 && point === at[i - 1])).toEqual([]);
+    }
   });
 });
 
@@ -180,8 +192,73 @@ describe('seriesColor', () => {
 });
 
 describe('numberFormatter', () => {
+  it.each([
+    [1234.5, '1,234.5'],
+    [1234.56789, '1,234.568'],
+    [0.5, '0.5'],
+    [0.1 + 0.2, '0.3'],
+    [0.0004, '0.0004'],
+    [-0.000412345, '-0.000412'],
+    [0, '0'],
+    [1e-30, '0']
+  ])('%d reads %s', (value, text) => {
+    expect(numberFormatter('en-US')(value)).toBe(text);
+  });
+
   it('formats with the given locale', () => {
-    const fmt = numberFormatter('en-US');
-    expect(fmt(1234.5)).toBe('1,234.5');
+    expect(numberFormatter('de')(1234.5)).toBe('1.234,5');
+  });
+
+  it.each([
+    [0, 0.0004],
+    [0, 0.002],
+    [1, 1.001],
+    [0, 80],
+    [0, 2_400_000]
+  ])('gives the ticks from %d to %d a text each', (lo, hi) => {
+    const { ticks, decimals } = niceScale(lo, hi, 5, false);
+    const texts = ticks.map(numberFormatter('en-US', decimals));
+    expect(new Set(texts).size).toBe(ticks.length);
+    expect(texts.map((text) => Number(text.replaceAll(',', '')))).toEqual(ticks);
+  });
+});
+
+describe('category labels', () => {
+  const days = Array.from({ length: 31 }, (_, i) => `Mar ${i + 1}`);
+
+  it('are all drawn where they fit', () => {
+    expect(labelStep(['Jan', 'Feb', 'Mar'], 40)).toBe(1);
+    expect(labelStep(days, 60)).toBe(1);
+    expect(labelStep([], 0)).toBe(1);
+    expect(labelStep(['only one'], 0)).toBe(1);
+  });
+
+  it('leave out as few as it takes to keep them apart', () => {
+    for (const spacing of [28, 20, 9, 1]) {
+      const step = labelStep(days, spacing);
+      const apart = (every: number) =>
+        days.every((day, i) => {
+          const next = days[i + every];
+          if (i % every || next === undefined) return true;
+          return (labelWidth(day) + labelWidth(next)) / 2 + 4 <= every * spacing;
+        });
+      expect(step).toBeGreaterThan(1);
+      expect(apart(step)).toBe(true);
+      expect(apart(step - 1)).toBe(false);
+    }
+  });
+
+  it('take more room in capitals and in CJK', () => {
+    expect(labelWidth('KW')).toBeGreaterThan(labelWidth('kw'));
+    expect(labelWidth('東京')).toBeGreaterThan(labelWidth('ab'));
+  });
+});
+
+describe('valueAxisMargin', () => {
+  it('grows with the longest value label, from 40', () => {
+    expect(valueAxisMargin(['0', '80'])).toBe(40);
+    expect(valueAxisMargin([])).toBe(40);
+    const long = valueAxisMargin(['0', '2,400,000']);
+    expect(long).toBeGreaterThanOrEqual(8 + labelWidth('2,400,000'));
   });
 });

@@ -46,11 +46,11 @@ export interface BarChartProps extends Omit<HTMLAttributes<HTMLElement>, 'childr
   height?: number;
   /** Fixed width in px; omit for responsive width. */
   width?: number;
-  /** Plot margins; merged over the defaults. */
+  /** Plot margins; merged over the defaults. `left` fits the longest value label unless you set it. */
   margin?: ChartMargin;
   /** Format values for axis labels, tooltips, and the data table. */
   formatValue?: (value: number) => string;
-  /** BCP-47 locale for the default number formatter (when no `formatValue`). */
+  /** BCP-47 locale for the default number formatter; without it, the one of the `I18nProvider`. */
   locale?: string;
   /** Show the series legend (only renders with >1 series). @default true */
   showLegend?: boolean;

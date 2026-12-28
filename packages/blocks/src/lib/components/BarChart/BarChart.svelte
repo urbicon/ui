@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib';
+  import CartesianAxes from '#lib/internal/charts/CartesianAxes.svelte';
   import type { ChartSeries } from '#lib/internal/charts/types.js';
   import {
     bandScale,
@@ -7,7 +9,8 @@
     linearScale,
     niceScale,
     numberFormatter,
-    seriesColor
+    seriesColor,
+    valueAxisMargin
   } from '#lib/internal/charts/utils.js';
   import {
     type ChartVariants,
@@ -42,6 +45,7 @@
 
   const blocksConfig = getBlocksConfig();
   const bt = useBlocksI18n();
+  const i18n = useI18n();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);
   // Cartesian is the shape these charts render, and it is named rather than
   // left to the config default: the same value reaches the styling call and
@@ -73,7 +77,8 @@
         }))
   );
 
-  const fmt = $derived(formatValue ?? numberFormatter(locale));
+  const resolvedLocale = $derived(resolveDateLocale(locale, i18n.locale));
+  const fmt = $derived(formatValue ?? numberFormatter(resolvedLocale));
 
   // Value-axis domain — pixel-independent, so it lives in the script.
   const domain = $derived.by<[number, number]>(() => {
@@ -98,6 +103,11 @@
   });
 
   const nice = $derived(niceScale(domain[0], domain[1], 5, true));
+  const formatTick = $derived(formatValue ?? numberFormatter(resolvedLocale, nice.decimals));
+  const frameMargin = $derived({
+    ...margin,
+    left: margin?.left ?? valueAxisMargin(nice.ticks.map((tick) => formatTick(tick)))
+  });
 
   interface BarRect {
     x: number;
@@ -179,7 +189,7 @@
 <ChartFrame
   {height}
   {width}
-  {margin}
+  margin={frameMargin}
   ariaLabel={resolvedAriaLabel}
   {unstyled}
   {slotClasses}
@@ -187,41 +197,20 @@
   {...rest}
 >
   {#snippet children(plot)}
-    {const yScale = $derived(linearScale([nice.min, nice.max], [plot.innerHeight, 0]))}
     {const bands = $derived(bandScale(data.length, [0, plot.innerWidth], 0.25))}
     {const bars = $derived(computeBars(plot.innerWidth, plot.innerHeight))}
 
-    {#if showGrid}
-      <g class={slot('grid')} aria-hidden="true">
-        {#each nice.ticks as tick (tick)}
-          <line x1="0" x2={plot.innerWidth} y1={yScale(tick)} y2={yScale(tick)} />
-        {/each}
-      </g>
-    {/if}
-
-    <!-- value axis -->
-    <g class={slot('axis')} aria-hidden="true">
-      {#each nice.ticks as tick (tick)}
-        <text x="-8" y={yScale(tick)} dy="0.32em" text-anchor="end" class={slot('axisLabel')}>
-          {fmt(tick)}
-        </text>
-      {/each}
-      <line class={slot('axisLine')} x1="0" x2={plot.innerWidth} y1={yScale(0)} y2={yScale(0)} />
-    </g>
-
-    <!-- category axis -->
-    <g class={slot('axis')} aria-hidden="true">
-      {#each data as datum, i (`${datum.label} ${i}`)}
-        <text
-          x={bands.center(i)}
-          y={plot.innerHeight + 16}
-          text-anchor="middle"
-          class={slot('axisLabel')}
-        >
-          {datum.label}
-        </text>
-      {/each}
-    </g>
+    <CartesianAxes
+      {data}
+      {plot}
+      {nice}
+      {formatTick}
+      labelX={bands.center}
+      labelSpacing={bands.step}
+      {showGrid}
+      showZero
+      slotClass={slot}
+    />
 
     <!-- bars -->
     <g>

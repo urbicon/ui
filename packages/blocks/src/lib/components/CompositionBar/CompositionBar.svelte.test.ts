@@ -340,3 +340,20 @@ describe('CompositionBar (shares of the bar)', () => {
     ]);
   });
 });
+
+describe('CompositionBar (default number format)', () => {
+  it('writes values in the active locale, without rounding noise', () => {
+    renderBar(
+      {
+        items: [
+          { id: 'a', label: 'A', value: 0.1 },
+          { id: 'b', label: 'B', value: 0.2 }
+        ],
+        showTotal: true
+      },
+      'de'
+    );
+    expect(document.querySelector('[role="group"]')?.getAttribute('aria-label')).toContain('0,3');
+    expect(document.body.textContent).not.toContain('0000');
+  });
+});

@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib';
+  import CartesianAxes from '#lib/internal/charts/CartesianAxes.svelte';
   import type { ChartSeries } from '#lib/internal/charts/types.js';
   import type { ChartPoint } from '#lib/internal/charts/utils.js';
   import {
@@ -8,7 +10,8 @@
     linePath,
     niceScale,
     numberFormatter,
-    seriesColor
+    seriesColor,
+    valueAxisMargin
   } from '#lib/internal/charts/utils.js';
   import {
     type ChartVariants,
@@ -44,6 +47,7 @@
 
   const blocksConfig = getBlocksConfig();
   const bt = useBlocksI18n();
+  const i18n = useI18n();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);
   // Cartesian is the shape these charts render, and it is named rather than
   // left to the config default: the same value reaches the styling call and
@@ -73,13 +77,19 @@
         }))
   );
 
-  const fmt = $derived(formatValue ?? numberFormatter(locale));
+  const resolvedLocale = $derived(resolveDateLocale(locale, i18n.locale));
+  const fmt = $derived(formatValue ?? numberFormatter(resolvedLocale));
 
   const domain = $derived.by<[number, number]>(() => {
     const all = data.flatMap((d) => resolvedSeries.map((_s, si) => d.values[si] ?? 0));
     return extent(all);
   });
   const nice = $derived(niceScale(domain[0], domain[1], 5, includeZero));
+  const formatTick = $derived(formatValue ?? numberFormatter(resolvedLocale, nice.decimals));
+  const frameMargin = $derived({
+    ...margin,
+    left: margin?.left ?? valueAxisMargin(nice.ticks.map((tick) => formatTick(tick)))
+  });
 
   // Point x-positions span the full plot width (first at 0, last at innerWidth).
   function xAt(index: number, innerWidth: number): number {
@@ -111,7 +121,7 @@
 <ChartFrame
   {height}
   {width}
-  {margin}
+  margin={frameMargin}
   ariaLabel={resolvedAriaLabel}
   {unstyled}
   {slotClasses}
@@ -119,39 +129,18 @@
   {...rest}
 >
   {#snippet children(plot)}
-    {const yScale = $derived(linearScale([nice.min, nice.max], [plot.innerHeight, 0]))}
     {const lines = $derived(computeLines(plot.innerWidth, plot.innerHeight))}
 
-    {#if showGrid}
-      <g class={slot('grid')} aria-hidden="true">
-        {#each nice.ticks as tick (tick)}
-          <line x1="0" x2={plot.innerWidth} y1={yScale(tick)} y2={yScale(tick)} />
-        {/each}
-      </g>
-    {/if}
-
-    <!-- value axis -->
-    <g class={slot('axis')} aria-hidden="true">
-      {#each nice.ticks as tick (tick)}
-        <text x="-8" y={yScale(tick)} dy="0.32em" text-anchor="end" class={slot('axisLabel')}>
-          {fmt(tick)}
-        </text>
-      {/each}
-    </g>
-
-    <!-- category axis -->
-    <g class={slot('axis')} aria-hidden="true">
-      {#each data as datum, i (`${datum.label} ${i}`)}
-        <text
-          x={xAt(i, plot.innerWidth)}
-          y={plot.innerHeight + 16}
-          text-anchor="middle"
-          class={slot('axisLabel')}
-        >
-          {datum.label}
-        </text>
-      {/each}
-    </g>
+    <CartesianAxes
+      {data}
+      {plot}
+      {nice}
+      {formatTick}
+      labelX={(i) => xAt(i, plot.innerWidth)}
+      labelSpacing={xAt(1, plot.innerWidth) - xAt(0, plot.innerWidth)}
+      {showGrid}
+      slotClass={slot}
+    />
 
     <!-- series -->
     {#each lines as line, si (`${line.label} ${si}`)}
