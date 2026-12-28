@@ -7,6 +7,7 @@
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { eachKeys } from '#lib/internal/each-keys.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { decimalsOf } from '#lib/utils/decimals.js';
   import { useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
@@ -19,7 +20,7 @@
 
   let {
     preset,
-    value = $bindable(50),
+    value = $bindable(),
     min = 0,
     max = 100,
     step = 1,
@@ -59,10 +60,10 @@
   const InsideValidOnlyIcon = resolveIcon('alertCircle', AlertCircleIconDefault);
   const OutsideValidIcon = resolveIcon('danger', DangerCircleIconDefault);
 
-  const singleValue = $derived(typeof value === 'number' ? value : 0);
-  const rangeValue = $derived(
-    Array.isArray(value) ? (value as [number, number]) : ([0, 0] as [number, number])
-  );
+  // Without a value the thumb stands where a native range input's does, in the
+  // middle, and a range spans everything, so what shows and posts is in bounds.
+  const singleValue = $derived(typeof value === 'number' ? value : clamp((min + max) / 2));
+  const rangeValue = $derived<[number, number]>(Array.isArray(value) ? value : [min, max]);
 
   // Each field binds only in the mode that posts it.
   const remoteSingle = useRemoteField(
@@ -138,7 +139,7 @@
     return String(v);
   };
 
-  const displayValue = $derived(formatValue ? formatValue(value) : defaultFormat(value));
+  const displayValue = $derived((formatValue ?? defaultFormat)(range ? rangeValue : singleValue));
 
   // ─── Range-Constraints ──────────────────────────────────────────────────
   type ZoneStatus =
@@ -327,7 +328,11 @@
   const endLabelledBy = $derived(ariaLabelledby ? `${ariaLabelledby} ${maxLabelId}` : undefined);
 
   function clamp(val: number) {
-    const stepped = Math.round((val - min) / step) * step + min;
+    const steps = Math.round((val - min) / step);
+    // Rounded to the places `min` and `step` have, or three steps of 0.1 make
+    // 0.30000000000000004.
+    const places = Math.min(100, Math.max(decimalsOf(min), decimalsOf(step)));
+    const stepped = Number((min + steps * step).toFixed(places));
     return Math.min(Math.max(stepped, min), max);
   }
 
@@ -596,13 +601,13 @@
   </div>
 
   {#if remoteSingle.name}
-    <input type="hidden" name={remoteSingle.name} value={singleValue} />
+    <input type="hidden" name={remoteSingle.name} {disabled} value={singleValue} />
   {/if}
   {#if remoteMin.name}
-    <input type="hidden" name={remoteMin.name} value={rangeValue[0]} />
+    <input type="hidden" name={remoteMin.name} {disabled} value={rangeValue[0]} />
   {/if}
   {#if remoteMax.name}
-    <input type="hidden" name={remoteMax.name} value={rangeValue[1]} />
+    <input type="hidden" name={remoteMax.name} {disabled} value={rangeValue[1]} />
   {/if}
 
   {#if hasRangeConstraints}

@@ -493,6 +493,10 @@
           moveFocus(el, -1);
         }
         break;
+      // Enter submits the form without the field losing focus.
+      case 'Enter':
+        if (!locked) settle();
+        break;
     }
   }
 
@@ -536,11 +540,16 @@
     }
   }
 
-  // Once focus leaves the whole field, clamp to [min, max] without leaving the
-  // raster: `min` is its origin, and `max` rounds down to the last point under it.
   function handleFocusOut(e: FocusEvent) {
     const nextTarget = e.relatedTarget as Node | null;
     if (nextTarget && (e.currentTarget as HTMLElement).contains(nextTarget)) return;
+    settle();
+  }
+
+  // The time is final once focus leaves the whole field or Enter submits its
+  // form: clamp to [min, max] without leaving the raster. `min` is its origin,
+  // and `max` rounds down to the last point under it.
+  function settle() {
     commitSegment('hour');
     commitSegment('minute');
     commitSegment('second');
@@ -738,6 +747,6 @@
   />
 
   {#if name}
-    <input type="hidden" {name} value={value ?? ''} />
+    <input type="hidden" {name} {disabled} value={value ?? ''} />
   {/if}
 </div>

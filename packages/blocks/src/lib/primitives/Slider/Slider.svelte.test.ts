@@ -339,3 +339,49 @@ describe('Slider (marks)', () => {
     expect(valueNow(slider())).toBe('11');
   });
 });
+
+// A native range input never holds a value outside its bounds or off its step.
+describe('Slider (the values it can hold)', () => {
+  const posted = () =>
+    Array.from(document.querySelectorAll<HTMLInputElement>('input[type="hidden"]'), (i) => i.value);
+
+  it('writes a decimal step without float drift', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    renderSlider({ value: 0, min: 0, max: 1, step: 0.1, name: 'x', onValueChange });
+    slider().focus();
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
+    expect(onValueChange).toHaveBeenLastCalledWith(0.3);
+    expect(posted()).toEqual(['0.3']);
+  });
+
+  it('counts the places of `min`, which the steps start from', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    renderSlider({ value: 0.25, min: 0.25, max: 10, step: 1, onValueChange });
+    slider().focus();
+    await user.keyboard('{ArrowRight}');
+    expect(onValueChange).toHaveBeenLastCalledWith(1.25);
+  });
+
+  it('starts in the middle of its bounds without a value', () => {
+    renderSlider({ name: 'x' });
+    expect(posted()).toEqual(['50']);
+    dispose?.();
+    renderSlider({ min: 100, max: 200, name: 'x', label: 'Volume', showValue: true });
+    expect(posted()).toEqual(['150']);
+    expect(valueNow(slider('Volume'))).toBe('150');
+    expect(document.body.textContent).toContain('150');
+  });
+
+  it('spans its bounds without a range', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    renderSlider({ range: true, min: 10, max: 1000, name: 'x', onValueChange, showValue: true });
+    expect(posted()).toEqual(['10', '1000']);
+    expect(document.body.textContent).toContain('10 – 1000');
+    screen.getAllByRole('slider')[0].focus();
+    await user.keyboard('{ArrowRight}');
+    expect(onValueChange).toHaveBeenLastCalledWith([11, 1000]);
+  });
+});

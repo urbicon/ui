@@ -373,6 +373,6 @@
   />
 
   {#if name}
-    <input type="hidden" {name} {value} />
+    <input type="hidden" {name} {disabled} {value} />
   {/if}
 </div>

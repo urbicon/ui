@@ -363,3 +363,147 @@ describe('NumberInput (writes that are not keystrokes)', () => {
     expect(onValueChange).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('NumberInput (text that is typed, and what is posted for it)', () => {
+  function renderInForm(props: Partial<NumberInputProps> = {}) {
+    const form = document.createElement('form');
+    document.body.append(form);
+    const instance = mount(NumberInput, {
+      target: form,
+      props: { name: 'qty', ...props } as NumberInputProps
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+    return form;
+  }
+  const posted = (form: HTMLFormElement) => new FormData(form).get('qty');
+
+  it.each([
+    ['1.234,50', '1234.5'],
+    ['1,234.50', '1234.5'],
+    ['−5', '-5']
+  ])('takes %s for the number it spells, typed or pasted', async (text, number) => {
+    const user = userEvent.setup();
+    const form = renderInForm();
+    await user.type(spin(), text);
+    expect(posted(form)).toBe(number);
+    await user.clear(spin());
+    expect(posted(form)).toBe('');
+    await user.paste(text);
+    expect(posted(form)).toBe(number);
+    await user.tab();
+    expect(spin().value).toBe(number);
+    expect(form.checkValidity()).toBe(true);
+  });
+
+  it('keeps text that is no number, says so, and holds the submit back', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    const form = renderInForm({ value: 5, onValueChange });
+
+    await user.clear(spin());
+    await user.type(spin(), '1.23,45');
+    // Not the 1.23 it spelled on the way.
+    expect(onValueChange).toHaveBeenLastCalledWith(null);
+    expect(posted(form)).toBe('');
+    expect(form.checkValidity()).toBe(false);
+    // Said once the field is left: a `-5` starts out as text that is no number.
+    expect(spin().getAttribute('aria-invalid')).toBeNull();
+
+    await user.tab();
+    expect(spin().value).toBe('1.23,45');
+    expect(spin().getAttribute('aria-invalid')).toBe('true');
+    expect(document.body.textContent).toContain('Invalid number');
+
+    await user.clear(spin());
+    await user.type(spin(), '7');
+    expect(document.body.textContent).not.toContain('Invalid number');
+    expect(form.checkValidity()).toBe(true);
+    expect(posted(form)).toBe('7');
+  });
+
+  it('drops text that is no number when the form is reset', async () => {
+    const user = userEvent.setup();
+    const form = renderInForm({ value: 5 });
+    await user.type(spin(), 'x9');
+    await user.tab();
+    expect(form.checkValidity()).toBe(false);
+
+    form.reset();
+    for (let turn = 0; turn < 2; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      flushSync();
+    }
+    expect(spin().value).toBe('');
+    expect(form.checkValidity()).toBe(true);
+    expect(document.body.textContent).not.toContain('Invalid number');
+  });
+
+  it('drops text that is no number when a value is set', async () => {
+    const user = userEvent.setup();
+    const props = $state<NumberInputProps>({ value: 5, name: 'qty' });
+    const form = document.createElement('form');
+    document.body.append(form);
+    const instance = mount(NumberInput, { target: form, props });
+    dispose = () => unmount(instance);
+    flushSync();
+    await user.type(spin(), 'x9');
+    await user.tab();
+    expect(form.checkValidity()).toBe(false);
+
+    props.value = 8;
+    flushSync();
+    expect(spin().value).toBe('8');
+    expect(form.checkValidity()).toBe(true);
+    expect(posted(form)).toBe('8');
+    expect(document.body.textContent).not.toContain('Invalid number');
+  });
+
+  it('keeps its number through a reset of a form it only names', async () => {
+    const form = document.createElement('form');
+    form.id = 'elsewhere';
+    document.body.append(form);
+    const onValueChange = vi.fn();
+    render({ value: 1.005, precision: 2, name: 'qty', form: 'elsewhere', onValueChange });
+
+    form.reset();
+    for (let turn = 0; turn < 2; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      flushSync();
+    }
+    // The default text says 1.00 (`toFixed`); that is not the number held.
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(posted(form)).toBe('1.005');
+  });
+
+  it('lets an explicit error stand over its own message', async () => {
+    const user = userEvent.setup();
+    renderInForm({ error: 'Too much' });
+    await user.type(spin(), 'x');
+    await user.tab();
+    expect(document.body.textContent).toContain('Too much');
+    expect(document.body.textContent).not.toContain('Invalid number');
+  });
+
+  it('clamps and rounds on Enter, which submits without a blur', async () => {
+    const user = userEvent.setup();
+    const form = renderInForm({ max: 100, precision: 2 });
+    await user.type(spin(), '150.559');
+    expect(posted(form)).toBe('150.559');
+    fireEvent.keyDown(spin(), { key: 'Enter' });
+    flushSync();
+    expect(posted(form)).toBe('100');
+    expect(spin().value).toBe('100.00');
+  });
+
+  it('leaves the number alone when it is only tabbed through', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    const form = renderInForm({ value: 12.345, max: 10, precision: 2, onValueChange });
+    await user.tab();
+    expect(document.activeElement).toBe(spin());
+    await user.tab();
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(posted(form)).toBe('12.345');
+  });
+});

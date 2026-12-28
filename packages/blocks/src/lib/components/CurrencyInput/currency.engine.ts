@@ -383,7 +383,10 @@ function readAmount(
  */
 export function applyEdit(mask: CurrencyMask, edit: CurrencyEdit): CurrencyEditResult {
   const deletion = edit.deletion ?? 'backward';
-  const { previous, next, run } = edit;
+  const { previous, run } = edit;
+  // The field writes its sign as `-`. `Intl` writes U+2212 in `sv`, `nb`, `fi`
+  // and others, so an amount copied from a page carries that one.
+  const next = edit.next.replaceAll('\u2212', '-');
   const caret = Math.max(0, Math.min(edit.caret, next.length));
   const change = readEdit(previous, next, caret, edit.replaced);
   const live = run && run.display === previous ? run : null;

@@ -1,15 +1,20 @@
 <script lang="ts">
+  import { useBlocksI18n } from '#lib';
   import ChevronDownIconDefault from '#lib/icons/ChevronDownIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
   import { Input } from '#lib/primitives/Input/index.js';
   import { getBlocksConfig, useThemeProps } from '#lib/provider/index.js';
   import { setWrapperCascade } from '#lib/provider/wrapper-cascade.js';
   import { composeHandlers } from '#lib/utils/compose-handlers.js';
+  import { decimalsOf } from '#lib/utils/decimals.js';
   import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { getTierContext } from '#lib/utils/tier-context.js';
   import type { NumberInputProps } from './index';
   import { type NumberInputSlots, numberInputVariants } from './numberinput.variants';
+  import { readNumber } from './read-number';
+
+  const bt = useBlocksI18n();
 
   const ChevronIcon = resolveIcon('chevronDown', ChevronDownIconDefault);
 
@@ -39,6 +44,8 @@
     disabled = false,
     readonly = false,
     name: nameProp,
+    // Out of the bag for the hidden input, which is the one that posts.
+    form,
     field,
     error: errorProp,
     onValueChange,
@@ -96,7 +103,6 @@
     () => posted
   );
   const name = $derived(remote.name);
-  const error = $derived(errorProp ?? remote.issue);
 
   // Tracks focus so the wheel handler only steers a focused field (scrolling the
   // page over an unfocused one must not change it). Set by the input's focus/blur.
@@ -107,6 +113,24 @@
   // survive until blur. Same override pattern as CurrencyInput.
   const formatted = $derived(value == null ? '' : formatNumber(value));
   let display = $derived(formatted);
+
+  // Text that spells no number holds none: `value` is `null` under it, so the
+  // number typed before it is not posted, and the submit is blocked, as a native
+  // number input does with `badInput`. The message waits until the field is left
+  // or submitted, because every `-5` starts out as a lone `-`.
+  const unreadable = $derived(readNumber(display) === undefined);
+  let left = $state(false);
+  const parseError = $derived(unreadable ? bt('numberInput.invalidNumber') : undefined);
+  // It outranks the field's issue, which is about what was last validated.
+  const error = $derived(errorProp ?? (left ? parseError : undefined) ?? remote.issue);
+
+  function reportUnreadable(node: HTMLInputElement) {
+    node.setCustomValidity(parseError ?? '');
+  }
+
+  // Whether the text was edited since it was last settled. Leaving a field that
+  // was only tabbed through must not write a clamped or rounded number.
+  let edited = false;
 
   // `formatted` is also the text field's default text, which a form reset (Kit's
   // after a successful remote form submit) restores, so the reset keeps the
@@ -121,24 +145,6 @@
   };
   const formReset = useFormReset(() => textEl);
 
-  function decimalsOf(n: number): number {
-    if (!Number.isFinite(n)) return 0;
-    const s = String(n);
-    // Exponential notation (e.g. `1e-7` → "1e-7") carries no literal `.`; derive
-    // the decimal count from the exponent plus any mantissa fraction so a tiny
-    // step isn't silently rounded down to 0 decimals (which would swallow it).
-    const e = s.indexOf('e');
-    if (e !== -1) {
-      const mantissa = s.slice(0, e);
-      const exp = Number(s.slice(e + 1));
-      const dot = mantissa.indexOf('.');
-      const mantissaDecimals = dot === -1 ? 0 : mantissa.length - dot - 1;
-      return Math.max(0, mantissaDecimals - exp);
-    }
-    const dot = s.indexOf('.');
-    return dot === -1 ? 0 : s.length - dot - 1;
-  }
-
   function roundTo(v: number, decimals: number): number {
     const factor = 10 ** decimals;
     return Math.round(v * factor) / factor;
@@ -146,16 +152,6 @@
 
   function formatNumber(v: number): string {
     return precision != null ? v.toFixed(precision) : String(v);
-  }
-
-  function parseNumber(raw: string): number | null {
-    // Accept a comma as the decimal separator so `1,5` works under DE keyboards.
-    const t = raw.trim().replace(',', '.');
-    if (t === '') return null;
-    const n = Number(t);
-    // NaN (e.g. a lone `-` mid-compose, or junk) leaves the value untouched so
-    // the raw text can stay in the field until it parses or the user blurs.
-    return Number.isFinite(n) ? n : (value ?? null);
   }
 
   function clampValue(v: number | null): number | null {
@@ -173,6 +169,16 @@
       onValueChange?.(next);
     }
     display = next == null ? '' : formatNumber(next);
+    edited = false;
+    left = false;
+  }
+
+  // The typed text is final: the field is left, or Enter submits its form, which
+  // blurs nothing. The number is clamped then, and text that is none says so.
+  function settle() {
+    if (!edited) return;
+    if (unreadable) left = true;
+    else commit(clampValue(value));
   }
 
   function stepBy(dir: 1 | -1) {
@@ -199,11 +205,14 @@
   // the default text Svelte reads back can still predate. Either way the
   // number stays as it is and shows formatted.
   function acceptText(raw: string) {
+    left = false;
     if (formReset.resetting()) {
       display = formatted;
+      edited = false;
       return;
     }
-    const parsed = parseNumber(raw);
+    edited = true;
+    const parsed = readNumber(raw) ?? null;
     if (parsed !== value) {
       value = parsed;
       onValueChange?.(parsed);
@@ -221,7 +230,7 @@
 
   function handleBlur() {
     focused = false;
-    commit(clampValue(value));
+    settle();
   }
 
   function handleKeydown(event: KeyboardEvent) {
@@ -234,6 +243,8 @@
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       stepBy(-1);
+    } else if (event.key === 'Enter' && !event.isComposing) {
+      settle();
     }
   }
 
@@ -283,6 +294,7 @@
 <Input
   {...restProps}
   unstyled={unstyledProp}
+  {form}
   {disabled}
   {readonly}
   {variant}
@@ -299,6 +311,7 @@
   bind:value={() => display, acceptText}
   defaultValue={formatted}
   {@attach holdTextEl}
+  {@attach reportUnreadable}
   oninput={composeHandlers(handleInput, oninputProp)}
   onfocus={composeHandlers(handleFocus, onfocusProp)}
   onblur={composeHandlers(handleBlur, onblurProp)}
@@ -308,5 +321,5 @@
 />
 
 {#if name}
-  <input type="hidden" {name} value={posted ?? ''} />
+  <input type="hidden" {name} {form} {disabled} value={posted ?? ''} />
 {/if}

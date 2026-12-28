@@ -139,6 +139,17 @@ describe('TimeInput', () => {
     expect(minute().value).toBe('00');
   });
 
+  it('clamps on Enter too, which submits the form without a blur', async () => {
+    const onValueChange = vi.fn();
+    render({ min: '08:00', name: 'at', onValueChange });
+    const user = userEvent.setup();
+    hour().focus();
+    await user.keyboard('0600{Enter}');
+    expect(onValueChange).toHaveBeenLastCalledWith('08:00');
+    expect(document.querySelector<HTMLInputElement>('input[type="hidden"]')?.value).toBe('08:00');
+    expect(document.activeElement).toBe(minute());
+  });
+
   it('clamps to a bound in the field’s own shape when the bound omits the seconds', async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();
