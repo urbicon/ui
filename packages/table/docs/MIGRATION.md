@@ -12,6 +12,15 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.57.0
+
+### The table asks for a `blocks` of the same minor
+
+The peer range is `~8.57.0`, no longer `^8.0.0`. A new table on an older `@urbicon-ui/blocks` could fail
+in the build on an export that `blocks` did not have yet, and nothing said why. Raise both in one install.
+npm refuses the table alone with `ERESOLVE`, and pnpm 11 warns. Bun 1.5 says nothing, so check it
+yourself there.
+
 ## 8.56.0
 
 ### A row has a `data-row-key`, no `id`

@@ -96,7 +96,7 @@
       },
       "peerDependencies": {
         "@sveltejs/kit": "catalog:",
-        "@urbicon-ui/blocks": "^8.0.0",
+        "@urbicon-ui/blocks": "workspace:~",
         "@urbicon-ui/i18n": "^8.0.0",
         "svelte": "catalog:",
       },
@@ -197,10 +197,10 @@
       },
       "peerDependencies": {
         "@shikijs/langs": "^4.4.3",
-        "@urbicon-ui/blocks": "^8.0.0",
+        "@urbicon-ui/blocks": "workspace:~",
         "@urbicon-ui/i18n": "^8.0.0",
-        "@urbicon-ui/shared-types": "^8.0.0",
-        "@urbicon-ui/table": "^8.0.0",
+        "@urbicon-ui/shared-types": "workspace:~",
+        "@urbicon-ui/table": "workspace:~",
         "shiki": "^4.4.3",
         "svelte": "catalog:",
       },
@@ -333,7 +333,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "@urbicon-ui/blocks": "^8.0.0",
+        "@urbicon-ui/blocks": "workspace:~",
         "@urbicon-ui/i18n": "^8.0.0",
         "svelte": "catalog:",
       },

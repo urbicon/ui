@@ -67,9 +67,10 @@ export default defineAddon({
   },
 
   run: ({ sv, file }) => {
-    sv.dependency('@urbicon-ui/blocks', `^${VERSION}`);
+    // `~`, as a minor may carry breaking changes: docs/VERSIONING.md § The pre-launch window.
+    sv.dependency('@urbicon-ui/blocks', `~${VERSION}`);
     // The urbicon CLI: version-pinned design knowledge + the validate/init loop.
-    sv.devDependency('@urbicon-ui/design', `^${VERSION}`);
+    sv.devDependency('@urbicon-ui/design', `~${VERSION}`);
     // `file.stylesheet` is the sheet the tailwindcss add-on writes and the root
     // layout imports; in a Kit project sv resolves it to `<routes>/layout.css`.
     sv.file(file.stylesheet, addBlocksImport);

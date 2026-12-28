@@ -77,7 +77,7 @@
   ],
   "peerDependencies": {
     "svelte": "catalog:",
-    "@urbicon-ui/blocks": "^8.0.0",
+    "@urbicon-ui/blocks": "workspace:~",
     "@urbicon-ui/i18n": "^8.0.0"
   },
   "dependencies": {
