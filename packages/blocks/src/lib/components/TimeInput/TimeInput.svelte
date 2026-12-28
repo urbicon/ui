@@ -7,6 +7,7 @@
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
+  import { markMounted, servedElement } from '#lib/utils/served-element.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { TimeInputProps } from './index';
   import { type TimeInputVariants, timeInputVariants } from './time-input.variants';
@@ -59,7 +60,8 @@
   const remote = useRemoteField(
     'TimeInput',
     () => ({ field, type: 'text', name: nameProp }),
-    () => value ?? ''
+    () => value ?? '',
+    { change: 'leave' }
   );
   const name = $derived(remote.name);
   const error = $derived(errorProp ?? remote.issue);
@@ -204,6 +206,7 @@
     if (next !== value) {
       value = next;
       onValueChange?.(next);
+      remote.edited();
     }
   }
 
@@ -240,6 +243,10 @@
     minuteStr = pad(m);
     secondStr = withSeconds ? pad(num(ss) ?? 0) : '';
   }
+
+  // Once here as well as in the effect below: the server runs no effects, and
+  // its page would show empty segments over a time that posts.
+  untrack(() => syncFromValue(value));
 
   // Re-seed the segments from `value` on any external change. `format` and
   // `withSeconds` are read (via `void`) purely to register them as dependencies:
@@ -505,6 +512,27 @@
     }
   }
 
+  // Digits typed before hydration, which writes the segments' state over them.
+  // Registered after the re-seeding above, whose first run would drop them.
+  const served = untrack(() => servedElement(fieldId)?.closest('[role="group"]'));
+  const early = [...(served?.querySelectorAll('input') ?? [])];
+  if (early.some((segment) => segment.value !== segment.defaultValue)) {
+    const [h = '', m = '', s = ''] = untrack(() =>
+      early.map((segment, i) => applyDigit(segment, i === 0 ? hourMax : 59).next)
+    );
+    $effect(() => {
+      untrack(() => {
+        hourStr = h;
+        if (!minuteFixed) minuteStr = m;
+        if (!secondFixed) secondStr = s;
+        emit(true);
+        // The report of a half-typed time is no reset, though focus may be elsewhere.
+        lastIncoming = value;
+        if (!fieldEl?.contains(document.activeElement)) settle();
+      });
+    });
+  }
+
   function handleSegmentFocus(e: FocusEvent) {
     (e.currentTarget as HTMLInputElement).select();
   }
@@ -572,6 +600,7 @@
 
 <div
   {...restProps}
+  {@attach remote.block}
   class={unstyled
     ? resolveClassChain(slotClasses?.wrapper, className)
     : styles.wrapper({ class: [slotClasses?.wrapper, className] })}
@@ -617,6 +646,7 @@
          keeps the time, which the hidden input never stopped posting. -->
     <input
       bind:this={hourEl}
+      {@attach markMounted}
       id={fieldId}
       value={hourStr}
       defaultValue={hourStr}
@@ -752,6 +782,6 @@
   />
 
   {#if name}
-    <input type="hidden" {name} {disabled} value={value ?? ''} />
+    <input type="hidden" {@attach remote.control} {name} {disabled} value={value ?? ''} />
   {/if}
 </div>

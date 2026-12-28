@@ -52,10 +52,11 @@ export interface RadioGroupProps
    * to the field's first issue message; an explicit `error` wins, `""`
    * included. The choice reaches the field's `set()` on every change after
    * mount, so its `value()` and `dirty()` follow the group; a `set()` from your
-   * code does not reach the group, so write `value` instead. A form reset keeps
-   * the choice, so Kit's reset after a successful submit reads it back into
-   * `value()`. With `field` set, `name` is ignored, with a warning in
-   * development.
+   * code does not reach the group, so write `value` instead (one that has run by
+   * the time the server renders the page does reach it there, as a choice that
+   * was sent and refused would). A form reset keeps the choice, so Kit's reset
+   * after a successful submit reads it back into `value()`. With `field` set,
+   * `name` is ignored, with a warning in development.
    */
   field?: RemoteSelectField;
 

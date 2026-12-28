@@ -89,8 +89,10 @@
   // `<Select bind:value={x: T | null}>` narrow correctly. Internally we
   // dispatch through a loose alias so the component code can hand either
   // shape into `onValueChange` without per-branch casts at every call site.
-  // biome-ignore lint/suspicious/noExplicitAny: the loose alias described above
-  const dispatchValueChange = $derived(onValueChange as ((v: any) => void) | undefined);
+  function reportValue(next: unknown) {
+    (onValueChange as ((v: unknown) => void) | undefined)?.(next);
+    remote.edited();
+  }
 
   /** Resolved null option config — `null` when prop is unset or `groups` is in use. */
   const nullOptionConfig = $derived.by(() => {
@@ -459,12 +461,12 @@
         values.splice(idx, 1);
       }
       value = values as T[];
-      dispatchValueChange?.(values);
+      reportValue(values);
     } else {
       // Null option carries `null as T`; preserve real `null` at the boundary.
       const nextValue = option.value === (null as unknown as T) ? null : option.value;
       value = nextValue;
-      dispatchValueChange?.(nextValue);
+      reportValue(nextValue);
     }
     if (effectiveCloseOnSelect) {
       setOpen(false);
@@ -476,10 +478,10 @@
     event?.stopPropagation();
     if (multiple) {
       value = [] as T[];
-      dispatchValueChange?.([]);
+      reportValue([]);
     } else {
       value = null;
-      dispatchValueChange?.(null);
+      reportValue(null);
     }
     focusTrigger();
   }
@@ -733,6 +735,7 @@
   class={unstyled
     ? resolveClassChain(slotClasses?.wrapper, className)
     : styles.wrapper({ class: [slotClasses?.wrapper, className] })}
+  {@attach remote.block}
 >
   {#if label}
     <label
@@ -1009,10 +1012,10 @@
         the trigger displays.
       -->
       {#each posted as v, i (`${v}-${i}`)}
-        <input type="hidden" {name} {disabled} value={v} />
+        <input type="hidden" {@attach remote.control} {name} {disabled} value={v} />
       {/each}
     {:else}
-      <input type="hidden" {name} {disabled} value={posted} />
+      <input type="hidden" {@attach remote.control} {name} {disabled} value={posted} />
     {/if}
   {/if}
 

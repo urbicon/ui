@@ -149,13 +149,21 @@
   const remoteStart = useRemoteField(
     'DateRangePicker',
     () => ({ field: startField, type: 'text', name: name && `${name}_start` }),
-    () => hiddenStart
+    () => hiddenStart,
+    { change: 'leave' }
   );
   const remoteEnd = useRemoteField(
     'DateRangePicker',
     () => ({ field: endField, type: 'text', name: name && `${name}_end` }),
-    () => hiddenEnd
+    () => hiddenEnd,
+    { change: 'leave' }
   );
+  // `change` waits for focus to leave: the first click in the calendar already
+  // writes a range, of one day.
+  function edited() {
+    remoteStart.edited();
+    remoteEnd.edited();
+  }
 
   // Both are read, not short-circuited: Kit warns in development about every
   // issue no `issues()` call returned, and the end's shows once the start's is gone.
@@ -262,6 +270,7 @@
       if (value !== undefined) {
         value = undefined;
         onValueChange?.(undefined);
+        edited();
       }
       return;
     }
@@ -273,6 +282,7 @@
     } else {
       takeRange(parsed);
     }
+    edited();
   }
 
   // Another field often sets the limits, so they can come to allow a range they
@@ -296,17 +306,28 @@
     const text = (e.currentTarget as HTMLInputElement).value;
     typed = text === formattedValue ? null : text;
     refused = null;
+    edited();
   }
 
   // The text is derived from the draft and the range, and keystrokes reach the
-  // draft through `handleInput`. Any other write (a form reset restoring the
+  // draft through `handleInput`. A write before the root is bound is text typed
+  // before hydration, a draft too. Any other (a form reset restoring the
   // input's default text) is dropped, and the binding's read-back puts the
   // derived text back into the input. `handleInput` listens in the capture
   // phase, ahead of the binding's listener: a browser runs microtasks between
   // a keystroke's listeners, so the read-back, one `tick()` after the binding's
   // listener, can come before a bubbling handler and type the old text over
   // the keystroke.
-  function dropTextWrite() {}
+  function acceptText(next: string) {
+    if (!triggerEl && next !== formattedValue) typed = next;
+  }
+
+  // No `focusout` commits such a draft if focus has moved on since.
+  $effect(() => {
+    untrack(() => {
+      if (!triggerEl?.contains(document.activeElement)) commitDraft();
+    });
+  });
 
   function discardDraft() {
     typed = null;
@@ -379,6 +400,7 @@
         } else if (typed !== null || refused) {
           e.preventDefault();
           discardDraft();
+          edited();
         }
         break;
     }
@@ -408,6 +430,7 @@
     // consumer that rewrites `value` one-way, which then misses a real change.
     if (isComplete) onValueChange?.(range);
     discardDraft();
+    edited();
 
     if (closeOnSelect && isComplete) {
       setOpen(false);
@@ -419,6 +442,7 @@
     value = undefined;
     onValueChange?.(undefined);
     discardDraft();
+    edited();
     setOpen(false);
     focusInput();
   }
@@ -440,13 +464,15 @@
 <div
   {...restProps}
   bind:this={triggerEl}
+  {@attach remoteStart.block}
+  {@attach remoteEnd.block}
   class={slot('base', className)}
   onkeydown={composeHandlers(handleKeydown, onkeydownProp)}
   onfocusout={composeHandlers(handleFocusOut, onfocusoutProp)}
 >
   <Input
     {unstyled}
-    bind:value={() => inputValue, dropTextWrite}
+    bind:value={() => inputValue, acceptText}
     {label}
     error={effectiveError}
     {helper}
@@ -502,10 +528,22 @@
   </Input>
 
   {#if remoteStart.name}
-    <input type="hidden" name={remoteStart.name} {disabled} value={hiddenStart} />
+    <input
+      type="hidden"
+      {@attach remoteStart.control}
+      name={remoteStart.name}
+      {disabled}
+      value={hiddenStart}
+    />
   {/if}
   {#if remoteEnd.name}
-    <input type="hidden" name={remoteEnd.name} {disabled} value={hiddenEnd} />
+    <input
+      type="hidden"
+      {@attach remoteEnd.control}
+      name={remoteEnd.name}
+      {disabled}
+      value={hiddenEnd}
+    />
   {/if}
 </div>
 
@@ -525,7 +563,13 @@
     {onClickOutside}
     {onOpenChange}
   >
-    <div bind:this={calendarPanelEl} class="p-2" onfocusout={handleFocusOut}>
+    <div
+      bind:this={calendarPanelEl}
+      {@attach remoteStart.block}
+      {@attach remoteEnd.block}
+      class="p-2"
+      onfocusout={handleFocusOut}
+    >
       <Calendar
         {unstyled}
         value={calendarValue}

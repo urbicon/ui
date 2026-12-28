@@ -149,10 +149,12 @@ export interface PinInputProps
    * a schema that types it as a string. The hidden input takes the field's name
    * and posts the code, `""` while the cells are empty. `error` defaults to the
    * field's first issue message; an explicit `error` wins, `""` included. The
-   * code reaches the field's `set()` on every change after mount, so its
-   * `value()` and `dirty()` follow the cells; a `set()` from your code does not
-   * reach the cells, so write `value` instead. A form reset keeps the code, so
-   * Kit's reset after a successful submit reads it back into `value()`. With
+   * hidden input fires `input` for what the user enters, and `change` and
+   * `focusout` when focus leaves, so `value()`, `dirty()` and `touched()` follow
+   * and a form can validate in `oninput` or `onchange`. A change from your code
+   * goes to the field's `set()` without an event; a `set()` from your code does
+   * not reach the cells, so write `value` instead. A form reset keeps the code,
+   * so Kit's reset after a successful submit reads it back into `value()`. With
    * `field` set, `name` is ignored, with a warning in development.
    */
   field?: RemoteTextField;

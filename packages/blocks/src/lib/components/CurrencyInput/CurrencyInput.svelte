@@ -69,7 +69,8 @@
   const remote = useRemoteField(
     'CurrencyInput',
     () => ({ field, type: 'number', name: nameProp }),
-    () => (value != null && Number.isFinite(value) ? value : undefined)
+    () => (value != null && Number.isFinite(value) ? value : undefined),
+    { change: 'leave' }
   );
   const name = $derived(remote.name);
   const error = $derived(errorProp ?? remote.issue);
@@ -188,6 +189,7 @@
     if (result.value !== value) {
       value = result.value;
       onValueChange?.(result.value);
+      remote.edited();
     }
 
     // A consumer that clamps or rejects the amount — writing `value` back from
@@ -324,6 +326,7 @@
   inputmode="decimal"
   bind:value={() => displayText, acceptText}
   defaultValue={canonical(value)}
+  {@attach remote.block}
   onbeforeinput={composeHandlers(handleBeforeInput, onbeforeinputProp)}
   oninput={composeHandlers(handleInput, oninputProp)}
   onblur={composeHandlers(handleBlur, onblurProp)}
@@ -335,6 +338,7 @@
   <!-- Only a real amount is submittable; `NaN` would post the string "NaN". -->
   <input
     type="hidden"
+    {@attach remote.control}
     {name}
     {form}
     {disabled}

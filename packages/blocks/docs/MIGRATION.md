@@ -15,6 +15,44 @@ for the v8 view-state rewrite.
 
 ## 8.57.0
 
+### A block with a remote `field` tells the form what the user does
+
+NumberInput, CurrencyInput, PinInput, TimeInput, DatePicker, DateRangePicker, Select, Combobox, Slider
+and FileUpload used to hand each change to the field's `set()`, which no listener on the form could
+hear. Now their posted input fires `input`, `change` and `focusout` when the user changes or leaves
+them, as a native control does.
+
+- A form with `oninput` or `onchange` hears these blocks. Validation there starts to work for them. A
+  form that saves on every `input` now also saves when one of them changes, and can drop the
+  `onValueChange` that did it.
+- Typing in one of them fires two `input` events: the first from the visible text field, which has no
+  `name`, and the second once the posted input has the new value. A form that saves on each of them
+  sends the value before the keystroke, too. `onchange` runs less often and may run more than once, as
+  it hears the visible fields as well. Its last run carries the final value.
+- `touched()` becomes true when the user leaves the block, not with the first keystroke, and `validate()`
+  shows no issue before that. Call it in `onchange`, and the issue appears as the user leaves. In
+  `oninput` it appears with the next input anywhere in the form, as with a native control. To show it
+  while the user types, call `validate({ all: true })`.
+- A value your code writes still goes to `set()` and fires no event.
+
+```sh
+rg -nU '<form\b(?:=>|[^>])*?\bon(input|change)=' --glob '*.svelte' src
+```
+
+If you build a field object yourself instead of taking it from `form.fields`, give it a `value()` that
+returns the current value. `allIssues()` is optional.
+
+### Values entered before the page has loaded are kept
+
+DatePicker, DateRangePicker, TimeInput, PinInput, RadioGroup and FileUpload lost what the user had
+entered while the page's JavaScript was still loading. They take it over now and report it through
+their callbacks (`onValueChange`, `onComplete`, `onFilesChange`), as Checkbox and Toggle now do through
+`onCheckedChange`. A callback can therefore run right after the component mounts.
+
+After a reload or on the way back the browser may put a Checkbox or a Toggle back as it was. They keep
+that and call nothing, neither for it nor for a click before the JavaScript has run. `bind:checked` holds
+the state in both cases.
+
 ### A variable bound while it is `undefined` is filled
 
 `let tab = $state()` with `<Tab bind:value={tab}>` stayed `undefined` whatever the user chose. It now
