@@ -6,9 +6,12 @@ describe('markdownToText', () => {
     ['## Ergebnis\n\nDas ist **wichtig** und `so`.', 'Ergebnis\nDas ist wichtig und so.'],
     ['Siehe [die Doku](https://example.com/a?b=c).', 'Siehe die Doku.'],
     ['![Ein Hund](https://example.com/h.png)', 'Ein Hund'],
-    ['- eins\n- [x] zwei\n  - drei', 'eins\nzwei\ndrei'],
+    ['- eins\n- zwei\n  - drei', 'eins\nzwei\ndrei'],
+    ['- [x] Backup\n- [ ] Umzug', '[x] Backup\n[ ] Umzug'],
+    ['3. drei\n4. vier', '3. drei\n4. vier'],
     ['> zitiert\n\n---\n\nEnde', 'zitiert\nEnde'],
     ['| Ort | Preis |\n|---|---|\n| Köln | 10 € |', 'Ort, Preis\nKöln, 10 €'],
+    ['| Paket | Alt | Neu |\n|---|---|---|\n| auth | | 8.56 |', 'Paket, Alt, Neu\nauth, –, 8.56'],
     ['```ts\nconst a = 1;\n```', 'const a = 1;'],
     ['', '']
   ])('%j', (source, text) => {

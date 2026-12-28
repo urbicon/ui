@@ -52,29 +52,6 @@ const documents = [
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-/**
- * Deep-clone a document with every `key` property removed, so the streaming
- * result and the one-shot parse can be compared purely on structure. The clone
- * protects the live parser objects from mutation (the referential-stability
- * suite depends on them). `linkRefs` survives as a `Map`, which vitest's
- * `toEqual` compares by contents.
- */
-function stripKeys(doc: MarkdownDocument): { blocks: unknown; linkRefs: unknown } {
-  const clone = structuredClone({ blocks: doc.blocks, linkRefs: doc.linkRefs });
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) {
-      for (const child of node) walk(child);
-      return;
-    }
-    if (node && typeof node === 'object') {
-      delete (node as { key?: number }).key;
-      for (const value of Object.values(node)) walk(value);
-    }
-  };
-  walk(clone.blocks);
-  return { blocks: clone.blocks, linkRefs: clone.linkRefs };
-}
-
 /** Feed a chunk sequence through a fresh incremental parser. */
 function streamParse(chunks: string[]): MarkdownDocument {
   const parser = createIncrementalParser();
@@ -108,10 +85,10 @@ function collectByKind<K extends InlineNode['kind']>(
 
 describe('streaming invariant: incremental parse === one-shot parse', () => {
   for (const fixture of documents) {
-    const expected = () => stripKeys(parseMarkdown(fixture.text));
+    const expected = () => parseMarkdown(fixture.text);
     for (const strategy of chunkings(fixture.text)) {
       it(`${fixture.name} · ${strategy.name}`, () => {
-        const streamed = stripKeys(streamParse(strategy.chunks));
+        const streamed = streamParse(strategy.chunks);
         expect(streamed).toEqual(expected());
       });
     }
@@ -143,7 +120,7 @@ describe('streaming invariant: end() === one-shot parse', () => {
         const parser = createIncrementalParser();
         for (const chunk of strategy.chunks.slice(0, -1)) parser.append(chunk);
         const last = strategy.chunks.at(-1);
-        expect(stripKeys(parser.end(last))).toEqual(stripKeys(parseMarkdown(text)));
+        expect(parser.end(last)).toEqual(parseMarkdown(text));
       });
     }
   }
@@ -153,7 +130,7 @@ describe('streaming invariant: end() === one-shot parse', () => {
     const parser = createIncrementalParser();
     for (let at = 0; at < text.length; at += 1) {
       parser.append(text[at]);
-      expect(stripKeys(parser.end())).toEqual(stripKeys(parseMarkdown(text.slice(0, at + 1))));
+      expect(parser.end()).toEqual(parseMarkdown(text.slice(0, at + 1)));
     }
   });
 
@@ -171,8 +148,8 @@ describe('streaming invariant: end() === one-shot parse', () => {
 
 /**
  * A reference definition appearing *after* its first use legitimately
- * invalidates settled blocks once it streams in (full re-parse with key
- * reconciliation — the Astryx lesson). For such fixtures object identity is
+ * invalidates settled blocks once it streams in (full re-parse — the Astryx
+ * lesson). For such fixtures object identity is
  * expected to break exactly there; keys must still survive, so the keyed
  * `{#each}` patches instead of remounting.
  */
@@ -226,13 +203,11 @@ describe('referential stability across appends (per-line)', () => {
 
 // ── Suite 2b: key continuity through a late-ref invalidation ─────────────────
 
-describe('key continuity across computeFresh reconciliation', () => {
+describe('key continuity across a late definition', () => {
   it('keeps every block key stable from first display to the end', () => {
     // A reference used before its definition forces the one legitimate
-    // invalidation (computeFresh). Keys must survive it for settled AND tail
-    // blocks — and must not jump when tail blocks settle afterwards
-    // (regression: the settle path used to mint fresh nextKey values above
-    // the keys the blocks were displayed under, remounting their DOM).
+    // invalidation. Keys must survive it for settled AND tail blocks — and must
+    // not jump when tail blocks settle afterwards.
     const chunks = [
       'Use [x][r].\n\n',
       'B1\n\n',
@@ -261,6 +236,23 @@ describe('key continuity across computeFresh reconciliation', () => {
           keyByText.set(text, block.key);
         }
       }
+    }
+  });
+
+  // Two definitions, each in a chunk behind its use, and blocks that change their
+  // kind in between: two blocks shared a key, which throws in a keyed `{#each}`.
+  it('gives no two blocks one key when definitions arrive one after the other', () => {
+    const chunks = [
+      '1. eins\n2. zwei\n\nText [a][r] hier.\n\n> Zitat\n\n- si',
+      'ehe [q]\n\n[r]: https://example.com/r\n\n',
+      '- eins\n- zwei\n\n> ',
+      'Zitat\n\n[q]: https://example.com/q\n\nEin *Satz.\n',
+      '\nNoch ein Absatz.\n\nUnd noch einer.'
+    ];
+    const parser = createIncrementalParser();
+    for (const chunk of chunks) {
+      const keys = parser.append(chunk).blocks.map((block) => block.key);
+      expect(new Set(keys).size).toBe(keys.length);
     }
   });
 });

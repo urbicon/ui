@@ -201,23 +201,25 @@ interface Delim {
   len: number;
   canOpen: boolean;
   canClose: boolean;
+  inUrl: boolean;
 }
 
 interface OpenMarker {
   marker: EmphasisMarker;
   remaining: number;
+  inUrl: boolean;
 }
 
 /**
- * Tokenize inline markers, skipping escapes, closed code spans, complete links and
- * bare URLs: the `_` of `/_next/` opens nothing. `openCode` is
- * the length of a trailing unclosed backtick run (0 if none); when set, scanning
- * stops there — everything after an unclosed run is code, not markup.
+ * Tokenize inline markers, skipping escapes, closed code spans and complete links.
+ * `openCode` is the length of a trailing unclosed backtick run (0 if none); when
+ * set, scanning stops there — everything after an unclosed run is code, not markup.
  */
 function scanInline(s: string): { tokens: Delim[]; openCode: number } {
   const tokens: Delim[] = [];
   let openCode = 0;
   let brackets: ReturnType<typeof matchBrackets> | undefined;
+  let urlEnd = -1;
   let i = 0;
   const n = s.length;
   while (i < n) {
@@ -236,11 +238,7 @@ function scanInline(s: string): { tokens: Delim[]; openCode: number } {
         continue;
       }
     }
-    const urlEnd = endOfBareUrl(s, i);
-    if (urlEnd !== -1) {
-      i = urlEnd;
-      continue;
-    }
+    if (i >= urlEnd) urlEnd = endOfBareUrl(s, i);
     if (c === '`') {
       const run = runLength(s, i, '`');
       const close = findClosingBacktick(s, i + run, run);
@@ -269,7 +267,7 @@ function scanInline(s: string): { tokens: Delim[]; openCode: number } {
       }
       const { canOpen, canClose } = flanking(c, s[i - 1], s[i + run]);
       // Normalize `~` runs to a single strike delimiter (length 2).
-      tokens.push({ marker: c, len: c === '~' ? 2 : run, canOpen, canClose });
+      tokens.push({ marker: c, len: c === '~' ? 2 : run, canOpen, canClose, inUrl: i < urlEnd });
       i += run;
       continue;
     }
@@ -281,7 +279,9 @@ function scanInline(s: string): { tokens: Delim[]; openCode: number } {
 /**
  * Reduce the delimiter run list to the openers still unmatched at the end
  * (bottom-of-stack first). Closers without a matching opener are left as literal
- * text; only genuinely open markers are reported.
+ * text; only genuinely open markers are reported. The `_` of `/_next/` in a bare
+ * URL is none, though it pairs like any other: the closer in `**https://a.b**“` is
+ * in the URL as well, which goes on to the next space.
  */
 function resolveOpenMarkers(tokens: Delim[]): OpenMarker[] {
   const opens = new OpenerStack<OpenMarker>();
@@ -300,9 +300,11 @@ function resolveOpenMarkers(tokens: Delim[]): OpenMarker[] {
         opens.cut(opener.remaining === 0 ? idx : idx + 1);
       }
     }
-    if (tok.canOpen && remaining > 0) opens.push({ marker: tok.marker, remaining });
+    if (tok.canOpen && remaining > 0) {
+      opens.push({ marker: tok.marker, remaining, inUrl: tok.inUrl });
+    }
   }
-  return opens.items;
+  return opens.items.filter((opener) => !opener.inUrl);
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────

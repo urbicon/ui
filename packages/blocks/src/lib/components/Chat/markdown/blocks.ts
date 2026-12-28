@@ -31,8 +31,10 @@ import type {
  * - Late link-reference definitions (`[ref]: url` streaming in after use —
  *   the Astryx lesson): settled blocks record the labels they failed to
  *   resolve; when a matching definition arrives, the parser re-parses from
- *   scratch, reconciling block keys by position so keyed `{#each}` patches
- *   instead of remounting.
+ *   scratch.
+ * - The key of a block is its position, here and in the one-shot parse: a text
+ *   that only grows moves no block, so a keyed `{#each}` patches in place, also
+ *   where a re-parse or another parser made the blocks anew.
  */
 
 // ── Line splitting ───────────────────────────────────────────────────────────
@@ -481,7 +483,6 @@ export function createIncrementalParser(
   let settled: MarkdownBlock[] = [];
   let settledRefs = new Map<string, { href: string; title?: string }>();
   let unresolvedLabels = new Set<string>();
-  let nextKey = 0;
   let doc: MarkdownDocument = { blocks: [], linkRefs: settledRefs };
   /** Set by `end()`: `doc` is the source as it stands, with nothing completed. */
   let ended = false;
@@ -505,7 +506,7 @@ export function createIncrementalParser(
     const merged = mergeRefs(scan.refs);
 
     // Late reference definition that a settled block failed to resolve →
-    // re-parse everything, reconciling keys so the UI patches in place. An
+    // re-parse everything. An
     // unstable definition (final unterminated line) does not count as
     // arrived yet — invalidating on it would freeze a half-streamed URL.
     let invalidated = false;
@@ -516,31 +517,16 @@ export function createIncrementalParser(
       }
     }
     if (invalidated) {
-      const previous = doc.blocks;
       settledUpTo = 0;
       settled = [];
       settledRefs = new Map();
       unresolvedLabels = new Set();
-      nextKey = 0;
-      computeFresh(previous);
+      const fresh = scanBlocks(norm);
+      computeTail(norm, fresh, mergeRefs(fresh.refs));
       return;
     }
 
     computeTail(tail, scan, merged);
-  }
-
-  function computeFresh(previousBlocks: MarkdownBlock[]): void {
-    const tail = norm;
-    const scan = scanBlocks(tail);
-    computeTail(tail, scan, mergeRefs(scan.refs));
-    // Key reconciliation by position: same-kind blocks keep their old key.
-    let maxKey = -1;
-    doc.blocks.forEach((block, index) => {
-      const old = previousBlocks[index];
-      if (old && old.kind === block.kind) block.key = old.key;
-      maxKey = Math.max(maxKey, block.key);
-    });
-    nextKey = Math.max(nextKey, maxKey + 1);
   }
 
   function computeTail(
@@ -568,15 +554,8 @@ export function createIncrementalParser(
         onUnresolvedRef: (label) => unresolvedLabels.add(label)
       });
       for (let k = 0; k < settleCount; k += 1) {
-        // A settling block must keep the key it was *displayed* under, or the
-        // keyed {#each} remounts it. In the steady state nextKey coincides
-        // with the shown key by construction, but after a computeFresh
-        // reconciliation the shown keys lag behind nextKey — so always prefer
-        // the previous document's key at this position (same kind).
-        const prevShown = doc.blocks[settled.length + k];
         const block = materialize(rawBlocks[k], settleCtx, 0) as MarkdownBlock;
-        block.key = prevShown && prevShown.kind === block.kind ? prevShown.key : nextKey;
-        nextKey = Math.max(nextKey, block.key + 1);
+        block.key = settled.length;
         settled.push(block);
       }
       // Reference definitions inside the settled region become permanent.
@@ -616,26 +595,9 @@ export function createIncrementalParser(
       return value;
     };
     const ctx = parseContext(refs, options, { reuse });
-    // Tail keys mirror the settle path: reuse the key each position was last
-    // displayed under (kept stable across computeFresh reconciliation); fresh
-    // positions draw collision-free keys above nextKey without persisting the
-    // counter — the same position deterministically redraws the same key.
-    const usedKeys = new Set(kept.map((block) => block.key));
-    let alloc = nextKey;
-    const takeFresh = (): number => {
-      while (usedKeys.has(alloc)) alloc += 1;
-      const key = alloc;
-      alloc += 1;
-      return key;
-    };
     const tailBlocks = scan.blocks.map((rawBlock, index) => {
       const block = materialize(rawBlock, ctx, 0) as MarkdownBlock;
-      const prevShown = doc.blocks[kept.length + index];
-      block.key =
-        prevShown && prevShown.kind === block.kind && !usedKeys.has(prevShown.key)
-          ? prevShown.key
-          : takeFresh();
-      usedKeys.add(block.key);
+      block.key = kept.length + index;
       return block;
     });
     made = now;
@@ -676,7 +638,6 @@ export function createIncrementalParser(
       settled = [];
       settledRefs = new Map();
       unresolvedLabels = new Set();
-      nextKey = 0;
       ended = false;
       made = new Map();
       madeWith = '';

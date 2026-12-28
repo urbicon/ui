@@ -383,6 +383,18 @@ const URLS: Case[] = [
     name: 'a bare URL inside a closed marker',
     input: '**https://example.com** und *mehr',
     expected: '**https://example.com** und *mehr*'
+  },
+  ...['„**http://localhost:5173**“. Öffne', '"**https://a.b**" und', '**https://a.b**은'].map(
+    (input) => ({
+      name: `a closed marker with no space behind it: ${input}`,
+      input,
+      expected: input
+    })
+  ),
+  {
+    name: 'a marker that a bare URL closes, as in the parser',
+    input: '_siehe https://example.com/_a und',
+    expected: '_siehe https://example.com/_a und'
   }
 ];
 

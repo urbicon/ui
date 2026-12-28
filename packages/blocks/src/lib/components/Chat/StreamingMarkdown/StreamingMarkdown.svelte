@@ -68,8 +68,8 @@
   // The incremental parser is plain (non-reactive) state, rebuilt only when a
   // parse *option* changes: the citation-id set, autolink, or the urlPolicy
   // reference (keep `urlPolicy` referentially stable in consumers). A rebuild
-  // re-parses the full content; block keys are index-sequential in both the
-  // old and new parser, so the keyed {#each} patches instead of remounting.
+  // re-parses the full content; block keys are positions, so the keyed {#each}
+  // patches instead of remounting.
   // Appends mutate the parser inside $derived.by — legal, since none of the
   // mutated values are reactive state; the guard on `parser.source` makes
   // re-evaluation idempotent.

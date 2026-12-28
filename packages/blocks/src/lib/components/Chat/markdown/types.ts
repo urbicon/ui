@@ -76,8 +76,8 @@ export type BlockNode =
   | { kind: 'hr' };
 
 /**
- * Top-level block with a stable identity for keyed `{#each}`. Settled blocks
- * additionally keep referential identity (`===`) across `append()` calls.
+ * Top-level block with its position as the key for a keyed `{#each}`. Settled
+ * blocks additionally keep referential identity (`===`) across `append()` calls.
  */
 export type MarkdownBlock = BlockNode & { key: number };
 

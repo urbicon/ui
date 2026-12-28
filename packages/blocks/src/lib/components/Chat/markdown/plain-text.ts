@@ -29,13 +29,22 @@ function blockText(block: BlockNode): string {
     case 'code-block':
       return block.code;
     case 'list':
-      return block.items.map((item) => blocksText(item.children)).join('\n');
+      return block.items
+        .map((item, index) => {
+          const number = block.ordered ? `${(block.start ?? 1) + index}. ` : '';
+          const task = item.checked === undefined ? '' : item.checked ? '[x] ' : '[ ] ';
+          return number + task + blocksText(item.children);
+        })
+        .join('\n');
     case 'blockquote':
       return blocksText(block.children);
     case 'table':
-      return [block.header, ...block.rows]
-        .map((row) => row.map(inlineText).filter(Boolean).join(', '))
-        .join('\n');
+      return (
+        [block.header, ...block.rows]
+          // An empty cell keeps its place, or the next value would move into its column.
+          .map((row) => row.map((cell) => inlineText(cell) || '–').join(', '))
+          .join('\n')
+      );
     case 'hr':
       return '';
   }
@@ -45,7 +54,10 @@ function blocksText(blocks: readonly BlockNode[]): string {
   return blocks.map(blockText).filter(Boolean).join('\n');
 }
 
-/** What a reader sees of a markdown text: the words, without markers, URLs and citations. */
+/**
+ * What a reader sees of a markdown text: the words, with the number of a list item
+ * and the state of a task, without the other markers, URLs and citations.
+ */
 export function markdownToText(text: string, options?: MarkdownParseOptions): string {
   return blocksText(parseMarkdown(text, options).blocks);
 }
