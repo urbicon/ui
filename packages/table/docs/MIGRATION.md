@@ -26,6 +26,7 @@ rg -n "getElementById|grouped-item-|tr\[id" --glob '*.{svelte,ts,js,css}' .
 ```
 
 - **You look a row up by its `id`:** ask the table for it, `table.querySelector('tr[data-row-key="42"]')`.
+- **You link to a row with `#42`:** put the `id` on an element in a cell of your own.
 
 ### `onSelectionChange` stays quiet at the start
 
