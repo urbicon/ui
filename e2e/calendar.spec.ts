@@ -605,14 +605,18 @@ test.describe('Calendar: dragging an event', () => {
     expect(Math.abs((line?.y ?? 0) - (label?.y ?? 99))).toBeLessThan(10);
   });
 
-  test('a finger drags an event instead of scrolling the page', async ({ page, browserName }) => {
+  test('a finger scrolls the page from an event, and drags it after a rest', async ({
+    page,
+    browserName
+  }) => {
     test.skip(browserName !== 'chromium', 'Real touch input goes through CDP.');
     await show(page, 'Week');
     const cdp = await page.context().newCDPSession(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Point[]) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
-    async function swipe(a: Point, b: Point) {
+    async function swipe(a: Point, b: Point, rest = 0) {
       await touch('touchStart', [a]);
+      if (rest) await page.waitForTimeout(rest);
       for (let i = 1; i <= 8; i++) {
         const x = a.x + ((b.x - a.x) * i) / 8;
         const y = a.y + ((b.y - a.y) * i) / 8;
@@ -620,15 +624,29 @@ test.describe('Calendar: dragging an event', () => {
       }
       await touch('touchEnd', []);
     }
-    const scrolled = () => page.evaluate(() => window.scrollY);
+    // The page, and the hours in their own box.
+    const scrolled = () =>
+      cal(page)
+        .locator(HOURS)
+        .first()
+        .evaluate((column) => window.scrollY + (column.parentElement?.scrollTop ?? 0));
 
     const hour = await hourHeight(page);
     const from = await middle(event(page, 'Review'));
     const before = await scrolled();
-    await swipe(from, { x: from.x, y: from.y + 2 * hour });
+    await swipe(from, { x: from.x, y: from.y - 2 * hour });
+    await expect.poll(scrolled).toBeGreaterThan(before + hour);
+    await expect(times(page, 'd1')).toHaveText('2026-06-17 10:00 – 2026-06-17 11:00');
+
+    // Back to where it was, and at rest: a box on the way is somewhere else.
+    await show(page, 'Week');
+    const start = await middle(event(page, 'Review'));
+    const still = await scrolled();
+    await swipe(start, { x: start.x, y: start.y + 2 * hour }, 600);
     await expect(times(page, 'd1')).toHaveText('2026-06-17 12:00 – 2026-06-17 13:00');
-    expect(await scrolled()).toBe(before);
+    expect(await scrolled()).toBe(still);
     await expect(page.getByTestId('cal-drag-clicks')).toHaveText('0');
+    await expect(page.getByTestId('cal-drag-navigated')).toHaveText('0');
   });
 });
 

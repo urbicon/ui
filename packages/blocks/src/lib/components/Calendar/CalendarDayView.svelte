@@ -7,6 +7,7 @@
   import CalendarEventRenderer from './CalendarEventRenderer.svelte';
   import CalendarTimeGrid from './CalendarTimeGrid.svelte';
   import { createSlotHelper, getCalendarContext } from './calendar.context';
+  import { isAboveHours } from './calendar.engine';
   import type { CalendarEvent } from './calendar.types';
 
   const bt = useBlocksI18n();
@@ -29,7 +30,12 @@
   // No custom `eventItem` reaches the hour grid: the renderer is called without
   // it and falls through to CalendarEventItem. The all-day band is this view's
   // own element, unlike the week view where the grid renders it.
-  const allDayEvents = $derived(eventsWithInfo.filter((info) => info.event.allDay !== false));
+  // It also takes what happens outside the hours shown; the row says when.
+  const allDayEvents = $derived(
+    eventsWithInfo.filter((info) =>
+      isAboveHours(info.event, displayedDate, ctx.timeGridStartHour, ctx.timeGridEndHour)
+    )
+  );
   const allDayKeys = $derived(ctx.getEventKeys(allDayEvents.map((info) => info.event)));
   const totalEventCount = $derived(eventsWithInfo.length);
 
@@ -100,7 +106,7 @@
           {/if}
         </div>
 
-        <!-- All-day events -->
+        <!-- All-day events, and those outside the hours -->
         {#if allDayEvents.length > 0}
           <div class={slot('allDayArea')}>
             <div class="flex flex-col gap-1">

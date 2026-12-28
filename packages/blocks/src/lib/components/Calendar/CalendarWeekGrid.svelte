@@ -1,13 +1,13 @@
 <script lang="ts">
   import { fly } from 'svelte/transition';
   import { useBlocksI18n } from '#lib';
-  import { getWeekdayNames, isSameDay, toIso } from '#lib/date/index.js';
+  import { formatTimeRange, getWeekdayNames, isSameDay, toIso } from '#lib/date/index.js';
   import { swipeable } from '#lib/utils/swipeable.js';
   import CalendarTimeGrid from './CalendarTimeGrid.svelte';
   import { createSlotHelper, getCalendarContext } from './calendar.context';
   import { draggableEvent } from './calendar.drag';
-  import { getContrastTextColor } from './calendar.engine';
-  import type { CalendarEvent } from './calendar.types';
+  import { getContrastTextColor, isAboveHours } from './calendar.engine';
+  import type { CalendarEvent, EventDayInfo } from './calendar.types';
 
   const bt = useBlocksI18n();
 
@@ -27,18 +27,34 @@
   const weekdayNames = $derived(getWeekdayNames(ctx.locale, ctx.weekStartsOn, 'short'));
   const weekKey = $derived(toIso(ctx.weekDates[0]));
 
-  // All-day events per date, drawn in the band above the hour grid.
+  /** The title, and the time of an event that no hour column shows. */
+  function bandLabel({ event, isStart }: EventDayInfo): string {
+    if (event.allDay !== false) return event.title;
+    // Outside the hours on a later day of its own, it ends on that day.
+    const time = isStart
+      ? formatTimeRange(event.start, undefined, ctx.locale)
+      : bt('calendar.untilTime', {
+          time: formatTimeRange(event.end ?? event.start, undefined, ctx.locale)
+        });
+    return `${time} ${event.title}`;
+  }
+
+  // Per date, what the band above the hour grid draws: all-day events, and those
+  // outside the hours.
   const allDayByDate = $derived.by(() => {
-    const map = new Map<string, Array<{ event: CalendarEvent; color: string }>>();
+    const map = new Map<string, Array<{ event: CalendarEvent; label: string; color: string }>>();
     for (const date of ctx.weekDates) {
       const key = toIso(date);
       const allDay = ctx
-        .getEventsForDate(date)
-        .filter((e) => e.allDay !== false)
-        .map((e) => ({
-          event: e,
-          color: e.categoryId
-            ? (ctx.getCategoryById(e.categoryId)?.color ?? 'oklch(0.65 0.15 250)')
+        .getEventsWithDayInfo(date)
+        .filter(({ event }) =>
+          isAboveHours(event, date, ctx.timeGridStartHour, ctx.timeGridEndHour)
+        )
+        .map((info) => ({
+          event: info.event,
+          label: bandLabel(info),
+          color: info.event.categoryId
+            ? (ctx.getCategoryById(info.event.categoryId)?.color ?? 'oklch(0.65 0.15 250)')
             : 'oklch(0.65 0.15 250)'
         }));
       if (allDay.length > 0) map.set(key, allDay);
@@ -219,14 +235,14 @@
     {#each items as item, i (itemKeys[i])}
       <button
         type="button"
-        class="{slot('weekAllDayEvent')} {isDraggable ? 'touch-none' : ''}"
+        class={slot('weekAllDayEvent')}
         style="background-color: {item.color}; color: {getContrastTextColor(item.color)};"
         onclick={() => onEventClick?.(item.event)}
-        title={item.event.title}
+        title={item.label}
         {@attach isDraggable &&
           draggableEvent({ event: () => item.event, day: () => date, calendar: ctx })}
       >
-        {item.event.title}
+        {item.label}
       </button>
     {/each}
   </div>

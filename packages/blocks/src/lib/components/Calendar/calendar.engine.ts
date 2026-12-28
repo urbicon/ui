@@ -323,6 +323,55 @@ const clockMinutes = (time: Date): number =>
   time.getMilliseconds() / 60_000;
 
 /**
+ * The part of a timed event that `forDate`'s hour column shows, in minutes from its
+ * top; `undefined` when the event lies outside `startHour`…`endHour` on that day.
+ */
+function minutesShown(
+  event: CalendarEvent,
+  forDate: Date,
+  startHour: number,
+  endHour: number
+): { from: number; to: number } | undefined {
+  const day = stripTime(forDate);
+  const { first, last } = getEventDays(event);
+  if (day < first || day > last) return undefined;
+
+  const end = getEventEnd(event);
+  const startMins = first < day ? 0 : clockMinutes(event.start);
+  let endMins: number;
+  if (!end) {
+    endMins = startMins + 60; // no end: one hour
+  } else if (stripTime(end) > day) {
+    endMins = MINUTES_PER_DAY; // runs on, or ends at the midnight that closes this day
+  } else {
+    endMins = clockMinutes(end);
+    // The hour an autumn night has twice: from its first pass to its second an
+    // event can end at an earlier clock time than it starts.
+    if (endMins <= startMins) {
+      const startsAt = Math.max(event.start.getTime(), day.getTime());
+      endMins = startMins + (end.getTime() - startsAt) / 60_000;
+    }
+  }
+
+  const from = Math.max(startMins - startHour * 60, 0);
+  const to = Math.min(endMins, endHour * 60) - startHour * 60;
+  return to > from ? { from, to } : undefined;
+}
+
+/**
+ * Whether the week and day views draw the event in the strip above the hours: an
+ * all-day event, and one that `date`'s hour column has no part of.
+ */
+export function isAboveHours(
+  event: CalendarEvent,
+  date: Date,
+  startHour: number,
+  endHour: number
+): boolean {
+  return event.allDay !== false || !minutesShown(event, date, startHour, endHour);
+}
+
+/**
  * Position timed events within a time grid for a single day.
  * Calculates top/height as percentages and resolves overlapping columns
  * via a sweep-line algorithm for O(n log n) performance.
@@ -342,45 +391,17 @@ export function positionEvents(
   startHour: number,
   endHour: number
 ): PositionedEvent[] {
-  if (events.length === 0) return [];
-
   const totalMinutes = (endHour - startHour) * 60;
-  const gridStartMinutes = startHour * 60;
-  const day = stripTime(forDate);
-
   const positioned: PositionedEvent[] = [];
 
   for (const event of events) {
-    const { first, last } = getEventDays(event);
-    if (day < first || day > last) continue;
-
-    const end = getEventEnd(event);
-    const startMins = first < day ? 0 : clockMinutes(event.start);
-    let endMins: number;
-    if (!end) {
-      endMins = startMins + 60; // no end: one hour
-    } else if (stripTime(end) > day) {
-      endMins = MINUTES_PER_DAY; // runs on, or ends at the midnight that closes this day
-    } else {
-      endMins = clockMinutes(end);
-      // The hour an autumn night has twice: from its first pass to its second an
-      // event can end at an earlier clock time than it starts.
-      if (endMins <= startMins) {
-        const startsAt = Math.max(event.start.getTime(), day.getTime());
-        endMins = startMins + (end.getTime() - startsAt) / 60_000;
-      }
-    }
-
-    // Clamp to visible grid range
-    const clampedStart = Math.max(startMins - gridStartMinutes, 0);
-    const clampedEnd = Math.min(endMins - gridStartMinutes, totalMinutes);
-
-    if (clampedEnd <= clampedStart) continue;
+    const shown = minutesShown(event, forDate, startHour, endHour);
+    if (!shown) continue;
 
     positioned.push({
       event,
-      top: (clampedStart / totalMinutes) * 100,
-      height: Math.max(((clampedEnd - clampedStart) / totalMinutes) * 100, 2),
+      top: (shown.from / totalMinutes) * 100,
+      height: Math.max(((shown.to - shown.from) / totalMinutes) * 100, 2),
       column: 0,
       totalColumns: 1
     });

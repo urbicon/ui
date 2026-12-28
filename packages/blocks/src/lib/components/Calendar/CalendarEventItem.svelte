@@ -76,7 +76,7 @@
     day: () => addDays(getEventDays(event).first, dayIndex ?? 0),
     calendar: ctx
   });
-  const dragClass = $derived(isDraggable ? 'touch-none select-none' : '');
+  const dragClass = $derived(isDraggable ? 'select-none' : '');
 </script>
 
 {#snippet eventContent()}

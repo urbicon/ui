@@ -112,7 +112,7 @@
 <button
   bind:this={eventEl}
   type="button"
-  class="{slot('timeEvent')} {isDraggable ? 'touch-none' : onEventClick ? 'cursor-pointer' : ''}"
+  class="{slot('timeEvent')} {onEventClick && !isDraggable ? 'cursor-pointer' : ''}"
   style="
     top: {top}%;
     height: {resizedHeight === undefined ? `${height}%` : `${resizedHeight}px`};

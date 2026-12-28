@@ -14,6 +14,7 @@
  * `navDirection` are controller-owned `$state`.
  */
 
+import { nextDay } from '#lib/date/compare.js';
 import {
   addDays,
   clampDate,
@@ -603,7 +604,7 @@ function chunkIntoWeeks(start: Date, end: Date): Date[][] {
     const row: Date[] = [];
     for (let i = 0; i < 7; i++) {
       row.push(cursor);
-      cursor = addDays(cursor, 1);
+      cursor = nextDay(cursor);
     }
     rows.push(row);
   }

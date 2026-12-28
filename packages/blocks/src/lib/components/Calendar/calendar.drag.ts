@@ -6,8 +6,9 @@
  * need it. An attachment whose expression reads the event is torn down, and the
  * gesture with it, as soon as `events` changes under the pointer.
  *
- * A finger only drags where the browser does not pan: the element that carries
- * one of them needs `touch-action: none`.
+ * A finger scrolls the page from an event as from anywhere else. It picks the
+ * event up by resting on it. Only the resize handle keeps the finger to itself, by
+ * `touch-action: none`.
  */
 
 import type { Attachment } from 'svelte/attachments';
@@ -18,6 +19,12 @@ import type { CalendarEvent } from './calendar.types';
 
 /** How far, in px, a press travels before it is a drag and no longer a click. */
 const DRAG_THRESHOLD = 5;
+
+/** How long, in ms, a finger or a pen rests on an event to pick it up. */
+export const LONG_PRESS = 400;
+
+/** How far, in px, it may stray meanwhile. */
+const REST_TOLERANCE = 10;
 
 const CALENDAR = '[data-calendar]';
 
@@ -34,8 +41,14 @@ const begins = (e: PointerEvent) => e.button === 0 && !e.ctrlKey && e.isPrimary 
  */
 const isLost = (e: PointerEvent) => e.buttons === 0 && e.pointerType !== 'touch';
 
-const travelled = (e: PointerEvent, from: { x: number; y: number }) =>
-  Math.abs(e.clientX - from.x) + Math.abs(e.clientY - from.y) >= DRAG_THRESHOLD;
+/** Scrolls the page when it moves, which a mouse does not. */
+const scrolls = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
+
+const travelled = (
+  e: PointerEvent,
+  from: { x: number; y: number },
+  distance: number = DRAG_THRESHOLD
+) => Math.abs(e.clientX - from.x) + Math.abs(e.clientY - from.y) >= distance;
 
 /** How far down its hour column the pointer is: 0 at the top edge, 1 at the bottom. */
 function shareOf(column: Element, e: PointerEvent): number {
@@ -83,6 +96,7 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
     let calendar: Element | null = null;
     let ghost: HTMLElement | undefined;
     let hovered: HTMLElement | undefined;
+    let rest: ReturnType<typeof setTimeout> | undefined;
 
     function handlePointerDown(e: PointerEvent) {
       if (!begins(e)) return;
@@ -101,6 +115,7 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
       document.addEventListener('pointermove', handlePointerMove, true);
       document.addEventListener('pointerup', handlePointerUp, true);
       document.addEventListener('pointercancel', handlePointerCancel, true);
+      if (scrolls(e)) rest = setTimeout(() => pickUp(e), LONG_PRESS);
     }
 
     function handlePointerMove(e: PointerEvent) {
@@ -109,18 +124,42 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
         end();
         return;
       }
-      if (!ghost) {
-        if (!travelled(e, press)) return;
-        ghost = createGhost();
-        node.style.opacity = '0.4';
-        document.body.style.cursor = 'grabbing';
-        for (const el of targets()) el.dataset.dropActive = 'true';
+      if (ghost) {
+        follow(e, ghost);
+      } else if (scrolls(e)) {
+        if (travelled(e, press, REST_TOLERANCE)) end();
+      } else if (travelled(e, press)) {
+        pickUp(e);
       }
+    }
+
+    function pickUp(e: PointerEvent) {
+      ghost = createGhost();
+      node.style.opacity = '0.4';
+      document.body.style.cursor = 'grabbing';
+      for (const el of targets()) el.dataset.dropActive = 'true';
+      follow(e, ghost);
+    }
+
+    function follow(e: PointerEvent, label: HTMLElement) {
       const target = targetUnder(e);
       highlight(target);
-      ghost.textContent = labelFor(target && dropOn(target, e));
-      ghost.style.left = `${e.clientX - 60}px`;
-      ghost.style.top = `${e.clientY - 12}px`;
+      label.textContent = labelFor(target && dropOn(target, e));
+      label.style.left = `${e.clientX - 60}px`;
+      // Above a finger, which would cover it.
+      label.style.top = `${e.clientY - (scrolls(e) ? 56 : 12)}px`;
+    }
+
+    // Once the event is picked up, the finger moves it and not the page. The
+    // browser asks at the first move, and only a listener that was there when the
+    // finger came down, and is not passive, can refuse.
+    function handleTouchMove(e: TouchEvent) {
+      if (ghost) e.preventDefault();
+    }
+
+    // Android asks for the context menu in a long press, which would cancel it.
+    function handleContextMenu(e: Event) {
+      if (rest !== undefined) e.preventDefault();
     }
 
     function handlePointerUp(e: PointerEvent) {
@@ -215,6 +254,8 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
 
     function end() {
       press = undefined;
+      clearTimeout(rest);
+      rest = undefined;
       document.removeEventListener('pointermove', handlePointerMove, true);
       document.removeEventListener('pointerup', handlePointerUp, true);
       document.removeEventListener('pointercancel', handlePointerCancel, true);
@@ -228,9 +269,13 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
     }
 
     node.addEventListener('pointerdown', handlePointerDown);
+    node.addEventListener('touchmove', handleTouchMove, { passive: false });
+    node.addEventListener('contextmenu', handleContextMenu);
 
     return () => {
       node.removeEventListener('pointerdown', handlePointerDown);
+      node.removeEventListener('touchmove', handleTouchMove);
+      node.removeEventListener('contextmenu', handleContextMenu);
       end();
     };
   };

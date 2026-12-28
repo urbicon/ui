@@ -18,9 +18,9 @@
   // The month group renders three demos, so its snippet shows the data model
   // they share rather than one of the three sources. `RecurrenceRule` is the
   // least guessable part of the Calendar API, so the snippet spells its fields
-  // out; the full shapes (CalendarEvent, CalendarEventCategory, …) are in the
+  // out; the full shapes (CalendarEvent, DateCategory, …) are in the
   // page's Types section.
-  const eventShapesCode = `import type { CalendarEvent, CalendarEventCategory } from '@urbicon-ui/blocks';
+  const eventShapesCode = `import type { CalendarEvent, DateCategory } from '@urbicon-ui/blocks';
 
 const events: CalendarEvent[] = [
   // One day: start only.
@@ -58,7 +58,7 @@ const events: CalendarEvent[] = [
 
 // A category colours its events' dots and labels the legend. \`color\` takes
 // any CSS colour or a Tailwind class; \`categoryId\` on an event points here.
-const categories: CalendarEventCategory[] = [
+const categories: DateCategory[] = [
   { id: 'deadline', label: 'Deadline', color: '#ef4444' }
 ];
 
@@ -249,8 +249,8 @@ const categories: CalendarEventCategory[] = [
         overflows sideways on a narrow screen, a horizontal drag pans the grid instead of
         navigating; once it fits, swiping navigates weeks again. Swipe gestures can be disabled with
         <code class="text-text-primary">swipeable={'{false}'}</code>. With
-        <code class="text-text-primary">draggable</code>, a finger that starts on an event drags it.
-        Animations respect
+        <code class="text-text-primary">draggable</code>, a finger picks an event up by resting on
+        it; one that moves at once scrolls or swipes. Animations respect
         <code class="text-text-primary">prefers-reduced-motion</code>.
       </p>
     </Note>

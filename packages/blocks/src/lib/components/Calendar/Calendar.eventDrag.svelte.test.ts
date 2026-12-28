@@ -10,10 +10,11 @@
  */
 
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inTimeZone } from '#lib/date/__fixtures__/time-zones.js';
 import { formatTimeRange } from '#lib/date/index.js';
 import Calendar from './Calendar.svelte';
+import { LONG_PRESS } from './calendar.drag';
 import type { CalendarEvent } from './calendar.types';
 
 let dispose: (() => void) | undefined;
@@ -484,15 +485,103 @@ describe('onEventMove in the week, day and agenda views', () => {
     expect(onEventMove).not.toHaveBeenCalled();
   });
 
-  it('leaves scrolling to a finger unless events are draggable', () => {
+  it('takes no drop unless events are draggable', () => {
     show('week', { draggable: false, onEventClick: () => {}, events: [meeting, holiday] });
-    const events = [...drawn('Shift'), ...drawn('Holiday')] as HTMLElement[];
-    expect(events.length).toBeGreaterThan(1);
-    for (const el of events) {
-      expect(el.className).not.toContain('touch-none');
-      expect(el.style.touchAction).toBe('');
-    }
+    expect(drawn('Shift').length + drawn('Holiday').length).toBeGreaterThan(1);
     expect(document.querySelector('[data-drop-target]')).toBeNull();
+  });
+
+  describe('by finger', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** As `pointer`, by `pointerType`. */
+    function touch(target: EventTarget, type: string, x: number, y: number, pointerType = 'touch') {
+      const init = { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y };
+      const event = new MouseEvent(type, { ...init, buttons: type === 'pointerup' ? 0 : 1 });
+      target.dispatchEvent(Object.assign(event, { isPrimary: true, pointerType }));
+    }
+    /** Whether the browser may pan the page, or open its menu. */
+    const allows = (el: Element, type: 'touchmove' | 'contextmenu') =>
+      el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+
+    it.each(['touch', 'pen'])('picks it up by resting on it, by %s', (pointerType) => {
+      const onEventClick = vi.fn();
+      const onNavigate = vi.fn();
+      const onEventMove = show('week', { onEventClick, onNavigate });
+      const block = drawn('Shift')[0] as HTMLElement;
+      const target = dayTarget('2026-03-12', HOUR);
+      document.elementsFromPoint = () => [target];
+      const children = document.body.childElementCount;
+
+      touch(block, 'pointerdown', 200, 200, pointerType);
+      // The tremor of a finger at rest.
+      touch(block, 'pointermove', 203, 204, pointerType);
+      vi.advanceTimersByTime(LONG_PRESS - 1);
+      expect(document.body.childElementCount).toBe(children);
+      expect(allows(block, 'contextmenu')).toBe(false);
+      vi.advanceTimersByTime(1);
+      // It shows at once that it has been picked up, and holds the page from then on.
+      expect(document.body.childElementCount).toBe(children + 1);
+      expect(block.style.opacity).toBe('0.4');
+      expect(allows(block, 'touchmove')).toBe(false);
+
+      touch(block, 'pointermove', 0, 260, pointerType);
+      touch(block, 'pointerup', 0, 260, pointerType);
+      pointer(block, 'click', 0, 260);
+      expect(times(onEventMove)).toEqual([[at(12, 15), at(12, 16)]]);
+      expect(onEventClick).not.toHaveBeenCalled();
+      expect(onNavigate).not.toHaveBeenCalled();
+      expect(allows(block, 'touchmove')).toBe(true);
+      expect(allows(block, 'contextmenu')).toBe(true);
+    });
+
+    it.each([
+      ['moves on at once', (block: Element) => touch(block, 'pointermove', 200, 240)],
+      ['has begun to scroll', (block: Element) => touch(block, 'pointercancel', 200, 200)],
+      ['is gone again', (block: Element) => touch(block, 'pointerup', 200, 200)]
+    ])('leaves it when it %s', (_, act) => {
+      const onEventMove = show('week');
+      const block = drawn('Shift')[0];
+      const target = dayTarget('2026-03-12', HOUR);
+      document.elementsFromPoint = () => [target];
+      const children = document.body.childElementCount;
+      touch(block, 'pointerdown', 200, 200);
+      act(block);
+      expect(allows(block, 'touchmove')).toBe(true);
+      vi.advanceTimersByTime(2 * LONG_PRESS);
+      touch(block, 'pointermove', 200, 300);
+      touch(block, 'pointerup', 200, 300);
+      expect(document.body.childElementCount).toBe(children);
+      expect(onEventMove).not.toHaveBeenCalled();
+    });
+
+    it('can still turn the page from one', () => {
+      const onNavigate = vi.fn();
+      const onEventMove = show('week', { onNavigate });
+      const block = drawn('Shift')[0];
+      touch(block, 'pointerdown', 200, 200);
+      touch(block, 'pointermove', 100, 200);
+      touch(block, 'pointerup', 100, 200);
+      expect(onNavigate).toHaveBeenCalledTimes(1);
+      expect(onEventMove).not.toHaveBeenCalled();
+    });
+
+    it('reports nothing when it lets go where it picked the event up', () => {
+      const onEventMove = show('week');
+      const block = drawn('Shift')[0] as HTMLElement;
+      const target = dayTarget('2026-03-10', HOUR);
+      document.elementsFromPoint = () => [target];
+      touch(block, 'pointerdown', 200, 200);
+      vi.advanceTimersByTime(LONG_PRESS);
+      touch(block, 'pointerup', 200, 200);
+      expect(onEventMove).not.toHaveBeenCalled();
+      expect(block.style.opacity).toBe('');
+    });
   });
 });
 

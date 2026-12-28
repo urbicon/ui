@@ -210,7 +210,16 @@ describe('formatTimeRange', () => {
     const evening = new Date(2026, 5, 16, 20, 0);
     const midnight = new Date(2026, 5, 17);
     expect(formatTimeRange(evening, midnight, 'en-US')).toBe('8:00 PM – 12:00 AM');
-    expect(formatTimeRange(evening, midnight, 'de-DE')).toBe('20:00 – 0:00');
+    // Written like the range two hours shorter, whatever ICU makes of that one.
+    const at22 = new Date(2026, 5, 16, 22, 0);
+    for (const locale of ['de-DE', 'en-GB', 'fr-FR', 'sv-SE', 'da-DK', 'pt-BR', 'zh-CN']) {
+      const shorter = formatTimeRange(evening, at22, locale);
+      expect(formatTimeRange(evening, midnight, locale)).toBe(shorter.replace('22', '00'));
+    }
+    expect(formatTimeRange(evening, midnight, 'ja-JP')).toContain('0時00分');
+    // Nothing is left of a range that starts in the minute it is written up to.
+    const lastMinute = new Date(2026, 5, 16, 23, 59);
+    expect(formatTimeRange(lastMinute, midnight, 'de-DE')).toBe('23:59 – 0:00');
     // One minute later the end is on another day, and one day later too.
     expect(formatTimeRange(evening, new Date(2026, 5, 17, 0, 1), 'en-US')).toBe('8:00 PM');
     expect(formatTimeRange(evening, new Date(2026, 5, 18), 'en-US')).toBe('8:00 PM');

@@ -359,9 +359,13 @@ export interface CalendarProps
   agendaDays?: number;
 
   // === Time grid ===
-  /** First visible hour in time grid. @default 7 */
+  /**
+   * First hour of the time grid. An event outside the hours is drawn above the grid,
+   * with its time.
+   * @default 7
+   */
   timeGridStartHour?: number;
-  /** Last visible hour in time grid (exclusive). @default 20 */
+  /** The hour the time grid ends at. @default 20 */
   timeGridEndHour?: number;
   /** Time slot interval in minutes. @default 60 */
   timeGridInterval?: 30 | 60;
@@ -407,8 +411,8 @@ export interface CalendarProps
    * the week, day and agenda views and, in the month view, those in the list of the
    * selected day. Not the bars of the month view, and not what an `eventItem` snippet
    * draws. They can be dropped on every day the view shows, the days of the mini
-   * calendar included; the agenda shows only days with events. A finger on a draggable
-   * event drags it instead of scrolling the page. There is no way to do it with the
+   * calendar included; the agenda shows only days with events. A finger picks an
+   * event up by resting on it; one that moves at once scrolls the page. There is no way to do it with the
    * keyboard: let people change the date in what `onEventClick` opens, too.
    * @default false
    * @summary Let events be dragged to another day, and in the hour grid to another time.

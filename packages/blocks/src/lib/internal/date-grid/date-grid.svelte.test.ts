@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { inTimeZone } from '#lib/date/__fixtures__/time-zones.js';
 import { handleDateGridKeydown } from './date-grid.keyboard';
 import { DateGridController, type DateGridOptions } from './date-grid.svelte';
 import type { DateGridSelection, DateGridView, DateRange } from './date-grid.types';
@@ -184,6 +185,23 @@ describe('DateGridController — week / day / range geometry', () => {
     expect(iso(cells[2][6])).toBe('2026-6-28'); // Sun after rangeEnd
     expect(controller.isOutside(new Date(2026, 5, 8))).toBe(true); // before range
     expect(controller.isOutside(new Date(2026, 5, 10))).toBe(false); // in range
+  });
+
+  it('starts each day of a range at its own midnight after one the clocks skip', () => {
+    inTimeZone('America/Santiago', () => {
+      // Sunday, 6 September 2026 begins at 1:00 there.
+      const { controller } = new Harness({
+        view: 'range',
+        referenceDate: new Date(2026, 8, 6),
+        rangeStart: new Date(2026, 8, 1),
+        rangeEnd: new Date(2026, 8, 12)
+      });
+      const days = controller.cells.flat();
+      expect(days.map((day) => day.getHours())).toEqual(
+        days.map((day) => (day.getDate() === 6 ? 1 : 0))
+      );
+      expect(days).toHaveLength(14);
+    });
   });
 
   it('tolerates an inverted range (rangeStart > rangeEnd) without empty cells', () => {
