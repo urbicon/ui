@@ -11,7 +11,9 @@ export function markMounted(node: Element): void {
  * back. Such a value was not entered now, so it is no occasion for a callback.
  */
 export function isRevisited(): boolean {
-  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  // jsdom lacks the call, and so does workerd with an older `compatibility_date`.
+  const visits = performance.getEntriesByType?.('navigation');
+  const visit = visits?.[0] as PerformanceNavigationTiming | undefined;
   return visit?.type === 'reload' || visit?.type === 'back_forward';
 }
 

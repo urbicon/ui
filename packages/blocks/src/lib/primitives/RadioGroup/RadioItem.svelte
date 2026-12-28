@@ -100,11 +100,15 @@
     `defaultChecked` follows `checked`: a form reset (Kit's after a successful
     remote form submit) restores each radio to its default, so the reset keeps
     the choice the indicator shows instead of unchecking the radio under it.
+
+    `autocomplete="off"` keeps the browser from putting back the choice of an earlier
+    visit, which the group would take for one made now.
   -->
   <input
     {...restProps}
     {id}
     type="radio"
+    autocomplete="off"
     name={ctx.name}
     {value}
     checked={isChecked}

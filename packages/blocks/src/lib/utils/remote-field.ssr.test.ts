@@ -1,6 +1,7 @@
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import PinInput from '#lib/components/PinInput/PinInput.svelte';
 import TimeInput from '#lib/components/TimeInput/TimeInput.svelte';
 import Checkbox from '#lib/primitives/Checkbox/Checkbox.svelte';
 import RadioHarness from '#lib/primitives/RadioGroup/__fixtures__/RadioHarness.svelte';
@@ -41,6 +42,15 @@ describe('the page answering a refused submit', () => {
       checked(inputs(RadioHarness, { label: 'Size', value: 'small', field: field(sent) }));
     expect(shown('large')).toEqual(['large']);
     expect(shown(undefined)).toEqual(['small']);
+  });
+});
+
+describe('PinInput on the server', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('renders where the runtime keeps no navigation entries', () => {
+    vi.stubGlobal('performance', { now: () => 0 });
+    expect(inputs(PinInput, { label: 'Code', name: 'pin', length: 4 })).toHaveLength(5);
   });
 });
 

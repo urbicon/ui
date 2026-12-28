@@ -99,7 +99,7 @@ test('nothing entered reports nothing', async ({ page }) => {
   await expect(page.getByRole('radio', { name: 'Free' })).toBeChecked();
 });
 
-// The browser puts the controls back into the state it kept, and nobody entered it now.
+// The browser puts controls back into the state it kept, and nobody entered it now.
 test('what the browser puts back on the way back reports nothing', async ({ page }) => {
   const reported = page.getByTestId('ei-reported');
   await (await open(page))();
@@ -118,10 +118,10 @@ test('what the browser puts back on the way back reports nothing', async ({ page
   await page.waitForSelector('[data-testid="early-input-fixtures"][data-hydrated]');
   // A page kept whole in memory would still show what it had reported.
   await expect(reported).toHaveText('');
-  await expect(page.getByRole('radio', { name: 'Pro' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Free' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Agree' })).toBeChecked();
   await expect(page.getByRole('switch', { name: 'News' })).toBeChecked();
-  expect(await submit(page)).toMatchObject({ plan: 'pro', agree: 'on', news: 'on', pin: '' });
+  expect(await submit(page)).toMatchObject({ plan: 'free', agree: 'on', news: 'on', pin: '' });
 });
 
 test('what was sent is shown on the page that answers it, not on a later mount', async ({

@@ -27,7 +27,8 @@ them, as a native control does.
   `onValueChange` that did it.
 - Typing in one of them fires two `input` events: the first from the visible text field, which has no
   `name`, and the second once the posted input has the new value. A form that saves on each of them
-  sends the value before the keystroke, too. `onchange` runs once, with the final value.
+  sends the value before the keystroke, too. `onchange` runs less often and may run more than once, as
+  it hears the visible fields as well. Its last run carries the final value.
 - `touched()` becomes true when the user leaves the block, not with the first keystroke, and `validate()`
   shows no issue before that. Call it in `onchange`, and the issue appears as the user leaves. In
   `oninput` it appears with the next input anywhere in the form, as with a native control. To show it
@@ -46,8 +47,11 @@ returns the current value. `allIssues()` is optional.
 DatePicker, DateRangePicker, TimeInput, PinInput, RadioGroup and FileUpload lost what the user had
 entered while the page's JavaScript was still loading. They take it over now and report it through
 their callbacks (`onValueChange`, `onComplete`, `onFilesChange`), as Checkbox and Toggle now do through
-`onCheckedChange`. A callback can therefore run right after the component mounts. None runs for
-what the browser itself puts back into the page after a reload or on the way back.
+`onCheckedChange`. A callback can therefore run right after the component mounts.
+
+After a reload or on the way back the browser may put a Checkbox or a Toggle back as it was. They keep
+that and call nothing, neither for it nor for a click before the JavaScript has run. `bind:checked` holds
+the state in both cases.
 
 ## 8.56.0
 
