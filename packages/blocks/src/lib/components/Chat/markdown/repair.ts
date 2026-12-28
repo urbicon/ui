@@ -20,6 +20,7 @@
 import { closesFence, type Fence, openFence } from './fence';
 import { endOfBareUrl, matchBrackets, parseDestination } from './inline';
 import { type EmphasisMarker, flanking, OpenerStack } from './openers';
+import type { MarkdownParseOptions } from './types';
 
 // ── Runs ─────────────────────────────────────────────────────────────────────
 
@@ -215,7 +216,7 @@ interface OpenMarker {
  * `openCode` is the length of a trailing unclosed backtick run (0 if none); when
  * set, scanning stops there — everything after an unclosed run is code, not markup.
  */
-function scanInline(s: string): { tokens: Delim[]; openCode: number } {
+function scanInline(s: string, autolink: boolean): { tokens: Delim[]; openCode: number } {
   const tokens: Delim[] = [];
   let openCode = 0;
   let brackets: ReturnType<typeof matchBrackets> | undefined;
@@ -238,7 +239,14 @@ function scanInline(s: string): { tokens: Delim[]; openCode: number } {
         continue;
       }
     }
-    if (i >= urlEnd) urlEnd = endOfBareUrl(s, i);
+    if (i >= urlEnd) {
+      urlEnd = endOfBareUrl(s, i);
+      // A link then, whose text holds no markup.
+      if (autolink && urlEnd !== -1) {
+        i = urlEnd;
+        continue;
+      }
+    }
     if (c === '`') {
       const run = runLength(s, i, '`');
       const close = findClosingBacktick(s, i + run, run);
@@ -316,12 +324,14 @@ function endsInEscape(text: string): boolean {
   return (text.length - from) % 2 === 1;
 }
 
-function repairInline(text: string): string {
+function repairInline(text: string, autolink: boolean): string {
   const linked = stripDanglingLinkOrImage(text);
   // In code a backslash is one.
   const stripped =
-    endsInEscape(linked) && scanInline(linked).openCode === 0 ? linked.slice(0, -1) : linked;
-  const { tokens, openCode } = scanInline(stripped);
+    endsInEscape(linked) && scanInline(linked, autolink).openCode === 0
+      ? linked.slice(0, -1)
+      : linked;
+  const { tokens, openCode } = scanInline(stripped, autolink);
   const openMarkers = resolveOpenMarkers(tokens);
   if (openCode === 0 && openMarkers.length === 0) return stripped;
   // Innermost first: an open code span sits inside any open emphasis, and the
@@ -337,11 +347,15 @@ function repairInline(text: string): string {
 /**
  * Repair the unsettled tail of a streamed markdown source: close unpaired inline
  * markers and drop half-arrived links, images and escapes. A no-op on complete syntax.
+ * `autolink` as the text will be parsed with.
  */
-export function repairMarkdownTail(text: string): string {
+export function repairMarkdownTail(
+  text: string,
+  { autolink = false }: MarkdownParseOptions = {}
+): string {
   if (text.length === 0) return text;
   const end = endOfFences(text);
   // Inside an open fence, everything is code — leave it exactly as-is.
   if (end === null) return text;
-  return text.slice(0, end) + repairInline(text.slice(end));
+  return text.slice(0, end) + repairInline(text.slice(end), autolink);
 }

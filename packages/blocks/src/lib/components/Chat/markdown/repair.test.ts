@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createIncrementalParser } from './blocks';
 import { repairMarkdownTail } from './repair';
 
 /** Every input/expected pair fed to the transformation tables — reused by the idempotency sweep. */
@@ -412,4 +413,14 @@ describe('repairMarkdownTail — reads markers as the parser does', () => {
       expect(repairMarkdownTail(expected)).toBe(expected);
     });
   }
+
+  it('and with `autolink` takes a bare URL for a link, which closes none', () => {
+    const text = '_Quelle: https://example.com/_next/a.js, Stand';
+    expect(repairMarkdownTail(text)).toBe(text);
+    expect(repairMarkdownTail(text, { autolink: true })).toBe(`${text}_`);
+    const parser = createIncrementalParser({ autolink: true });
+    expect(parser.append(text).blocks).toMatchObject([
+      { kind: 'paragraph', children: [{ kind: 'em' }] }
+    ]);
+  });
 });

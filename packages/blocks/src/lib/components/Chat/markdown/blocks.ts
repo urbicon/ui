@@ -578,7 +578,7 @@ export function createIncrementalParser(
     }
     // Up to its end only: behind it stand blank lines and definitions, and a marker
     // added there would close nothing or change a URL.
-    const repaired = repairMarkdownTail(tail.slice(last.start, last.end));
+    const repaired = repairMarkdownTail(tail.slice(last.start, last.end), options);
     show(settled, scanBlocks(tail.slice(0, last.start) + repaired + tail.slice(last.end)));
   }
 
