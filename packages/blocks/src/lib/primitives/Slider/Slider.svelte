@@ -49,6 +49,7 @@
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
     'aria-describedby': ariaDescribedby,
+    'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledby,
     ...restProps
   }: SliderProps = $props();
@@ -324,6 +325,7 @@
   // aria-labelledby concatenates its references in order, yielding
   // "Padding Minimum" / "Padding Maximum" and preserving the distinction the
   // `label`-prop arm gets for free.
+  const thumbName = $derived(label || ariaLabel);
   const startLabelledBy = $derived(ariaLabelledby ? `${ariaLabelledby} ${minLabelId}` : undefined);
   const endLabelledBy = $derived(ariaLabelledby ? `${ariaLabelledby} ${maxLabelId}` : undefined);
 
@@ -533,8 +535,8 @@
         aria-labelledby={startLabelledBy}
         aria-label={startLabelledBy
           ? undefined
-          : label
-            ? `${label} minimum`
+          : thumbName
+            ? `${thumbName} minimum`
             : bt('accessibility.minimum') || 'Minimum'}
         aria-describedby={describedBy}
         aria-invalid={error ? 'true' : undefined}
@@ -554,8 +556,8 @@
         aria-labelledby={endLabelledBy}
         aria-label={endLabelledBy
           ? undefined
-          : label
-            ? `${label} maximum`
+          : thumbName
+            ? `${thumbName} maximum`
             : bt('accessibility.maximum') || 'Maximum'}
         aria-describedby={describedBy}
         aria-invalid={error ? 'true' : undefined}
@@ -574,7 +576,9 @@
         aria-valuemax={max}
         aria-valuenow={singleValue}
         aria-labelledby={ariaLabelledby}
-        aria-label={ariaLabelledby ? undefined : label || bt('accessibility.slider') || 'Slider'}
+        aria-label={ariaLabelledby
+          ? undefined
+          : thumbName || bt('accessibility.slider') || 'Slider'}
         aria-describedby={describedBy}
         aria-invalid={error ? 'true' : undefined}
         aria-disabled={disabled || undefined}

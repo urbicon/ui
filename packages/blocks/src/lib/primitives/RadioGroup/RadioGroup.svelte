@@ -1,6 +1,7 @@
 <script lang="ts">
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
@@ -34,6 +35,7 @@
     id,
     'aria-describedby': ariaDescribedby,
     'aria-labelledby': ariaLabelledby,
+    onkeydown: onkeydownProp,
     ...restProps
   }: RadioGroupProps = $props();
 
@@ -213,7 +215,7 @@
     aria-describedby={describedBy}
     aria-required={required || undefined}
     aria-invalid={ff.invalid ? 'true' : undefined}
-    onkeydown={handleKeydown}
+    onkeydown={composeHandlers(handleKeydown, onkeydownProp)}
   >
     {@render children()}
   </div>

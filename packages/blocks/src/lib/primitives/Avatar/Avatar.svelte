@@ -2,6 +2,7 @@
   import { mintAttachment, useBlocksI18n } from '#lib';
   import { type AvatarVariants, avatarVariants } from '#lib/primitives/index.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { AvatarProps } from './index';
 
@@ -33,6 +34,9 @@
     class: className = '',
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
+    onmouseenter: onmouseenterProp,
+    onmouseleave: onmouseleaveProp,
+    onkeydown: onkeydownProp,
     ...restProps
   }: AvatarProps = $props();
 
@@ -180,10 +184,10 @@
   role={isInteractive ? 'button' : undefined}
   tabindex={isInteractive ? 0 : undefined}
   aria-label={isInteractive ? alt || name || bt('accessibility.avatar') : undefined}
-  onmouseenter={handleMouseEnter}
-  onmouseleave={handleMouseLeave}
+  onmouseenter={composeHandlers(handleMouseEnter, onmouseenterProp)}
+  onmouseleave={composeHandlers(handleMouseLeave, onmouseleaveProp)}
   onclick={handleClick}
-  onkeydown={handleKeydown}
+  onkeydown={composeHandlers(handleKeydown, onkeydownProp)}
   {...restProps}
 >
   <!-- `frame` clips the image/initials to the avatar shape; the status dot

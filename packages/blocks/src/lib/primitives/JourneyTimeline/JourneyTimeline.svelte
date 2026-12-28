@@ -31,6 +31,10 @@
     class: className = '',
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
+    // Onto the list, which has the role that a name needs.
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
+    'aria-describedby': ariaDescribedby,
     ...restProps
   }: JourneyTimelineProps = $props();
 
@@ -66,23 +70,29 @@
       'last opened by hand, else for the first, and `onFocusChange` does not say which one it was'
   );
 
-  // --- focus state (controlled via bind:focusId, else internal) -------------
-  let internalFocusKey = $state<string | undefined>(undefined);
-  // The node last opened by hand, before `focusId` was set too. Of several with
-  // that id, this is the one it stands for.
-  let pickedKey = $state<string | undefined>(undefined);
+  // --- focus state ------------------------------------------------------------
+  // Always in `focusId`: unbound it stays in this component, bound it reaches the
+  // variable, one that starts as `undefined` included.
+  // The node last opened by hand. Of several with its id, `focusId` stands for
+  // this one.
+  let picked = $state.raw<{ key: string; id: string } | undefined>(undefined);
 
-  // A stale internal focus (the focused node was removed) falls back to the
-  // default so a node is always in focus: explicit → first `active` node → first
-  // focusable node. A controlled `focusId` is honoured as-is (write-strict): one
-  // that names no node focuses none, and only the dev warning below says so.
+  // A `focusId` from outside is honoured as-is (write-strict): one that names no
+  // node focuses none, and only the dev warning below says so. One written here
+  // whose node has been removed since falls back to the default, as an unset one
+  // does, so a node is always in focus: explicit → first `active` node → first
+  // focusable node.
+  const strayFocusId = $derived(
+    focusId !== undefined && focusId !== picked?.id && !byId(focusId) ? focusId : undefined
+  );
   const focusedNode = $derived.by(() => {
+    if (strayFocusId !== undefined) return undefined;
     if (focusId !== undefined) {
-      const picked = byKey(pickedKey);
-      return picked?.item.id === focusId ? picked : byId(focusId);
+      const own = byKey(picked?.key);
+      const named = own?.item.id === focusId ? own : byId(focusId);
+      if (named) return named;
     }
     return (
-      byKey(internalFocusKey) ??
       (defaultFocusId === undefined ? undefined : byId(defaultFocusId)) ??
       focusableNodes.find(({ item }) => item.status === 'active') ??
       focusableNodes[0]
@@ -102,9 +112,9 @@
   // the `Select`/`Guide` precedent (`import.meta.env?.DEV && console.warn`).
   $effect(() => {
     if (!import.meta.env?.DEV || items.length === 0) return;
-    if (focusId !== undefined && !byId(focusId)) {
+    if (strayFocusId !== undefined) {
       console.warn(
-        `[JourneyTimeline] focusId "${focusId}" matches no focusable node — no node shows its detail.`
+        `[JourneyTimeline] focusId "${strayFocusId}" matches no focusable node — no node shows its detail.`
       );
     }
     if (focusId === undefined && defaultFocusId !== undefined && !byId(defaultFocusId)) {
@@ -127,9 +137,8 @@
   function activate(item: JourneyNode, key: string, header: HTMLElement) {
     rovingKey = key;
     if (key === focusedKey) return;
-    pickedKey = key;
-    if (focusId === undefined) internalFocusKey = key;
-    else focusId = item.id;
+    picked = { key, id: item.id };
+    focusId = item.id;
     onFocusChange?.(item.id);
     pinFocusAnchor(header);
   }
@@ -388,7 +397,9 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <ol
     class={sc(containerStyles, 'rail')}
-    aria-label={bt('journeyTimeline.label')}
+    aria-label={ariaLabel ?? bt('journeyTimeline.label')}
+    aria-labelledby={ariaLabelledby}
+    aria-describedby={ariaDescribedby}
     onkeydown={handleKeydown}
   >
     {#each items as item, index (itemKeys()[index])}

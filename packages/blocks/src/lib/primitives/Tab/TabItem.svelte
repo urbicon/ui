@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { mintAttachment } from '#lib';
   import { getBlocksConfig, resolveSlotClasses } from '#lib/provider/index.js';
+  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { TabItemProps } from './index';
   import { getTabContext } from './tab.context';
@@ -17,6 +18,7 @@
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
     preset,
+    onclick: onclickProp,
     ...restProps
   }: TabItemProps = $props();
 
@@ -74,6 +76,7 @@
 </script>
 
 <button
+  {...restProps}
   bind:this={tabItemElement}
   {@attach mintAttachment(tabContext.mint, { enabled: !isDisabled })}
   type="button"
@@ -82,13 +85,14 @@
     ? resolveClassChain(slotClasses?.trigger, className)
     : styles.trigger({ class: [slotClasses?.trigger, className] })}
   aria-selected={isActive}
-  aria-controls={tabContext.hasPanel(value) ? tabContext.panelId(value) : undefined}
+  aria-controls={tabContext.hasPanel(value)
+    ? tabContext.panelId(value)
+    : restProps['aria-controls']}
   id={tabContext.tabId(value)}
   tabindex={isTabStop ? 0 : -1}
   data-state={isActive ? 'active' : 'inactive'}
   disabled={isDisabled}
-  onclick={handleClick}
-  {...restProps}
+  onclick={composeHandlers(handleClick, onclickProp)}
 >
   {#if icon}
     <span class={unstyled ? (slotClasses?.icon ?? '') : styles.icon({ class: slotClasses?.icon })}>

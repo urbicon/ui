@@ -78,6 +78,7 @@
 
 {#if shouldRender}
   <div
+    {...restProps}
     role="tabpanel"
     id={tabContext.panelId(value)}
     aria-labelledby={tabContext.tabId(value)}
@@ -87,7 +88,6 @@
     hidden={!isActive}
     tabindex={isActive ? 0 : -1}
     data-state={isActive ? 'active' : 'inactive'}
-    {...restProps}
   >
     {#if transition && isActive}
       <div transition:fade={{ duration: 150 }}>

@@ -53,6 +53,10 @@
     linkContent: linkContentSnippet,
     tooltip: tooltipSnippet,
     onmousemove: userOnMouseMove,
+    // Onto the group inside, which has the role that a name needs.
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
+    'aria-describedby': ariaDescribedby,
     ...restProps
   }: SankeyProps = $props();
 
@@ -302,7 +306,9 @@
   <!-- biome-ignore lint/a11y/useSemanticElements: the svg root; HTML grouping elements do not exist in SVG -->
   <svg
     role="group"
-    aria-label={ariaSummary}
+    aria-label={ariaLabel ?? ariaSummary}
+    aria-labelledby={ariaLabelledby}
+    aria-describedby={ariaDescribedby}
     class={unstyled ? (slotClasses?.svg ?? '') : styles.svg({ class: slotClasses?.svg })}
     viewBox="0 0 {effectiveWidth} {effectiveHeight}"
     width={effectiveWidth}

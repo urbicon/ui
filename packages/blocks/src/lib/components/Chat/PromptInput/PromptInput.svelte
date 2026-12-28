@@ -10,6 +10,7 @@
   import { isComposing } from '#lib/internal/composition.js';
   import CoreIconButton from '#lib/internal/core/CoreIconButton.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import {
     type FileIntakeConstraints,
     type FileIntakeEntry,
@@ -58,6 +59,9 @@
     class: className,
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
+    ondragover: ondragoverProp,
+    ondragleave: ondragleaveProp,
+    ondrop: ondropProp,
     ...restProps
   }: PromptInputProps = $props();
 
@@ -328,9 +332,11 @@
   {...restProps}
   class={cls('root', className)}
   data-dragging={allowAttachments && dragging ? 'true' : undefined}
-  ondragover={allowAttachments ? handleDragOver : undefined}
-  ondragleave={allowAttachments ? handleDragLeave : undefined}
-  ondrop={allowAttachments ? handleDrop : undefined}
+  ondragover={allowAttachments ? composeHandlers(handleDragOver, ondragoverProp) : ondragoverProp}
+  ondragleave={allowAttachments
+    ? composeHandlers(handleDragLeave, ondragleaveProp)
+    : ondragleaveProp}
+  ondrop={allowAttachments ? composeHandlers(handleDrop, ondropProp) : ondropProp}
 >
   {#if allowAttachments}
     <input
@@ -378,7 +384,7 @@
     bind:this={textareaRef}
     id={fieldId}
     class={cls('textarea')}
-    {value}
+    bind:value
     {placeholder}
     {disabled}
     rows={minRows}

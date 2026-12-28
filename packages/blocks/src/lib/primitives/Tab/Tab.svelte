@@ -53,10 +53,10 @@
   let tabListElement = $state<HTMLDivElement>();
   let indicatorStyle = $state('');
 
-  // Uncontrolled seed: capture only the initial `defaultValue`; later changes
+  // Capture only the initial `defaultValue`; later changes
   // must not clobber user interaction.
   // svelte-ignore state_referenced_locally
-  let internalValue = $state(defaultValue || '');
+  let seed = $state(defaultValue || '');
 
   // The entry carries an `isDisabled` GETTER — see RegisteredTab, and the same
   // reasoning as SegmentGroup's RegisteredSegment: a snapshot would freeze at
@@ -76,7 +76,10 @@
     return index >= 0 ? tabValues[index] : undefined;
   }
 
-  const activeValue = $derived(value !== undefined ? value : internalValue);
+  // Every selection is written to `value`: unbound it stays in this component,
+  // bound it reaches the variable, one that starts as `undefined` included.
+  // `seed` only says what shows while `value` is unset.
+  const activeValue = $derived(value !== undefined ? value : seed);
 
   // How many rendered TabPanels claim a value — a count, not a flag: two panels
   // may briefly share one value (a `value` prop changing re-runs the claim, and
@@ -135,7 +138,7 @@
       // A tabs widget always has exactly one selected tab, so "nothing
       // selected" is not a state this component may be in. Left representable
       // it was a keyboard trap: with neither `value` nor `defaultValue` (both
-      // optional) `internalValue` was '', which matches no tab — every tab
+      // optional) `seed` was '', which matches no tab — every tab
       // rendered aria-selected=false and tabindex=-1, no panel rendered, and
       // the tablist could not be reached with Tab. So the first enabled tab to
       // register takes the selection.
@@ -150,9 +153,7 @@
       // A CONTROLLED `value` naming no tab is deliberately left alone — that is
       // the consumer's state to own, and selecting something else would fight
       // them. `isTabStop` keeps that case reachable without touching selection.
-      if (value === undefined && !internalValue && !isDisabled()) {
-        internalValue = tabValue;
-      }
+      if (!seed && !isDisabled()) seed = tabValue;
 
       return () => {
         registeredTabs.delete(tabValue);
@@ -198,14 +199,8 @@
     },
 
     selectTab(tabValue: string) {
-      if (disabled) return;
-
-      if (value !== undefined) {
-        value = tabValue;
-      } else {
-        internalValue = tabValue;
-      }
-
+      if (disabled || tabValue === activeValue) return;
+      value = tabValue;
       onValueChange?.(tabValue);
     },
 
