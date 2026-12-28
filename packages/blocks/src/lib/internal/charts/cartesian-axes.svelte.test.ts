@@ -72,6 +72,11 @@ describe.each<[string, AnyChart]>([
     }
   });
 
+  it('writes 0 for a balance that misses it by rounding', () => {
+    const target = render(chart, { width: 400, data: single(100, 100 - 99.9 - 0.1) });
+    expect(dataTable(target).rows[2]).toEqual(['th[row] D2', 'td 0']);
+  });
+
   it('calls `formatValue` with the value alone', () => {
     const calls: unknown[][] = [];
     const formatValue = (...args: unknown[]) => String(calls.push(args));

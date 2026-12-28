@@ -46,7 +46,10 @@ export interface BarChartProps extends Omit<HTMLAttributes<HTMLElement>, 'childr
   height?: number;
   /** Fixed width in px; omit for responsive width. */
   width?: number;
-  /** Plot margins; merged over the defaults. `left` fits the longest value label unless you set it. */
+  /**
+   * Plot margins; merged over the defaults. `left` fits the longest value label unless you
+   * set it, and has no upper limit: with a long `formatValue` the plot gets what is left.
+   */
   margin?: ChartMargin;
   /** Format values for axis labels, tooltips, and the data table. */
   formatValue?: (value: number) => string;

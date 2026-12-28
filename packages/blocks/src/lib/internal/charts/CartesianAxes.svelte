@@ -1,6 +1,7 @@
 <svelte:options namespace="svg" />
 
 <script lang="ts">
+  import type { LabelWidths } from './label-widths.svelte';
   import type { CartesianDatum, ChartPlot } from './types';
   import { labelStep, linearScale, type niceScale } from './utils';
   import type { chartSlotResolver } from './variants';
@@ -11,7 +12,7 @@
     nice,
     formatTick,
     labelX,
-    labelSpacing,
+    widths,
     showGrid,
     showZero = false,
     slotClass
@@ -22,8 +23,7 @@
     formatTick: (value: number) => string;
     /** Centre of the category label at `index`. */
     labelX: (index: number) => number;
-    /** Distance between two neighbouring category labels. */
-    labelSpacing: number;
+    widths: LabelWidths;
     showGrid: boolean;
     /** Draw the line at zero, which has to be inside the scale. */
     showZero?: boolean;
@@ -31,12 +31,23 @@
   } = $props();
 
   const y = $derived(linearScale([nice.min, nice.max], [plot.innerHeight, 0]));
-  const step = $derived(
-    labelStep(
-      data.map((datum) => datum.label),
-      labelSpacing
-    )
+  const labels = $derived(
+    data.map((datum, i) => {
+      const width = widths.of(datum.label);
+      // Inside the chart, 2px from its edge: the last point of a line stands at the end
+      // of the plot.
+      const leftmost = width / 2 + 2 - plot.margin.left;
+      const rightmost = plot.innerWidth + plot.margin.right - width / 2 - 2;
+      return { x: Math.max(leftmost, Math.min(labelX(i), rightmost)), width };
+    })
   );
+  const step = $derived(labelStep(labels));
+
+  const labelClass = $derived(slotClass('axisLabel'));
+  function texts(): string[] {
+    void labelClass;
+    return [...nice.ticks.map((tick) => formatTick(tick)), ...data.map((datum) => datum.label)];
+  }
 </script>
 
 {#if showGrid}
@@ -48,9 +59,9 @@
 {/if}
 
 <!-- value axis -->
-<g class={slotClass('axis')} aria-hidden="true">
+<g class={slotClass('axis')} aria-hidden="true" {@attach widths.measure(texts)}>
   {#each nice.ticks as tick (tick)}
-    <text x="-8" y={y(tick)} dy="0.32em" text-anchor="end" class={slotClass('axisLabel')}>
+    <text x="-8" y={y(tick)} dy="0.32em" text-anchor="end" class={labelClass}>
       {formatTick(tick)}
     </text>
   {/each}
@@ -63,12 +74,7 @@
 <g class={slotClass('axis')} aria-hidden="true">
   {#each data as datum, i (`${datum.label} ${i}`)}
     {#if i % step === 0}
-      <text
-        x={labelX(i)}
-        y={plot.innerHeight + 16}
-        text-anchor="middle"
-        class={slotClass('axisLabel')}
-      >
+      <text x={labels[i].x} y={plot.innerHeight + 16} text-anchor="middle" class={labelClass}>
         {datum.label}
       </text>
     {/if}

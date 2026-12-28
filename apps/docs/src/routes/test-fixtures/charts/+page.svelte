@@ -24,7 +24,12 @@
   const cities = ['東京都', '大阪府', '神奈川県', '北海道', '서울특별시', '부산광역시'].map(
     (label, i) => ({ label, values: [i * 400_000] })
   );
-  const sets = { days, dates, months, cities };
+  // Narrow letters: an estimate by the number of characters leaves the second one out.
+  const pair = ['Filialliste Lilienthal', 'Titel still filtern'].map((label, i) => ({
+    label,
+    values: [i]
+  }));
+  const sets = { days, dates, months, cities, pair };
 </script>
 
 <main class="flex flex-col gap-6 p-6">
@@ -36,6 +41,15 @@
       <AreaChart {data} height={120} />
     </section>
   {/each}
+  <section data-testid="axes-large" class="flex flex-col gap-4">
+    <BarChart data={dates} height={120} slotClasses={{ axisLabel: 'text-lg' }} />
+    <LineChart data={dates} height={120} slotClasses={{ axisLabel: 'text-lg uppercase' }} />
+    <AreaChart data={months} height={120} slotClasses={{ axisLabel: 'text-lg tracking-widest' }} />
+  </section>
+  <!-- `width` keeps the frame from reporting a new size when the test shows it. -->
+  <section data-testid="shown-later" hidden>
+    <LineChart data={dates} height={120} width={600} slotClasses={{ axisLabel: 'text-lg' }} />
+  </section>
   <DonutChart
     data-testid="sliver"
     data={[

@@ -3,14 +3,14 @@ import {
   arcPath,
   areaPath,
   bandScale,
+  chartNumberFormatter,
   chartPalette,
+  estimateLabelWidth,
   extent,
   labelStep,
-  labelWidth,
   linearScale,
   linePath,
   niceScale,
-  numberFormatter,
   seriesColor,
   valueAxisMargin
 } from './utils';
@@ -191,7 +191,7 @@ describe('seriesColor', () => {
   });
 });
 
-describe('numberFormatter', () => {
+describe('chartNumberFormatter', () => {
   it.each([
     [1234.5, '1,234.5'],
     [1234.56789, '1,234.568'],
@@ -202,11 +202,24 @@ describe('numberFormatter', () => {
     [0, '0'],
     [1e-30, '0']
   ])('%d reads %s', (value, text) => {
-    expect(numberFormatter('en-US')(value)).toBe(text);
+    expect(chartNumberFormatter('en-US')(value)).toBe(text);
   });
 
   it('formats with the given locale', () => {
-    expect(numberFormatter('de')(1234.5)).toBe('1.234,5');
+    expect(chartNumberFormatter('de')(1234.5)).toBe('1.234,5');
+  });
+
+  it.each([
+    [100, 100 - 99.9 - 0.1],
+    [2_000_000, 1_234_567.1 - 1_234_567 - 0.1],
+    [0.3, 0.1 + 0.2 - 0.3],
+    [0, -0]
+  ])('writes 0 for what a sum of numbers up to %d misses it by, %d', (largest, value) => {
+    expect(chartNumberFormatter('en-US', { largest })(value)).toBe('0');
+  });
+
+  it('keeps a small number next to a large one', () => {
+    expect(chartNumberFormatter('en-US', { largest: 2_000_000 })(0.0004)).toBe('0.0004');
   });
 
   it.each([
@@ -217,30 +230,32 @@ describe('numberFormatter', () => {
     [0, 2_400_000]
   ])('gives the ticks from %d to %d a text each', (lo, hi) => {
     const { ticks, decimals } = niceScale(lo, hi, 5, false);
-    const texts = ticks.map(numberFormatter('en-US', decimals));
+    const texts = ticks.map(chartNumberFormatter('en-US', { largest: hi, decimals }));
     expect(new Set(texts).size).toBe(ticks.length);
     expect(texts.map((text) => Number(text.replaceAll(',', '')))).toEqual(ticks);
   });
 });
 
 describe('category labels', () => {
-  const days = Array.from({ length: 31 }, (_, i) => `Mar ${i + 1}`);
+  const spaced = (widths: number[], spacing: number) =>
+    widths.map((width, i) => ({ x: i * spacing, width }));
+  const days = Array.from({ length: 31 }, (_, i) => 24 + (i % 7));
 
   it('are all drawn where they fit', () => {
-    expect(labelStep(['Jan', 'Feb', 'Mar'], 40)).toBe(1);
-    expect(labelStep(days, 60)).toBe(1);
-    expect(labelStep([], 0)).toBe(1);
-    expect(labelStep(['only one'], 0)).toBe(1);
+    expect(labelStep(spaced([18, 18, 18], 40))).toBe(1);
+    expect(labelStep(spaced(days, 60))).toBe(1);
+    expect(labelStep([])).toBe(1);
+    expect(labelStep(spaced([50], 0))).toBe(1);
   });
 
   it('leave out as few as it takes to keep them apart', () => {
     for (const spacing of [28, 20, 9, 1]) {
-      const step = labelStep(days, spacing);
+      const step = labelStep(spaced(days, spacing));
       const apart = (every: number) =>
         days.every((day, i) => {
           const next = days[i + every];
           if (i % every || next === undefined) return true;
-          return (labelWidth(day) + labelWidth(next)) / 2 + 4 <= every * spacing;
+          return (day + next) / 2 + 4 <= every * spacing;
         });
       expect(step).toBeGreaterThan(1);
       expect(apart(step)).toBe(true);
@@ -248,17 +263,16 @@ describe('category labels', () => {
     }
   });
 
-  it('take more room in capitals and in CJK', () => {
-    expect(labelWidth('KW')).toBeGreaterThan(labelWidth('kw'));
-    expect(labelWidth('東京')).toBeGreaterThan(labelWidth('ab'));
+  it('are estimated wider in capitals and in CJK', () => {
+    expect(estimateLabelWidth('KW')).toBeGreaterThan(estimateLabelWidth('kw'));
+    expect(estimateLabelWidth('東京')).toBeGreaterThan(estimateLabelWidth('ab'));
   });
 });
 
 describe('valueAxisMargin', () => {
-  it('grows with the longest value label, from 40', () => {
-    expect(valueAxisMargin(['0', '80'])).toBe(40);
+  it('grows with the widest value label, from 40', () => {
+    expect(valueAxisMargin([6, 12])).toBe(40);
     expect(valueAxisMargin([])).toBe(40);
-    const long = valueAxisMargin(['0', '2,400,000']);
-    expect(long).toBeGreaterThanOrEqual(8 + labelWidth('2,400,000'));
+    expect(valueAxisMargin([6, 48.2])).toBe(49 + 12);
   });
 });

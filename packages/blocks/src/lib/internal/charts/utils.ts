@@ -217,13 +217,37 @@ export function seriesColor(
 }
 
 /**
- * A number formatter for `locale`: up to three decimals, and as many as it takes to
- * show three digits of a smaller number (`0.000412`). With `decimals`, up to that
- * many for every number, so that the ticks of one axis stay apart.
+ * A locale-aware number formatter. Falls back to `String(value)` if `Intl`
+ * is unavailable (defensive — present in every modern browser + SSR runtime).
  */
-export function numberFormatter(locale: string, decimals?: number): (value: number) => string {
+export function numberFormatter(
+  locale?: string,
+  options?: Intl.NumberFormatOptions
+): (value: number) => string {
+  try {
+    const nf = new Intl.NumberFormat(locale, options);
+    return (value) => nf.format(value);
+  } catch {
+    return (value) => String(value);
+  }
+}
+
+/**
+ * The formatter the charts write their numbers with: up to three decimals, and as many as it takes to
+ * show three digits of a smaller number (`0.000412`).
+ *
+ * `largest` is the largest number of the chart. What a sum of such numbers misses zero
+ * by, `-0.0000000000000568` for a balance, reads `0`. With `decimals`, every number gets
+ * up to that many, so that the ticks of one axis stay apart.
+ */
+export function chartNumberFormatter(
+  locale: string,
+  { largest = 1, decimals }: { largest?: number; decimals?: number } = {}
+): (value: number) => string {
   const byDecimals = new Map<number, Intl.NumberFormat>();
-  return (value) => {
+  const noise = 1e-12 * Math.max(1, Math.abs(largest));
+  return (raw) => {
+    const value = Math.abs(raw) < noise ? 0 : raw;
     const size = Math.abs(value);
     const needed = decimals ?? (size > 0 && size < 1 ? 2 - Math.floor(Math.log10(size)) : 0);
     // 20 is the most every engine takes.
@@ -239,17 +263,16 @@ export function numberFormatter(locale: string, decimals?: number): (value: numb
 
 /** Font size of `axisLabel`, `text-3xs`. */
 const LABEL_SIZE = 10;
-/** Between two category labels, and between a value label and its edges. */
+/** Between two category labels, and between a value label and the edge of the chart. */
 const LABEL_GAP = 4;
 const WIDE =
   /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]|\p{Extended_Pictographic}/u;
 
 /**
- * About how wide a label is in px. An estimate, because the server has no font to
- * measure: across system-ui, Verdana and Georgia a character of a word or a number
- * takes 0.42 to 0.65em, a capital 0.75em and a CJK character 1em.
+ * About how wide a label is in px, for the server, which has no font to measure. Across system-ui, Verdana and Georgia a character of a word or a number takes 0.42 to 0.65em,
+ * a capital 0.75em and a CJK character 1em.
  */
-export function labelWidth(text: string): number {
+export function estimateLabelWidth(text: string): number {
   let em = 0;
   for (const char of text) {
     em += WIDE.test(char) ? 1 : /\p{M}/u.test(char) ? 0 : /\p{Lu}/u.test(char) ? 0.75 : 0.6;
@@ -259,13 +282,13 @@ export function labelWidth(text: string): number {
 
 /**
  * How far apart, in labels, those that are drawn have to be: at 3 it is every third.
- * The smallest step at which none touches the next, with neighbours `spacing` px apart.
+ * The smallest step at which none touches the next. `x` is the centre of a label.
  */
-export function labelStep(labels: readonly string[], spacing: number): number {
-  const widths = labels.map(labelWidth);
+export function labelStep(labels: readonly { x: number; width: number }[]): number {
   const fits = (every: number) => {
-    for (let i = every; i < widths.length; i += every) {
-      if ((widths[i - every] + widths[i]) / 2 + LABEL_GAP > every * spacing) return false;
+    for (let i = every; i < labels.length; i += every) {
+      const [before, label] = [labels[i - every], labels[i]];
+      if ((before.width + label.width) / 2 + LABEL_GAP > label.x - before.x) return false;
     }
     return true;
   };
@@ -274,7 +297,7 @@ export function labelStep(labels: readonly string[], spacing: number): number {
   return step;
 }
 
-/** The margin beside the plot that holds the value labels, 8px from it. */
-export function valueAxisMargin(labels: readonly string[]): number {
-  return Math.max(40, Math.ceil(Math.max(0, ...labels.map(labelWidth))) + 8 + LABEL_GAP);
+/** The margin beside the plot that holds value labels of these widths, 8px from it. */
+export function valueAxisMargin(widths: readonly number[]): number {
+  return Math.max(40, Math.ceil(Math.max(0, ...widths)) + 8 + LABEL_GAP);
 }

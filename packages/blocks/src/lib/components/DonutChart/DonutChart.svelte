@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib';
-  import { arcPath, numberFormatter, seriesColor } from '#lib/internal/charts/utils.js';
+  import { arcPath, chartNumberFormatter, seriesColor } from '#lib/internal/charts/utils.js';
   import {
     type ChartVariants,
     chartSlotResolver,
@@ -55,11 +55,11 @@
   const slot = $derived(chartSlotResolver(unstyled, slotClasses, variantProps));
 
   const resolvedLocale = $derived(resolveDateLocale(locale, i18n.locale));
-  const fmt = $derived(formatValue ?? numberFormatter(resolvedLocale));
   const pct = $derived(percentFormatter(resolvedLocale, 0));
   // Each slice's value as the ring counts it: at or below zero, none.
   const ringValues = $derived(data.map((d) => Math.max(0, d.value)));
   const total = $derived(ringValues.reduce((sum, value) => sum + value, 0));
+  const fmt = $derived(formatValue ?? chartNumberFormatter(resolvedLocale, { largest: total }));
 
   const TAU = Math.PI * 2;
   const pad = $derived((padAngle * Math.PI) / 180);

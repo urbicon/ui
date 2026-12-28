@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib';
-  import { numberFormatter } from '#lib/internal/charts/utils.js';
+  import { chartNumberFormatter } from '#lib/internal/charts/utils.js';
   import { eachKeys } from '#lib/internal/each-keys.js';
   import { percentFormatter } from '#lib/internal/percent.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
@@ -102,7 +102,7 @@
   );
 
   const locale = $derived(resolveDateLocale(undefined, i18n.locale));
-  const fmtValue = $derived(formatValue ?? numberFormatter(locale));
+  const fmtValue = $derived(formatValue ?? chartNumberFormatter(locale, { largest: scaleBase }));
   const fmtPercent = $derived(formatPercent ?? percentFormatter(locale, 1));
 
   // The accessible name of an item's segment and of its legend row. It has to

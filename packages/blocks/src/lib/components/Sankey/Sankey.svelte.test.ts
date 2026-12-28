@@ -317,4 +317,16 @@ describe('Sankey (share in the tooltip)', () => {
     );
     expect(texts).toEqual(['a', '0,1', 'b', '0,2', 'c', '0,3']);
   });
+
+  it('writes 0 for a flow that misses it by rounding', () => {
+    renderSankey({
+      nodes: [node('a'), node('b'), node('c')],
+      links: [
+        { source: 'a', target: 'c', value: 100 },
+        { source: 'b', target: 'c', value: 99.9 + 0.1 - 100 + 1e-14 }
+      ],
+      showValues: true
+    });
+    expect(document.body.textContent).not.toContain('0000');
+  });
 });

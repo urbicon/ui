@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib';
-  import { numberFormatter } from '#lib/internal/charts/utils.js';
+  import { chartNumberFormatter } from '#lib/internal/charts/utils.js';
   import { eachKeys } from '#lib/internal/each-keys.js';
   import { percentFormatter } from '#lib/internal/percent.js';
   import {
@@ -166,10 +166,6 @@
     return link !== undefined && (link.source === node || link.target === node);
   }
 
-  const locale = $derived(resolveDateLocale(undefined, i18n.locale));
-  const fmtValue = $derived(formatValue ?? numberFormatter(locale));
-  const fmtPercent = $derived(formatPercent ?? percentFormatter(locale, 1));
-
   // What enters the diagram: what each node gives beyond what it gets. Adding up the
   // links instead counts a flow once per step. In a circle nothing enters, and what goes
   // round can be more than what does, so it is at least the largest node.
@@ -183,6 +179,10 @@
     }
     return Math.max(entering, largest);
   });
+
+  const locale = $derived(resolveDateLocale(undefined, i18n.locale));
+  const fmtValue = $derived(formatValue ?? chartNumberFormatter(locale, { largest: totalFlow }));
+  const fmtPercent = $derived(formatPercent ?? percentFormatter(locale, 1));
 
   function showTooltip(event: MouseEvent | FocusEvent, h: NonNullable<HoveredId>) {
     if (!wrapperRef) return;

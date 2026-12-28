@@ -135,7 +135,8 @@ describe('LineChart — series geometry', () => {
     const categoryX = [...target.querySelectorAll('text[text-anchor="middle"]')].map((t) =>
       num(t, 'x')
     );
-    expect(categoryX).toEqual([0, 100, 200]);
+    // No margin here: the labels at the ends move in far enough to stay in the chart.
+    expect(categoryX).toEqual([expect.closeTo(12, 0), 100, expect.closeTo(188, 0)]);
   });
 
   it('draws the line through its points', () => {

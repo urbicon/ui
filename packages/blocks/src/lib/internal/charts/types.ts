@@ -62,7 +62,7 @@ export interface ChartSeries {
 export interface CartesianDatum {
   /**
    * Category label on the x-axis. Where they would overlap, the axis shows every second,
-   * third … of them; the data table has all.
+   * third … of them. The data table for screen readers has all.
    */
   label: string;
   /** Values in series order; missing entries are treated as 0. */

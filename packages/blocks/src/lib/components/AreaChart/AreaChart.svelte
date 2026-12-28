@@ -2,15 +2,16 @@
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib';
   import CartesianAxes from '#lib/internal/charts/CartesianAxes.svelte';
+  import { LabelWidths } from '#lib/internal/charts/label-widths.svelte.js';
   import type { ChartSeries } from '#lib/internal/charts/types.js';
   import type { ChartPoint } from '#lib/internal/charts/utils.js';
   import {
     areaPath,
+    chartNumberFormatter,
     extent,
     linearScale,
     linePath,
     niceScale,
-    numberFormatter,
     seriesColor,
     valueAxisMargin
   } from '#lib/internal/charts/utils.js';
@@ -80,7 +81,6 @@
   );
 
   const resolvedLocale = $derived(resolveDateLocale(locale, i18n.locale));
-  const fmt = $derived(formatValue ?? numberFormatter(resolvedLocale));
   const opacity = $derived(fillOpacity ?? (stacked ? 0.85 : 0.2));
 
   // A zero — a missing value included — is a vertex of its band and its
@@ -121,10 +121,15 @@
     return [Math.min(0, mn), mx];
   });
   const nice = $derived(niceScale(domain[0], domain[1], 5, true));
-  const formatTick = $derived(formatValue ?? numberFormatter(resolvedLocale, nice.decimals));
+  const largest = $derived(Math.max(Math.abs(nice.min), Math.abs(nice.max)));
+  const fmt = $derived(formatValue ?? chartNumberFormatter(resolvedLocale, { largest }));
+  const formatTick = $derived(
+    formatValue ?? chartNumberFormatter(resolvedLocale, { largest, decimals: nice.decimals })
+  );
+  const widths = new LabelWidths();
   const frameMargin = $derived({
     ...margin,
-    left: margin?.left ?? valueAxisMargin(nice.ticks.map((tick) => formatTick(tick)))
+    left: margin?.left ?? valueAxisMargin(nice.ticks.map((tick) => widths.of(formatTick(tick))))
   });
 
   function xAt(index: number, innerWidth: number): number {
@@ -198,7 +203,7 @@
       {nice}
       {formatTick}
       labelX={(i) => xAt(i, plot.innerWidth)}
-      labelSpacing={xAt(1, plot.innerWidth) - xAt(0, plot.innerWidth)}
+      {widths}
       {showGrid}
       slotClass={slot}
     />
