@@ -2,6 +2,11 @@ export default {
   button: {
     close: 'Schließen'
   },
+  // What a column without a formatter writes for a boolean.
+  cell: {
+    yes: 'Ja',
+    no: 'Nein'
+  },
   data: {
     empty: 'Keine Daten verfügbar',
     loading: 'Daten werden geladen...',
@@ -136,6 +141,7 @@ export default {
     page: 'Seite'
   },
   group: {
+    unassigned: 'Nicht zugeordnet',
     noGroup: '(Keine Gruppe)',
     item: 'Eintrag',
     items: 'Einträge',

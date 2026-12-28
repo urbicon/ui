@@ -6,9 +6,14 @@ import type { TableState } from './types';
 /**
  * Column order concern: manages column reordering.
  * Maintains an ordered list of column ids and provides reorder operations.
- * @param state - Shared table state (reads `columns` for initial order).
+ * @param state - Shared table state (reads `columns`, the visible ones).
+ * @param getAllColumns - Every declared column, hidden ones included. The order
+ *   covers them too, so a column that is shown again comes back to its place.
  */
-export function useColumnOrder(state: TableState) {
+export function useColumnOrder(
+  state: TableState,
+  getAllColumns: () => Column[] = () => state.columns
+) {
   let columnOrder = $state.raw<string[]>([]);
 
   /** Columns sorted by the current order. Falls back to original order for unknown ids. */
@@ -40,17 +45,19 @@ export function useColumnOrder(state: TableState) {
     columnOrder = columns.map((col) => resolveColumnId(col));
   }
 
-  /** Move a column from one index to another. */
-  function reorderColumn(fromIndex: number, toIndex: number) {
-    if (fromIndex === toIndex) return;
-    if (columnOrder.length === 0) {
-      columnOrder = state.columns.map((col) => resolveColumnId(col));
-    }
-
-    const next = [...columnOrder];
-    if (fromIndex < 0 || fromIndex >= next.length || toIndex < 0 || toIndex > next.length) return;
-    const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
+  /**
+   * Move a column to the place of another; the columns between them close up.
+   *
+   * By id, because a position on screen is not one in the order: hidden columns
+   * keep their place in it, and so do ids of columns that are no longer declared.
+   */
+  function reorderColumn(id: string, targetId: string) {
+    const next = [...new Set([...columnOrder, ...getAllColumns().map(resolveColumnId)])];
+    const from = next.indexOf(id);
+    const to = next.indexOf(targetId);
+    if (from === to || from === -1 || to === -1) return;
+    next.splice(from, 1);
+    next.splice(to, 0, id);
     columnOrder = next;
   }
 

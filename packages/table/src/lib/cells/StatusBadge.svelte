@@ -33,7 +33,7 @@
     className = '',
     testId = undefined,
     align = 'center',
-    interactive = false
+    interactive = true
   }: StatusBadgeProps<Item> = $props();
 
   const mergedStatusMap = $derived({ ...defaultStatusMap, ...statusMap });
@@ -43,9 +43,9 @@
     text: tt('status.unknown')
   });
   const config = $derived(mergedStatusMap[statusValue] || fallbackConfig);
-  const isClickable = $derived(Boolean(onClick && !interactive === false));
+  const isClickable = $derived(Boolean(onClick && interactive));
 
-  const computedTestId = $derived(() => {
+  const computedTestId = $derived.by(() => {
     if (testId) return testId;
     if (item && typeof item === 'object' && 'id' in item) {
       return `status-badge-${item.id}`;
@@ -62,18 +62,15 @@
   );
 
   function handleClick(event: MouseEvent) {
-    if (onClick) {
-      event.stopPropagation();
-      onClick(item, statusValue);
-    }
+    if (!isClickable) return;
+    event.stopPropagation();
+    onClick?.(item, statusValue);
   }
 
   function handleKeyDown(event: KeyboardEvent) {
     if (isClickable && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
-      if (onClick) {
-        onClick(item, statusValue);
-      }
+      onClick?.(item, statusValue);
     }
   }
 </script>
@@ -82,7 +79,7 @@
 <!-- biome-ignore lint/a11y/noStaticElementInteractions: the role is an expression, which the rule reads as no role; it is set whenever the element needs it -->
 <div
   class="{containerStyles.container()} {className}"
-  data-testid={computedTestId()}
+  data-testid={computedTestId}
   onclick={handleClick}
   onkeydown={handleKeyDown}
   role={isClickable ? 'button' : undefined}

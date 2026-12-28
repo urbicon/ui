@@ -73,7 +73,7 @@ async function readAt(page: Page, at: number | 'max') {
       const sample = rows.find((row) => row.getBoundingClientRect().top >= theadBottom - 0.5);
       const cellRight: Record<string, number> = {};
       if (sample) {
-        const itemId = sample.id;
+        const itemId = sample.dataset.rowKey;
         for (const td of sample.querySelectorAll<HTMLElement>(
           `td[data-testid^="cell-${itemId}-"]`
         )) {

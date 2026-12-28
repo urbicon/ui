@@ -20,7 +20,7 @@
 
   let menuOpen = $state(false);
 
-  const hiddenCount = $derived(tableContext.hiddenColumnKeys.size);
+  const hiddenCount = $derived(tableContext.hiddenColumnCount);
 
   // Hiding columns leaves no artefact in the grid to borrow a hue from, so this
   // one keeps `primary` — the colour its own counter already spoke in.

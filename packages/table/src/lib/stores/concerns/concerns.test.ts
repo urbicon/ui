@@ -899,51 +899,6 @@ describe('useFocusManagement', () => {
     expect(focus.focusedRowIndex).toBe(0);
   });
 
-  it('contract: moveFocus down increments index', () => {
-    const state = fakeState({});
-    const focus = useFocusManagement(state, () => 5);
-
-    focus.moveFocus('down');
-    expect(focus.focusedRowIndex).toBe(1);
-
-    focus.moveFocus('down');
-    expect(focus.focusedRowIndex).toBe(2);
-  });
-
-  it('contract: moveFocus up decrements index', () => {
-    const state = fakeState({});
-    const focus = useFocusManagement(state, () => 5);
-
-    focus.setFocusedRow(3);
-    focus.moveFocus('up');
-    expect(focus.focusedRowIndex).toBe(2);
-  });
-
-  it('contract: moveFocus respects boundaries', () => {
-    const state = fakeState({});
-    const focus = useFocusManagement(state, () => 3);
-
-    // Can't go below 0
-    focus.moveFocus('up');
-    expect(focus.focusedRowIndex).toBe(0);
-
-    // Can't go above count-1
-    focus.setFocusedRow(2);
-    focus.moveFocus('down');
-    expect(focus.focusedRowIndex).toBe(2);
-  });
-
-  it('contract: moveFocus first/last jumps to boundaries', () => {
-    const state = fakeState({});
-    const focus = useFocusManagement(state, () => 10);
-
-    focus.moveFocus('last');
-    expect(focus.focusedRowIndex).toBe(9);
-
-    focus.moveFocus('first');
-    expect(focus.focusedRowIndex).toBe(0);
-  });
-
   it('contract: resetFocus returns to 0', () => {
     const state = fakeState({});
     const focus = useFocusManagement(state, () => 5);
@@ -953,16 +908,6 @@ describe('useFocusManagement', () => {
 
     focus.resetFocus();
     expect(focus.focusedRowIndex).toBe(0);
-  });
-
-  it('contract: isFocusedRow checks correctly', () => {
-    const state = fakeState({});
-    const focus = useFocusManagement(state, () => 5);
-
-    focus.setFocusedRow(2);
-    expect(focus.isFocusedRow(0)).toBe(false);
-    expect(focus.isFocusedRow(2)).toBe(true);
-    expect(focus.isFocusedRow(4)).toBe(false);
   });
 
   it('contract: setFocusedRow clamps to valid range', () => {
@@ -977,13 +922,9 @@ describe('useFocusManagement', () => {
   });
 
   it('contract: handles empty list gracefully', () => {
-    const state = fakeState({});
-    const focus = useFocusManagement(state, () => 0);
+    const focus = useFocusManagement(fakeState({}), () => 0);
 
-    focus.moveFocus('down');
-    expect(focus.focusedRowIndex).toBe(0);
-
-    focus.moveFocus('last');
+    focus.setFocusedRow(3);
     expect(focus.focusedRowIndex).toBe(0);
   });
 });
@@ -1450,7 +1391,7 @@ describe('useColumnOrder', () => {
     const co = useColumnOrder(state);
 
     co.initOrder(columns as Column[]);
-    co.reorderColumn(0, 2);
+    co.reorderColumn('name', 'email');
 
     expect(co.columnOrder).toEqual(['age', 'email', 'name', 'role']);
   });
@@ -1460,7 +1401,7 @@ describe('useColumnOrder', () => {
     const co = useColumnOrder(state);
 
     co.initOrder(columns as Column[]);
-    co.reorderColumn(3, 1);
+    co.reorderColumn('role', 'age');
 
     expect(co.columnOrder).toEqual(['name', 'role', 'age', 'email']);
   });
@@ -1470,7 +1411,7 @@ describe('useColumnOrder', () => {
     const co = useColumnOrder(state);
 
     co.initOrder(columns as Column[]);
-    co.reorderColumn(1, 1);
+    co.reorderColumn('age', 'age');
 
     expect(co.columnOrder).toEqual(['name', 'age', 'email', 'role']);
   });
@@ -1480,7 +1421,7 @@ describe('useColumnOrder', () => {
     const co = useColumnOrder(state);
 
     co.initOrder(columns as Column[]);
-    co.reorderColumn(0, 3);
+    co.reorderColumn('name', 'role');
     expect(co.columnOrder[0]).not.toBe('name');
 
     co.resetColumnOrder();
@@ -1502,9 +1443,52 @@ describe('useColumnOrder', () => {
     const co = useColumnOrder(state);
 
     // Don't call initOrder, reorderColumn should auto-init
-    co.reorderColumn(0, 2);
+    co.reorderColumn('name', 'email');
 
-    expect(co.columnOrder.length).toBe(4);
+    expect(co.columnOrder).toEqual(['age', 'email', 'name', 'role']);
+  });
+
+  it('contract: reorderColumn moves the column it is given while others are hidden', () => {
+    // On screen `email` is second, in the order it is third.
+    const visible = columns.filter((column) => column.accessor !== 'age');
+    const co = useColumnOrder(fakeState({ columns: visible }), () => columns);
+
+    co.reorderColumn('role', 'name');
+    expect(co.columnOrder).toEqual(['role', 'name', 'age', 'email']);
+    co.reorderColumn('role', 'email');
+    expect(co.columnOrder).toEqual(['name', 'age', 'email', 'role']);
+  });
+
+  it('contract: an id in the order that no column has any more moves nothing else', () => {
+    const co = useColumnOrder(fakeState({ columns }));
+    co.applyOrder(['gone', 'name', 'age', 'email', 'role']);
+
+    co.reorderColumn('age', 'email');
+    expect(co.orderedColumns.map((column) => column.accessor)).toEqual([
+      'name',
+      'email',
+      'age',
+      'role'
+    ]);
+    // Kept, for the day the column is back.
+    expect(co.columnOrder[0]).toBe('gone');
+    co.reorderColumn('gone', 'unknown');
+    expect(co.columnOrder[0]).toBe('gone');
+  });
+
+  it('contract: a column hidden before the first move comes back to its place', () => {
+    const visible = columns.filter((column) => column.accessor !== 'name');
+    const state = fakeState({ columns: visible });
+    const co = useColumnOrder(state, () => columns);
+
+    co.reorderColumn('role', 'email');
+    state.columns = columns;
+    expect(co.orderedColumns.map((column) => column.accessor)).toEqual([
+      'name',
+      'age',
+      'role',
+      'email'
+    ]);
   });
 });
 

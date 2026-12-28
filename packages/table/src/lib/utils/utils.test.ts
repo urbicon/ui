@@ -100,23 +100,25 @@ describe('getNestedValue', () => {
 });
 
 describe('formatCellValue', () => {
+  const FORMAT = { locale: 'en', yes: 'Yes', no: 'No' };
+
   it('returns string representation of primitive values', () => {
     const col: Column = { accessor: 'name', title: 'Name' };
-    expect(formatCellValue({ name: 'Alice' }, col, 'en')).toBe('Alice');
-    expect(formatCellValue({ name: 42 }, col, 'en')).toBe('42');
+    expect(formatCellValue({ name: 'Alice' }, col, FORMAT)).toBe('Alice');
+    expect(formatCellValue({ name: 42 }, col, FORMAT)).toBe('42');
   });
 
   it('returns empty string for null/undefined values', () => {
     const col: Column = { accessor: 'name', title: 'Name' };
-    expect(formatCellValue({ name: null }, col, 'en')).toBe('');
-    expect(formatCellValue({ name: undefined }, col, 'en')).toBe('');
-    expect(formatCellValue({}, col, 'en')).toBe('');
+    expect(formatCellValue({ name: null }, col, FORMAT)).toBe('');
+    expect(formatCellValue({ name: undefined }, col, FORMAT)).toBe('');
+    expect(formatCellValue({}, col, FORMAT)).toBe('');
   });
 
   it('formats booleans as Yes/No', () => {
     const col: Column = { accessor: 'active', title: 'Active' };
-    expect(formatCellValue({ active: true }, col, 'en')).toBe('Yes');
-    expect(formatCellValue({ active: false }, col, 'en')).toBe('No');
+    expect(formatCellValue({ active: true }, col, FORMAT)).toBe('Yes');
+    expect(formatCellValue({ active: false }, col, FORMAT)).toBe('No');
   });
 
   it('uses custom formatter when provided', () => {
@@ -125,7 +127,7 @@ describe('formatCellValue', () => {
       title: 'Price',
       formatter: (v) => `$${Number(v).toFixed(2)}`
     };
-    expect(formatCellValue({ price: 9.5 }, col, 'en')).toBe('$9.50');
+    expect(formatCellValue({ price: 9.5 }, col, FORMAT)).toBe('$9.50');
   });
 
   it('formats a Date in the locale it is given, not the host locale', () => {
@@ -138,13 +140,13 @@ describe('formatCellValue', () => {
     const col: Column = { accessor: 'created', title: 'Created' };
     const item = { created: new Date('2026-03-12T10:30:00Z') };
 
-    expect(formatCellValue(item, col, 'de-DE')).toBe('12.3.2026');
-    expect(formatCellValue(item, col, 'en-US')).toBe('3/12/2026');
+    expect(formatCellValue(item, col, { ...FORMAT, locale: 'de-DE' })).toBe('12.3.2026');
+    expect(formatCellValue(item, col, { ...FORMAT, locale: 'en-US' })).toBe('3/12/2026');
   });
 
   it('still reports an unparseable Date rather than formatting it', () => {
     const col: Column = { accessor: 'created', title: 'Created' };
-    expect(formatCellValue({ created: new Date('nonsense') }, col, 'en')).toBe('Invalid Date');
+    expect(formatCellValue({ created: new Date('nonsense') }, col, FORMAT)).toBe('Invalid Date');
   });
 
   it('falls back to default when formatter returns null', () => {
@@ -153,7 +155,7 @@ describe('formatCellValue', () => {
       title: 'Name',
       formatter: () => null
     };
-    expect(formatCellValue({ name: 'Alice' }, col, 'en')).toBe('Alice');
+    expect(formatCellValue({ name: 'Alice' }, col, FORMAT)).toBe('Alice');
   });
 
   it('uses a function accessor when defined', () => {
@@ -162,7 +164,7 @@ describe('formatCellValue', () => {
       accessor: (item) => item.user.name,
       title: 'Name'
     };
-    expect(formatCellValue({ user: { name: 'Alice' } }, col, 'en')).toBe('Alice');
+    expect(formatCellValue({ user: { name: 'Alice' } }, col, FORMAT)).toBe('Alice');
   });
 });
 
@@ -173,7 +175,9 @@ describe('a value that `String` cannot convert', () => {
   ])('an object %s prints like any other object', (_, value) => {
     expect(() => String(value)).toThrow(TypeError);
     const column: Column = { accessor: 'name', title: 'Name' };
-    expect(formatCellValue({ name: value }, column, 'en')).toBe('[object Object]');
+    expect(formatCellValue({ name: value }, column, { locale: 'en', yes: 'Yes', no: 'No' })).toBe(
+      '[object Object]'
+    );
   });
 });
 

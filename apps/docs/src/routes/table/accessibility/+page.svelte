@@ -61,6 +61,10 @@
           </div>
         {/each}
       </div>
+      <p class="text-text-secondary mt-3 text-sm leading-relaxed">
+        The arrow keys step from the row that holds the focus, also when it is on a button or a link
+        in that row. A text field, a select or a radio button in a cell keeps them for itself.
+      </p>
     </Note>
     <Note headingLevel={2} title="Responsive Design">
       <p>

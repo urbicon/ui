@@ -1104,7 +1104,9 @@ export interface TableProps<T = TableItem> {
 
   /**
    * Callback fired when the selection changes — and only then. Paging,
-   * sorting or a new page of server rows do not fire it.
+   * sorting or a new page of server rows do not fire it. A selection the table
+   * starts with (`initialSelectedIds`, `selectedIds`, a stored one) is reported
+   * once.
    *
    * The first argument is the selected rows, the second their ids. The two are
    * **not** interchangeable: rows can only be handed over for the items the

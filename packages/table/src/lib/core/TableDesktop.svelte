@@ -376,6 +376,10 @@
     }
   });
 
+  // By value: the store answers from an object it derives anew with the rows,
+  // and a refresh that brings the same page is no reason to lose the place.
+  const effectivePage = $derived(tableContext.effectivePage);
+
   // Reset focus when page/sort/filter changes
   $effect(() => {
     // Track dependencies so we reset on any data change.
@@ -383,7 +387,7 @@
     // rendered rows changed, and the raw value misses that in both directions:
     // 5 → 6 against three pages renders the same rows (reset was firing for
     // nothing), while a new page size re-slices them without moving it at all.
-    void tableContext.effectivePage;
+    void effectivePage;
     void tableView.sort;
     void tableView.search;
     void tableView.filters;
@@ -477,15 +481,51 @@
   // so the next page key went nowhere. A KEYBOARD turn therefore lands the
   // focus on the new page's first row, and only when a row held it before: a
   // turn from the pagination buttons is the mouse's and steals no focus.
+  //
+  // A server page is not there yet after the tick: the rows of the old one stand
+  // until it arrives, or a loading state replaces them, and either way the focus
+  // is lost once more. So the wish waits for the arrival.
+  let turnedFrom: { firstId: string | number | undefined; loading: boolean } | null = null;
+
   async function turnPage(page: number) {
-    const rowHadFocus =
-      !!document.activeElement?.closest('tr[data-row-index]') &&
-      !!tableElement?.contains(document.activeElement);
+    if (!focusIsInRow()) {
+      tableContext.goToPage(page);
+      return;
+    }
+    if (tableContext.pageInfo.serverProcessed) {
+      turnedFrom = { firstId: getItemIdAtIndex(0), loading: false };
+    }
     tableContext.goToPage(page);
-    if (!rowHadFocus) return;
     await tick();
     focusRow(0);
   }
+
+  $effect(() => {
+    const firstId = getItemIdAtIndex(0);
+    const loading = bodyMode.kind === 'loading';
+    if (!turnedFrom) return;
+    if (loading) {
+      turnedFrom.loading = true;
+      return;
+    }
+    if (firstId === turnedFrom.firstId && !turnedFrom.loading) return;
+    turnedFrom = null;
+    // The reader may have gone elsewhere while the page was on its way.
+    if (document.activeElement !== document.body && !focusIsInRow()) return;
+    void tick().then(() => moveToRow(0));
+  });
+
+  function focusIsInRow() {
+    const active = document.activeElement;
+    return !!active?.closest('tr[data-row-index]') && !!tableElement?.contains(active);
+  }
+
+  /**
+   * The controls that use the arrow keys themselves. A checkbox or a button is an
+   * `<input>` too and does not.
+   */
+  const FIELD =
+    'input:not([type="checkbox"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="image"]), select, textarea, [contenteditable]:not([contenteditable="false"])';
 
   function getItemIdAtIndex(index: number): string | number | undefined {
     const item = navigableItems[index];
@@ -503,6 +543,31 @@
       return undefined;
     }
     return Number((el as HTMLElement).dataset.rowIndex);
+  }
+
+  /**
+   * What the arrow keys step from: the body row `el` is in, or the one above it
+   * where `el` is in a row without an index, a group header or a detail. Outside
+   * the body, the row that holds the tab stop.
+   */
+  function stepsFrom(el: Element): { index: number; within: boolean } {
+    let row = el.closest('tbody > tr');
+    while (row && row.closest('table') !== tableElement) {
+      row = row.parentElement?.closest('tbody > tr') ?? null;
+    }
+    if (!row) return { index: tableContext.focusedRowIndex, within: true };
+    const own = rowIndexOf(row);
+    if (own !== undefined) return { index: own, within: true };
+    for (let above = row.previousElementSibling; above; above = above.previousElementSibling) {
+      const index = rowIndexOf(above);
+      if (index !== undefined) return { index, within: false };
+    }
+    return { index: -1, within: false };
+  }
+
+  function moveToRow(index: number) {
+    tableContext.setFocusedRow(index);
+    focusRow(tableContext.focusedRowIndex);
   }
 
   function handleTableKeyDown(e: KeyboardEvent) {
@@ -526,8 +591,11 @@
       'button, input, select, textarea, a[href], [contenteditable]'
     );
 
-    // If the user is interacting with a form element inside a cell, don't capture keys
-    // Exception: we still handle arrow keys to navigate out
+    // A field needs the arrow keys, Home and End for its own text or value.
+    if (target.closest(FIELD)) return;
+
+    // Any other control in a cell keeps its keys except those: they mean nothing
+    // to a button or a link, and lead back out to the rows.
     if (
       isInsideInteractive &&
       !['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)
@@ -541,26 +609,25 @@
     switch (e.key) {
       case 'ArrowDown': {
         e.preventDefault();
-        tableContext.moveFocus('down');
-        focusRow(tableContext.focusedRowIndex);
+        moveToRow(stepsFrom(target).index + 1);
         break;
       }
       case 'ArrowUp': {
+        const from = stepsFrom(target);
+        // The header of the first group: no row above it.
+        if (from.index < 0) break;
         e.preventDefault();
-        tableContext.moveFocus('up');
-        focusRow(tableContext.focusedRowIndex);
+        moveToRow(from.within ? from.index - 1 : from.index);
         break;
       }
       case 'Home': {
         e.preventDefault();
-        tableContext.moveFocus('first');
-        focusRow(tableContext.focusedRowIndex);
+        moveToRow(0);
         break;
       }
       case 'End': {
         e.preventDefault();
-        tableContext.moveFocus('last');
-        focusRow(tableContext.focusedRowIndex);
+        moveToRow(itemCount - 1);
         break;
       }
       // Enter and Space activate a row only while the row itself has the
@@ -601,7 +668,8 @@
       }
       case 'Escape': {
         // Escape = deselect all or collapse expanded rows
-        if (selectable && tableContext.selectedItems.length > 0) {
+        // The ids, not the rows: those of another server page are not loaded.
+        if (selectable && tableState.selectedIds.size > 0) {
           e.preventDefault();
           tableContext.deselectAll();
         }
@@ -635,12 +703,7 @@
           e.preventDefault();
           const { theadH, tfootH } = pinnedHeights();
           const band = Math.max(1, Math.floor((viewportHeight - theadH - tfootH) / rowHeight));
-          const targetRow = Math.max(
-            0,
-            Math.min(itemCount - 1, tableContext.focusedRowIndex + direction * band)
-          );
-          tableContext.setFocusedRow(targetRow);
-          focusRow(targetRow);
+          moveToRow(stepsFrom(target).index + direction * band);
         }
         break;
       }

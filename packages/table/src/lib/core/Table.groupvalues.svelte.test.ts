@@ -40,12 +40,9 @@ function mountGrouped(values: unknown[], props: Record<string, unknown> = {}) {
 const all = (selector: string) => [
   ...(target as HTMLElement).querySelectorAll<HTMLElement>(selector)
 ];
-const PREFIX = 'grouped-item-';
 /** Group names on the desktop, top to bottom. */
 const groups = () =>
-  all(`[data-table-layout="desktop"] tbody tr[id^="${PREFIX}"]:not([data-row-index])`).map((row) =>
-    row.id.slice(PREFIX.length)
-  );
+  all('[data-table-layout="desktop"] tbody tr[data-group-key]').map((row) => row.dataset.groupKey);
 /** Row names on the desktop, top to bottom, across the groups. */
 const rows = () =>
   all('[data-table-layout="desktop"] tbody tr[data-row-index]').map((row) =>

@@ -5,11 +5,11 @@
     resolveIcon
   } from '@urbicon-ui/blocks';
   import { useTableI18n } from '#lib/i18n/index.js';
-  import { getCellLocale, getInternalTableContext } from '#lib/stores/TableStore.svelte.js';
+  import { getCellFormat, getInternalTableContext } from '#lib/stores/TableStore.svelte.js';
 
   // See TableCell: the default `Date` branch must not reach `Intl` with
   // `undefined`, which follows the runtime and diverges across SSR.
-  const cellLocale = $derived(getCellLocale());
+  const cellFormat = $derived(getCellFormat());
 
   const ChevronDownIcon = resolveIcon('chevronDown', ChevronDownIconDefault);
 
@@ -157,7 +157,7 @@
     {const CellComponent = $derived(column.component)}
     <CellComponent {...getComponentProps(column, item)} />
   {:else if cellValue !== undefined}
-    {formatCellValue(item, column, cellLocale)}
+    {formatCellValue(item, column, cellFormat)}
   {/if}
 {/snippet}
 

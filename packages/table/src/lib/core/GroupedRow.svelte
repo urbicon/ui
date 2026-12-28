@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ChevronDownIcon as ChevronDownIconDefault, resolveIcon } from '@urbicon-ui/blocks';
   import { useTableI18n } from '#lib/i18n/index.js';
-  import { getInternalTableContext } from '#lib/stores/TableStore.svelte.js';
+  import { getCellFormat, getInternalTableContext } from '#lib/stores/TableStore.svelte.js';
 
   const ChevronDownIcon = resolveIcon('chevronDown', ChevronDownIconDefault);
 
@@ -10,6 +10,7 @@
   import { resolveRowItemId, resolveRowKey } from '#lib/utils/index.js';
   import { type GroupHeaderVariantProps, groupHeaderVariants } from '#lib/variants/index.js';
   import { groupCountText } from './group-count';
+  import { groupLabel } from './group-label';
   import { isFromNestedControl } from './row-interaction';
   import { getStickyContext } from './sticky-context.svelte';
   import { leadingStructuralColumns } from './structural-columns';
@@ -82,12 +83,8 @@
       })
   );
 
-  const displayGroupName = $derived.by(() => {
-    if (groupName === '' || groupName === null || groupName === undefined) {
-      return tt('group.noGroup');
-    }
-    return String(groupName);
-  });
+  const cellFormat = $derived(getCellFormat());
+  const displayGroupName = $derived(groupLabel(groupName, items, tableState, cellFormat, tt));
 
   const itemCountText = $derived(groupCountText(items.length, tableState.mode, tt));
 
@@ -117,7 +114,7 @@
     className
   )}
   data-testid={computedTestId}
-  id={`grouped-item-${groupName}`}
+  data-group-key={groupName}
 >
   <!-- The button toggles, by key and by click, and carries the name; the band around it
        toggles on a click that lands on no control. The button stays a sibling of
