@@ -5,9 +5,9 @@
     useUrlArrayParam
   } from '@urbicon-ui/sveltekit-utils/url.svelte';
   import { createTableView, Table } from '@urbicon-ui/table';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { resolve } from '$app/paths';
+  import { asset, resolve } from '$app/paths';
   import LateTable from './LateTable.svelte';
 
   let { name, loaded }: { name: string; loaded: string } = $props();
@@ -22,6 +22,13 @@
   function openLate() {
     late = true;
     updateUrlSearchParams({ late_q: 'ada' });
+  }
+
+  async function addAll() {
+    for (const tag of ['noir', 'silent', 'war', 'western']) {
+      setTags((current) => [...current, tag]);
+      await tick();
+    }
   }
 
   let hydrated = $state(false);
@@ -42,6 +49,7 @@
         >Add {tag}</button
       >
     {/each}
+    <button type="button" onclick={addAll}>All tags</button>
     <button type="button" onclick={() => updateUrlSearchParams({ status: 'open' })}
       >Open only</button
     >
@@ -51,7 +59,9 @@
     <a href={resolve('/test-fixtures/url-state/two?tab=2')}>Page two</a>
     <a href={resolve('/test-fixtures/url-state/two?fast')}>Page two, fast</a>
     <a href={resolve('/test-fixtures/url-state/one')}>Start over</a>
+    <a href={resolve('/test-fixtures/url-state/one?q=grace')}>Search for Grace</a>
     <a href="#table">To the table</a>
+    <a href={asset('/robots.txt')}>Export</a>
   </div>
   <output data-testid="tags">{tags().join(' ')}</output>
   <output data-testid="loaded">{loaded}</output>

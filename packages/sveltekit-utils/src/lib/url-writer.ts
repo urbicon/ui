@@ -2,7 +2,8 @@
  * The one place that navigates for `updateUrlSearchParams`, the setters of `useUrlParam`
  * and `bindViewToUrl`. A navigation lands only once its `load` is done, and until then
  * `page.url` is the old address: a change built on it would drop the one still under
- * way. So each change starts from the address the page is going to.
+ * way. So each change starts from the one sent before it. A link, the back button and a
+ * `goto` of the app are not part of this: of those, the later navigation wins.
  *
  * The state of this module is that of one page, so nothing may touch it on the server:
  * `send` calls `goto` first, which throws there, and `bindViewToUrl` registers in an effect.
@@ -20,59 +21,71 @@ interface Sent {
   from: typeof page.url;
   /** What was under way. As long as it still is, this one has not begun. */
   before: typeof navigating.to;
+  done: boolean;
 }
 
-/** What may still land, or has landed with its effects still to run. */
-const unsettled = new Set<Sent>();
-let latest: Sent | null = null;
+/**
+ * What was sent and may still land, oldest first. One that is done stays as long as a
+ * newer one is not: SvelteKit keeps an overtaken navigation in `navigating` until the
+ * route of the next one is known.
+ */
+let sent: Sent[] = [];
 
-/** What was sent last, unless it has landed or something else has. */
+/** Whether the setters or a view sent the page to `url`, and not a link or the back button. */
+function isOurs({ href }: { href: string }): boolean {
+  return navigating.type === 'goto' && sent.some((entry) => entry.href === href);
+}
+
+/** What was sent last, unless it has landed or something else has overtaken it. */
 function waiting(): Sent | null {
+  const latest = sent.at(-1);
   if (!latest || page.url.href === latest.href) return null;
-  // The click on a `#hash` link moves `page.url` and leaves the navigation alone.
-  const loads = navigating.to?.url.href === latest.href;
-  return loads || latest.from === page.url ? latest : null;
+  const { to } = navigating;
+  // Asked first: the click on a `#hash` link moves `page.url` and ends no navigation.
+  if (to?.url.href === latest.href) return latest;
+  const begun = to !== null && to !== latest.before && !isOurs(to.url);
+  const landed = page.url !== latest.from && !isOurs(page.url);
+  if (!begun && !landed) return latest;
+  // Should one land all the same, a view takes it like a link.
+  sent = [];
+  return null;
 }
 
 /** The query the next change starts from. */
 export function currentSearch(): string {
   // An effect may call a setter, and must not run again for the navigation it causes.
-  return untrack(() => {
-    const sent = waiting();
-    const { to } = navigating;
-    // It can be a link or the back button that has overtaken what was sent.
-    if (to && to !== sent?.before && to.url.pathname === page.url.pathname) return to.url.search;
-    return (sent ?? page.url).search;
-  });
+  return untrack(() => (waiting() ?? page.url).search);
 }
 
-/** Whether a landed query is one that was sent here, and not a link or the back button. */
-export function isOwnLanding(search: string): boolean {
-  for (const sent of unsettled) if (sent.search === search) return true;
-  return false;
+/** Whether something sent here is still under way. */
+export function isUnderway(): boolean {
+  return untrack(() => waiting() !== null);
+}
+
+/** For the effects of a landing: `navigating` stays until they have run. */
+export function isOwnLanding(): boolean {
+  return untrack(() => isOurs(page.url));
 }
 
 export function send(address: string, replace: boolean): void {
   const { href, search } = new URL(address, page.url.href);
-  const overtaken = waiting();
-  const sent: Sent = {
+  const entry: Sent = {
     href,
     search,
     // It takes the place of the one under way, and with it that one's history entry.
-    replace: replace && (overtaken?.replace ?? true),
+    replace: replace && (waiting()?.replace ?? true),
     from: page.url,
-    before: navigating.to
+    before: navigating.to,
+    done: false
   };
   // First, because it throws on the server, where this module serves every request.
-  const landing = goto(address, { replace: sent.replace, reset: false });
-  if (overtaken) unsettled.delete(overtaken);
-  unsettled.add(sent);
-  latest = sent;
+  const landing = goto(address, { replace: entry.replace, reset: false });
+  sent.push(entry);
   void landing.finally(() => {
-    unsettled.delete(sent);
-    // The next one carries what this one did.
-    if (latest !== sent) return;
-    latest = null;
+    entry.done = true;
+    // When the newest was refused, the one before it may still be under way.
+    while (sent.at(-1)?.done) sent.pop();
+    if (isUnderway()) return;
     for (const { settled } of bindings.values()) settled();
   });
 }
@@ -127,8 +140,7 @@ export function sendPatch(patch: SearchParamsPatch, replace: boolean): void {
 
 /** @internal test-only — one module instance serves every test of a file. */
 export function __resetUrlWriterForTests(): void {
-  unsettled.clear();
-  latest = null;
+  sent = [];
   bindings.clear();
 }
 

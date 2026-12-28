@@ -11,6 +11,8 @@ async function open(page: Page) {
 }
 
 const query = (page: Page) => Object.fromEntries(new URL(page.url()).searchParams);
+const button = (page: Page, name: string) => page.getByRole('button', { name }).click();
+const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).click();
 
 test('three quick clicks add three tags', async ({ page }) => {
   await open(page);
@@ -19,6 +21,12 @@ test('three quick clicks add three tags', async ({ page }) => {
   }
   await expect(page.getByTestId('tags')).toHaveText('noir silent war');
   await expect(page.getByTestId('loaded')).toHaveText('?tag=noir&tag=silent&tag=war');
+});
+
+test('four tags added in a loop with `await tick()` all stay', async ({ page }) => {
+  await open(page);
+  await button(page, 'All tags');
+  await expect(page.getByTestId('loaded')).toHaveText('?tag=noir&tag=silent&tag=war&tag=western');
 });
 
 for (const [when, wait] of [
@@ -48,9 +56,6 @@ test('text typed while the search is loading stays', async ({ page }) => {
   await expect(search).toHaveValue('ada');
 });
 
-const button = (page: Page, name: string) => page.getByRole('button', { name }).click();
-const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).click();
-
 test('a click on a `#hash` link leaves the change under way alone', async ({ page }) => {
   await open(page);
   await button(page, 'Open only');
@@ -70,6 +75,39 @@ test('a link to the same address takes back the change under way', async ({ page
   await button(page, 'Add noir');
   await expect(page.getByTestId('loaded')).toHaveText('?tag=noir');
   expect(query(page)).toEqual({ tag: 'noir' });
+});
+
+test('a filter clicked while a link is loading wins, and the table shows what the URL says', async ({
+  page
+}) => {
+  await open(page);
+  const search = page.getByRole('textbox', { name: 'Search', exact: true });
+  await link(page, 'Search for Grace');
+  await page.waitForTimeout(150);
+  await button(page, 'Open only');
+  await expect(page.getByTestId('loaded')).toHaveText('?status=open');
+  await expect(search).toHaveValue('');
+
+  await link(page, 'Search for Grace');
+  await expect(page.getByTestId('loaded')).toHaveText('?q=grace');
+  await expect(search).toHaveValue('grace');
+  await page.goBack({ waitUntil: 'commit' });
+  await page.waitForTimeout(150);
+  await button(page, 'Add noir');
+  await expect(page.getByTestId('loaded')).toHaveText('?q=grace&tag=noir');
+  await expect(search).toHaveValue('grace');
+});
+
+test('a search after the click on a download reaches the URL', async ({ page }) => {
+  // As with a file that the browser saves, the page stays; WebKit has no download for a
+  // response that a test makes up.
+  await page.route('**/robots.txt', (route) => route.fulfill({ status: 204 }));
+  await open(page);
+  const answered = page.waitForRequest('**/robots.txt');
+  await link(page, 'Export');
+  await answered;
+  await page.getByRole('textbox', { name: 'Search', exact: true }).fill('ada');
+  await expect(page.getByTestId('loaded')).toHaveText('?q=ada');
 });
 
 test('a table opened by the click that sets its search shows it', async ({ page }) => {

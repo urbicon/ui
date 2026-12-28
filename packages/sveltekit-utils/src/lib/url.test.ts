@@ -14,7 +14,8 @@ import {
   navigationLog,
   page,
   resetMockApp,
-  setNavigationLatency
+  setNavigationLatency,
+  setRouteLatency
 } from '../test-support/app-harness.svelte';
 import { createUrlParam, updateUrlSearchParams, useUrlArrayParam, useUrlParam } from './url.svelte';
 import { __resetUrlWriterForTests } from './url-writer';
@@ -189,13 +190,35 @@ describe('a change while another one is still loading', () => {
     expect(page.url.search).toBe('?sort=year&page=1');
   });
 
-  it('builds on a link to this page', async () => {
+  it('wins over a link to this page that is still loading, and does not build on it', async () => {
     setSort('year');
     link('/films?q=noir', 400);
     await vi.advanceTimersByTimeAsync(100);
     pageParam.set(1);
     await settle();
-    expect(page.url.search).toBe('?q=noir&page=1');
+    expect(page.url.search).toBe('?sort=title&page=1');
+  });
+
+  // SvelteKit has the overtaken navigation in `navigating` until it knows the next route.
+  it.each([0, 40, 90, 140])('keeps every one, %i ms apart with a slow `reroute`', async (ms) => {
+    setRouteLatency(150);
+    for (const tag of ['a', 'b', 'c', 'd']) {
+      setTags((current) => [...current, tag]);
+      await vi.advanceTimersByTimeAsync(ms);
+    }
+    await settle();
+    expect(tags()).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('builds on the one before it when the last was refused', async () => {
+    setSort('year');
+    await vi.advanceTimersByTimeAsync(100);
+    cancelNextNavigation();
+    pageParam.set(1);
+    await vi.advanceTimersByTimeAsync(0);
+    updateUrlSearchParams({ q: 'noir' });
+    await settle();
+    expect(page.url.search).toBe('?sort=year&page=3&q=noir');
   });
 
   it('keeps the history entry of the one it replaces', async () => {

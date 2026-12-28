@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   back,
   cancelNextNavigation,
+  download,
   goto,
   link,
   navigationLog,
@@ -665,6 +666,30 @@ describe('bindViewToUrl — next to the setters', () => {
       expect([view.search, view.page]).toEqual(['', 3]);
     });
 
+    it('gives it back as soon as that link has landed', async () => {
+      const view = slowPage('?page=3');
+      write();
+      await land();
+      link('/?page=3');
+      flushSync();
+      expect([view.search, view.page]).toEqual(['', 3]);
+      view.sort = { column: 'name', direction: 'asc' };
+      flushSync();
+      await advance(300);
+      await advance(3000);
+      expect(search()).toBe('?page=3&sort=name');
+    });
+
+    it('gives back what storage had restored', async () => {
+      const view = slowPage();
+      view.applyExternal({ search: 'old' }, 'external');
+      cancelNextNavigation();
+      write();
+      expect(view.search).toBe('ada');
+      await land();
+      expect(view.search).toBe('old');
+    });
+
     it('leaves it to the next one while that is under way', async () => {
       const view = slowPage('?page=3');
       write();
@@ -675,6 +700,46 @@ describe('bindViewToUrl — next to the setters', () => {
       await advance(3000);
       expect(search()).toBe('?q=ada&status=open');
     });
+  });
+
+  it.each([
+    ['', '/?q=ada', '?tag=x', ''],
+    ['?q=ada', '/?status=open', '?q=ada&tag=x', 'ada']
+  ])('on "%s", a setter while the link %s loads: view and URL agree', async (start, to, end, q) => {
+    const view = slowPage(start);
+    link(to, 1000);
+    await advance(100);
+    updateUrlSearchParams({ tag: 'x' });
+    await advance(3000);
+    expect(search()).toBe(end);
+    expect(view.search).toBe(q);
+  });
+
+  it('bound while a link loads, it does not take what that never brings', async () => {
+    resetMockApp();
+    link('/?q=ada', 1000);
+    await land();
+    const view = new TestView();
+    inRoot(() => bindViewToUrl(view));
+    link('/');
+    await advance(3000);
+    expect(view.search).toBe('');
+  });
+
+  it('takes a link whose landing has an effect call a setter', async () => {
+    const view = new TestView();
+    inRoot(() => {
+      $effect(() => {
+        if (page.url.searchParams.has('q')) updateUrlSearchParams({ status: 'open' });
+      });
+      bindViewToUrl(view);
+    });
+    link('/?q=ada');
+    flushSync();
+    expect(view.search).toBe('ada');
+    await advance(1000);
+    expect(search()).toBe('?q=ada&status=open');
+    expect(view.search).toBe('ada');
   });
 
   it('back applies a query that a search sent earlier and never got to', async () => {
@@ -703,6 +768,15 @@ describe('bindViewToUrl — next to the setters', () => {
     await advance(300);
     await advance(700);
     expect(page.url.pathname).toBe('/two');
+  });
+
+  it('writes a search after the click on a download', async () => {
+    const view = slowPage();
+    download('/export');
+    type(view, 'ada');
+    await advance(300);
+    await advance(3000);
+    expect(search()).toBe('?q=ada');
   });
 
   it('writes the search after all when that link leads nowhere', async () => {

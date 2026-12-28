@@ -34,7 +34,7 @@ import {
   viewAxisKeys,
   viewSnapshotToSearchParams
 } from './table-view';
-import { bindKeys, currentSearch, isOwnLanding, releaseKeys, send } from './url-writer';
+import { bindKeys, currentSearch, isOwnLanding, isUnderway, releaseKeys, send } from './url-writer';
 
 /** Order-insensitive canonical form, for echo comparison only. */
 function canonical(sp: URLSearchParams): string {
@@ -189,7 +189,10 @@ export function bindViewToUrl(view: TableViewLike, options: UrlViewBindingOption
     slice(search, viewAxisKeys([axis], prefix));
 
   /** What a setter wrote, by axis, with the revision the axis got from it. */
-  const received = new Map<TableViewAxis, { slice: string; revision: number }>();
+  const received = new Map<
+    TableViewAxis,
+    { slice: string; revision: number; before: Partial<TableViewSnapshot> }
+  >();
 
   // A setter wrote some of the keys. The view takes those axes at once, not when the
   // navigation lands: until then it would write its old values over them.
@@ -198,26 +201,31 @@ export function bindViewToUrl(view: TableViewLike, options: UrlViewBindingOption
       viewAxisKeys([axis], prefix).some((key) => written.includes(key))
     );
     lastSubmitted = slice(search, managedKeys);
+    const now = view.snapshot();
     applyQuery(search, named);
     for (const axis of named) {
+      const before = received.get(axis)?.before ?? { [axis]: now[axis] };
       const { revision } = view.originOf(axis);
-      received.set(axis, { slice: axisSlice(search, axis), revision });
+      received.set(axis, { slice: axisSlice(search, axis), revision, before });
     }
   }
 
   // Refused, redirected or overtaken by a link: what the setter wrote is not in the URL,
-  // so the view gives it back, unless the reader has changed it since.
+  // so the view gives it back, unless the reader has changed it since. What the URL does
+  // not name goes back to what it was: storage may have restored it.
   function settled(): void {
     lastSubmitted = null;
-    const { search } = page.url;
-    const missed = [...received.keys()].filter((axis) => {
-      const taken = received.get(axis);
-      return (
-        taken?.revision === view.originOf(axis).revision && taken.slice !== axisSlice(search, axis)
-      );
-    });
+    const { pathname: current, search } = page.url;
+    const missed = [...received].filter(
+      ([axis, taken]) =>
+        taken.revision === view.originOf(axis).revision && taken.slice !== axisSlice(search, axis)
+    );
     received.clear();
-    if (missed.length > 0 && page.url.pathname === pathname) applyQuery(search, missed);
+    if (current !== pathname) return;
+    for (const [axis, { before }] of missed) {
+      if (axisSlice(search, axis)) applyQuery(search, [axis]);
+      else view.applyExternal(before, 'external');
+    }
   }
 
   /** The page the view is on. Effects stop while it fades out, so this stays that page. */
@@ -271,16 +279,19 @@ export function bindViewToUrl(view: TableViewLike, options: UrlViewBindingOption
   // where "init absence = unclaimed" turns into "runtime absence = default".
   let lastSeenSearch = initialSearch;
   $effect(() => {
-    const search = page.url.search;
-    if (search === lastSeenSearch) return;
-    lastSeenSearch = search;
+    const { search } = page.url; // another object with each landing
     untrack(() => {
       // The view already holds what the writer sent — or a NEWER state, when the
       // reader kept editing while the navigation was in flight, and applying the
       // stale landing would overwrite their edit.
-      if (isOwnLanding(search)) return;
-      lastSubmitted = null; // the URL basis changed under the binding
-      applyQuery(search, axes);
+      if (search !== lastSeenSearch && !isOwnLanding()) {
+        received.clear();
+        // Not `search`: an effect that ran before this one can have called a setter.
+        receive(currentSearch(), managedKeys);
+      }
+      lastSeenSearch = search;
+      // Also after a link to the same address, which has overtaken what was sent.
+      if (!isUnderway()) settled();
     });
   });
 
@@ -307,8 +318,9 @@ export function bindViewToUrl(view: TableViewLike, options: UrlViewBindingOption
     timer = null;
     // The page fades out, and the address is that of the next one.
     if (page.url.pathname !== pathname) return;
-    // The reader clicked a link to another page: writing now would call that off.
-    if (navigating.to && navigating.to.url.pathname !== pathname) {
+    // The reader clicked a link to another page: writing now would call that off. A
+    // download never gets there, and SvelteKit has it in `navigating` until the next one.
+    if (navigating.to && !navigating.willUnload && navigating.to.url.pathname !== pathname) {
       timer = setTimeout(write, debounceMs);
       return;
     }
