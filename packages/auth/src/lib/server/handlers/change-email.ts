@@ -3,7 +3,7 @@ import type { FullAuthUser } from '../adapters/types.js';
 import { generateSecureToken, hashToken } from '../auth.js';
 import { mailedTokenStands } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
-import { resolveTokenTtlMs } from '../duration.js';
+import { formatDuration, resolveTokenTtlMs } from '../duration.js';
 import type { ChangeEmailNoticeContext, MailBuilder } from '../email/builders.js';
 import { resolveEmailSettings } from '../email/resolve.js';
 import { buildChangeEmail, buildChangeEmailNotice } from '../email/templates.js';
@@ -39,9 +39,10 @@ export interface ChangeEmailHandlerOptions {
 /**
  * Request an email change. Re-auth gated; verification is sent to the NEW
  * address (proving control of it) plus a notice to the OLD one. The response is
- * always `{ success: true }` after re-auth and the token/mail work runs
- * decoupled, so neither content nor timing reveals whether the target address
- * already belongs to an account (account-enumeration defense). The change only
+ * always `{ success: true }` after re-auth, the token/mail work runs decoupled
+ * and the notice goes out for a taken address too, so neither the answer nor its
+ * timing nor the asker's own mailbox reveals whether the target address already
+ * belongs to an account (account-enumeration defense). The change only
  * takes effect once confirmed via {@link createVerifyEmailChangeHandler}.
  */
 export function createChangeEmailHandler<R extends string>(
@@ -112,11 +113,15 @@ async function issueEmailChange<R extends string>(
   transport: EmailTransport,
   options: ChangeEmailHandlerOptions
 ): Promise<void> {
-  // No-op when it's already the current address (nothing to change) or already
-  // taken by another account (collision → silent: no token, no mail to the
-  // foreign address; the response already revealed nothing).
   if (newEmail === user.email) return;
-  if (await deps.repos.user.findByEmail(newEmail)) return;
+
+  // An address that has an account gets no mail, and its token can never be
+  // used: nobody holds the link, and the claim refuses a taken address. It is
+  // stored all the same, and the notice goes out at the same moment. Whoever
+  // asked owns this account: they would learn who else has one from a notice
+  // that is missing or late, or from a link of an earlier request that still
+  // works.
+  const taken = Boolean(await deps.repos.user.findByEmail(newEmail));
 
   const token = generateSecureToken();
   const tokenHash = hashToken(token);
@@ -129,18 +134,26 @@ async function issueEmailChange<R extends string>(
   const verifyUrl = new URL('/auth/verify-email-change', deps.config.appUrl);
   verifyUrl.searchParams.set('token', token);
 
-  const { t, appName, from } = resolveEmailSettings(deps.config, deps.logger);
+  const { t, locale, appName, from } = resolveEmailSettings(deps.config, deps.logger);
 
   // Confirmation link to the NEW address — proves control of it.
-  const confirmCtx = { name: user.name, url: verifyUrl.toString(), appName, from, t };
+  const expiresIn = formatDuration(ttlMs, locale);
+  const confirmCtx = { name: user.name, url: verifyUrl.toString(), appName, from, t, expiresIn };
   const confirm = options.verifyEmailChangeEmail?.(confirmCtx) ?? buildChangeEmail(confirmCtx, t);
-  await transport.send({ from, ...confirm, to: newEmail });
 
   // Awareness notice to the OLD address so the real owner can react to a
   // change they didn't initiate (the swap only happens after confirmation).
   const noticeCtx = { name: user.name, appName, from, t, newEmail };
   const notice = options.changeEmailEmail?.(noticeCtx) ?? buildChangeEmailNotice(noticeCtx, t);
-  await transport.send({ from, ...notice, to: user.email });
+
+  // Neither waits for the other: a mailbox that is gone is a reason to change
+  // the address, and refusing the notice must not keep the link back.
+  const sent = await Promise.allSettled([
+    transport.send({ from, ...notice, to: user.email }),
+    taken ? undefined : transport.send({ from, ...confirm, to: newEmail })
+  ]);
+  for (const mail of sent) if (mail.status === 'rejected') throw mail.reason;
+  if (taken) return;
 
   // Token and both mails are out. Unguarded, a throw here would land in the
   // caller's catch and be filed as `onEmailChangeFailed` — the opposite of what

@@ -24,15 +24,22 @@ describe('handleNotificationClick', () => {
   let openWindow: ReturnType<typeof vi.fn>;
   let matchAll: ReturnType<typeof vi.fn>;
 
-  function stubSelf(
-    clients: Array<{
-      url: string;
-      focus: ReturnType<typeof vi.fn>;
-      navigate: ReturnType<typeof vi.fn>;
-    }>
-  ) {
+  /** A tab, with the browser's rule that a worker navigates only the ones it controls. */
+  const windowAt = (url: string, controlled = true) => ({
+    url,
+    controlled,
+    focus: vi.fn(async () => null),
+    navigate: vi.fn(async (_href: string) => {
+      if (!controlled) throw new TypeError('not the active service worker of this client');
+      return null;
+    })
+  });
+
+  function stubSelf(clients: ReturnType<typeof windowAt>[]) {
     openWindow = vi.fn(async () => null);
-    matchAll = vi.fn(async () => clients);
+    matchAll = vi.fn(async (options: ClientQueryOptions = {}) =>
+      clients.filter((client) => client.controlled || options.includeUncontrolled)
+    );
     vi.stubGlobal('self', {
       location: { origin: ORIGIN },
       clients: { matchAll, openWindow }
@@ -43,7 +50,7 @@ describe('handleNotificationClick', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('ignores a javascript: URL (no navigate, no openWindow)', async () => {
-    const client = { url: `${ORIGIN}/`, focus: vi.fn(), navigate: vi.fn() };
+    const client = windowAt(`${ORIGIN}/`);
     stubSelf([client]);
     const { event, settle } = makeEvent('javascript:alert(1)');
     handleNotificationClick(event);
@@ -60,18 +67,29 @@ describe('handleNotificationClick', () => {
   });
 
   it('navigates an existing same-origin window to the target', async () => {
-    const client = { url: `${ORIGIN}/dashboard`, focus: vi.fn(), navigate: vi.fn() };
+    const client = windowAt(`${ORIGIN}/dashboard`);
     stubSelf([client]);
     const { event, settle } = makeEvent(`${ORIGIN}/alerts/42`);
     handleNotificationClick(event);
     await settle();
-    expect(client.focus).toHaveBeenCalled();
     expect(client.navigate).toHaveBeenCalledWith(`${ORIGIN}/alerts/42`);
+    // The click permits a focus for a moment only, and a page may load longer.
+    expect(client.focus).toHaveBeenCalledBefore(client.navigate);
     expect(openWindow).not.toHaveBeenCalled();
   });
 
+  it('opens a new window when the open one is not under its control', async () => {
+    const reloaded = windowAt(`${ORIGIN}/dashboard`, false);
+    stubSelf([reloaded]);
+    const { event, settle } = makeEvent(`${ORIGIN}/alerts/42`);
+    handleNotificationClick(event);
+    await settle();
+    expect(openWindow).toHaveBeenCalledWith(`${ORIGIN}/alerts/42`);
+    expect(reloaded.focus).not.toHaveBeenCalled();
+  });
+
   it('does NOT treat a look-alike host as same-origin (opens a new window instead)', async () => {
-    const evil = { url: 'https://app.example.com.evil.test/', focus: vi.fn(), navigate: vi.fn() };
+    const evil = windowAt('https://app.example.com.evil.test/');
     stubSelf([evil]);
     const { event, settle } = makeEvent(`${ORIGIN}/alerts/42`);
     handleNotificationClick(event);

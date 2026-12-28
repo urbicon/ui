@@ -14,6 +14,8 @@ import type { BuiltEmail } from './templates.js';
  * - `from` — the resolved sender (with `fromName` applied); the builder may
  *   return a different `from` on the result to override per-mail.
  * - `t` — the localized `AuthLocale` bundle for `config.email.locale`.
+ * - `expiresIn` — how long the link works, in words of that locale (`1 hour`).
+ *   Not set for an invitation.
  */
 export interface MailBuilderContext {
   name: string;
@@ -21,6 +23,7 @@ export interface MailBuilderContext {
   appName: string;
   from?: string;
   t: AuthLocale;
+  expiresIn?: string;
 }
 
 /**
@@ -31,13 +34,13 @@ export interface MailBuilderContext {
 export type MailBuilder<Ctx = MailBuilderContext> = (ctx: Ctx) => BuiltEmail & { from?: string };
 
 /** Context for the email-change *notice* (sent to the old address). */
-export interface ChangeEmailNoticeContext extends Omit<MailBuilderContext, 'url'> {
+export interface ChangeEmailNoticeContext extends Omit<MailBuilderContext, 'url' | 'expiresIn'> {
   /** The pending new address the change was requested for. */
   newEmail: string;
 }
 
 /** Context for the notice that a passkey was added (sent to the account's address). */
-export interface PasskeyAddedNoticeContext extends Omit<MailBuilderContext, 'url'> {
+export interface PasskeyAddedNoticeContext extends Omit<MailBuilderContext, 'url' | 'expiresIn'> {
   /**
    * The passkey's label as stored. Whoever added the passkey chose it, so
    * escape it in HTML like any other input.

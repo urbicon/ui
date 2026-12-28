@@ -13,6 +13,9 @@ import '../server-only.js';
  * link-local / unspecified IP hosts (v4 and v6) plus localhost names. An
  * optional host allowlist narrows further to known push services.
  *
+ * The sender follows no redirect, or a public host could hand the request on to
+ * an internal one after this check.
+ *
  * Note: this checks the URL host, not a resolved IP — it is not a defense
  * against DNS rebinding (a public name resolving to a private IP). Pair with an
  * egress firewall / `allowedHosts` allowlist where that matters.
@@ -31,26 +34,25 @@ function isPrivateIPv4(host: string): boolean {
   if (a === 172 && b >= 16 && b <= 31) return true; // 172.16/12 private
   if (a === 192 && b === 168) return true; // 192.168/16 private
   if (a === 100 && b >= 64 && b <= 127) return true; // 100.64/10 CGNAT
+  if (a === 198 && (b === 18 || b === 19)) return true; // 198.18/15 benchmarking
+  if (a >= 224) return true; // multicast, reserved, broadcast
   return false;
 }
 
-function isPrivateIPv6(host: string): boolean {
-  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
-  if (h === '::1' || h === '::') return true; // loopback / unspecified
-  if (h.startsWith('fe80:')) return true; // fe80::/10 link-local
-  if (/^f[cd][0-9a-f]{2}:/.test(h)) return true; // fc00::/7 unique-local
-  // IPv4-mapped IPv6, dotted form (::ffff:127.0.0.1).
-  const dotted = h.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
-  if (dotted) return isPrivateIPv4(dotted[1]);
-  // IPv4-mapped IPv6, hex form the URL parser normalizes to (::ffff:7f00:1).
-  const hex = h.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-  if (hex) {
-    const hi = parseInt(hex[1], 16);
-    const lo = parseInt(hex[2], 16);
-    const v4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
-    return isPrivateIPv4(v4);
-  }
-  return false;
+/**
+ * Everything outside 2000::/3, the only block handed out for global unicast:
+ * loopback, link-local, unique-local, multicast, and the ranges that carry an
+ * IPv4 address in them (mapped, translated, NAT64). Inside it, Teredo
+ * (2001::/32) and 6to4 (2002::/16) carry one as well.
+ */
+function isNonPublicIPv6(host: string): boolean {
+  if (!host.startsWith('[')) return false;
+  // The URL parser has written the address in its shortest form, so an empty
+  // group is the start of a run of zeros.
+  const [first, second] = host.slice(1, -1).split(':');
+  const high = Number.parseInt(first || '0', 16);
+  if ((high & 0xe000) !== 0x2000) return true;
+  return high === 0x2002 || (high === 0x2001 && Number.parseInt(second || '0', 16) === 0);
 }
 
 function isLocalHostname(host: string): boolean {
@@ -78,7 +80,7 @@ export function isPublicHttpsEndpoint(endpoint: unknown): boolean {
   const host = url.hostname.replace(/\.$/, '');
   if (isLocalHostname(host)) return false;
   if (isPrivateIPv4(host)) return false;
-  if (isPrivateIPv6(host)) return false;
+  if (isNonPublicIPv6(host)) return false;
   return true;
 }
 

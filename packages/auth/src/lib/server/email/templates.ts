@@ -107,6 +107,11 @@ export interface MailContext {
   appName: string;
 }
 
+/** Context of the two mails whose text says how long the link works. */
+export interface ExpiringMailContext extends MailContext {
+  expiresIn: string;
+}
+
 export function buildVerificationEmail(ctx: MailContext, t: AuthLocale): BuiltEmail {
   const c = t.auth.emails.verification;
   const vars = { name: ctx.name, appName: ctx.appName };
@@ -119,9 +124,9 @@ export function buildVerificationEmail(ctx: MailContext, t: AuthLocale): BuiltEm
   return { subject: interpolate(c.subject, vars), html, text };
 }
 
-export function buildPasswordResetEmail(ctx: MailContext, t: AuthLocale): BuiltEmail {
+export function buildPasswordResetEmail(ctx: ExpiringMailContext, t: AuthLocale): BuiltEmail {
   const c = t.auth.emails.passwordReset;
-  const vars = { name: ctx.name, appName: ctx.appName };
+  const vars = { name: ctx.name, appName: ctx.appName, expiresIn: ctx.expiresIn };
   const { html, text } = render({
     heading: interpolate(c.heading, vars),
     body: [interpolate(c.body, vars)],
@@ -146,9 +151,9 @@ export function buildInvitationEmail(
   return { subject: interpolate(c.subject, vars), html, text };
 }
 
-export function buildChangeEmail(ctx: MailContext, t: AuthLocale): BuiltEmail {
+export function buildChangeEmail(ctx: ExpiringMailContext, t: AuthLocale): BuiltEmail {
   const c = t.auth.emails.changeEmail;
-  const vars = { name: ctx.name, appName: ctx.appName };
+  const vars = { name: ctx.name, appName: ctx.appName, expiresIn: ctx.expiresIn };
   const { html, text } = render({
     heading: interpolate(c.heading, vars),
     body: [interpolate(c.body, vars)],

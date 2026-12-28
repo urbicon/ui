@@ -152,7 +152,8 @@ describe('passkey login of a TOTP-enrolled user', () => {
   async function login(
     user: ReturnType<typeof createMockUser>,
     /** The account by the time the session is issued. */
-    later = user
+    later = user,
+    answers: { rememberMe?: boolean } = {}
   ) {
     const deps = makeDeps();
     const onLoginFailed = vi.fn();
@@ -174,7 +175,9 @@ describe('passkey login of a TOTP-enrolled user', () => {
     vi.mocked(deps.repos.user.findById).mockResolvedValue(later).mockResolvedValueOnce(user);
     vi.mocked(deps.repos.passkey.updateCounter).mockResolvedValue(true);
 
-    const res = await handlers.authenticationVerify.POST(event({ credential }, { jar }));
+    const res = await handlers.authenticationVerify.POST(
+      event({ credential, ...answers }, { jar })
+    );
     return { res, jar, onLoginFailed };
   }
 
@@ -190,6 +193,15 @@ describe('passkey login of a TOTP-enrolled user', () => {
     expect(body.user.totpEnabled).toBe(true);
     expect(jar.store.get('session')).toBeTruthy();
     expect([...jar.store.keys()].some((k) => k.includes('urbicon_2fa'))).toBe(false);
+  });
+
+  it.each([
+    [false, undefined],
+    [true, 7 * 24 * 60 * 60]
+  ])('keeps the session as asked: rememberMe %s', async (rememberMe, maxAge) => {
+    const user = createMockUser({ id: 'user-1' });
+    const { jar } = await login(user, user, { rememberMe });
+    expect(jar.setCalls.find(({ name }) => name === 'session')?.options.maxAge).toBe(maxAge);
   });
 
   it('takes the same path for a user without 2FA', async () => {
@@ -447,7 +459,7 @@ describe('passkey auth — ceremony-handle binding (G.1)', () => {
     expect(jar.store.size).toBe(0); // single-use handle consumed
   });
 
-  it('email-first: scopes allowCredentials to the user without leaking existence', async () => {
+  it('email-first: scopes allowCredentials to the user, an unknown address gets none', async () => {
     const deps = makeDeps();
     vi.mocked(deps.repos.user.findByEmail).mockResolvedValue(createMockUser({ id: 'u1' }));
     vi.mocked(deps.repos.passkey.findByUserId).mockResolvedValue([
@@ -459,13 +471,30 @@ describe('passkey auth — ceremony-handle binding (G.1)', () => {
     const { options: opts } = await (await options.POST(event({ email: 'u1@test.com' }))).json();
     expect(opts.allowCredentials.map((c: { id: string }) => c.id)).toEqual(['c1', 'c2']);
 
-    // Unknown email → empty list, same 200 shape (no enumeration).
+    // The discoverable flow. That it differs is the documented price (AUTH.md).
     vi.mocked(deps.repos.user.findByEmail).mockResolvedValue(null);
     const { options: opts2 } = await (
       await options.POST(event({ email: 'ghost@test.com' }))
     ).json();
     expect(opts2.allowCredentials).toEqual([]);
   });
+
+  it('email-first: finds the account however the address is typed', async () => {
+    const deps = makeDeps();
+    const options = passkeyHandlers(deps).authenticationOptions;
+    await options.POST(event({ email: 'Max@Example.COM' }));
+    expect(deps.repos.user.findByEmail).toHaveBeenCalledWith('max@example.com');
+  });
+
+  it.each([{ email: { $ne: null } }, { email: 'no address' }, null])(
+    'email-first: takes %j for no address',
+    async (body) => {
+      const deps = makeDeps();
+      const res = await passkeyHandlers(deps).authenticationOptions.POST(event(body));
+      expect(res.status).toBe(200);
+      expect(deps.repos.user.findByEmail).not.toHaveBeenCalled();
+    }
+  );
 
   it('discoverable verify resolves the challenge under the ceremony handle, not the credential owner id', async () => {
     const deps = makeDeps();

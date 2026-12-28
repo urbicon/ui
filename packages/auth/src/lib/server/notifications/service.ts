@@ -58,6 +58,11 @@ export interface NotificationService {
    * reported to `deps.logger` and delivery continues with the remaining
    * recipients — `send()` resolves. Push-transport failures are additionally
    * observable per recipient via `onPushResult`.
+   *
+   * **Order:** every recipient's row is stored, and the online ones have their
+   * live event, before the first push goes out. `send()` resolves after the
+   * last push has been answered or has run out of time
+   * (`PushServiceOptions.timeoutMs`).
    */
   send(typeKey: string, data: Record<string, unknown>): Promise<void>;
   getForUser(
@@ -79,9 +84,74 @@ function resolveString(
   return typeof value === 'function' ? value(data) : value;
 }
 
+/**
+ * How many recipients are pushed to at a time: enough that a few endpoints that
+ * never answer do not hold up the rest, few enough for a small server.
+ */
+const PUSH_WORKERS = 10;
+
 export function createNotificationService(deps: NotificationServiceDeps): NotificationService {
   const { registry, sse, push, repos, resolveAdminRecipients, onPushResult } = deps;
   const logger = shieldLogger(deps.logger ?? console);
+
+  function reportFailure(typeKey: string, userId: string, err: unknown): void {
+    logger.error(`[auth] notification "${typeKey}" delivery to user ${userId} failed:`, err);
+  }
+
+  async function pushTo(userId: string, payload: PushPayload): Promise<void> {
+    const pushRepo = repos.pushSubscription;
+    if (!push || !pushRepo) return;
+    const subscriptions = await pushRepo.findByUser(userId);
+    if (subscriptions.length === 0) return;
+
+    const results = await push.sendPush(subscriptions, payload).catch((err) => {
+      // sendPush isolates per-subscription failures itself, so reaching this
+      // catch means the whole transport call died. Keep the send alive (the DB
+      // row exists) but say so.
+      logger.error(`[auth] push transport failed for user ${userId}:`, err);
+      return [] as PushResult[];
+    });
+
+    if (onPushResult) {
+      try {
+        onPushResult(userId, results);
+      } catch (err) {
+        // An observability hook must never break delivery — but a throwing hook
+        // means the consumer just lost their push observability, which they
+        // must be able to see.
+        logger.warn('[auth] onPushResult hook threw:', err);
+      }
+    }
+
+    // The common failure mode is per-endpoint: sendPush isolates each
+    // subscription via allSettled and reports failures as results, so they
+    // never hit the transport catch above. A VAPID misconfig (403 on every
+    // send, forever) or corrupt stored keys would otherwise be invisible unless
+    // the optional onPushResult hook is wired — the logger is the floor, the
+    // hook the rich channel. Expired endpoints are excluded: they are handled
+    // (pruned) right below.
+    const failed = results.filter((r) => !r.success && !r.expired);
+    if (failed.length > 0) {
+      logger.warn(
+        `[auth] push delivery to user ${userId} failed for ${failed.length}/${results.length} subscription(s):`,
+        failed.map((r) => r.statusCode ?? String(r.error))
+      );
+    }
+
+    // Prune subscriptions the push service reported as gone (410/404). sendPush
+    // already proved they're dead, so delete directly rather than re-probing —
+    // abandoned endpoints would otherwise be retried on every send forever.
+    for (const result of results) {
+      if (!result.expired) continue;
+      // Best-effort, but never silent: a persistently failing prune means this
+      // dead endpoint is re-fetched on every future send — exactly the waste
+      // pruning exists to prevent. Endpoint URLs stay out of the log line
+      // (capability discipline).
+      await pushRepo.delete(userId, result.endpoint).catch((err) => {
+        logger.warn(`[auth] failed to prune an expired push subscription for user ${userId}:`, err);
+      });
+    }
+  }
 
   return {
     async send(typeKey, data) {
@@ -125,9 +195,13 @@ export function createNotificationService(deps: NotificationServiceDeps): Notifi
         recipientIds = await typeDef.recipients(data);
       }
 
-      // Persist and deliver to each recipient — isolated per recipient: a
-      // DB blip for user k must not cost users k+1…n their notification.
-      // Failures are best-effort-logged, not rethrown (see the interface JSDoc).
+      const payload: PushPayload = { title, body, url, icon: typeDef.icon };
+      const offline: string[] = [];
+
+      // Isolated per recipient: a DB blip for user k must not cost users k+1…n
+      // their notification. Failures are logged, not rethrown (see the
+      // interface JSDoc). Every row is written before the first push goes out,
+      // because a push waits on an endpoint its user chose.
       for (const userId of recipientIds) {
         try {
           const notification = await repos.notification.create({
@@ -149,7 +223,6 @@ export function createNotificationService(deps: NotificationServiceDeps): Notifi
             }
           }
 
-          // SSE delivery
           if (channels.includes('sse') && prefs.sse && sse.isOnline(userId)) {
             sse.notifyUser(userId, {
               type: 'notification',
@@ -157,74 +230,27 @@ export function createNotificationService(deps: NotificationServiceDeps): Notifi
             });
           }
 
-          // Push delivery (when user is offline)
-          if (channels.includes('push') && prefs.push && push && repos.pushSubscription) {
-            if (!sse.isOnline(userId)) {
-              const pushRepo = repos.pushSubscription;
-              const subscriptions = await pushRepo.findByUser(userId);
-              if (subscriptions.length > 0) {
-                const payload: PushPayload = { title, body, url, icon: typeDef.icon };
-                const results = await push.sendPush(subscriptions, payload).catch((err) => {
-                  // sendPush isolates per-subscription failures itself, so
-                  // reaching this catch means the whole transport call died.
-                  // Keep the send alive (the DB row exists) but say so.
-                  logger.error(`[auth] push transport failed for user ${userId}:`, err);
-                  return [] as PushResult[];
-                });
-
-                if (onPushResult) {
-                  try {
-                    onPushResult(userId, results);
-                  } catch (err) {
-                    // An observability hook must never break delivery — but a
-                    // throwing hook means the consumer just lost their push
-                    // observability, which they must be able to see.
-                    logger.warn('[auth] onPushResult hook threw:', err);
-                  }
-                }
-
-                // The common failure mode is per-endpoint: sendPush isolates
-                // each subscription via allSettled and reports failures as
-                // results, so they never hit the transport catch above. A
-                // VAPID misconfig (403 on every send, forever) or corrupt
-                // stored keys would otherwise be invisible unless the
-                // optional onPushResult hook is wired — the logger is the
-                // floor, the hook the rich channel. Expired endpoints are
-                // excluded: they are handled (pruned) right below.
-                const failed = results.filter((r) => !r.success && !r.expired);
-                if (failed.length > 0) {
-                  logger.warn(
-                    `[auth] push delivery to user ${userId} failed for ${failed.length}/${results.length} subscription(s):`,
-                    failed.map((r) => r.statusCode ?? String(r.error))
-                  );
-                }
-
-                // Prune subscriptions the push service reported as gone (410/404).
-                // sendPush already proved they're dead, so delete directly rather
-                // than re-probing — abandoned endpoints would otherwise be retried
-                // on every send forever.
-                for (const result of results) {
-                  if (result.expired) {
-                    // Best-effort (the outer catch must not abort the loop),
-                    // but never silent: a persistently failing prune means
-                    // this dead endpoint is re-fetched on every future send —
-                    // exactly the waste pruning exists to prevent. Endpoint
-                    // URLs stay out of the log line (capability discipline).
-                    await pushRepo.delete(userId, result.endpoint).catch((err) => {
-                      logger.warn(
-                        `[auth] failed to prune an expired push subscription for user ${userId}:`,
-                        err
-                      );
-                    });
-                  }
-                }
-              }
-            }
+          // Asked after the live event, which drops the streams it finds dead:
+          // a user whose last one was gets the push.
+          if (channels.includes('push') && prefs.push && !sse.isOnline(userId)) {
+            offline.push(userId);
           }
         } catch (err) {
-          logger.error(`[auth] notification "${typeKey}" delivery to user ${userId} failed:`, err);
+          reportFailure(typeKey, userId, err);
         }
       }
+
+      const next = offline.values();
+      const worker = async () => {
+        for (const userId of next) {
+          try {
+            await pushTo(userId, payload);
+          } catch (err) {
+            reportFailure(typeKey, userId, err);
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: PUSH_WORKERS }, worker));
     },
 
     async getForUser(userId, options) {

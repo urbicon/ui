@@ -125,7 +125,7 @@ export const de = {
       passwordReset: {
         subject: 'Setze dein Passwort zurück — {appName}',
         heading: 'Passwort zurücksetzen',
-        body: 'Wir haben eine Anfrage zum Zurücksetzen deines Passworts erhalten. Dieser Link läuft in 1 Stunde ab.',
+        body: 'Wir haben eine Anfrage zum Zurücksetzen deines Passworts erhalten. Dieser Link ist {expiresIn} gültig.',
         cta: 'Passwort zurücksetzen',
         ignore: 'Falls du dies nicht angefordert hast, kannst du diese E-Mail ignorieren.'
       },
@@ -139,7 +139,7 @@ export const de = {
       changeEmail: {
         subject: 'Bestätige deine neue E-Mail-Adresse — {appName}',
         heading: 'E-Mail bestätigen',
-        body: 'Bestätige diese Adresse, um sie für dein {appName}-Konto zu verwenden. Dieser Link läuft in 1 Stunde ab.',
+        body: 'Bestätige diese Adresse, um sie für dein {appName}-Konto zu verwenden. Dieser Link ist {expiresIn} gültig.',
         cta: 'E-Mail bestätigen',
         ignore: 'Falls du dies nicht angefordert hast, kannst du diese E-Mail ignorieren.'
       },

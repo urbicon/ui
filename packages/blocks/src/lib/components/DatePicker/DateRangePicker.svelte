@@ -495,10 +495,10 @@
   </Input>
 
   {#if remoteStart.name}
-    <input type="hidden" name={remoteStart.name} value={hiddenStart} />
+    <input type="hidden" name={remoteStart.name} {disabled} value={hiddenStart} />
   {/if}
   {#if remoteEnd.name}
-    <input type="hidden" name={remoteEnd.name} value={hiddenEnd} />
+    <input type="hidden" name={remoteEnd.name} {disabled} value={hiddenEnd} />
   {/if}
 </div>
 

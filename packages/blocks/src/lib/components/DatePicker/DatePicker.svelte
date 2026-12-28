@@ -466,7 +466,7 @@
   </Input>
 
   {#if name}
-    <input type="hidden" {name} value={hiddenValue} />
+    <input type="hidden" {name} {disabled} value={hiddenValue} />
   {/if}
 </div>
 
