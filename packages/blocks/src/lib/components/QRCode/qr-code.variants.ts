@@ -13,13 +13,14 @@ export const qrCodeVariants = tv({
     // Optional framing so the code can sit on a guaranteed-light card (the
     // scan-safe default look) without the consumer hand-building one: many
     // scanners fail on light modules on a dark ground. Ramp steps, not roles,
-    // which flip in dark mode. `scheme-light` with roles is no way around that:
-    // in a build for browsers without `light-dark()`, which Vite's default
-    // target includes, the roles are resolved at `:root` already.
+    // which flip in dark mode. `scheme-light` is there for a role the consumer
+    // puts on the card, and does not replace the steps: in a build for browsers
+    // without `light-dark()`, which Vite's default target includes, the roles
+    // are resolved at `:root` already.
     frame: {
       none: {},
       card: {
-        root: 'bg-neutral-0 text-neutral-900 border border-neutral-200 rounded-lg p-3 shadow-[var(--blocks-shadow-sm)]'
+        root: 'scheme-light bg-neutral-0 text-neutral-900 border border-neutral-200 rounded-lg p-3 shadow-[var(--blocks-shadow-sm)]'
       }
     }
   },

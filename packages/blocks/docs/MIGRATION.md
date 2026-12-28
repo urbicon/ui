@@ -13,6 +13,21 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.56.0
+
+### Your styles on `<body>` win
+
+The library's ground and text colour for the `<body>` stood outside every CSS layer and beat most of
+what an app wrote there. They are in `@layer base` now, so rules and classes that did nothing until now
+take effect: `<body class="bg-white">`, or a `<style>body { background: #fff }</style>` in `app.html`.
+Such a ground stays white in dark mode, under light text. Look through `app.html` and your CSS:
+
+```sh
+rg -n '<body[^>]*class=|(^|[\s,}>])body\s*[,{]' src
+```
+
+Remove what you do not want, or write it with a token: `bg-surface-base`.
+
 ## 8.55.0
 
 ### Calendar: `draggable` works in every view, and moves the time as well
