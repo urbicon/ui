@@ -33,7 +33,12 @@ describe('applyFromName', () => {
   });
 });
 
-const ctx = { name: 'Aya', url: 'https://app.test/verify?token=abc', appName: 'Cookery' };
+const ctx = {
+  name: 'Aya',
+  url: 'https://app.test/verify?token=abc',
+  appName: 'Cookery',
+  expiresIn: '15 minutes'
+};
 
 describe('default mail builders', () => {
   it('verification mail interpolates name + appName and ships html + text', () => {
@@ -49,6 +54,16 @@ describe('default mail builders', () => {
     expect(mail.html).not.toContain('{appName}');
     expect(mail.text).not.toContain('{name}');
   });
+
+  it.each([buildPasswordResetEmail, buildChangeEmail])(
+    '%o says how long the link works',
+    (build) => {
+      expect(build(ctx, en).text).toContain('This link expires in 15 minutes.');
+      expect(build({ ...ctx, expiresIn: '15 Minuten' }, de).html).toContain(
+        'Dieser Link ist 15 Minuten gültig.'
+      );
+    }
+  );
 
   it('localizes to German when the de bundle is passed', () => {
     const mail = buildVerificationEmail(ctx, de);

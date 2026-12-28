@@ -101,11 +101,11 @@ export async function unsubscribeFromPush(): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
 
   try {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-    if (subscription) {
-      await subscription.unsubscribe();
-    }
+    // Not `ready`, which never settles without a worker: this is called on the
+    // way to a sign-out, which has to happen either way.
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    await subscription?.unsubscribe();
   } catch {
     // Ignore
   }

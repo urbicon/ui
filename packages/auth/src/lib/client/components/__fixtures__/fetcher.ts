@@ -63,3 +63,10 @@ export function mounter() {
     flushSync();
   };
 }
+
+/** The JSON body of the last request a {@link fetcherReturning} mock has seen. */
+export function lastRequestBody(fetcher: typeof globalThis.fetch) {
+  const calls = vi.mocked(fetcher).mock.calls;
+  const [, init] = calls[calls.length - 1] as [string, RequestInit];
+  return JSON.parse(init.body as string);
+}

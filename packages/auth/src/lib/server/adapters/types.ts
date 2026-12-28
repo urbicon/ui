@@ -714,6 +714,10 @@ export interface CreatePasskeyData {
 export interface PasskeyRepository {
   findByUserId(userId: string): Promise<Passkey[]>;
   findByCredentialId(credentialId: string): Promise<Passkey | null>;
+  /**
+   * Throws for a `credentialId` that is stored already, whoever owns it. An
+   * upsert would hand the account's passkey to whoever registers that id again.
+   */
   create(userId: string, passkey: CreatePasskeyData): Promise<Passkey>;
   /**
    * Compare-and-set the signature counter: bump it to `counter` **only if the

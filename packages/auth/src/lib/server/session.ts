@@ -14,6 +14,7 @@ import {
   type SessionMeta,
   setRefreshCookie
 } from './refresh-token.js';
+import { forgetStaySignedIn, sessionMaxAge } from './stay-signed-in.js';
 
 /**
  * Build the per-session metadata (user-agent + optional IP) from a request
@@ -62,7 +63,7 @@ export async function setSessionCookie<R extends string>(
 ): Promise<void> {
   const domain = resolveCookieDomain(config);
   const token = await createSessionToken(payload, config);
-  const maxAge = parseDurationSeconds(config.expiresIn ?? '7d');
+  const maxAge = sessionMaxAge(cookies, parseDurationSeconds(config.expiresIn ?? '7d'));
   const sameSite = config.cookieSameSite ?? 'lax';
   cookies.set(cookieName(config), token, {
     path: '/',
@@ -220,4 +221,5 @@ export async function establishSession<R extends string>(
 export function endSession<R extends string>(cookies: Cookies, config: AuthConfig<R>): void {
   clearSessionCookie(cookies, config.jwt);
   if (config.refreshToken) clearRefreshCookie(cookies, config.refreshToken);
+  forgetStaySignedIn(cookies);
 }
