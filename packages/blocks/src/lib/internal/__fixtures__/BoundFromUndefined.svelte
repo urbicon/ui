@@ -68,12 +68,12 @@
 <Collapsible title="Collapsible" bind:open={bound.collapsible}>Text</Collapsible>
 
 <ToolCallCard
-  toolCall={{ id: 't', name: 'lookup', state: 'complete', input: {} }}
+  toolCall={{ type: 'tool-call', id: 't', name: 'lookup', state: 'complete', input: {} }}
   bind:open={bound.tool}
 />
 
 <ReasoningDisclosure
-  reasoning={{ text: 'Because' }}
+  reasoning={{ type: 'reasoning', text: 'Because' }}
   reasoningLabel="Reasoning"
   bind:open={bound.reasoning}
 />
@@ -81,18 +81,22 @@
 <JourneyTimeline
   items={[
     { id: 'door', title: 'Door', status: 'complete' },
-    { id: 'depot', title: 'Depot', status: 'upcoming' }
+    { id: 'depot', title: 'Depot', status: 'pending' }
   ]}
   bind:focusId={bound.focus}
 >
   {#snippet node(item)}{item.title} detail{/snippet}
 </JourneyTimeline>
 
-<div data-testid="planner"><Planner view="week" bind:value={bound.planner} /></div>
+<div data-testid="planner">
+  <Planner view="week" items={[]} getDate={() => new Date()} bind:value={bound.planner} />
+</div>
 <div data-testid="timeline">
   <ResourceTimeline
-    resources={[{ id: 'r', name: 'Room' }]}
+    resources={[{ id: 'r', label: 'Room' }]}
     items={[]}
+    getResourceId={() => 'r'}
+    getRange={() => ({ start: new Date(), end: new Date() })}
     bind:value={bound.timeline}
   />
 </div>

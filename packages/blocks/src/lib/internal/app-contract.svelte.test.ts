@@ -102,7 +102,7 @@ describe('a variable bound while it is undefined', () => {
 });
 
 describe('a JourneyTimeline node that is gone', () => {
-  const nodes = ['a', 'b', 'c'].map((id) => ({ id, title: id.toUpperCase(), status: 'upcoming' }));
+  const nodes = ['a', 'b', 'c'].map((id) => ({ id, title: id.toUpperCase(), status: 'pending' }));
   const node = createRawSnippet(() => ({ render: () => '<p>detail</p>' }));
   const expanded = () =>
     [...document.querySelectorAll('button[aria-expanded="true"]')].map((el) =>
@@ -208,7 +208,7 @@ describe('aria-label, aria-labelledby and aria-describedby', () => {
     [
       'JourneyTimeline',
       JourneyTimeline as Component<any>,
-      { items: [{ id: 'a', title: 'A', status: 'upcoming', focusable: false }] },
+      { items: [{ id: 'a', title: 'A', status: 'pending', focusable: false }] },
       'ol'
     ]
   ])('land on the element %s announces, and nowhere else', (_, component, props, target) => {
