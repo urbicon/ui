@@ -556,3 +556,30 @@ describe('Calendar (legend)', () => {
     expect(dayCell('2026-06-15')).not.toBeNull();
   });
 });
+
+describe('Calendar — where it opens', () => {
+  const nextYear = new Date().getFullYear() + 1;
+  const lastYear = nextYear - 2;
+  const enabledDays = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('button[data-date]')].filter(
+      (day) => !day.disabled && day.getAttribute('aria-disabled') !== 'true'
+    );
+
+  it.each([
+    ['minDate', { minDate: new Date(nextYear, 5, 10) }, `${nextYear}-06-10`],
+    ['maxDate', { maxDate: new Date(lastYear, 5, 10) }, `${lastYear}-06-10`]
+  ])('goes to %s where today is past it', (_name, props, day) => {
+    renderCalendar(props);
+    expect(dayCell(day)).not.toBeNull();
+    expect(enabledDays().length).toBeGreaterThan(0);
+  });
+
+  it('stays where `default*` or the value puts it', () => {
+    const minDate = new Date(nextYear, 5, 10);
+    renderCalendar({ minDate, defaultDate: new Date(2026, 5, 15) });
+    expect(dayCell('2026-06-15')).not.toBeNull();
+    dispose?.();
+    renderCalendar({ minDate, value: new Date(2026, 5, 15) });
+    expect(dayCell('2026-06-15')).not.toBeNull();
+  });
+});

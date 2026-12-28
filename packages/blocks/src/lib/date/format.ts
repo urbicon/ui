@@ -26,6 +26,15 @@ import { getWeekDates, getWeekNumber } from './geometry';
  */
 const DEFAULT_LOCALE = 'en';
 
+/**
+ * The formatter for dates. Gregorian in every locale, because the grids are: `th`, `fa`
+ * and, depending on the ICU build, `ar-SA` default to a calendar that counts other years
+ * or months.
+ */
+function dateFormatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat(locale, { calendar: 'gregory', ...options });
+}
+
 /** Localized week-number labels for the `formatWeekTitle` prefix (e.g. "KW"). */
 const WEEK_LABELS: Record<string, string> = {
   de: 'KW',
@@ -50,7 +59,7 @@ export function getWeekdayNames(
   weekStartsOn: number = 1,
   format: 'narrow' | 'short' | 'long' = 'short'
 ): string[] {
-  const formatter = new Intl.DateTimeFormat(locale, { weekday: format });
+  const formatter = dateFormatter(locale, { weekday: format });
   const names: string[] = [];
 
   // Anchor on a known week (2026-01-04 is a Sunday, 2026-01-05 a Monday).
@@ -78,7 +87,7 @@ export function formatMonthYear(
   locale: string = DEFAULT_LOCALE
 ): string {
   const date = new Date(year, month, 1);
-  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(date);
+  return dateFormatter(locale, { month: 'long', year: 'numeric' }).format(date);
 }
 
 /** Format a date for a detail header, e.g. "Do, 12. März", "Thu, March 12". */
@@ -92,12 +101,12 @@ export function formatDate(
     day: 'numeric',
     month: 'long'
   };
-  return new Intl.DateTimeFormat(locale, options ?? defaultOptions).format(date);
+  return dateFormatter(locale, options ?? defaultOptions).format(date);
 }
 
 /** Format a date for a screen-reader label, e.g. "Donnerstag, 12. März 2026". */
 export function formatDateFull(date: Date, locale: string = DEFAULT_LOCALE): string {
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormatter(locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -120,7 +129,7 @@ export function formatWeekTitle(
   const thursday = weekDates[(4 - weekStartsOn + 7) % 7];
   const weekNum = getWeekNumber(thursday);
 
-  const monthYear = new Intl.DateTimeFormat(locale, {
+  const monthYear = dateFormatter(locale, {
     month: 'long',
     year: 'numeric'
   }).format(thursday);
@@ -142,7 +151,7 @@ export function formatWeekRange(
   weekStartsOn: number = 1
 ): string {
   const weekDates = getWeekDates(date, weekStartsOn);
-  const formatter = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' });
+  const formatter = dateFormatter(locale, { day: 'numeric', month: 'long' });
   return formatter.formatRange(weekDates[0], weekDates[6]);
 }
 
@@ -153,7 +162,7 @@ export function formatWeekRange(
  * for a single ISO week prefer {@link formatWeekRange}.
  */
 export function formatDateRange(start: Date, end: Date, locale: string = DEFAULT_LOCALE): string {
-  const formatter = new Intl.DateTimeFormat(locale, {
+  const formatter = dateFormatter(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric'
@@ -166,7 +175,7 @@ export function formatDateRange(start: Date, end: Date, locale: string = DEFAULT
  * "Thu, March 19, 2026" (en-US).
  */
 export function formatDayTitle(date: Date, locale: string = DEFAULT_LOCALE): string {
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormatter(locale, {
     weekday: 'short',
     day: 'numeric',
     month: 'long',
@@ -246,5 +255,5 @@ export function formatTimeRange(start: Date, end?: Date, locale: string = DEFAUL
  */
 export function formatMonthShort(month: number, locale: string = DEFAULT_LOCALE): string {
   const date = new Date(2026, month, 1);
-  return new Intl.DateTimeFormat(locale, { month: 'short' }).format(date);
+  return dateFormatter(locale, { month: 'short' }).format(date);
 }

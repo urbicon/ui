@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib/i18n/index.js';
   import CheckIconDefault from '#lib/icons/CheckIcon.svelte';
   import CopyIconDefault from '#lib/icons/CopyIcon.svelte';
@@ -55,6 +56,7 @@
   }: ChatMessageProps = $props();
 
   const bt = useBlocksI18n();
+  const i18n = useI18n();
   const blocksConfig = getBlocksConfig();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);
 
@@ -132,7 +134,10 @@
 
   const createdAtIso = $derived(message.createdAt?.toISOString());
   const createdAtTime = $derived(
-    message.createdAt?.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    message.createdAt?.toLocaleTimeString(resolveDateLocale(undefined, i18n.locale), {
+      hour: '2-digit',
+      minute: '2-digit'
+    })
   );
 
   // ── Copy interaction ─────────────────────────────────────────────────────

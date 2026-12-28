@@ -240,3 +240,42 @@ describe('formatMonthShort', () => {
     expect(formatMonthShort(11, 'en-US')).toBe('Dec');
   });
 });
+
+// Their own calendars count other years (`th`) or other months and days (`fa`, `ar-SA`)
+// than a month grid built from `Date#getMonth` and `Date#getDate`.
+describe('the calendar is Gregorian in every locale', () => {
+  const day = new Date(2026, 2, 15);
+  /** Digits of any script as ASCII. */
+  const ascii = (text: string) =>
+    text
+      .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660))
+      .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
+
+  it.each([
+    ['th', 'มีนาคม'],
+    ['th-u-ca-buddhist', 'มีนาคม'],
+    ['fa', 'مارس'],
+    ['ar-SA-u-ca-islamic', 'مارس']
+  ])('%s', (locale, march) => {
+    for (const text of [
+      formatMonthYear(2026, 2, locale),
+      formatDateFull(day, locale),
+      formatDayTitle(day, locale),
+      formatWeekTitle(day, 1, locale)
+    ]) {
+      expect(text).toContain(march);
+      expect(ascii(text)).toContain('2026');
+    }
+    expect(formatMonthShort(2, locale)).toBe(
+      new Intl.DateTimeFormat(locale, { month: 'short', calendar: 'gregory' }).format(day)
+    );
+    expect(ascii(formatDate(day, locale))).toContain('15');
+    expect(ascii(formatDateRange(day, new Date(2026, 2, 17), locale))).toMatch(/15.*17|17.*15/);
+    expect(ascii(formatWeekRange(day, locale))).toMatch(/9.*15|15.*9/);
+  });
+
+  it('unless the caller of `formatDate` names one', () => {
+    const options = { year: 'numeric', calendar: 'buddhist' } as const;
+    expect(formatDate(day, 'th', options)).toContain('2569');
+  });
+});

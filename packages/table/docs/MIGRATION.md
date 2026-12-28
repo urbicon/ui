@@ -67,6 +67,15 @@ rg -n "\b(Yes|No|Unassigned)\b" --glob '*.{test,spec}.*' .
 
 - **A test looks for the English words in a German table:** use the German ones.
 
+### `DateCell`: `datetime` shows the time, `0` is a date
+
+`format="datetime"` wrote the date alone. It adds the time now, like `showTime`, except for a day
+without one. The number `0` is the first moment of 1970 here, as it is for sorting and filtering; it
+drew the fallback before. If your data uses `0` for "never", make it `null`.
+
+The cell still writes the calendar of its locale: under `th` it shows 2569 where the `DatePicker` and
+the `Calendar` of blocks show 2026.
+
 ## 8.55.0
 
 ### Row actions show their intent under the pointer

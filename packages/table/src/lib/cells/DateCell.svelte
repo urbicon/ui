@@ -1,7 +1,13 @@
 <script lang="ts" generics="Item">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { getNestedValue } from '#lib/utils/index.js';
-  import { readDate, toDayNumber, toIntlTimeZone, toMoment } from '#lib/utils/values.js';
+  import {
+    isEmptyValue,
+    readDate,
+    toDayNumber,
+    toIntlTimeZone,
+    toMoment
+  } from '#lib/utils/values.js';
   import { dateCellVariants } from '#lib/variants/index.js';
   import type { DateCellProps } from './cells.types';
 
@@ -37,7 +43,7 @@
     if (!key) return null;
 
     const raw = getNestedValue(row, String(key));
-    if (!raw) return null;
+    if (isEmptyValue(raw)) return null;
 
     const value =
       readDate(raw) ??
@@ -87,7 +93,7 @@
           options.dateStyle = 'medium';
       }
 
-      if (showTime && !day) {
+      if ((showTime || format === 'datetime') && !day) {
         options.timeStyle = 'short';
       }
 

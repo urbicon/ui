@@ -5,6 +5,7 @@ import { type ComponentProps, tick } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_DISPLAY_NAME_LENGTH } from '../../../display-name.js';
 import { fetcherReturning, jsonResponse, mounter, settle } from '../__fixtures__/fetcher.js';
+import LocaleHarness from '../__fixtures__/LocaleHarness.svelte';
 import { errorRegion, statusRegion } from '../__fixtures__/live-regions.js';
 import ProviderHarness from '../__fixtures__/ProviderHarness.svelte';
 import type { PasskeyManagerProps } from './index.js';
@@ -898,5 +899,24 @@ describe('PasskeyManager — the rename form does not leak events to its surroun
     // Read off the shared constant, not a literal: the point is that the field
     // and `validateDisplayName` cannot be given different numbers.
     expect(field.getAttribute('maxlength')).toBe(String(MAX_DISPLAY_NAME_LENGTH));
+  });
+});
+
+describe('PasskeyManager — dates', () => {
+  it.each([
+    ['en', ['Mar 15, 2026', 'Apr 2, 2026']],
+    ['de', ['15.03.2026', '02.04.2026']]
+  ] as const)('are written the way the provider locale %s does', async (locale, days) => {
+    const item = passkey({
+      createdAt: new Date(2026, 2, 15, 12).toISOString(),
+      lastUsedAt: new Date(2026, 3, 2, 12).toISOString()
+    });
+    mountInBody(LocaleHarness, {
+      component: PasskeyManager as never,
+      componentProps: { fetcher: fetcherReturning(jsonResponse(200, { passkeys: [item] })) },
+      locale
+    });
+    await settle();
+    for (const day of days) expect(document.body.textContent).toContain(day);
   });
 });

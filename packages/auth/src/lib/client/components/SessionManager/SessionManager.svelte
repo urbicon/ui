@@ -8,6 +8,7 @@
     Separator,
     Spinner
   } from '@urbicon-ui/blocks';
+  import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { onMount } from 'svelte';
   import { mergeAuthLocale, useAuthLocale } from '../../../i18n/index.js';
   import { csrfFetch } from '../../csrf.js';
@@ -34,8 +35,13 @@
     resolveAuthSlotClasses(blocksConfig, 'SessionManager', preset, slotClassesProp)
   );
 
+  const i18n = useI18n();
   const authLocale = useAuthLocale();
   const t = $derived(mergeAuthLocale(authLocale(), tProp));
+  const locale = $derived(resolveDateLocale(undefined, i18n.locale));
+  // The month as a word: `en` serves readers of `4/3` and of `3/4`.
+  const formatTime = (iso: string) =>
+    new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 
   interface SessionRow {
     id: string;
@@ -221,7 +227,7 @@
               {/if}
             </span>
             <span class={cls('text-text-tertiary text-xs')}>
-              {t.sessions.lastActive}: {new Date(session.lastActive).toLocaleString()}
+              {t.sessions.lastActive}: {formatTime(session.lastActive)}
               {#if session.ip}&middot; {session.ip}{/if}
             </span>
           </div>

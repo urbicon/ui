@@ -407,6 +407,12 @@ words as `expiresIn`.
 returns the same row as `findById`, `revokeAllForUser` ends every family, `passkey.create`
 refuses a credential id it already has. An `SSEManager` of your own needs `closeUser(userId)`.
 
+**`<PasskeyManager>` and `<SessionManager>` write dates in the locale of the `I18nProvider`**, with
+the month as a word in English: `Mar 4, 2026`. They used the numbers of the browser's locale. An app
+without a provider gets the English form in every browser, also where its texts come from `t`: put an
+`<I18nProvider>` with your locale around them. It takes `de`, `en`, `es`, `fr`, `it` and `nl`; in any
+other language the dates stay English.
+
 ### Breaking in 8.49.0
 
 **Turning on a second factor takes the current password.** `enable` answers with the backup

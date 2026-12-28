@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { fetcherReturning, jsonResponse, mounter, settle } from '../__fixtures__/fetcher.js';
+import LocaleHarness from '../__fixtures__/LocaleHarness.svelte';
 import { errorMessage, errorRegion, liveRegionsAround } from '../__fixtures__/live-regions.js';
 import type { SessionManagerProps } from './index.js';
 import SessionManager from './SessionManager.svelte';
@@ -147,4 +148,21 @@ describe('SessionManager (component)', () => {
       expect(errorRegion().textContent).toContain('An error occurred');
     }
   );
+});
+
+describe('SessionManager — dates', () => {
+  it.each([
+    ['en', 'Mar 15, 2026'],
+    ['de', '15.03.2026']
+  ] as const)('are written the way the provider locale %s does', async (locale, day) => {
+    const lastActive = new Date(2026, 2, 15, 12).toISOString();
+    const fetcher = fetcherReturning(jsonResponse(200, { sessions: [session({ lastActive })] }));
+    mountInBody(LocaleHarness, {
+      component: SessionManager as never,
+      componentProps: { fetcher },
+      locale
+    });
+    await settle();
+    expect(screen.getByRole('listitem').textContent).toContain(day);
+  });
 });

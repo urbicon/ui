@@ -88,6 +88,18 @@ Decimal steps no longer drift: three steps of 0.1 are 0.3.
 Text typed without picking an option posted an empty value and passed `required`. The field is
 invalid now until an option is picked. Without `required` nothing changes.
 
+### Dates: one calendar and the provider's language
+
+- **`Calendar`, `Planner` and `ResourceTimeline` name Gregorian dates in every locale**, as `DatePicker`
+  does. The grid counts Gregorian days, but under `fa` its title and the names of its days were Persian, and under
+  `th` the title read 2569. The same goes for the functions of `@urbicon-ui/blocks/date`;
+  `formatDate(date, locale, { calendar: 'buddhist' })` still gives another calendar.
+- **`Calendar` and `DatePicker` open on the nearest day the bounds allow** when today is outside `minDate`
+  and `maxDate` and neither the value nor a `default*` prop names a day. They opened on this month, even
+  where none of its days can be picked.
+- **`ChatMessage` writes `createdAt` in the locale of the `I18nProvider`**, not in that of the browser.
+  Without a provider that is English: `02:05 PM`.
+
 ### Two new translation keys
 
 `numberInput.invalidNumber` ("Invalid number") and `combobox.pickOption` are messages a reader sees.
