@@ -403,15 +403,15 @@ describe('serialization details the roundtrip only reaches implicitly', () => {
 });
 
 describe('read tolerance — an unparsable value never throws', () => {
-  it.each(['abc', '0', '-2', '2.5', '1e3', ''])(
+  it.each(['abc', '0', '-2', '2.5', '1e3', '', '9007199254740993', '9'.repeat(400)])(
     'falls back to the default page for page=%s',
     (raw) => {
       expect(searchParamsToViewSnapshot(new URLSearchParams(`page=${raw}`)).page).toBe(1);
     }
   );
 
-  it('falls back to the default size for a non-numeric size', () => {
-    expect(searchParamsToViewSnapshot(new URLSearchParams('size=lots')).pageSize).toBe(10);
+  it.each(['lots', '9'.repeat(400)])('falls back to the default size for size=%s', (raw) => {
+    expect(searchParamsToViewSnapshot(new URLSearchParams(`size=${raw}`)).pageSize).toBe(10);
   });
 
   it('parses the explicit ungrouped marker back to null', () => {
@@ -457,8 +457,6 @@ describe('the load path does not alias the defaults object it was handed', () =>
   // `load` and the component (`export const invoiceView = …`), so handing the
   // caller's own array back out means a `load` that normalises the snapshot in
   // place poisons that constant for every later request on the process.
-  // Positive control: drop the spreads in `resolveViewDefaults` and all four
-  // assertions go red.
   it('copies the composite axes the URL did not name', () => {
     const shared = {
       pageSize: 25,
@@ -470,10 +468,11 @@ describe('the load path does not alias the defaults object it was handed', () =>
     expect(snap.filters).not.toBe(shared.filters);
     expect(snap.sort).not.toBe(shared.sort);
 
+    snap.filters[0].value = 'OPEN';
     snap.filters.push({ column: 'x', operator: 'equals', value: 'y' });
     if (snap.sort) snap.sort.direction = 'asc';
 
-    expect(shared.filters).toHaveLength(1);
+    expect(shared.filters).toEqual([{ column: 'status', operator: 'equals', value: 'open' }]);
     expect(shared.sort.direction).toBe('desc');
   });
 });

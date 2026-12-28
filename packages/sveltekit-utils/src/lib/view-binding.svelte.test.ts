@@ -12,14 +12,19 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   back,
+  cancelNextNavigation,
+  download,
   goto,
+  link,
   navigationLog,
   resetMockApp,
   setNavigationLatency
 } from '../test-support/app-harness.svelte';
 import { TestView } from '../test-support/test-view.svelte';
 import type { TableViewFilter } from './table-view';
-import { __resetUrlWriterForTests, bindViewToUrl } from './view-binding.svelte';
+import { updateUrlSearchParams } from './url.svelte';
+import { __resetUrlWriterForTests } from './url-writer';
+import { bindViewToUrl } from './view-binding.svelte';
 
 // ── Harness plumbing ────────────────────────────────────────────────────────
 
@@ -27,11 +32,9 @@ import { page } from '../test-support/app-harness.svelte';
 
 const search = () => page.url.search;
 
-/** Flush the writer microtask, the goto microtask, then the effects. */
+/** Flush the writer microtask, those of `goto`, then the effects. */
 async function land(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  for (let tick = 0; tick < 5; tick++) await Promise.resolve();
   flushSync();
 }
 
@@ -47,6 +50,14 @@ function inRoot(fn: () => void): () => void {
   roots.push(destroy);
   flushSync();
   return destroy;
+}
+
+/** What Svelte does for the next page or the other branch: create it, destroy the old one, then run effects. */
+function replaceRoot(destroyOld: () => void, fn: () => void): void {
+  roots.push($effect.root(fn));
+  destroyOld();
+  roots = roots.filter((destroy) => destroy !== destroyOld);
+  flushSync();
 }
 
 beforeEach(() => {
@@ -102,6 +113,12 @@ describe('bindViewToUrl — init', () => {
         bindViewToUrl(view, { axes: ['sort'] });
       })
     ).toThrow(/duplicate claim url:sort/);
+  });
+
+  it('lets the next page bind the same keys', () => {
+    const leave = inRoot(() => bindViewToUrl(new TestView()));
+    expect(() => replaceRoot(leave, () => bindViewToUrl(new TestView()))).not.toThrow();
+    expect(() => inRoot(() => bindViewToUrl(new TestView()))).toThrow(/URL key "q"/);
   });
 
   it('releases its claims on destroy, so a remounting child can bind again', () => {
@@ -210,16 +227,14 @@ describe('bindViewToUrl — view to URL', () => {
 
   it('mirrors an external application only with reflectExternal (then via replaceState)', async () => {
     const view = new TestView();
-    inRoot(() => bindViewToUrl(view)); // default: false
+    const leave = inRoot(() => bindViewToUrl(view)); // default: false
     view.applyExternal({ search: 'stored' }, 'external');
     flushSync();
     await advance(1000);
     expect(navigationLog.gotoCount).toBe(0); // address bar untouched without interaction
 
     const mirrored = new TestView();
-    __resetUrlWriterForTests();
-    resetMockApp();
-    inRoot(() => bindViewToUrl(mirrored, { reflectExternal: true }));
+    replaceRoot(leave, () => bindViewToUrl(mirrored, { reflectExternal: true }));
     mirrored.applyExternal({ search: 'stored' }, 'external');
     flushSync();
     await advance(300);
@@ -507,5 +522,289 @@ describe('bindViewToUrl — teardown withdraws unflushed writer jobs', () => {
     roots = roots.filter((d) => d !== destroy);
     await land(); // the writer flush runs — and must find nothing to send
     expect(navigationLog.gotoCount).toBe(0);
+  });
+});
+
+describe('bindViewToUrl — next to the setters', () => {
+  /** One binding with the default debounce on a page whose `load` takes 1 s. */
+  function slowPage(start = ''): TestView {
+    resetMockApp(start);
+    const view = new TestView();
+    inRoot(() => bindViewToUrl(view));
+    setNavigationLatency(1000);
+    return view;
+  }
+  const type = (view: TestView, text: string) => {
+    view.search = text;
+    flushSync();
+  };
+
+  it.each([
+    ['is still debounced', 100],
+    ['is under way', 500]
+  ])('a setter and a search that %s both reach the URL, and the text stays', async (_name, ms) => {
+    const view = slowPage();
+    type(view, 'ada');
+    await advance(ms);
+    updateUrlSearchParams({ status: 'open' });
+    await advance(400);
+    await advance(3000);
+    expect(Object.fromEntries(new URLSearchParams(search()))).toEqual({ q: 'ada', status: 'open' });
+    expect(view.search).toBe('ada');
+  });
+
+  it('the landing of a setter leaves a newer edit alone', async () => {
+    const view = slowPage();
+    updateUrlSearchParams({ status: 'open' });
+    await advance(900);
+    type(view, 'ada');
+    await advance(100);
+    expect(search()).toBe('?status=open');
+    expect(view.search).toBe('ada');
+    await advance(3000);
+    await advance(3000);
+    expect(search()).toBe('?status=open&q=ada');
+  });
+
+  it('takes a key a setter writes at once, and keeps the edit that is not sent yet', async () => {
+    const view = slowPage('?page=3');
+    expect(view.page).toBe(3);
+    type(view, 'ada');
+    updateUrlSearchParams({ page: null });
+    expect(view.page).toBe(1);
+    expect(view.search).toBe('ada');
+    await advance(300);
+    await advance(3000);
+    expect(search()).toBe('?q=ada');
+    expect(view.page).toBe(1);
+  });
+
+  it('takes what a setter wrote before the view was bound', async () => {
+    // The `onMount` of a child runs before the effects of its parent.
+    const view = new TestView();
+    inRoot(() => {
+      $effect.root(() => {
+        $effect(() => updateUrlSearchParams({ q: 'saved' }));
+      });
+      bindViewToUrl(view);
+    });
+    expect(view.search).toBe('saved');
+    expect(view.wasInitApplied('search')).toBe(true);
+    expect(view.wasInitApplied('sort')).toBe(false);
+    await advance(300);
+    await advance(300);
+    expect(search()).toBe('?q=saved');
+    expect(view.search).toBe('saved');
+  });
+
+  it('does not run an effect again that calls a setter', async () => {
+    let runs = 0;
+    slowPage();
+    inRoot(() => {
+      $effect(() => {
+        runs += 1;
+        updateUrlSearchParams({ q: 'saved' });
+      });
+    });
+    await advance(1000);
+    await advance(1000);
+    expect(search()).toBe('?q=saved');
+    expect(runs).toBe(1);
+  });
+
+  it('takes what a setter wrote when the view is bound while it loads', async () => {
+    resetMockApp('?page=3');
+    setNavigationLatency(1000);
+    updateUrlSearchParams({ q: 'ada', page: null });
+    await advance(500);
+    const view = new TestView();
+    inRoot(() => bindViewToUrl(view));
+    expect([view.search, view.page]).toEqual(['ada', 1]);
+    await advance(3000);
+    expect(search()).toBe('?q=ada');
+  });
+
+  describe('a setter whose navigation never lands', () => {
+    const write = () => updateUrlSearchParams({ q: 'ada', page: null });
+
+    it.each([
+      ['is refused', true],
+      ['is overtaken by a link to the same address', false]
+    ])('%s: the view gives back what it took', async (_name, refused) => {
+      const view = slowPage('?page=3');
+      if (refused) cancelNextNavigation();
+      write();
+      expect(view.search).toBe('ada');
+      if (!refused) link('/?page=3');
+      await advance(1000);
+      expect(search()).toBe('?page=3');
+      expect([view.search, view.page]).toEqual(['', 3]);
+      await advance(3000);
+      expect(navigationLog.gotoCount).toBe(1);
+    });
+
+    it('keeps what the reader has typed since', async () => {
+      const view = slowPage('?page=3');
+      cancelNextNavigation();
+      write();
+      type(view, 'grace');
+      await land();
+      await advance(300);
+      await advance(3000);
+      expect(search()).toBe('?q=grace&page=3');
+      expect([view.search, view.page]).toEqual(['grace', 3]);
+    });
+
+    it('gives it back when the next one lands without it', async () => {
+      const view = slowPage('?page=3');
+      write();
+      await land();
+      link('/?page=3');
+      updateUrlSearchParams({ status: 'open' });
+      await advance(3000);
+      expect(search()).toBe('?page=3&status=open');
+      expect([view.search, view.page]).toEqual(['', 3]);
+    });
+
+    it('gives it back as soon as that link has landed', async () => {
+      const view = slowPage('?page=3');
+      write();
+      await land();
+      link('/?page=3');
+      flushSync();
+      expect([view.search, view.page]).toEqual(['', 3]);
+      view.sort = { column: 'name', direction: 'asc' };
+      flushSync();
+      await advance(300);
+      await advance(3000);
+      expect(search()).toBe('?page=3&sort=name');
+    });
+
+    it('gives back what storage had restored', async () => {
+      const view = slowPage();
+      view.applyExternal({ search: 'old' }, 'external');
+      cancelNextNavigation();
+      write();
+      expect(view.search).toBe('ada');
+      await land();
+      expect(view.search).toBe('old');
+    });
+
+    it('leaves it to the next one while that is under way', async () => {
+      const view = slowPage('?page=3');
+      write();
+      await advance(500);
+      updateUrlSearchParams({ status: 'open' });
+      await advance(600);
+      expect([view.search, view.page]).toEqual(['ada', 1]);
+      await advance(3000);
+      expect(search()).toBe('?q=ada&status=open');
+    });
+  });
+
+  it.each([
+    ['', '/?q=ada', '?tag=x', ''],
+    ['?q=ada', '/?status=open', '?q=ada&tag=x', 'ada']
+  ])('on "%s", a setter while the link %s loads: view and URL agree', async (start, to, end, q) => {
+    const view = slowPage(start);
+    link(to, 1000);
+    await advance(100);
+    updateUrlSearchParams({ tag: 'x' });
+    await advance(3000);
+    expect(search()).toBe(end);
+    expect(view.search).toBe(q);
+  });
+
+  it('bound while a link loads, it does not take what that never brings', async () => {
+    resetMockApp();
+    link('/?q=ada', 1000);
+    await land();
+    const view = new TestView();
+    inRoot(() => bindViewToUrl(view));
+    link('/');
+    await advance(3000);
+    expect(view.search).toBe('');
+  });
+
+  it('takes a link whose landing has an effect call a setter', async () => {
+    const view = new TestView();
+    inRoot(() => {
+      $effect(() => {
+        if (page.url.searchParams.has('q')) updateUrlSearchParams({ status: 'open' });
+      });
+      bindViewToUrl(view);
+    });
+    link('/?q=ada');
+    flushSync();
+    expect(view.search).toBe('ada');
+    await advance(1000);
+    expect(search()).toBe('?q=ada&status=open');
+    expect(view.search).toBe('ada');
+  });
+
+  it('back applies a query that a search sent earlier and never got to', async () => {
+    const view = slowPage('?q=ada');
+    link('/');
+    flushSync();
+    expect(view.search).toBe('');
+    setNavigationLatency(5000);
+    type(view, 'ada');
+    await advance(300);
+    setNavigationLatency(0);
+    type(view, '');
+    await advance(300);
+    expect(search()).toBe('');
+    back();
+    flushSync();
+    expect(search()).toBe('?q=ada');
+    expect(view.search).toBe('ada');
+  });
+
+  it('a search that is still debounced does not call off a click on a link', async () => {
+    const view = slowPage();
+    type(view, 'ada');
+    link('/two', 1000);
+    await land();
+    await advance(300);
+    await advance(700);
+    expect(page.url.pathname).toBe('/two');
+  });
+
+  it('writes a search after the click on a download', async () => {
+    const view = slowPage();
+    download('/export');
+    type(view, 'ada');
+    await advance(300);
+    await advance(3000);
+    expect(search()).toBe('?q=ada');
+  });
+
+  it('writes the search after all when that link leads nowhere', async () => {
+    const view = slowPage();
+    type(view, 'ada');
+    link('/two', 1000);
+    await land();
+    await advance(300);
+    link('/');
+    await advance(300);
+    await advance(1000);
+    expect(page.url.pathname + search()).toBe('/?q=ada');
+  });
+
+  it('a search on the next page starts from that page, not from the one left loading', async () => {
+    resetMockApp('one');
+    const first = new TestView();
+    const leave = inRoot(() => bindViewToUrl(first));
+    setNavigationLatency(1000);
+    type(first, 'abc');
+    await advance(300);
+
+    link('/two?tab=2');
+    const second = new TestView();
+    replaceRoot(leave, () => bindViewToUrl(second));
+    type(second, 'hello');
+    await advance(300);
+    await advance(3000);
+    expect(page.url.pathname + search()).toBe('/two?tab=2&q=hello');
   });
 });

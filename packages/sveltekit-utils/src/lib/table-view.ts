@@ -140,6 +140,12 @@ function parseFilterParam(raw: string): TableViewFilter | null {
   }
 }
 
+/** A positive integer that `assertValidViewSnapshot` accepts too. */
+function parseCount(raw: string): number | null {
+  const count = /^\d+$/.test(raw) ? Number(raw) : 0;
+  return count >= 1 && Number.isSafeInteger(count) ? count : null;
+}
+
 /** The axes a URL names — presence only for params it actually carries. */
 export function viewAxesNamedBy(sp: ReadableSearchParams, prefix = ''): TableViewAxis[] {
   const axes: TableViewAxis[] = [];
@@ -178,18 +184,10 @@ export function searchParamsToViewPartial(
   }
 
   const rawPage = sp.get(`${prefix}page`);
-  if (rawPage !== null && /^\d+$/.test(rawPage) && Number(rawPage) >= 1) {
-    partial.page = Number(rawPage);
-  } else if (rawPage !== null) {
-    partial.page = defaults.page;
-  }
+  if (rawPage !== null) partial.page = parseCount(rawPage) ?? defaults.page;
 
   const rawSize = sp.get(`${prefix}size`);
-  if (rawSize !== null && /^\d+$/.test(rawSize) && Number(rawSize) >= 1) {
-    partial.pageSize = Number(rawSize);
-  } else if (rawSize !== null) {
-    partial.pageSize = defaults.pageSize;
-  }
+  if (rawSize !== null) partial.pageSize = parseCount(rawSize) ?? defaults.pageSize;
 
   // `filter=` (empty marker) and `filter=a:contains:b` both claim the axis;
   // the empty marker claims it as *empty* — the compatible format extension.
@@ -261,7 +259,7 @@ function resolveViewDefaults(defaults: Partial<TableViewSnapshot>): TableViewSna
     sort: defaults.sort ? { ...defaults.sort } : null,
     page: defaults.page ?? 1,
     pageSize: defaults.pageSize ?? 10,
-    filters: defaults.filters ? [...defaults.filters] : [],
+    filters: (defaults.filters ?? []).map((filter) => ({ ...filter })),
     groupBy: defaults.groupBy || null
   };
 }

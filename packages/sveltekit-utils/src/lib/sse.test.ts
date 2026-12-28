@@ -254,6 +254,15 @@ describe('streamSse — request shaping', () => {
     expect(init.headers['x-custom']).toBe('yes');
   });
 
+  it('lets them win in any spelling', async () => {
+    const rec = recordingFetch(sseResponse('data: ok\n\n', 1_000_000));
+    const headers = { 'Content-Type': 'application/vnd.api+json', Accept: '*/*' };
+    for await (const _ of streamSse('/api', { body: {}, headers, fetch: rec.fetch })) void _;
+    const sent = new Headers(rec.init().headers);
+    expect(sent.get('content-type')).toBe('application/vnd.api+json');
+    expect(sent.get('accept')).toBe('*/*');
+  });
+
   it('uses globalThis.fetch when none is injected', async () => {
     const spy = vi
       .spyOn(globalThis, 'fetch')
@@ -286,6 +295,37 @@ describe('streamSse — errors', () => {
     expect((err as SseRequestError).status).toBe(500);
     expect((err as SseRequestError).body).toBe('upstream exploded');
   });
+
+  it('throws SseRequestError when a 2xx response is no event stream, and closes it', async () => {
+    // Never done: the other half of a cloned response keeps `cancel` waiting like this.
+    const cancel = vi.fn(() => new Promise<void>(() => {}));
+    const page = new Response(new ReadableStream({ cancel }), {
+      headers: { 'content-type': 'text/html; charset=utf-8' }
+    });
+    Object.defineProperties(page, {
+      redirected: { value: true },
+      url: { value: 'https://x.test/login' }
+    });
+    const read = streamSse('/api', { fetch: fetchReturning(page) }).next();
+    await expect(read).rejects.toThrow(SseRequestError);
+    await expect(read).rejects.toMatchObject({
+      status: 200,
+      message: 'Expected text/event-stream, got text/html; charset=utf-8 from https://x.test/login'
+    });
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it.each(['text/event-stream', 'Text/Event-Stream;charset=UTF-8', undefined])(
+    'reads a stream whose content-type is %s',
+    async (type) => {
+      const headers: Record<string, string> = type ? { 'content-type': type } : {};
+      const fetch = fetchReturning(
+        new Response(streamOf(encoder.encode('data: ok\n\n'), 1_000_000), { headers })
+      );
+      const { value } = await streamSse('/api', { fetch }).next();
+      expect(value).toEqual({ event: 'message', data: 'ok' });
+    }
+  );
 
   it('throws SseRequestError when a 2xx response has no body', async () => {
     const fetch = fetchReturning(new Response(null, { status: 200 }));
