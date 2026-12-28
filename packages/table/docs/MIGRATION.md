@@ -12,6 +12,14 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.56.0
+
+### `DateCell`: `datetime` shows the time, `0` is a date
+
+`format="datetime"` wrote the date alone. It adds the time now, like `showTime`, except for a day
+without one. The number `0` is the first moment of 1970 here, as it is for sorting and filtering; it
+drew the fallback before. If your data uses `0` for "never", make it `null`.
+
 ## 8.55.0
 
 ### Row actions show their intent under the pointer

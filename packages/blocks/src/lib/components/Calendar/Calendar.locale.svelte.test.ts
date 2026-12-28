@@ -95,3 +95,22 @@ describe('Calendar locale resolution', () => {
     expect(headerTitle()).toMatch(/März/);
   });
 });
+
+describe('Calendar in a locale with its own calendar', () => {
+  it('names the day its cell shows', () => {
+    const target = mountCalendar({ locale: 'fa-u-nu-latn' });
+    const cell = target.querySelector('[data-date="2026-03-15"]');
+    expect(cell?.textContent?.trim()).toBe('15');
+    expect(cell?.getAttribute('aria-label')).toMatch(/\b15\b/);
+    expect(cell?.getAttribute('aria-label')).toMatch(/2026/);
+    expect(headerTitle()).toMatch(/2026/);
+  });
+
+  it('names one year in every view', () => {
+    const target = mountCalendar({ locale: 'th', view: 'year' });
+    expect(target.textContent).toContain('2026');
+    expect(target.textContent).not.toContain('2569');
+    dispose?.();
+    expect(mountCalendar({ locale: 'th' }).textContent).not.toContain('2569');
+  });
+});

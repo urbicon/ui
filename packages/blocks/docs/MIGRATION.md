@@ -13,6 +13,20 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.56.0
+
+### Dates: one calendar and the provider's language
+
+- **`Calendar` and `ResourceTimeline` name Gregorian dates in every locale**, as `DatePicker` does. The
+  grid counts Gregorian days, but under `fa` its title and the names of its days were Persian, and under
+  `th` the title read 2569. The same goes for the functions of `@urbicon-ui/blocks/date`;
+  `formatDate(date, locale, { calendar: 'buddhist' })` still gives another calendar.
+- **`Calendar` and `DatePicker` open on the nearest day the bounds allow** when today is outside `minDate`
+  and `maxDate` and neither the value nor a `default*` prop names a day. They opened on this month, even
+  where none of its days can be picked.
+- **`ChatMessage` writes `createdAt` in the locale of the `I18nProvider`**, not in that of the browser.
+  Without a provider that is English: `02:05 PM`.
+
 ## 8.55.0
 
 ### Calendar: `draggable` works in every view, and moves the time as well

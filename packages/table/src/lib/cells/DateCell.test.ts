@@ -261,3 +261,22 @@ describe('a value that is no date', () => {
     }
   });
 });
+
+describe('format="datetime"', () => {
+  it('shows the time of a moment, and none for a day', () => {
+    const at = '2026-03-15T14:30:00Z';
+    const { text } = cell(at, { format: 'datetime', timezone: 'UTC' });
+    expect(text).toBe(cell(at, { showTime: true, timezone: 'UTC' }).text);
+    expect(text).toMatch(/2:30/);
+    expect(cell('2026-03-15', { format: 'datetime' }).text).toBe('Mar 15, 2026');
+  });
+});
+
+describe('milliseconds', () => {
+  it('are a date from the first one on', () => {
+    expect(cell(0, { timezone: 'UTC' })).toMatchObject({
+      text: 'Jan 1, 1970',
+      datetime: '1970-01-01T00:00:00.000Z'
+    });
+  });
+});

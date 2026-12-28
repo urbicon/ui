@@ -137,7 +137,7 @@ export type DateCellProps<Item> = {
   /**
    * `'relative'` counts whole minutes and hours up to a day ("in 2 hours") and calendar
    * days from there ("tomorrow"). A day without a time counts in days only ("today").
-   * From eight days on it is a date.
+   * From eight days on it is a date. `'datetime'` is `'medium'` with the time.
    * @default 'medium'
    */
   format?: 'short' | 'medium' | 'long' | 'relative' | 'datetime';

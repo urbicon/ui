@@ -2,6 +2,7 @@
 import { screen } from '@testing-library/dom';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import ChartLocaleHost from '#lib/internal/charts/__fixtures__/ChartLocaleHost.svelte';
 import type { ChatMessageData } from '../chat.types';
 import ChatMessage from './ChatMessage.svelte';
 import type { ChatMessageProps } from './index';
@@ -305,5 +306,19 @@ describe('ChatMessage', () => {
     dispose?.();
     render({ message: msg({ parts: [{ type: 'text', text: 'x' }] }) });
     expect(document.querySelector('time')).toBeNull();
+  });
+
+  it.each([
+    ['en', /^02:05\sPM$/],
+    ['de', /^14:05$/]
+  ] as const)('writes the time the way the provider locale %s does', (locale, text) => {
+    const message = msg({ createdAt: new Date(2026, 6, 23, 14, 5) });
+    const instance = mount(ChartLocaleHost, {
+      target: document.body,
+      props: { locale, chart: ChatMessage, props: { message } }
+    });
+    dispose = () => unmount(instance);
+    flushSync();
+    expect(document.querySelector('time')?.textContent?.trim()).toMatch(text);
   });
 });
