@@ -213,7 +213,33 @@ describe('createChangeEmailHandler', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(send.mock.calls.map(([mail]) => mail.to)).toEqual([(await currentUser()).email]);
     expect(send.mock.calls[0][0].text).toContain('taken@test.com');
-    expect(deps.repos.user.setEmailChangeToken).not.toHaveBeenCalled();
+    // The token of an earlier request is replaced as well: a link of the asker's
+    // own that still works would answer it too.
+    expect(deps.repos.user.setEmailChangeToken).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['new@test.com', 'old'],
+    ['old', 'new@test.com']
+  ])('sends to the one mailbox when the other refuses: %s', async (refused, reached) => {
+    const owner = await currentUser();
+    const address = (which: string) => (which === 'old' ? owner.email : which);
+    const onEmailChangeFailed = vi.fn().mockResolvedValue(undefined);
+    const send = vi.fn(async ({ to }: { to: string }) => {
+      if (to === address(refused)) throw new Error('mailbox unavailable');
+    });
+    const deps = createMockAuthDeps({
+      config: { hooks: { onEmailChangeFailed } },
+      user: {
+        findById: vi.fn().mockResolvedValue(owner),
+        findByEmail: vi.fn().mockResolvedValue(null)
+      },
+      email: { send }
+    });
+    await run(deps, await authed(deps, { newEmail: 'new@test.com', currentPassword: 'current' }));
+
+    await vi.waitFor(() => expect(onEmailChangeFailed).toHaveBeenCalledOnce());
+    expect(send.mock.calls.map(([mail]) => mail.to)).toContain(address(reached));
   });
 
   it('routes a decoupled failure to onEmailChangeFailed without leaking it to the user', async () => {

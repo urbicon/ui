@@ -56,7 +56,8 @@ export interface PushServiceOptions {
    * How long one push endpoint may take to answer, in milliseconds. The user
    * supplies the endpoint, so without a limit one that never answers holds
    * `sendPush` open. A push that runs out of time comes back as failed. There
-   * is no value that turns the limit off.
+   * is no value that turns the limit off: it is a whole number up to 2^31 - 1,
+   * the longest a timer runs.
    * @default 10_000
    */
   timeoutMs?: number;
@@ -91,10 +92,11 @@ export function createPushService(
       })
     : null;
   const timeoutMs = options?.timeoutMs ?? 10_000;
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    // Zero would end every push before it starts, reported per push only.
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1) {
+    // Any other value ends every push before it starts, or throws, on Node or
+    // Bun, and is reported per push only.
     throw new Error(
-      `[auth] createPushService: timeoutMs must be a positive number of milliseconds, got ${timeoutMs}.`
+      `[auth] createPushService: timeoutMs must be a whole number of milliseconds from 1 to 2^31 - 1, got ${timeoutMs}.`
     );
   }
 

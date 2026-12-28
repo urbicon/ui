@@ -692,6 +692,7 @@ export interface AuthConfig<R extends string = string> {
      * dispatched to the new address. Like forgot-password, this runs decoupled
      * from the response (so timing can't reveal whether the target address was
      * already taken), so a throw is caught and logged rather than surfaced.
+     * It does not fire for a taken address, so do not show the user that it did.
      * `newEmail` is the *pending* address — the change is not yet effective.
      */
     onEmailChangeRequested?: (userId: string, newEmail: string) => Promise<void>;

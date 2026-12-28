@@ -115,23 +115,13 @@ async function issueEmailChange<R extends string>(
 ): Promise<void> {
   if (newEmail === user.email) return;
 
-  const { t, locale, appName, from } = resolveEmailSettings(deps.config, deps.logger);
-
-  // Awareness notice to the OLD address so the real owner can react to a
-  // change they didn't initiate (the swap only happens after confirmation).
-  const sendNotice = () => {
-    const ctx = { name: user.name, appName, from, t, newEmail };
-    const notice = options.changeEmailEmail?.(ctx) ?? buildChangeEmailNotice(ctx, t);
-    return transport.send({ from, ...notice, to: user.email });
-  };
-
-  // An address that has an account gets no token and no mail. The notice goes
-  // out all the same: whoever asked reads that mailbox, and a missing one would
-  // tell them the address is taken.
-  if (await deps.repos.user.findByEmail(newEmail)) {
-    await sendNotice();
-    return;
-  }
+  // An address that has an account gets no mail, and its token can never be
+  // used: nobody holds the link, and the claim refuses a taken address. It is
+  // stored all the same, and the notice goes out at the same moment. Whoever
+  // asked owns this account: they would learn who else has one from a notice
+  // that is missing or late, or from a link of an earlier request that still
+  // works.
+  const taken = Boolean(await deps.repos.user.findByEmail(newEmail));
 
   const token = generateSecureToken();
   const tokenHash = hashToken(token);
@@ -144,13 +134,26 @@ async function issueEmailChange<R extends string>(
   const verifyUrl = new URL('/auth/verify-email-change', deps.config.appUrl);
   verifyUrl.searchParams.set('token', token);
 
+  const { t, locale, appName, from } = resolveEmailSettings(deps.config, deps.logger);
+
   // Confirmation link to the NEW address — proves control of it.
   const expiresIn = formatDuration(ttlMs, locale);
   const confirmCtx = { name: user.name, url: verifyUrl.toString(), appName, from, t, expiresIn };
   const confirm = options.verifyEmailChangeEmail?.(confirmCtx) ?? buildChangeEmail(confirmCtx, t);
-  await transport.send({ from, ...confirm, to: newEmail });
 
-  await sendNotice();
+  // Awareness notice to the OLD address so the real owner can react to a
+  // change they didn't initiate (the swap only happens after confirmation).
+  const noticeCtx = { name: user.name, appName, from, t, newEmail };
+  const notice = options.changeEmailEmail?.(noticeCtx) ?? buildChangeEmailNotice(noticeCtx, t);
+
+  // Neither waits for the other: a mailbox that is gone is a reason to change
+  // the address, and refusing the notice must not keep the link back.
+  const sent = await Promise.allSettled([
+    transport.send({ from, ...notice, to: user.email }),
+    taken ? undefined : transport.send({ from, ...confirm, to: newEmail })
+  ]);
+  for (const mail of sent) if (mail.status === 'rejected') throw mail.reason;
+  if (taken) return;
 
   // Token and both mails are out. Unguarded, a throw here would land in the
   // caller's catch and be filed as `onEmailChangeFailed` — the opposite of what
