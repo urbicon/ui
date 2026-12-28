@@ -16,7 +16,7 @@
  * ## One URL writer per page
  *
  * All bindings and the setters of `url.svelte` navigate through `url-writer`, which
- * starts each change from the address the page is going to. Bindings coalesce: jobs submitted in
+ * starts each change from the one sent before it. Bindings coalesce: jobs submitted in
  * the same tick land in ONE `goto`, each replacing only its own keys. A landing the
  * writer sent is not applied back onto the view, so an edit made while it was under way
  * survives.

@@ -181,9 +181,10 @@ describe('a change while another one is still loading', () => {
     expect(page.url.search).toBe('?sort=title&page=1');
   });
 
-  it('keeps one across a click on a `#hash` link', async () => {
+  // At once: a `#hash` link whose `onclick` calls a setter.
+  it.each([0, 100])('keeps one across a click on a `#hash` link %i ms later', async (ms) => {
     setSort('year');
-    await vi.advanceTimersByTimeAsync(100);
+    if (ms > 0) await vi.advanceTimersByTimeAsync(ms);
     hashLink('#foo');
     pageParam.set(1);
     await settle();

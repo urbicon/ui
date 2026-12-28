@@ -36,15 +36,20 @@ function isOurs({ href }: { href: string }): boolean {
   return navigating.type === 'goto' && sent.some((entry) => entry.href === href);
 }
 
+/** The click on a `#hash` link moves `page.url` and ends no navigation. */
+function isHashMove(from: typeof page.url): boolean {
+  const { pathname, search, hash } = page.url;
+  return hash !== from.hash && search === from.search && pathname === from.pathname;
+}
+
 /** What was sent last, unless it has landed or something else has overtaken it. */
 function waiting(): Sent | null {
   const latest = sent.at(-1);
   if (!latest || page.url.href === latest.href) return null;
   const { to } = navigating;
-  // Asked first: the click on a `#hash` link moves `page.url` and ends no navigation.
   if (to?.url.href === latest.href) return latest;
   const begun = to !== null && to !== latest.before && !isOurs(to.url);
-  const landed = page.url !== latest.from && !isOurs(page.url);
+  const landed = page.url !== latest.from && !isOurs(page.url) && !isHashMove(latest.from);
   if (!begun && !landed) return latest;
   // Should one land all the same, a view takes it like a link.
   sent = [];
