@@ -257,3 +257,76 @@ describe('Sankey (default percent format)', () => {
     expect(linkTooltipText()).toContain('· 100.0%');
   });
 });
+
+describe('Sankey (share in the tooltip)', () => {
+  const node = (id: string) => ({ id, label: id });
+  /** The tooltip of each node, in the order of `nodes`. */
+  function nodeTooltips(flows: { source: string; target: string; value: number }[]) {
+    const ids = new Set(flows.flatMap((flow) => [flow.source, flow.target]));
+    renderSankey({ nodes: [...ids].map(node), links: flows });
+    return [...document.querySelectorAll<SVGGElement>('.sankey-nodes > g')].map((group) => {
+      group.dispatchEvent(new FocusEvent('focus'));
+      flushSync();
+      const text = document.querySelector('[data-visible="true"]')?.textContent ?? '';
+      return text.replace(/\s+/g, ' ').trim();
+    });
+  }
+
+  it('counts a flow once however many steps it takes', () => {
+    expect(
+      nodeTooltips([
+        { source: 'gas', target: 'pot', value: 220609 },
+        { source: 'pot', target: 'heat', value: 220609 }
+      ])
+    ).toEqual(['gas 220,609 · 100.0%', 'pot 220,609 · 100.0%', 'heat 220,609 · 100.0%']);
+  });
+
+  it('adds what enters further in', () => {
+    expect(
+      nodeTooltips([
+        { source: 'a', target: 'b', value: 10 },
+        { source: 'b', target: 'c', value: 40 }
+      ])
+    ).toEqual(['a 10 · 25.0%', 'b 40 · 100.0%', 'c 40 · 100.0%']);
+  });
+
+  it('stays at 100 % or below in a circle', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(
+      nodeTooltips([
+        { source: 'a', target: 'b', value: 10 },
+        { source: 'b', target: 'a', value: 5 }
+      ])
+    ).toEqual(['a 10 · 100.0%', 'b 10 · 100.0%']);
+  });
+
+  it('writes values in the active locale, without rounding noise', () => {
+    renderSankey(
+      {
+        nodes: [node('a'), node('b'), node('c')],
+        links: [
+          { source: 'a', target: 'c', value: 0.1 },
+          { source: 'b', target: 'c', value: 0.2 }
+        ],
+        showValues: true
+      },
+      'de'
+    );
+    const texts = [...document.querySelectorAll('.sankey-nodes text')].map((t) =>
+      t.textContent?.trim()
+    );
+    expect(texts).toEqual(['a', '0,1', 'b', '0,2', 'c', '0,3']);
+  });
+
+  it('writes 0 for a flow that misses it by rounding', () => {
+    renderSankey({
+      nodes: [node('a'), node('b'), node('c')],
+      links: [
+        { source: 'a', target: 'c', value: 100 },
+        { source: 'b', target: 'c', value: 99.9 + 0.1 - 100 + 1e-14 }
+      ],
+      showValues: true
+    });
+    expect(document.body.textContent).not.toContain('0000');
+  });
+});

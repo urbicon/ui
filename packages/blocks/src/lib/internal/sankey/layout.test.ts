@@ -154,6 +154,19 @@ describe('computeSankeyLayout', () => {
     }
   });
 
+  it.each([20, 26, 100])('leaves room for the nodes with %d in one layer', (count) => {
+    const targets = Array.from({ length: count }, (_, i) => ({ id: `t${i}` }));
+    const { nodes, links } = computeSankeyLayout(
+      [{ id: 's' }, ...targets],
+      targets.map(({ id }, i) => ({ source: 's', target: id, value: i + 1 })),
+      { width: 600, height: 400, nodePadding: 16 }
+    );
+    const total = nodes.slice(1).reduce((sum, node) => sum + node.y1 - node.y0, 0);
+    expect(total).toBeGreaterThan(90);
+    expect(links[count - 1].width).toBeCloseTo(links[0].width * count);
+    expect(Math.max(...nodes.map((node) => node.y1))).toBeLessThanOrEqual(400.001);
+  });
+
   it('all nodes stay within [0, height]', () => {
     const result = computeSankeyLayout(
       [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }],

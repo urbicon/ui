@@ -1,6 +1,6 @@
 /**
  * Dependency-free chart math, palette, and formatting helpers shared across
- * the charts/ family. Pure functions only — unit-tested in chart.utils.test.ts.
+ * the charts/ family. Pure functions only — unit-tested in utils.test.ts.
  *
  * Following the repo's zero-dependency philosophy (see Sankey's embedded
  * layout and the custom tv() engine), charts hand-roll their scales rather
@@ -91,14 +91,15 @@ function niceNum(value: number, round: boolean): number {
  * Round a raw `[min, max]` outward to "nice" round bounds suitable for an
  * axis and return evenly spaced tick values within them (Heckbert's
  * algorithm). With `includeZero` (default) the domain always reaches zero
- * for single-signed data so bars sit on a real baseline.
+ * for single-signed data so bars sit on a real baseline. `decimals` is what it takes to
+ * tell two ticks apart.
  */
 export function niceScale(
   rawMin: number,
   rawMax: number,
   tickCount = 5,
   includeZero = true
-): { min: number; max: number; ticks: number[] } {
+): { min: number; max: number; ticks: number[]; decimals: number } {
   let lo = rawMin;
   let hi = rawMax;
   if (includeZero) {
@@ -128,7 +129,7 @@ export function niceScale(
   for (let i = 0; i <= count; i++) {
     ticks.push(round(niceMin + i * spacing));
   }
-  return { min: round(niceMin), max: round(niceMax), ticks };
+  return { min: round(niceMin), max: round(niceMax), ticks, decimals };
 }
 
 /** Trim a coordinate to 2 decimals — compact, deterministic SVG paths. */
@@ -151,8 +152,6 @@ export function areaPath(points: readonly ChartPoint[], baselineY: number): stri
   return `${top}L${coord(last[0])},${coord(baselineY)}L${coord(first[0])},${coord(baselineY)}Z`;
 }
 
-const TAU = Math.PI * 2;
-
 /** Polar → cartesian. `angle` in radians, 0 at 12 o'clock, increasing clockwise. */
 function polar(cx: number, cy: number, r: number, angle: number): ChartPoint {
   return [cx + r * Math.sin(angle), cy - r * Math.cos(angle)];
@@ -161,8 +160,7 @@ function polar(cx: number, cy: number, r: number, angle: number): ChartPoint {
 /**
  * SVG path `d` for a donut/pie segment between `startAngle` and `endAngle`
  * (radians, clockwise from 12 o'clock). `innerRadius` of 0 yields a filled pie
- * slice. A full-circle sweep is split into two arcs so it renders as a ring
- * rather than collapsing to a point.
+ * slice.
  */
 export function arcPath(
   cx: number,
@@ -172,33 +170,25 @@ export function arcPath(
   startAngle: number,
   endAngle: number
 ): string {
-  const sweep = endAngle - startAngle;
-  if (sweep >= TAU - 1e-6) {
-    const mid = startAngle + Math.PI;
-    return (
-      arcPath(cx, cy, outerRadius, innerRadius, startAngle, mid) +
-      arcPath(cx, cy, outerRadius, innerRadius, mid, endAngle - 1e-9)
-    );
-  }
+  // Two arcs above a half circle: where the ends of a nearly full one round to
+  // the same coordinates, SVG draws no arc at all.
+  const angles =
+    endAngle - startAngle > Math.PI
+      ? [startAngle, (startAngle + endAngle) / 2, endAngle]
+      : [startAngle, endAngle];
+  const at = (radius: number, angle: number) => polar(cx, cy, radius, angle).map(coord).join(',');
+  const arcs = (radius: number, direction: 0 | 1, to: number[]) =>
+    to
+      .map((angle) => `A${coord(radius)},${coord(radius)} 0 0 ${direction} ${at(radius, angle)}`)
+      .join('');
 
-  const largeArc = sweep > Math.PI ? 1 : 0;
-  const [ox0, oy0] = polar(cx, cy, outerRadius, startAngle);
-  const [ox1, oy1] = polar(cx, cy, outerRadius, endAngle);
-
+  const outer = arcs(outerRadius, 1, angles.slice(1));
   if (innerRadius <= 0) {
-    return (
-      `M${coord(cx)},${coord(cy)}L${coord(ox0)},${coord(oy0)}` +
-      `A${coord(outerRadius)},${coord(outerRadius)} 0 ${largeArc} 1 ${coord(ox1)},${coord(oy1)}Z`
-    );
+    return `M${coord(cx)},${coord(cy)}L${at(outerRadius, startAngle)}${outer}Z`;
   }
-
-  const [ix1, iy1] = polar(cx, cy, innerRadius, endAngle);
-  const [ix0, iy0] = polar(cx, cy, innerRadius, startAngle);
   return (
-    `M${coord(ox0)},${coord(oy0)}` +
-    `A${coord(outerRadius)},${coord(outerRadius)} 0 ${largeArc} 1 ${coord(ox1)},${coord(oy1)}` +
-    `L${coord(ix1)},${coord(iy1)}` +
-    `A${coord(innerRadius)},${coord(innerRadius)} 0 ${largeArc} 0 ${coord(ix0)},${coord(iy0)}Z`
+    `M${at(outerRadius, startAngle)}${outer}` +
+    `L${at(innerRadius, endAngle)}${arcs(innerRadius, 0, angles.slice(0, -1).reverse())}Z`
   );
 }
 
@@ -240,4 +230,77 @@ export function numberFormatter(
   } catch {
     return (value) => String(value);
   }
+}
+
+/**
+ * The formatter the charts write their numbers with: up to three decimals, and as many as
+ * it takes to show three digits of a smaller number (`0.000412`).
+ *
+ * `largest` is the largest number of the chart. What a sum of such numbers misses zero
+ * by, `-0.0000000000000568` for a balance, reads `0`. With `decimals`, every number gets
+ * up to that many, so that the ticks of one axis stay apart.
+ */
+export function chartNumberFormatter(
+  locale: string,
+  { largest = 1, decimals }: { largest?: number; decimals?: number } = {}
+): (value: number) => string {
+  const byDecimals = new Map<number, Intl.NumberFormat>();
+  // At least 1e-9: a small difference can be the rest of large amounts, which are not in
+  // the chart. At most half of the third decimal, which would read `0` anyway.
+  const noise = Math.min(5e-4, Math.max(1e-9, 1e-12 * Math.abs(largest)));
+  return (raw) => {
+    const value = Math.abs(raw) < noise ? 0 : raw;
+    const size = Math.abs(value);
+    const needed = decimals ?? (size > 0 && size < 1 ? 2 - Math.floor(Math.log10(size)) : 0);
+    // 20 is the most every engine takes.
+    const maximumFractionDigits = Math.min(20, Math.max(3, needed));
+    let format = byDecimals.get(maximumFractionDigits);
+    if (!format) {
+      format = new Intl.NumberFormat(locale, { maximumFractionDigits });
+      byDecimals.set(maximumFractionDigits, format);
+    }
+    return format.format(value);
+  };
+}
+
+/** Font size of `axisLabel`, `text-3xs`. */
+const LABEL_SIZE = 10;
+/** Between two category labels, and between a value label and the edge of the chart. */
+const LABEL_GAP = 4;
+const WIDE =
+  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]|\p{Extended_Pictographic}/u;
+
+/**
+ * About how wide a label is in px, for the server, which has no font to measure. Across
+ * system-ui, Verdana and Georgia a character of a word or a number takes 0.42 to 0.65em,
+ * a capital 0.75em and a CJK character 1em.
+ */
+export function estimateLabelWidth(text: string): number {
+  let em = 0;
+  for (const char of text) {
+    em += WIDE.test(char) ? 1 : /\p{M}/u.test(char) ? 0 : /\p{Lu}/u.test(char) ? 0.75 : 0.6;
+  }
+  return em * LABEL_SIZE;
+}
+
+/**
+ * How far apart, in labels, those that are drawn have to be: at 3 it is every third.
+ * The smallest step at which none touches the next. `x` is the centre of a label.
+ */
+export function labelStep(labels: readonly { x: number; width: number }[]): number {
+  const fits = (every: number) => {
+    for (let i = every; i < labels.length; i += every) {
+      const [before, label] = [labels[i - every], labels[i]];
+      if ((before.width + label.width) / 2 + LABEL_GAP > label.x - before.x) return false;
+    }
+    return true;
+  };
+  let step = 1;
+  while (!fits(step)) step += 1;
+  return step;
+}
+
+/** The margin beside the plot that holds value labels of these widths, 8px from it. */
+export function valueAxisMargin(widths: readonly number[]): number {
+  return Math.max(40, Math.ceil(Math.max(0, ...widths)) + 8 + LABEL_GAP);
 }

@@ -129,6 +129,26 @@ Finished and growing texts also read differently here:
 rg -n "<StreamingMarkdown|createIncrementalParser" .
 ```
 
+### Charts: numbers follow the provider
+
+`BarChart`, `LineChart`, `AreaChart` and `DonutChart` wrote numbers in the language of the browser, and
+on the server in that of the machine. They use the locale of the `I18nProvider` now, like `Progress`.
+`locale` still wins, and `formatValue` over both. **Without a provider they write English**: put an
+`I18nProvider` around the app, or set `locale`. A `locale` that is no language tag (`de_DE` for `de-DE`)
+throws now, where the numbers used to come out unformatted. `CompositionBar` and `Sankey` wrote a plain
+`1234.5678`; without `formatValue` they format in the same way now.
+
+- **A Sankey tooltip shows other percentages when a flow takes more than one step.** They are the share
+  in what enters the diagram. A flow of three nodes read `50.0%` at each, and reads `100.0%` now.
+- **Category labels that would overlap are left out**, evenly. The data table has them all, but only
+  screen readers get to it: where every label counts, use shorter ones or a wider chart.
+- **The plot starts further right when the value labels are long.** For the old position set
+  `margin={{ left: 40 }}`, or shorten the labels with `formatValue`.
+- **A small value shows its digits**: `0.0004` read `0`. Below `0.000000001` it still does, because that
+  is what a sum misses zero by.
+
+A test that compares such a text needs the new one.
+
 ## 8.55.0
 
 ### Calendar: `draggable` works in every view, and moves the time as well

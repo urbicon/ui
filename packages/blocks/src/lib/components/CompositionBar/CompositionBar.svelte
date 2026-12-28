@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib';
+  import { chartNumberFormatter } from '#lib/internal/charts/utils.js';
   import { eachKeys } from '#lib/internal/each-keys.js';
   import { percentFormatter } from '#lib/internal/percent.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
@@ -100,12 +101,9 @@
     barShares(rawPercents, restPercent, Math.max(0, Math.min(20, minSegmentPercent)))
   );
 
-  const defaultPercentFmt = $derived(
-    percentFormatter(resolveDateLocale(undefined, i18n.locale), 1)
-  );
-
-  const fmtValue = (v: number) => (formatValue ? formatValue(v) : v.toString());
-  const fmtPercent = (p: number) => (formatPercent ? formatPercent(p) : defaultPercentFmt(p));
+  const locale = $derived(resolveDateLocale(undefined, i18n.locale));
+  const fmtValue = $derived(formatValue ?? chartNumberFormatter(locale, { largest: scaleBase }));
+  const fmtPercent = $derived(formatPercent ?? percentFormatter(locale, 1));
 
   // The accessible name of an item's segment and of its legend row. It has to
   // contain the row's visible text, label, value and percent in that order

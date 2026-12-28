@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib';
-  import { arcPath, numberFormatter, seriesColor } from '#lib/internal/charts/utils.js';
+  import { arcPath, chartNumberFormatter, seriesColor } from '#lib/internal/charts/utils.js';
   import {
     type ChartVariants,
     chartSlotResolver,
     chartVariants
   } from '#lib/internal/charts/variants.js';
+  import { percentFormatter } from '#lib/internal/percent.js';
   import { getBlocksConfig, resolveSlotClasses } from '#lib/provider/index.js';
   import type { DonutChartProps } from './index';
 
@@ -34,6 +36,7 @@
 
   const blocksConfig = getBlocksConfig();
   const bt = useBlocksI18n();
+  const i18n = useI18n();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);
   // The one non-default chart layout. Read by both the styling call and the
   // override cascade, so a rule keyed `{ layout: 'donut' }` cannot see a
@@ -51,11 +54,12 @@
   );
   const slot = $derived(chartSlotResolver(unstyled, slotClasses, variantProps));
 
-  const fmt = $derived(formatValue ?? numberFormatter(locale));
-  const pct = $derived(numberFormatter(locale, { style: 'percent', maximumFractionDigits: 0 }));
+  const resolvedLocale = $derived(resolveDateLocale(locale, i18n.locale));
+  const pct = $derived(percentFormatter(resolvedLocale, 0));
   // Each slice's value as the ring counts it: at or below zero, none.
   const ringValues = $derived(data.map((d) => Math.max(0, d.value)));
   const total = $derived(ringValues.reduce((sum, value) => sum + value, 0));
+  const fmt = $derived(formatValue ?? chartNumberFormatter(resolvedLocale, { largest: total }));
 
   const TAU = Math.PI * 2;
   const pad = $derived((padAngle * Math.PI) / 180);
@@ -87,7 +91,7 @@
         color: seriesColor(i, d.color),
         label: d.label,
         value,
-        percent: value / total
+        percent: (value / total) * 100
       };
     });
   });
@@ -167,7 +171,7 @@
           <tr>
             <th scope="row">{d.label}</th>
             <td>{fmt(ringValues[i])}</td>
-            <td>{total > 0 ? pct(ringValues[i] / total) : pct(0)}</td>
+            <td>{pct(total > 0 ? (ringValues[i] / total) * 100 : 0)}</td>
           </tr>
         {/each}
       </tbody>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib';
+  import { chartNumberFormatter } from '#lib/internal/charts/utils.js';
   import { eachKeys } from '#lib/internal/each-keys.js';
   import { percentFormatter } from '#lib/internal/percent.js';
   import {
@@ -165,15 +166,23 @@
     return link !== undefined && (link.source === node || link.target === node);
   }
 
-  const defaultPercentFmt = $derived(
-    percentFormatter(resolveDateLocale(undefined, i18n.locale), 1)
-  );
-  const fmtValue = (v: number) => (formatValue ? formatValue(v) : v.toString());
-  const fmtPercent = (p: number) => (formatPercent ? formatPercent(p) : defaultPercentFmt(p));
+  // What enters the diagram: what each node gives beyond what it gets. Adding up the
+  // links instead counts a flow once per step. In a circle nothing enters, and what goes
+  // round can be more than what does, so it is at least the largest node.
+  const totalFlow = $derived.by(() => {
+    const sum = (flows: readonly SankeyLaidOutLink[]) => flows.reduce((s, l) => s + l.value, 0);
+    let entering = 0;
+    let largest = 0;
+    for (const node of layout.nodes) {
+      entering += Math.max(0, sum(node.sourceLinks) - sum(node.targetLinks));
+      largest = Math.max(largest, node.value);
+    }
+    return Math.max(entering, largest);
+  });
 
-  const totalFlow = $derived(
-    layout.links.reduce((s, l) => s + l.value, 0) || layout.nodes.reduce((s, n) => s + n.value, 0)
-  );
+  const locale = $derived(resolveDateLocale(undefined, i18n.locale));
+  const fmtValue = $derived(formatValue ?? chartNumberFormatter(locale, { largest: totalFlow }));
+  const fmtPercent = $derived(formatPercent ?? percentFormatter(locale, 1));
 
   function showTooltip(event: MouseEvent | FocusEvent, h: NonNullable<HoveredId>) {
     if (!wrapperRef) return;

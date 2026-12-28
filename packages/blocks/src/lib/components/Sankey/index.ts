@@ -82,12 +82,12 @@ export interface SankeyProps
   /** Link list. */
   links: SankeyLink[];
 
-  /** Format function for values (tooltip + sr-only table). */
+  /** Format function for values (tooltip + sr-only table). Default: a number in the active locale. */
   formatValue?: (value: number) => string;
 
   /**
-   * Format function for the tooltip's percentages, which arrive on a 0–100 scale. Default:
-   * 1 fraction digit, with the sign placed by the active locale (`12.3%` in English, `12,3 %`
+   * Format function for the tooltip's percentages, which arrive on a 0–100 scale: the share
+   * in everything that enters the diagram. Default: 1 fraction digit, with the sign placed by the active locale (`12.3%` in English, `12,3 %`
    * with a no-break space in German).
    */
   formatPercent?: (percent: number) => string;
@@ -112,7 +112,10 @@ export interface SankeyProps
   /** Pixel width of a node. @default 24 */
   nodeWidth?: number;
 
-  /** Vertical gap between nodes within a layer. @default 16 */
+  /**
+   * Vertical gap between nodes within a layer, less where the gaps would take more than
+   * three quarters of the height. @default 16
+   */
   nodePadding?: number;
 
   /** Number of relaxation iterations in the layout. @default 6 */

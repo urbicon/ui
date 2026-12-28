@@ -69,7 +69,10 @@ export interface SankeyLayoutOptions {
   height: number;
   /** Width of a node. @default 24 */
   nodeWidth?: number;
-  /** Vertical spacing between nodes within a layer. @default 8 */
+  /**
+   * Vertical spacing between nodes within a layer, less where the spaces would take
+   * more than three quarters of the height. @default 8
+   */
   nodePadding?: number;
   /** Number of relaxation iterations. @default 6 */
   iterations?: number;
@@ -95,7 +98,7 @@ export function computeSankeyLayout(
     width,
     height,
     nodeWidth = DEFAULT_NODE_WIDTH,
-    nodePadding = DEFAULT_NODE_PADDING,
+    nodePadding: wantedPadding = DEFAULT_NODE_PADDING,
     iterations = DEFAULT_ITERATIONS,
     nodeAlign = 'justify'
   } = options;
@@ -234,9 +237,9 @@ export function computeSankeyLayout(
   }
 
   // Vertical scale: pixels per unit-of-value
-  const maxLayerNodeCount = Math.max(...layers.map((l) => l.length));
-  const totalPaddingHeight = (maxLayerNodeCount - 1) * nodePadding;
-  const availableHeight = Math.max(0, height - totalPaddingHeight);
+  const gaps = Math.max(...layers.map((l) => l.length)) - 1;
+  const nodePadding = Math.min(wantedPadding, (height * 0.75) / Math.max(1, gaps));
+  const availableHeight = Math.max(0, height - gaps * nodePadding);
   const ky = availableHeight / maxLayerValue;
 
   // Initial vertical position (stacked from the top)

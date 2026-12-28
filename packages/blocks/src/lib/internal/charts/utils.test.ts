@@ -3,13 +3,16 @@ import {
   arcPath,
   areaPath,
   bandScale,
+  chartNumberFormatter,
   chartPalette,
+  estimateLabelWidth,
   extent,
+  labelStep,
   linearScale,
   linePath,
   niceScale,
-  numberFormatter,
-  seriesColor
+  seriesColor,
+  valueAxisMargin
 } from './utils';
 
 describe('extent', () => {
@@ -162,9 +165,18 @@ describe('arcPath', () => {
     expect((d.match(/A/g) ?? []).length).toBe(1);
   });
 
-  it('renders a full circle as two arcs (no collapse to a point)', () => {
-    const d = arcPath(50, 50, 50, 30, 0, Math.PI * 2);
-    expect((d.match(/A/g) ?? []).length).toBe(4);
+  it.each([
+    ['half a circle', Math.PI, 1],
+    ['more than half', Math.PI * 1.01, 2],
+    ['a circle but for a sliver', Math.PI * 2 - 1e-5, 2],
+    ['a circle', Math.PI * 2, 2]
+  ])('draws %s without an arc between two equal points', (_name, sweep, arcsPerEdge) => {
+    for (const inner of [30, 0]) {
+      const d = arcPath(50, 50, 50, inner, 0, sweep);
+      const at = [...d.matchAll(/([\d.]+),([\d.]+)(?=[ALZ])/g)].map(([, x, y]) => `${+x},${+y}`);
+      expect(d.match(/A/g)).toHaveLength(inner ? arcsPerEdge * 2 : arcsPerEdge);
+      expect(at.filter((point, i) => i > 0 && point === at[i - 1])).toEqual([]);
+    }
   });
 });
 
@@ -179,9 +191,91 @@ describe('seriesColor', () => {
   });
 });
 
-describe('numberFormatter', () => {
+describe('chartNumberFormatter', () => {
+  it.each([
+    [1234.5, '1,234.5'],
+    [1234.56789, '1,234.568'],
+    [0.5, '0.5'],
+    [0.1 + 0.2, '0.3'],
+    [0.0004, '0.0004'],
+    [-0.000412345, '-0.000412'],
+    [0, '0'],
+    [1e-30, '0']
+  ])('%d reads %s', (value, text) => {
+    expect(chartNumberFormatter('en-US')(value)).toBe(text);
+  });
+
   it('formats with the given locale', () => {
-    const fmt = numberFormatter('en-US');
-    expect(fmt(1234.5)).toBe('1,234.5');
+    expect(chartNumberFormatter('de')(1234.5)).toBe('1.234,5');
+  });
+
+  it.each([
+    [100, 100 - 99.9 - 0.1],
+    [2_000_000, 1_234_567.1 - 1_234_567 - 0.1],
+    [0.3, 0.1 + 0.2 - 0.3],
+    // The rest of amounts up to 50,000, in a chart of differences below 10.
+    [8.4, 50_000.1 - 50_000 - 0.1],
+    [0, -0]
+  ])('writes 0 for what a sum of numbers up to %d misses it by, %d', (largest, value) => {
+    expect(chartNumberFormatter('en-US', { largest })(value)).toBe('0');
+  });
+
+  it('keeps a small number next to a large one', () => {
+    expect(chartNumberFormatter('en-US', { largest: 2_000_000 })(0.0004)).toBe('0.0004');
+    expect(chartNumberFormatter('en-US', { largest: 2e15 })(3)).toBe('3');
+  });
+
+  it.each([
+    [0, 0.0004],
+    [0, 0.002],
+    [1, 1.001],
+    [0, 80],
+    [0, 2_400_000]
+  ])('gives the ticks from %d to %d a text each', (lo, hi) => {
+    const { ticks, decimals } = niceScale(lo, hi, 5, false);
+    const texts = ticks.map(chartNumberFormatter('en-US', { largest: hi, decimals }));
+    expect(new Set(texts).size).toBe(ticks.length);
+    expect(texts.map((text) => Number(text.replaceAll(',', '')))).toEqual(ticks);
+  });
+});
+
+describe('category labels', () => {
+  const spaced = (widths: number[], spacing: number) =>
+    widths.map((width, i) => ({ x: i * spacing, width }));
+  const days = Array.from({ length: 31 }, (_, i) => 24 + (i % 7));
+
+  it('are all drawn where they fit', () => {
+    expect(labelStep(spaced([18, 18, 18], 40))).toBe(1);
+    expect(labelStep(spaced(days, 60))).toBe(1);
+    expect(labelStep([])).toBe(1);
+    expect(labelStep(spaced([50], 0))).toBe(1);
+  });
+
+  it('leave out as few as it takes to keep them apart', () => {
+    for (const spacing of [28, 20, 9, 1]) {
+      const step = labelStep(spaced(days, spacing));
+      const apart = (every: number) =>
+        days.every((day, i) => {
+          const next = days[i + every];
+          if (i % every || next === undefined) return true;
+          return (day + next) / 2 + 4 <= every * spacing;
+        });
+      expect(step).toBeGreaterThan(1);
+      expect(apart(step)).toBe(true);
+      expect(apart(step - 1)).toBe(false);
+    }
+  });
+
+  it('are estimated wider in capitals and in CJK', () => {
+    expect(estimateLabelWidth('KW')).toBeGreaterThan(estimateLabelWidth('kw'));
+    expect(estimateLabelWidth('東京')).toBeGreaterThan(estimateLabelWidth('ab'));
+  });
+});
+
+describe('valueAxisMargin', () => {
+  it('grows with the widest value label, from 40', () => {
+    expect(valueAxisMargin([6, 12])).toBe(40);
+    expect(valueAxisMargin([])).toBe(40);
+    expect(valueAxisMargin([6, 48.2])).toBe(49 + 12);
   });
 });

@@ -68,7 +68,7 @@ export interface CompositionBarProps
    */
   total?: number;
 
-  /** Format function for values (tooltip, legend, total). */
+  /** Format function for values (tooltip, legend, total). Default: a number in the active locale. */
   formatValue?: (value: number) => string;
 
   /**

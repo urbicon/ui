@@ -55,57 +55,41 @@ function angleOf(x: number, y: number): number {
   return (degrees + 360) % 360;
 }
 
-const N = String.raw`(-?[\d.]+)`;
-/** One ring segment: outer arc forward, a line in, inner arc back. */
-const RING = new RegExp(
-  `^M${N},${N}A${N},${N} 0 ([01]) 1 ${N},${N}L${N},${N}A${N},${N} 0 [01] 0 ${N},${N}Z$`
-);
+const POINT = String.raw`(-?[\d.]+),(-?[\d.]+)`;
+/** One ring segment: outer arcs forward, a line in, inner arcs back. */
+const RING = new RegExp(`^M${POINT}((?:A[^AL]+)+)L${POINT}((?:A[^AL]+)+)Z$`);
+/** An arc of at most half a turn. */
+const ARC = new RegExp(`A${POINT} 0 0 ([01]) ${POINT}`, 'g');
 
 interface Ring {
   outer: number;
   inner: number;
-  from: number;
-  to: number;
-  largeArc: boolean;
+  /** The angles the outer edge goes through; the inner one goes back through the same. */
+  turn: number[];
 }
 
-/** The ring segments a `d` draws; a full ring is drawn as two halves. */
-function rings(d: string): Ring[] {
-  return d
-    .split('Z')
-    .filter(Boolean)
-    .map((part) => {
-      const m = RING.exec(`${part}Z`);
-      if (!m) throw new Error(`not a ring segment: ${part}Z`);
-      const [ox0, oy0, outer, , large, ox1, oy1, ix1, iy1, inner, , ix0, iy0] = m
-        .slice(1)
-        .map(Number);
-      const from = angleOf(ox0, oy0);
-      // The end of a slice that closes the turn reads back as 0°.
-      const to = angleOf(ox1, oy1) || 360;
-      // The inner arc must retrace the same angles, or the segment is skewed.
-      expect([angleOf(ix0, iy0), angleOf(ix1, iy1) || 360]).toEqual([
-        expect.closeTo(from, 1),
-        expect.closeTo(to, 1)
-      ]);
-      return { outer, inner, from, to, largeArc: large === 1 };
-    });
+/** The ring segment a `d` draws, rounded to 1 decimal: the coordinates carry 2. */
+function ring(d: string): Ring {
+  const m = RING.exec(d);
+  if (!m) throw new Error(`not a ring segment: ${d}`);
+  const round = (n: number) => Math.round(n * 10) / 10;
+  const edge = (x: string, y: string, arcList: string, direction: string) => {
+    const read = [...arcList.matchAll(ARC)];
+    expect(read.map((arc) => arc[3])).toEqual(read.map(() => direction));
+    const angles = [angleOf(Number(x), Number(y)), ...read.map((arc) => angleOf(+arc[4], +arc[5]))];
+    return { radius: round(Number(read[0][1])), angles: angles.map(round) };
+  };
+  const outer = edge(m[1], m[2], m[3], '1');
+  const inner = edge(m[4], m[5], m[6], '0');
+  // Where a slice closes the turn, its end reads back as 0°.
+  const turn = outer.angles.map((angle, i) => (i > 0 && angle === 0 ? 360 : angle));
+  const back = inner.angles.reverse().map((angle, i) => (i > 0 && angle === 0 ? 360 : angle));
+  for (const [i, angle] of turn.entries()) expect(back[i]).toBeCloseTo(angle, 0);
+  return { outer: outer.radius, inner: inner.radius, turn };
 }
 
 function arcs(target: Element): string[] {
   return [...target.querySelectorAll('svg path')].map((p) => p.getAttribute('d') ?? '');
-}
-
-/** Rings rounded to 1 decimal: the path's coordinates carry 2. */
-function roundRings(list: Ring[]) {
-  const r = (n: number) => Math.round(n * 10) / 10;
-  return list.map((ring) => ({
-    ...ring,
-    outer: r(ring.outer),
-    inner: r(ring.inner),
-    from: r(ring.from),
-    to: r(ring.to)
-  }));
 }
 
 function centreTexts(target: Element): (string | undefined)[] {
@@ -121,11 +105,10 @@ describe('DonutChart — slices', () => {
       ]
     });
 
-    // A quarter, then the remaining three quarters — which only render as
-    // three quarters if the large-arc flag is set.
-    expect(roundRings(arcs(target).flatMap(rings))).toEqual([
-      { outer: 100, inner: 60, from: 0, to: 90, largeArc: false },
-      { outer: 100, inner: 60, from: 90, to: 360, largeArc: true }
+    // A quarter, then the remaining three quarters, in two arcs.
+    expect(arcs(target).map(ring)).toEqual([
+      { outer: 100, inner: 60, turn: [0, 90] },
+      { outer: 100, inner: 60, turn: [90, 225, 360] }
     ]);
   });
 
@@ -138,7 +121,7 @@ describe('DonutChart — slices', () => {
       data: values.map((value, i) => ({ label: `S${i}`, value }))
     });
 
-    expect(roundRings(arcs(target).flatMap(rings)).map(({ from, to }) => [from, to])).toEqual([
+    expect(arcs(target).map((d) => ring(d).turn)).toEqual([
       [5, 175],
       [185, 355]
     ]);
@@ -147,9 +130,7 @@ describe('DonutChart — slices', () => {
   it('caps the hole at 0.95 of the radius', () => {
     const target = render({ innerRadiusRatio: 2, data: [{ label: 'A', value: 1 }] });
 
-    expect(new Set(roundRings(rings(arcs(target)[0])).map((ring) => ring.inner))).toEqual(
-      new Set([95])
-    );
+    expect(ring(arcs(target)[0]).inner).toBe(95);
   });
 
   it('draws a pie slice from the centre at innerRadiusRatio 0, and no centre total', () => {
@@ -189,12 +170,19 @@ describe('DonutChart — degenerate data', () => {
   it('draws a lone slice as a full ring rather than collapsing it to a point', () => {
     const target = render({ data: [{ label: 'All', value: 5 }] });
 
-    const paths = arcs(target);
-    expect(paths).toHaveLength(1);
-    expect(roundRings(rings(paths[0])).map(({ from, to }) => [from, to])).toEqual([
-      [0, 180],
-      [180, 360]
-    ]);
+    expect(arcs(target).map((d) => ring(d).turn)).toEqual([[0, 180, 360]]);
+  });
+
+  it('keeps the ring when all but a sliver of it is one slice', () => {
+    // The ends of the large slice round to the same two decimals.
+    const target = render({
+      data: [
+        { label: 'Up', value: 1_000_000 },
+        { label: 'Down', value: 5 }
+      ]
+    });
+
+    expect(ring(arcs(target)[0]).turn).toEqual([0, 180, 360]);
   });
 
   it.each([
@@ -206,7 +194,7 @@ describe('DonutChart — degenerate data', () => {
       /** Every ring segment a mount draws, read back and unmounted again. */
       function drawn(props: DonutChartProps) {
         const target = render(props);
-        const read = roundRings(arcs(target).flatMap(rings));
+        const read = arcs(target).map(ring);
         dispose?.();
         dispose = undefined;
         target.remove();
@@ -214,10 +202,7 @@ describe('DonutChart — degenerate data', () => {
       }
 
       const lone = drawn({ padAngle: 10, data: [{ label: 'A', value: 5 }] });
-      expect(lone.map(({ from, to }) => [from, to])).toEqual([
-        [0, 180],
-        [180, 360]
-      ]);
+      expect(lone.map(({ turn }) => turn)).toEqual([[0, 180, 360]]);
       // A gap is between two slices; a neighbour with no share is not one.
       expect(
         drawn({
@@ -242,9 +227,7 @@ describe('DonutChart — degenerate data', () => {
       ]
     });
 
-    const paths = arcs(target);
-    expect(paths).toHaveLength(1);
-    expect(roundRings(rings(paths[0])).map(({ from, to }) => [from, to])).toEqual([[5, 351.4]]);
+    expect(arcs(target).map((d) => ring(d).turn)).toEqual([[5, 178.2, 351.4]]);
   });
 
   it('drops a negative slice from the ring and the rest closes the turn', () => {
@@ -256,12 +239,7 @@ describe('DonutChart — degenerate data', () => {
       ]
     });
 
-    const paths = arcs(target);
-    expect(paths).toHaveLength(1);
-    expect(roundRings(rings(paths[0])).map(({ from, to }) => [from, to])).toEqual([
-      [0, 180],
-      [180, 360]
-    ]);
+    expect(arcs(target).map((d) => ring(d).turn)).toEqual([[0, 180, 360]]);
     expect(centreTexts(target)).toEqual(['10']);
   });
 
