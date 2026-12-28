@@ -170,15 +170,15 @@ export interface CalendarProps
    * Initial displayed month (0–11). Used only when `value` and `defaultDate`
    * are unset; when `value` is provided, the calendar opens on the value's
    * month. Best for month/year views — for week/day views prefer `defaultDate`.
-   * Defaults to the month of today, or of the nearest day `minDate` and
-   * `maxDate` allow.
+   * Defaults to the month of today. With `defaultYear` unset too, that is the
+   * month of the nearest day `minDate` and `maxDate` allow.
    */
   defaultMonth?: number;
   /**
    * Initial displayed year. Used only when `value` is unset; when
    * `value` is provided, the calendar opens on the value's year.
-   * Defaults to the year of today, or of the nearest day `minDate` and
-   * `maxDate` allow.
+   * Defaults to the year of today. With `defaultMonth` unset too, that is the
+   * year of the nearest day `minDate` and `maxDate` allow.
    */
   defaultYear?: number;
 

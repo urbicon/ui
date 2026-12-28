@@ -379,7 +379,8 @@ block a password-reset mail.
 **`<PasskeyManager>` and `<SessionManager>` write dates in the locale of the `I18nProvider`**, with
 the month as a word in English: `Mar 4, 2026`. They used the numbers of the browser's locale. An app
 without a provider gets the English form in every browser, also where its texts come from `t`: put an
-`<I18nProvider>` with your locale around them.
+`<I18nProvider>` with your locale around them. It takes `de`, `en`, `es`, `fr`, `it` and `nl`; in any
+other language the dates stay English.
 
 ### Breaking in 8.49.0
 
