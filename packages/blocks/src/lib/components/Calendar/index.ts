@@ -412,8 +412,9 @@ export interface CalendarProps
    * selected day. Not the bars of the month view, and not what an `eventItem` snippet
    * draws. They can be dropped on every day the view shows, the days of the mini
    * calendar included; the agenda shows only days with events. A finger picks an
-   * event up by resting on it; one that moves at once scrolls the page. There is no way to do it with the
-   * keyboard: let people change the date in what `onEventClick` opens, too.
+   * event up by resting on it; one that moves at once scrolls the page. There is no
+   * way to do it with the keyboard: let people change the date in what `onEventClick`
+   * opens, too.
    * @default false
    * @summary Let events be dragged to another day, and in the hour grid to another time.
    */
