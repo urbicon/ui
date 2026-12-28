@@ -3,7 +3,7 @@ import type { FullAuthUser } from '../adapters/types.js';
 import { generateSecureToken, hashToken } from '../auth.js';
 import { mailedTokenStands } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
-import { resolveTokenTtlMs } from '../duration.js';
+import { formatDuration, resolveTokenTtlMs } from '../duration.js';
 import type { ChangeEmailNoticeContext, MailBuilder } from '../email/builders.js';
 import { resolveEmailSettings } from '../email/resolve.js';
 import { buildChangeEmail, buildChangeEmailNotice } from '../email/templates.js';
@@ -129,10 +129,11 @@ async function issueEmailChange<R extends string>(
   const verifyUrl = new URL('/auth/verify-email-change', deps.config.appUrl);
   verifyUrl.searchParams.set('token', token);
 
-  const { t, appName, from } = resolveEmailSettings(deps.config, deps.logger);
+  const { t, locale, appName, from } = resolveEmailSettings(deps.config, deps.logger);
 
   // Confirmation link to the NEW address — proves control of it.
-  const confirmCtx = { name: user.name, url: verifyUrl.toString(), appName, from, t };
+  const expiresIn = formatDuration(ttlMs, locale);
+  const confirmCtx = { name: user.name, url: verifyUrl.toString(), appName, from, t, expiresIn };
   const confirm = options.verifyEmailChangeEmail?.(confirmCtx) ?? buildChangeEmail(confirmCtx, t);
   await transport.send({ from, ...confirm, to: newEmail });
 

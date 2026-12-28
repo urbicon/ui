@@ -1,3 +1,5 @@
+import type { SendEmailParams } from './server/email/types.js';
+
 export interface AuthUser<R extends string = string> {
   id: string;
   email: string;
@@ -671,6 +673,19 @@ export interface AuthConfig<R extends string = string> {
      * response.
      */
     onInvitationEmailFailed?: (email: string, err: unknown) => Promise<void>;
+    /**
+     * Fires when `createRegisterHandler` has created the account, but its
+     * verification mail failed. The registrant is signed in and gets a `201`,
+     * and nothing in this package sends that mail again, so wire this to your
+     * error tracker or a queue. `mail` is what was handed to the transport, to
+     * be sent as it is; it carries the live link. It is `null` when building the
+     * mail failed. A throw is caught and logged.
+     */
+    onVerificationEmailFailed?: (
+      user: AuthUser<R>,
+      err: unknown,
+      mail: SendEmailParams | null
+    ) => Promise<void>;
     /**
      * Fires when a user requests an email change (`createChangeEmailHandler`),
      * once the verification token has been persisted and the confirmation mail

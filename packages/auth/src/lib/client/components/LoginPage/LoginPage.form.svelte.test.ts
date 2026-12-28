@@ -62,13 +62,15 @@ describe('LoginPage — form paths', () => {
     });
   });
 
-  it('sends rememberMe only when the box is shown and ticked', async () => {
+  it('sends what the box says, and nothing without the box', async () => {
     const fetcher = fetcherReturning(jsonResponse(200, { user: { id: 'u1' } }));
     render({ rememberMe: true, fetcher });
 
-    await userEvent.click(screen.getByLabelText('Remember me'));
     await signIn();
+    expect(lastRequestBody(fetcher)).toMatchObject({ rememberMe: false });
 
+    await userEvent.click(screen.getByLabelText('Remember me'));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(lastRequestBody(fetcher)).toMatchObject({ rememberMe: true });
   });
 

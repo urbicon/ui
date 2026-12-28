@@ -52,6 +52,13 @@ export interface PushServiceOptions {
    * their `PushResult` — the HTTP request to the push endpoint is skipped.
    */
   rateLimit?: PushRateLimitConfig;
+  /**
+   * How long one push endpoint may take to answer, in milliseconds. The user
+   * supplies the endpoint, so without a limit one that never answers holds
+   * `sendPush` open. A push that runs out of time comes back as failed.
+   * @default 10_000
+   */
+  timeoutMs?: number;
 }
 
 /**
@@ -82,6 +89,18 @@ export function createPushService(
         store: options.rateLimit.store
       })
     : null;
+  const timeoutMs = options?.timeoutMs ?? 10_000;
+
+  // `manual`, because the endpoint check has only seen the first address: a
+  // redirect is an answer that is not ok, never a second request.
+  const post = (endpoint: string, init: RequestInit) =>
+    fetch(endpoint, {
+      ...init,
+      method: 'POST',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+
   return {
     async sendPush(subscriptions, payload): Promise<PushResult[]> {
       const plaintext = new TextEncoder().encode(JSON.stringify(payload));
@@ -135,8 +154,7 @@ export function createPushService(
             vapidConfig.privateKey
           );
 
-          const response = await fetch(sub.endpoint, {
-            method: 'POST',
+          const response = await post(sub.endpoint, {
             headers: {
               ...vapidHeaders,
               'Content-Type': 'application/octet-stream',
@@ -200,8 +218,7 @@ export function createPushService(
             vapidConfig.privateKey
           );
 
-          response = await fetch(sub.endpoint, {
-            method: 'POST',
+          response = await post(sub.endpoint, {
             headers: {
               ...vapidHeaders,
               'Content-Length': '0',

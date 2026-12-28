@@ -110,3 +110,24 @@ describe('createStreamHandler', () => {
     await r3.body!.cancel();
   });
 });
+
+describe('createStreamHandler — closeUser', () => {
+  it('ends the response, and the next notification goes to nobody', async () => {
+    const sse = createSSEManager();
+    const { GET } = createStreamHandler(sse, { heartbeatMs: 5 });
+    const response = (await GET({
+      locals: { user: { id: 'user-1' } },
+      request: new Request('https://app.test/stream')
+    } as unknown as RequestEvent)) as Response;
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain('heartbeat');
+
+    sse.closeUser('user-1');
+
+    let last = await reader.read();
+    while (!last.done) last = await reader.read();
+    // Past the next heartbeat, which finds the stream closed.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sse.isOnline('user-1')).toBe(false);
+  });
+});

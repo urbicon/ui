@@ -5,6 +5,7 @@ import type { FullAuthUser, RefreshTokenRecord, RefreshTokenRepository } from '.
 import { generateSecureToken, hashToken } from './auth.js';
 import { assertCookieSameSiteSecure } from './cookie-policy.js';
 import { parseDurationSeconds } from './duration.js';
+import { sessionMaxAge } from './stay-signed-in.js';
 
 const DEFAULT_ACCESS_TTL = '15m';
 const DEFAULT_REFRESH_TTL = '30d';
@@ -83,7 +84,7 @@ export function resolveJwtConfig<R extends string>(config: AuthConfig<R>): JwtCo
   };
 }
 
-function cookieOpts(config: RefreshTokenConfig, maxAge: number) {
+function cookieOpts(config: RefreshTokenConfig, maxAge: number | undefined) {
   const sameSite = config.cookieSameSite ?? 'lax';
   // Defense in depth: assertAuthConfigValid catches this pair at wiring time,
   // but setRefreshCookie is reachable through establishSession with a
@@ -146,7 +147,7 @@ export function setRefreshCookie(
   config: RefreshTokenConfig
 ): void {
   const ttl = parseDurationSeconds(config.refreshTokenTtl ?? DEFAULT_REFRESH_TTL);
-  cookies.set(refreshCookieName(config), token, cookieOpts(config, ttl));
+  cookies.set(refreshCookieName(config), token, cookieOpts(config, sessionMaxAge(cookies, ttl)));
 }
 
 export function clearRefreshCookie(cookies: Cookies, config: RefreshTokenConfig): void {

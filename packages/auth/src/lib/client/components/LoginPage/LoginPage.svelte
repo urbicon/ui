@@ -84,7 +84,7 @@
         {
           email,
           password,
-          ...(showRememberMe && rememberMeChecked ? { rememberMe: true } : {})
+          ...(showRememberMe ? { rememberMe: rememberMeChecked } : {})
         },
         { csrf, fetcher }
       );
@@ -173,7 +173,10 @@
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ credential })
+          body: JSON.stringify({
+            credential,
+            ...(showRememberMe ? { rememberMe: rememberMeChecked } : {})
+          })
         },
         csrf,
         fetcher

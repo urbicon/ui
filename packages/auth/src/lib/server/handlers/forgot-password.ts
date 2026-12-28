@@ -3,7 +3,7 @@ import type { FullAuthUser } from '../adapters/types.js';
 import { generateSecureToken, hashToken } from '../auth.js';
 import { mailedTokenStands } from '../credential-generation.js';
 import type { AuthDeps } from '../deps.js';
-import { resolveTokenTtlMs } from '../duration.js';
+import { formatDuration, resolveTokenTtlMs } from '../duration.js';
 import type { MailBuilder } from '../email/builders.js';
 import { resolveEmailSettings } from '../email/resolve.js';
 import { buildPasswordResetEmail } from '../email/templates.js';
@@ -107,8 +107,9 @@ async function issuePasswordReset<R extends string>(
   const resetUrl = new URL('/auth/reset-password', deps.config.appUrl);
   resetUrl.searchParams.set('token', token);
 
-  const { t, appName, from } = resolveEmailSettings(deps.config, deps.logger);
-  const ctx = { name: user.name, url: resetUrl.toString(), appName, from, t };
+  const { t, locale, appName, from } = resolveEmailSettings(deps.config, deps.logger);
+  const expiresIn = formatDuration(ttlMs, locale);
+  const ctx = { name: user.name, url: resetUrl.toString(), appName, from, t, expiresIn };
   const built = resetEmail?.(ctx) ?? buildPasswordResetEmail(ctx, t);
   await transport.send({ from, ...built, to: user.email });
 }

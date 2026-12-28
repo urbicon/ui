@@ -1,10 +1,11 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { generateSecureToken, hashToken, sanitizeUser } from '../auth.js';
 import type { AuthDeps } from '../deps.js';
-import { resolveTokenTtlMs } from '../duration.js';
+import { formatDuration, resolveTokenTtlMs } from '../duration.js';
 import type { MailBuilder } from '../email/builders.js';
 import { resolveEmailSettings } from '../email/resolve.js';
 import { buildVerificationEmail } from '../email/templates.js';
+import type { SendEmailParams } from '../email/types.js';
 import { hashPassword } from '../password.js';
 import { enforceRateLimit, sharedLimiter } from '../rate-limit.js';
 import { establishSession, resolveSessionMeta } from '../session.js';
@@ -206,10 +207,31 @@ export function createRegisterHandler<R extends string>(
         const verifyUrl = new URL('/auth/verify-email', deps.config.appUrl);
         verifyUrl.searchParams.set('token', verificationToken);
 
-        const { t, appName, from } = resolveEmailSettings(deps.config, deps.logger);
-        const ctx = { name, url: verifyUrl.toString(), appName, from, t };
-        const built = options.verificationEmail?.(ctx) ?? buildVerificationEmail(ctx, t);
-        await transport.send({ from, ...built, to: email });
+        // The account exists and the single-use invitation is spent, so a mail
+        // that does not go out must not fail the request: the retry it invites
+        // answers `invitation_used` 403.
+        let mail: SendEmailParams | null = null;
+        try {
+          const { t, locale, appName, from } = resolveEmailSettings(deps.config, deps.logger);
+          const expiresIn = formatDuration(verificationTtlMs, locale);
+          const ctx = { name, url: verifyUrl.toString(), appName, from, t, expiresIn };
+          const built = options.verificationEmail?.(ctx) ?? buildVerificationEmail(ctx, t);
+          mail = { from, ...built, to: email };
+          await transport.send(mail);
+        } catch (err) {
+          deps.logger.error(
+            `[auth] register: created user ${fullUser.id}, but the verification email failed to send:`,
+            err
+          );
+          await notifyHook(
+            deps,
+            { site: 'register', subject: fullUser.id },
+            'onVerificationEmailFailed',
+            sanitizeUser(fullUser),
+            err,
+            mail
+          );
+        }
       }
 
       // Post-commit: the row exists and the single-use invitation is spent. A

@@ -374,6 +374,37 @@ silently; `config.email.locale` naming one warns **once per locale** through
 rather than a default — but it still sends, in English: a wiring slip must not
 block a password-reset mail.
 
+### Breaking in 8.56.0
+
+**An unticked "Remember me" now ends the session with the browser.** `<LoginPage rememberMe>`
+used to send the box only when it was ticked, and no handler read it. Now it sends
+`rememberMe: false` too, with the password and with a passkey, and both sign-in handlers act on
+it: [Remember me](#remember-me). A page without the box changes nothing.
+
+**A verification mail that fails no longer fails the registration.** The account exists by then
+and the invitation is used up, so the `500` left the person with an account they could not
+create again. The answer is `201` and they are signed in. Nothing in this package sends the
+mail a second time: wire `hooks.onVerificationEmailFailed(user, err, mail)`, whose `mail` is
+the message as it was handed to the transport.
+
+**`send()` stores and shows every notification before the first push.** Then it pushes to ten
+recipients at a time, so `onPushResult` is called in no fixed order. Until now each recipient
+waited for the pushes of the one before.
+
+**A push goes to the address it was given, for ten seconds at most.** The push service follows
+no redirect, gives up on an endpoint after `timeoutMs` (`createPushService(vapid, { timeoutMs })`),
+and refuses an IPv6 address outside the public range as well as IPv4 test, multicast and reserved
+ranges. The endpoints browsers hand out are public host names.
+
+**The mails say how long their link works from `tokenTtl`.** They always said "1 hour". A locale
+bundle of your own can write `{expiresIn}` in `emails.passwordReset.body` and
+`emails.changeEmail.body`; one that states a time keeps it. A mail builder of your own gets the
+words as `expiresIn`.
+
+**An adapter of your own** meets three stricter checks in the conformance suite: `findByEmail`
+returns the same row as `findById`, `revokeAllForUser` ends every family, `passkey.create`
+refuses a credential id it already has. An `SSEManager` of your own needs `closeUser(userId)`.
+
 ### Breaking in 8.49.0
 
 **Turning on a second factor takes the current password.** `enable` answers with the backup
@@ -1045,7 +1076,7 @@ After a compromise, go through it with the user:
 | Invitations               | An invitation keeps the role it was sent with. If the account may invite, an admin revokes the pending ones in `<InvitationManager>` and checks who has registered through the others. The panel does not show who sent an invitation; `invitedById` in the database does.                                                      |
 | An outstanding reset link | It works until it is used or expires. If someone else can read the mailbox, the owner secures that first and then requests a new link, which replaces the old one.                                                                                                                                                              |
 | Web Push subscriptions    | Notifications keep going to every subscribed browser. List them with `repos.pushSubscription.findByUser(userId)` and remove them with `delete(userId, endpoint)`; the user switches push on again where they want it.                                                                                                           |
-| Open notification streams | A stream opened before keeps receiving until the connection closes, and is refused when it reconnects. Restarting the server process closes all of them.                                                                                                                                                                        |
+| Open notification streams | A stream opened before keeps receiving until the connection closes, and is refused when it reconnects. `sse.closeUser(userId)` closes those of one user in this process, for example from `hooks.onPasswordChanged`; restarting the process closes all of them.                                                                 |
 
 **When the database fails halfway**, both handlers still answer `200`: the new password is
 stored, and neither the link nor the old password would work for a second attempt. Every
@@ -1069,6 +1100,24 @@ way, so the user requests a new one.
 goes through `establishSession(cookies, user, config, repos)` with the whole `repos`
 bundle and treats `false` as a failed sign-in.
 
+### Remember me
+
+`<LoginPage rememberMe>` shows the box and sends its state with the sign-in, by password or by
+passkey. A client of your own puts `rememberMe` into the body of the same two requests.
+
+| `rememberMe`     | The browser keeps the session                                              |
+| ---------------- | -------------------------------------------------------------------------- |
+| `false`          | until it is closed                                                         |
+| `true` or absent | as long as configured: `jwt.expiresIn`, or `refreshTokenTtl` with rotation |
+
+The answer holds through the second factor, every rotation and a password change, and is asked
+again at the next sign-in. It is a matter of cookies alone:
+
+- A browser set to restore its tabs keeps session cookies across a restart, and phones rarely
+  close a browser at all.
+- On the server the session lives on until its configured end, so `<SessionManager>` still lists
+  it. Signing out ends it there too.
+
 ### Logout
 
 `createLogoutHandler(deps)` ends the session of the refresh token the request's cookie
@@ -1078,6 +1127,11 @@ valid session — a client whose access token has already expired still gets
 `{ success: true }` with its cookies dropped — and a repo failure on the revoke is
 logged, not propagated: the cookies are cleared in a `finally`, so a transient
 database problem cannot leave a live refresh cookie behind.
+
+**Web Push outlives a logout.** The subscription belongs to the browser, not to the session, so
+on a shared computer the next person still sees the notifications. Where that matters, call
+`unsubscribeFromPush()` before you sign out. The row on the server goes with the next push, which
+the push service answers as gone.
 
 **What it cannot end is the access token.** A session JWT is verified from its
 signature rather than looked up, so a copy taken before the logout — a `curl`
@@ -1906,12 +1960,17 @@ The auth core is **stable** — all initial hardening items are closed; the self
 
 ### Account Enumeration & Timing
 
-The package deliberately avoids revealing whether an account exists, via either response content **or** timing:
+The package avoids revealing whether an account exists, via either response content **or** timing, with the exceptions listed below:
 
 - **Login** — an unknown email goes through the same PBKDF2 verify as a wrong password (against a discarded dummy hash with the configured work factor) before returning `401`. There is no measurable "user does not exist" shortcut.
 - **Forgot password** — always responds with `{ success: true }`; the token write + email send run decoupled from the response (fire-and-forget), so the response time doesn't reveal whether the account exists. Since a failure then no longer surfaces as an HTTP status, it is reported via `config.hooks.onPasswordResetFailed` (+ `config.logger.error`) — hook it into your own error tracker so a broken mail transport doesn't silently lock users out of recovery. **Serverless/edge note:** runtimes that freeze the worker after the response is sent can cut off the downstream work (and its logging/the hook) — use a queue-backed email transport there so delivery stays reliable.
 - **Register** — gated on **possession of the invitation token**, and on nothing else. Without a valid token every email returns the same `403 "invitation required"`, registered or not. The more precise `403`/`409` messages are visible only to someone holding a valid unused token, which is admin-minted and not guessable — not a usable enumeration vector, and the clear messages help the legitimately invited person. The token also names its invitee: registering with a different address is refused, so a leaked link cannot be redeemed onto an attacker-chosen account.
-- **WebAuthn auth options** — an unknown email returns the same `200` options response (empty `allowCredentials`) as a known one; discoverable/usernameless login works without any email at all.
+
+Three answers do tell, to someone who asks address by address and stays under the rate limits:
+
+- **WebAuthn auth options** — with the email of an account that has passkeys, `allowCredentials` lists their ids; for every other email it is empty. A security key that keeps no resident credential cannot sign without the list. `<LoginPage>` sends the email once it is filled in.
+- **Lockout** — only an account can be locked, so enough wrong passwords end in `423` for an address that has one and stay `401` for one that has none. `lockout: null` closes this and gives up the lockout.
+- **A hash with less work than configured** — an unknown email costs one check at today's `pbkdf2Iterations`. An older hash with fewer iterations, or a bcrypt one, takes a different time until its owner has signed in once and it is replaced.
 
 ### Rate-Limiting, Lockout & Route Scope (deliberate trade-offs)
 
@@ -1969,6 +2028,7 @@ Before production use outside of controlled environments:
 **Deployment:**
 
 - [ ] HTTPS enforced (cookies are already `secure: true`; HSTS is then set automatically by `createAuthHandle`).
+- [ ] **Client address behind a proxy.** The per-IP limits count by `event.getClientAddress()`, which comes from your SvelteKit adapter. With `adapter-node` behind a reverse proxy that is the proxy's address, so all visitors share one budget and a few wrong passwords lock everyone out of signing in for the window. Set `ADDRESS_HEADER`, and for `X-Forwarded-For` also `XFF_DEPTH`, the number of proxies you run: it counts from the right. Never take the leftmost entry of that header. The client writes it, and a new one per request has no limit at all.
 - [ ] CSP adapted to the app (SvelteKit's `csp` option or `config.securityHeaders.csp`) — the default `frame-ancestors 'none'` blocks only framing; a complete policy is app-specific.
 - [ ] Monitoring for auth-handler latency and error rate active.
 - [ ] Incident runbook for a compromised JWT secret prepared (`keyId` + `previousSecrets` allows uninterrupted rotation).

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  readJsonBody,
   validateChangeEmailInput,
   validateChangePasswordInput,
   validateDeleteAccountInput,
@@ -13,11 +14,38 @@ import {
   validateUpdateProfileInput
 } from './validation.js';
 
+describe('readJsonBody', () => {
+  // Handlers read fields straight off the result, and `null` is valid JSON.
+  it.each(['null', '5', '"text"', 'true', '', '{"a":'])(
+    'reads %j as an empty object',
+    async (body) => {
+      expect(await readJsonBody(new Response(body))).toEqual({});
+    }
+  );
+
+  it('hands an object on as it is', async () => {
+    expect(await readJsonBody(new Response('{"a":1}'))).toEqual({ a: 1 });
+  });
+});
+
 describe('validateLoginInput', () => {
   it('should accept valid input', () => {
     const result = validateLoginInput({ email: 'test@test.com', password: 'secret' });
     expect(result.success).toBe(true);
-    expect(result.data).toEqual({ email: 'test@test.com', password: 'secret' });
+    expect(result.data).toEqual({ email: 'test@test.com', password: 'secret', rememberMe: true });
+  });
+
+  it('reads an unticked "Remember me" only from a literal false', () => {
+    const answer = (rememberMe: unknown) =>
+      validateLoginInput({ email: 'a@b.c', password: 'x', rememberMe }).data?.rememberMe;
+    expect([false, true, undefined, null, 0, 'false'].map(answer)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]);
   });
 
   it('should normalize email to lowercase', () => {
