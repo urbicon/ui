@@ -22,11 +22,12 @@ the `<main id="main">` of the page, and two tables could hold the same `id`. The
 `id="grouped-item-…"`.
 
 ```sh
-rg -n "getElementById|querySelector(All)?\(.#|href=.#|#grouped-item-|tr\[id" --glob '*.{svelte,ts,js,css}' .
+rg -n "getElementById|querySelector(All)?(<[^>]*>)?\(.#|href=\{?.#|#grouped-item-|tr\[id" --glob '*.{svelte,ts,js,css}' .
 ```
 
-It finds every link and look-up by `id` in your app; those that name a row are affected. The
-`data-testid` of the rows is as it was.
+It finds the usual ways to look something up by `id` or link to it; those that name a row are affected.
+Look for `location.hash` and the locators of your tests as well. The `data-testid` of the rows is as it
+was.
 
 - **You look a row up by its `id`:** ask the table for it, `table.querySelector('tr[data-row-key="42"]')`.
 - **You link to a row with `#42`:** put the `id` on an element in a cell of your own.
