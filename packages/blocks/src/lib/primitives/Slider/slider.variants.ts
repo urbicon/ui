@@ -32,7 +32,7 @@ export const sliderVariants = tv({
       'hover:scale-110 hover:shadow-[var(--blocks-shadow-md)]',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base'
     ],
-    mark: ['absolute top-full mt-2 -translate-x-1/2 text-xs text-text-tertiary'],
+    mark: ['absolute top-full mt-2 -translate-x-1/2 whitespace-nowrap text-xs text-text-tertiary'],
     boundaryTick: [
       'absolute top-0 bottom-0 w-px bg-border-default pointer-events-none',
       'opacity-60'
@@ -112,6 +112,11 @@ export const sliderVariants = tv({
         base: 'opacity-50 cursor-not-allowed pointer-events-none',
         thumb: 'hover:scale-100 hover:shadow-[var(--blocks-shadow-sm)]'
       }
+    },
+    // Computed from `marks`: their labels hang below the track, out of the flow.
+    // The margin is a label's own (`mt-2`) and its one line of `text-xs`.
+    markLabels: {
+      true: { base: 'mb-6' }
     },
     // Declared BEFORE `error` so the error tone wins the message-color
     // bucket in every call shape — `{ error: true }` alone must read red.

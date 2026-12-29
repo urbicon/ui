@@ -317,6 +317,60 @@ test.describe('Form values', () => {
     expect(await submit(page, 'Send')).toEqual({});
   });
 
+  test('typed text reaches a remote field as typed, and set() only what code writes', async ({
+    page
+  }) => {
+    await setupPage(page);
+    const held = (name: string) => page.getByTestId('fv-fields').getByText(`${name}=`);
+    const city = page.getByRole('textbox', { name: 'City' });
+    // Inside the text, where a rewritten input would move the caret to the end.
+    for (let i = 0; i < 2; i++) await city.press('ArrowRight');
+    await city.pressSequentially('XY');
+    await expect(city).toHaveValue('BeXYrlin');
+    await expect(held('city')).toHaveText('city=BeXYrlin after 0 set()');
+
+    // The binding makes capitals of it.
+    const code = page.getByRole('textbox', { name: 'Code' });
+    await code.pressSequentially('ab1');
+    await expect(code).toHaveValue('AB1');
+    await expect(held('code')).toHaveText('code=AB1 after 0 set()');
+
+    const note = page.getByRole('textbox', { name: 'Note' });
+    await note.pressSequentially('abc');
+    await note.press('ControlOrMeta+z');
+    await expect(note).toHaveValue('');
+    await note.pressSequentially('one\ntwo');
+    await expect(held('note')).toHaveText('note=one two after 0 set()');
+
+    await press(page, 'Reset address');
+    await expect(city).toHaveValue('BeXYrlin');
+    await expect(note).toHaveValue('one\ntwo');
+
+    await city.press('Escape');
+    await expect(city).toHaveValue('');
+    await expect(held('city')).toHaveText('city= after 0 set()');
+
+    await press(page, 'Move to Kiel');
+    await expect(held('city')).toHaveText('city=Kiel after 1 set()');
+    expect(await submit(page, 'Save')).toEqual({ city: 'Kiel', code: 'AB1', note: 'one\ntwo' });
+  });
+
+  test('the labels of a slider stand between its track and the text below', async ({ page }) => {
+    await setupPage(page);
+    const box = async (text: string) => {
+      const found = await page.getByText(text, { exact: true }).boundingBox();
+      if (!found) throw new Error(`no box for ${text}`);
+      return found;
+    };
+    const helper = await box('Around 150 is common, and nobody has needed more than that.');
+    const thumb = await page.getByRole('slider', { name: 'Level' }).boundingBox();
+    for (const label of ['100', '150', '200 at most']) {
+      const { y, height } = await box(label);
+      expect(y).toBeGreaterThan((thumb?.y ?? Infinity) + (thumb?.height ?? 0));
+      expect(y + height).toBeLessThan(helper.y);
+    }
+  });
+
   test('the server renders the texts the form posts', async ({ request }) => {
     const html = await (await request.get(FIXTURE_URL)).text();
     for (const text of ['05.01.2026', '10.03.2026 – 20.03.2026', 'Apple']) {

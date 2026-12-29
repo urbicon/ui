@@ -42,6 +42,31 @@ There was a word space between the trigger and whatever came next. Popovers in a
 side by side in running text or a plain `<div>` touch now, unless their parent sets a `gap`. So do
 `CitationChip`s that you render yourself, in an `{#each}` or through `renderers.citation`.
 
+### Default texts follow the locale
+
+Spinner's `label`, the placeholders of Select and Combobox, Combobox's `loadingText` and
+`noResultsText`, SplitPane's `handleLabel` and FileUpload's `title` were English in every locale. A
+text you pass still wins.
+
+A bundle of your own shows English until it has the new keys, and a type that asks for every key
+stops compiling: `select.placeholder`, `combobox.placeholder`, `combobox.loading`,
+`combobox.noResults`, `splitPane.handle` and `fileUpload.title`.
+
+### Slider keeps a line free for the labels of its marks
+
+They lay over the helper, the error or whatever came next. A slider whose `marks` have a `label` is
+24 px taller now, so remove a padding or margin of your own that made room for them. A label stays on
+one line: one of several words at the right end broke at every space before, and now reaches past the
+track by half its width.
+
+### Combobox: Enter takes what was typed under `allowCustom`
+
+It did nothing until the arrow keys had highlighted the row. A `keydown` handler that picked the text
+for the user can go.
+
+The row is no longer offered for a text that is the value of a tag, where it took the tag away, or of
+a disabled option, which it picked.
+
 ## 8.57.0
 
 ### A block with a remote `field` tells the form what the user does

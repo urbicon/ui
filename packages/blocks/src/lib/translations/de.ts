@@ -146,7 +146,10 @@ export default {
     // Die `allowCustom`-Zeile: das Label ist eine Aufforderung, nicht das Label
     // des Werts — ausgewählt wird die rohe Eingabe gespeichert.
     useQuery: '„{{query}}“ übernehmen',
-    pickOption: 'Bitte eine Option aus der Liste wählen'
+    pickOption: 'Bitte eine Option aus der Liste wählen',
+    placeholder: 'Suchen…',
+    loading: 'Wird geladen…',
+    noResults: 'Keine Ergebnisse gefunden'
   },
   commandPalette: {
     label: 'Befehlspalette',
@@ -221,6 +224,7 @@ export default {
     invalidNumber: 'Ungültige Zahl'
   },
   fileUpload: {
+    title: 'Dateien hier ablegen oder zum Auswählen klicken',
     exists: 'Datei bereits hinzugefügt',
     invalidType: 'Dateityp {{type}} ist nicht erlaubt',
     tooLarge: 'Datei überschreitet das Limit von {{size}}',
@@ -232,6 +236,12 @@ export default {
     source: 'Quelle',
     target: 'Ziel',
     value: 'Wert'
+  },
+  select: {
+    placeholder: 'Auswählen...'
+  },
+  splitPane: {
+    handle: 'Bereichsgröße ändern'
   },
   slider: {
     rangeStatus: {

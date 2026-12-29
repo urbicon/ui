@@ -42,6 +42,11 @@ export const checkout = form(
 
   const SCHEMA_TYPES = [
     {
+      block: 'Input, Textarea',
+      type: 'string',
+      receives: 'The text; an empty field arrives as an empty string.'
+    },
+    {
       block: 'NumberInput',
       type: 'number',
       receives: 'The number; an empty field arrives as undefined.'
@@ -253,15 +258,15 @@ export const checkout = form(
     <code class="text-text-primary">dirty()</code> false. To empty a block, write its
     <code class="text-text-primary">value</code> (<code class="text-text-primary">checked</code>
     for Checkbox and Toggle) from the form's <code class="text-text-primary">onreset</code>.
-    FileUpload empties with the reset.
+    FileUpload empties with the reset, and so does an Input with
+    <code class="text-text-primary">type="password"</code>.
   </p>
 
   <p class="text-text-secondary mt-6 text-sm leading-relaxed">
-    Input and Textarea take no <code class="text-text-primary">field</code>. They are native text
-    controls, so spread the field onto them, with the saved text as the second argument:
-    <code class="text-text-primary">{"{...profile.fields.name.as('text', data.name)}"}</code>. A
-    reset goes back to that text. Without it a reset empties the field or brings an older text back,
-    and the next submit posts that.
+    A block shows its own value and never the one the form still holds, so a dialog opened for the
+    next record starts with that record. Spreading
+    <code class="text-text-primary">{"{...profile.fields.name.as('text')}"}</code> onto an Input does
+    the opposite: it shows what was typed last time, and no issue.
   </p>
 
   <p class="text-text-secondary mt-6 mb-6 text-sm leading-relaxed">

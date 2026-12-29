@@ -44,7 +44,7 @@
     selectionIndicator,
     closeOnSelect,
     multiPlaceholder,
-    placeholder = 'Select...',
+    placeholder: placeholderProp,
     label,
     error: errorProp,
     helper,
@@ -80,6 +80,8 @@
     'aria-labelledby': ariaLabelledby,
     ...restProps
   }: SelectProps<T> = $props();
+
+  const placeholder = $derived(placeholderProp ?? bt('select.placeholder'));
 
   const tierCtx = getTierContext();
   const effectiveTier = $derived(tier ?? tierCtx?.tier ?? theme.tier ?? 'modify');

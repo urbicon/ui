@@ -1334,6 +1334,71 @@ describe('Combobox (allowCustom)', () => {
     expect(input.value).toBe('Kino 46');
   });
 
+  describe('Enter with nothing highlighted', () => {
+    const TAGS = [
+      { value: 'power', label: 'Strom' },
+      { value: 'green', label: 'Ökostrom' }
+    ];
+
+    /** Types into a field of its own, presses Enter, and returns what that reported. */
+    async function enter(typed: string, props: Record<string, unknown>) {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+      renderCombobox({ options: TAGS, allowCustom: true, onValueChange, ...props });
+      const input = screen.getByRole('combobox') as HTMLInputElement;
+      await user.click(input);
+      if (typed) await user.type(input, typed);
+      await user.keyboard('{Enter}');
+      const text = input.value;
+      dispose?.();
+      dispose = undefined;
+      return { reported: onValueChange.mock.calls.map(([value]) => value), text };
+    }
+
+    it.each([
+      { what: 'the typed text', typed: ' Nachtrag ', picked: 'Nachtrag', label: 'Nachtrag' },
+      { what: 'the option the text names', typed: 'strom', picked: 'power', label: 'Strom' }
+    ])('takes $what', async ({ typed, picked, label }) => {
+      expect(await enter(typed, {})).toEqual({ reported: [picked], text: label });
+      expect(await enter(typed, { multiple: true, value: ['green'] })).toEqual({
+        reported: [['green', picked]],
+        text: ''
+      });
+    });
+
+    it('keeps a tag whose name is typed again', async () => {
+      const tags = { multiple: true, value: ['power', 'Nachtrag'] };
+      expect((await enter('Strom', tags)).reported).toEqual([]);
+      expect((await enter('nachtrag', tags)).reported).toEqual([]);
+    });
+
+    // Country codes: the text is no label, but the value behind one.
+    it('takes no tag away, and no disabled option, whose value is typed', async () => {
+      const options = [
+        { value: 'DE', label: 'Germany' },
+        { value: 'FR', label: 'France', disabled: true }
+      ];
+      const tags = { options, multiple: true, value: ['DE'] };
+      expect((await enter('DE', tags)).reported).toEqual([]);
+      expect((await enter('DE', { ...tags, maxItems: 1 })).reported).toEqual([]);
+      expect((await enter('FR', tags)).reported).toEqual([]);
+      expect((await enter('FR', { options })).reported).toEqual([]);
+    });
+
+    it('takes the text as it is where only a disabled option has that label', async () => {
+      const options = [{ value: 'power', label: 'Strom', disabled: true }];
+      expect((await enter('Strom', { options })).reported).toEqual(['Strom']);
+    });
+
+    it('takes nothing without text, at the cap, or without allowCustom', async () => {
+      const full = { multiple: true, value: ['green'], maxItems: 1 };
+      expect((await enter('', {})).reported).toEqual([]);
+      expect((await enter('Nachtrag', full)).reported).toEqual([]);
+      expect((await enter('Strom', full)).reported).toEqual([]);
+      expect((await enter('Strom', { allowCustom: false })).reported).toEqual([]);
+    });
+  });
+
   it('replaces the no-results row rather than sitting beside it', async () => {
     const user = userEvent.setup();
     renderCombobox({ options: VENUES, allowCustom: true, noResultsText: 'Nothing here' });

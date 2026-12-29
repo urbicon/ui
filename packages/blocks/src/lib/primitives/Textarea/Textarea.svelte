@@ -1,8 +1,12 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { mintAttachment } from '#lib';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { useTextReset } from '#lib/utils/form-reset.svelte.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
+  import { markMounted, servedElement } from '#lib/utils/served-element.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { TextareaProps } from './index';
   import { autoResizeHeight, readAutosizeMetrics } from './textarea.autosize';
@@ -13,7 +17,7 @@
   let {
     preset,
     label,
-    error,
+    error: errorProp,
     helper,
     showCounter = false,
     counterWarningThreshold = 0.9,
@@ -29,6 +33,8 @@
     required = false,
     readonly = false,
     value = $bindable(''),
+    name: nameProp,
+    field,
     maxlength,
     class: className = '',
     unstyled: unstyledProp = false,
@@ -52,6 +58,30 @@
   // `<label for>` can address the `<textarea>` (mirrors the Input role model).
   const propsId = $props.id();
   const fieldId = $derived(idProp ?? `textarea-${propsId}`);
+
+  const text = $derived(value == null ? '' : String(value));
+  const remote = useRemoteField(
+    'Textarea',
+    () => ({ field, type: 'text', name: nameProp ?? undefined }),
+    () => text
+  );
+  const error = $derived(errorProp ?? remote.issue);
+
+  // A page rendered again after a refused submit shows the text that was sent.
+  const sent = remote.sent(untrack(() => servedElement(fieldId)) !== undefined);
+  if (sent !== undefined) value = String(sent);
+
+  // A form reset (Kit's after a successful submit) keeps the text of a textarea
+  // with a `field`, as every block with a field does.
+  const formReset = useTextReset(
+    () => (field ? textareaRef : undefined),
+    () => text
+  );
+  function acceptValue(next: typeof value) {
+    if (field && formReset.resetting()) return;
+    value = next;
+  }
+
   const ff = useFormField(() => ({
     fieldId,
     helper,
@@ -161,7 +191,10 @@
     {...restProps}
     bind:this={textareaRef}
     {@attach mintAttachment(mint, { enabled: !disabled })}
-    bind:value
+    {@attach markMounted}
+    {@attach field && remote.native}
+    bind:value={() => value, acceptValue}
+    name={remote.name}
     id={ff.fieldId}
     class={unstyled ? (slotClasses?.base ?? '') : styles.base({ class: slotClasses?.base })}
     rows={autoResize ? minRows : (restProps.rows ?? minRows)}

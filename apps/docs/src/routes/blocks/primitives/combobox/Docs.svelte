@@ -280,10 +280,10 @@ ${asyncScriptClose}
       By default the option list is closed: a value that is not in it cannot be picked. Pass
       <code class="text-text-primary">allowCustom</code> and the list becomes a set of suggestions
       instead — once the query matches no option's label, a trailing row offers to keep what was
-      typed. It behaves like any other option: the arrow keys reach it, Enter picks it, and
-      <code class="text-text-primary">onValueChange</code> receives the typed text. What is stored is
-      the text itself, not the row's wording, so the field reads “Kino 46” afterwards and the row's label
-      is translated with the rest of the library.
+      typed. Enter takes the text right after typing, without a detour over the arrow keys, and
+      <code class="text-text-primary">onValueChange</code> receives it. If the text is the label of an
+      option, Enter picks that option. What is stored is the text itself, not the row's wording, so the
+      field reads “Kino 46” afterwards and the row's label is translated with the rest of the library.
     </p>
 
     <CodeExample

@@ -115,7 +115,7 @@ export interface FileUploadProps
   fileItem?: Snippet<[FileItemContext]>;
   /** Custom dropzone icon snippet. */
   dropzoneIcon?: Snippet;
-  /** Dropzone title text. */
+  /** Dropzone title text. Without one: "Drop files here or click to browse", in the active locale. */
   title?: string;
   /** Dropzone description text (accepted types, limits). */
   description?: string;

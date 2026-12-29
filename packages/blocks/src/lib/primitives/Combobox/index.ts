@@ -70,7 +70,7 @@ interface ComboboxBaseProps<T extends SelectValue = string>
    * `query`: it takes the field's text again once the user focuses the field.
    */
   query?: string;
-  /** Placeholder shown when the input is empty. @default 'Search…' */
+  /** Placeholder shown when the input is empty. Without one: "Search…", in the active locale. */
   placeholder?: string;
   /** Field label rendered above the input. */
   label?: string;
@@ -104,9 +104,11 @@ interface ComboboxBaseProps<T extends SelectValue = string>
    * trimmed query is non-empty and no option the field knows carries that label
    * case-insensitively — including `groups`, `queryFn` results and the labels
    * behind the current selection, but not a `disabled` option, whose label names
-   * nothing that can be picked. It is an ordinary option: the arrow keys reach
-   * it, Enter picks it, and `onValueChange` receives the trimmed query. In
-   * multi-select it obeys `maxItems` like any unselected option — at the cap it
+   * nothing that can be picked. Nor does it appear for the value of a tag or of a
+   * disabled option. It is an ordinary option: the arrow keys reach
+   * it, Enter picks it, and `onValueChange` receives the trimmed query. Enter
+   * with no option highlighted picks it too, or the option whose label was
+   * typed; a tag that is already there stays. In multi-select the row obeys `maxItems` like any unselected option — at the cap it
    * renders disabled and Enter on it does nothing until a tag is removed. While
    * an async `queryFn` request is in flight no row is offered; it returns with
    * the results.
@@ -149,7 +151,7 @@ interface ComboboxBaseProps<T extends SelectValue = string>
   queryFn?: (query: string, signal: AbortSignal) => Promise<ComboboxOption<T>[]>;
   /** Debounce applied to `queryFn` in milliseconds. @default 250 */
   debounceMs?: number;
-  /** Text shown in the listbox while an async `queryFn` request is in flight. @default 'Loading…' */
+  /** Text shown in the listbox while an async `queryFn` request is in flight. Without one: "Loading…", in the active locale. */
   loadingText?: string;
   /**
    * Fired when `queryFn` rejects (aborted / superseded requests are ignored).
@@ -194,7 +196,7 @@ interface ComboboxBaseProps<T extends SelectValue = string>
   autofocus?: boolean;
   /** Shared `name` for a hidden input for native form submission. In multi-select mode one hidden input is emitted per selected value. */
   name?: string;
-  /** Text displayed when the filter produces no matches. @default 'No results found' */
+  /** Text displayed when the filter produces no matches. Without one: "No results found", in the active locale. */
   noResultsText?: string;
   /**
    * Controls the open state of the listbox. Supports `bind:open`. A click or Tab

@@ -320,6 +320,16 @@ describe('Slider (error marks the control, not just the message)', () => {
 });
 
 describe('Slider (marks)', () => {
+  // jsdom has no layout: e2e/form-values.spec.ts measures the line this makes room for.
+  it('makes room below the track only for marks with a label', () => {
+    const track = () => slider().parentElement?.className;
+    renderSlider({ value: 10, marks: [{ value: 0 }, { value: 50, label: 'Half' }] });
+    expect(track()).toContain('mb-6');
+    dispose?.();
+    renderSlider({ value: 10, marks: [{ value: 0 }, { value: 50 }] });
+    expect(track()).not.toContain('mb-6');
+  });
+
   it('renders two marks on one value, and the thumb still moves', async () => {
     const user = userEvent.setup();
     renderSlider({

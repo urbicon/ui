@@ -61,7 +61,7 @@ export interface SliderRangeStatusText {
  * ```
  */
 export interface SliderProps
-  extends Omit<SliderVariants, 'error' | 'messageType' | 'rangeStatus'>,
+  extends Omit<SliderVariants, 'error' | 'messageType' | 'markLabels' | 'rangeStatus'>,
     Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'class'> {
   /**
    * Current value. Number for single, [min, max] tuple for range. Supports `bind:value`.
@@ -91,7 +91,7 @@ export interface SliderProps
   /** Format function for the displayed value. */
   formatValue?: (value: number | [number, number]) => string;
 
-  /** Tick marks along the track. */
+  /** Tick marks along the track. Their labels take one line below it, whatever follows. */
   marks?: SliderMark[];
 
   /** Error message below the slider. Overrides `helper`. */

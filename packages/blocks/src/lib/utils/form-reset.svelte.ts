@@ -1,12 +1,10 @@
-import { untrack } from 'svelte';
-
 export interface FormReset {
   /**
    * Whether a reset of the form is in flight: from the capture listener until
    * the work `onReset` returned has run (or would have, had the reset not been
-   * cancelled), or until the first `input` or `change` event on `element()`.
-   * Reactive, so an effect that stands back while it holds runs again after a
-   * cancelled reset.
+   * cancelled). Not while an `input` or `change` event on `element()` is being
+   * dispatched. Reactive, so an effect that stands back while it holds runs
+   * again after a cancelled reset.
    */
   resetting(): boolean;
 }
@@ -35,23 +33,16 @@ export interface FormReset {
  * the write ahead of the work. That default can be stale (a batch still
  * pending, or older than the consumer's `onreset` write), so a component that
  * keeps its state through a reset drops a binding write while `resetting()`
- * holds. An `input` or `change` event ends it before the binding's own
- * listener runs, so a keystroke in any later task is taken; an edit
- * dispatched in the same task as a scripted `form.reset()` is not.
+ * holds. After a reset button that write waits a task, which a keystroke can
+ * overtake: the write made in the keystroke's own event is taken, and the late
+ * one still dropped.
  */
 export function useFormReset(
   element: () => Element | undefined,
-  onReset?: () => () => void
+  onReset?: () => (() => void) | undefined
 ): FormReset {
   let resetting = $state(false);
-  // Untracked: Chromium fires `change` on an edited field as it is removed, so
-  // this runs inside the block that removes it, where Svelte refuses a state
-  // write (`state_unsafe_mutation`).
-  const settle = () => {
-    untrack(() => {
-      resetting = false;
-    });
-  };
+  let edit: Event | undefined;
 
   $effect(() => {
     const target = element();
@@ -70,27 +61,62 @@ export function useFormReset(
           return;
         }
         if (!event.defaultPrevented) afterReset?.();
-        settle();
+        resetting = false;
       });
     };
 
     const openEarly = (event: Event) => {
-      if (event.target === form) resetting = true;
+      if (event.target !== form) return;
+      resetting = true;
+      // A reset from within an edit's own event is not overtaken by that edit.
+      edit = undefined;
+    };
+    // No state write in here: Chromium fires `change` on an edited field as it is
+    // removed, inside the block that removes it, where Svelte refuses one.
+    const noteEdit = (event: Event) => {
+      edit = event;
     };
 
     window.addEventListener('reset', openEarly, { capture: true });
     form.addEventListener('reset', handleReset, { capture: true });
-    target.addEventListener('input', settle, { capture: true });
-    target.addEventListener('change', settle, { capture: true });
+    target.addEventListener('input', noteEdit, { capture: true });
+    target.addEventListener('change', noteEdit, { capture: true });
     return () => {
       live = false;
-      settle();
+      resetting = false;
       window.removeEventListener('reset', openEarly, { capture: true });
       form.removeEventListener('reset', handleReset, { capture: true });
-      target.removeEventListener('input', settle, { capture: true });
-      target.removeEventListener('change', settle, { capture: true });
+      target.removeEventListener('input', noteEdit, { capture: true });
+      target.removeEventListener('change', noteEdit, { capture: true });
     };
   });
 
-  return { resetting: () => resetting };
+  return { resetting: () => resetting && !edit?.eventPhase };
+}
+
+/**
+ * {@link useFormReset} for a text control that keeps its text through a reset:
+ * the text becomes the control's default as the reset begins, and follows what
+ * the form's `onreset` writes, because Kit can read the control before Svelte
+ * has put the bound value back. It stays alone at other times: a default that
+ * followed each key would cut a textarea's undo into single letters. Without a
+ * `text` the reset takes the control's own default.
+ */
+export function useTextReset(
+  element: () => HTMLInputElement | HTMLTextAreaElement | undefined,
+  text: () => string | undefined
+): FormReset {
+  function keep() {
+    const control = element();
+    const kept = text();
+    if (control && kept !== undefined) control.defaultValue = kept;
+  }
+  const reset = useFormReset(element, () => {
+    keep();
+    return undefined;
+  });
+  $effect(() => {
+    if (reset.resetting()) keep();
+  });
+  return reset;
 }

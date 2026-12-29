@@ -67,7 +67,7 @@ export interface CurrencyInputProps
   // The rest of InputProps travels on to the inner Input and its `<input>`.
   // The handlers CurrencyInput attaches itself (`onbeforeinput`, `oninput`,
   // `onblur`) stay in: a consumer's runs after the component's own.
-  extends Omit<InputProps, 'type' | 'value' | 'onClear' | 'inputmode' | 'name'> {
+  extends Omit<InputProps, 'type' | 'value' | 'onClear' | 'inputmode' | 'name' | 'field'> {
   /**
    * Current monetary value in **minor units** (e.g. cents).
    * Use `null` for "no value entered yet"; the input renders empty.

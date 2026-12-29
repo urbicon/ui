@@ -43,7 +43,7 @@
     children,
     fileItem: fileItemSnippet,
     dropzoneIcon,
-    title = 'Drop files here or click to browse',
+    title: titleProp,
     description,
     accept,
     maxFiles = Infinity,
@@ -97,6 +97,7 @@
 
   // ── Derived ────────────────────────────────────────────────────────────────
 
+  const title = $derived(titleProp ?? bt('fileUpload.title'));
   const maxFilesReached = $derived(files.length >= maxFiles);
   const showDropzone = $derived(!maxFilesReached || files.length === 0);
   const effectiveMultiple = $derived(multiple || maxFiles > 1);
