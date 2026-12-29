@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.58.0](https://github.com/urbicon/ui/compare/v8.57.0...v8.58.0) - 2026-12-29
+
+### Breaking Changes
+- **table**: Start a column title where the content below it starts ([#717](https://github.com/urbicon/ui/issues/717))
+> **BREAKING:** the head of a data column has the horizontal padding of its cells.
+> **BREAKING:** the status and copy columns of `TableColumns` are wider by default.
+- **blocks**: Draw one frame around the command palette, and keep a reopened dialog open ([#715](https://github.com/urbicon/ui/issues/715))
+> **BREAKING:** the `wrapper` slot and the `class` of CommandPalette style the panel of its Dialog, and `size` sets the palette's width.
+> **BREAKING:** no space follows the trigger of an inline Popover.
+- **blocks**: Take a remote form field in Input and Textarea, and translate the default texts ([#716](https://github.com/urbicon/ui/issues/716))
+> **BREAKING:** the default texts of Spinner, Select, Combobox, SplitPane and FileUpload are translated. A bundle of your own needs six new keys.
+> **BREAKING:** a Slider whose marks have labels is 24 px taller.
+> **BREAKING:** Enter in a Combobox with `allowCustom` takes the typed text.
+
 ## [8.57.0](https://github.com/urbicon/ui/compare/v8.56.0...v8.57.0) - 2026-12-29
 
 ### Breaking Changes
