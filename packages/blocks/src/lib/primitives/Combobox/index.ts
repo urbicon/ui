@@ -104,7 +104,8 @@ interface ComboboxBaseProps<T extends SelectValue = string>
    * trimmed query is non-empty and no option the field knows carries that label
    * case-insensitively — including `groups`, `queryFn` results and the labels
    * behind the current selection, but not a `disabled` option, whose label names
-   * nothing that can be picked. It is an ordinary option: the arrow keys reach
+   * nothing that can be picked. Nor does it appear for the value of a tag or of a
+   * disabled option. It is an ordinary option: the arrow keys reach
    * it, Enter picks it, and `onValueChange` receives the trimmed query. Enter
    * with no option highlighted picks it too, or the option whose label was
    * typed; a tag that is already there stays. In multi-select the row obeys `maxItems` like any unselected option — at the cap it

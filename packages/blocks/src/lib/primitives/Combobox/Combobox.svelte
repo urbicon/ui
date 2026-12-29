@@ -404,7 +404,12 @@
     if (!allowCustom || loading) return null;
     const q = text.trim();
     if (!q || knownLabels.has(q.toLowerCase())) return null;
-    return { label: bt('combobox.useQuery', { query: q }), value: q as T };
+    const row = { label: bt('combobox.useQuery', { query: q }), value: q as T };
+    // The query can be the *value* of an option. Of a tag, picking the row would
+    // take the tag away; of a disabled option, it would pick that option.
+    const taken =
+      (multiple && isSelected(row)) || allOptions.some((o) => o.disabled && o.value === q);
+    return taken ? null : row;
   });
 
   // Identity, not a marker field: `customRow` is one object per recompute, and

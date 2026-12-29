@@ -1994,7 +1994,7 @@ describe('text the form reads off the control', () => {
 });
 
 describe('a password with a field', () => {
-  it('is in no attribute, and a form reset empties it', async () => {
+  it.each(resets)('is in no attribute, and $dispatch empties it', async ({ reset }) => {
     const { kit, form, mountIn } = inRemoteForm();
     const field = kit.field('_password');
     const props = bound({ field, type: 'password', value: '' });
@@ -2003,32 +2003,128 @@ describe('a password with a field', () => {
     await settle();
     expect(form.outerHTML).not.toContain('hunter2');
 
-    form.reset();
+    reset(form);
     await settle();
     expect(textInput(form).value).toBe('');
     expect(props.value).toBe('');
     expect(field.value()).toBe('');
+    expect(field.sets).toEqual([]);
     expect(field.dirty()).toBe(false);
   });
 
-  it('stays out of the attributes while and after a button shows it', async () => {
-    const { kit, form, mountIn } = inRemoteForm();
-    const props = bound({ field: kit.field('_password'), type: 'password', value: '' });
-    mountIn(Input, props);
-    typeText(textInput(form), 'hunter2');
-    for (const type of ['text', 'password']) {
-      props.type = type;
-      await settle();
-      typeText(textInput(form), `hunter3 ${type}`);
-      await settle();
-      expect(textInput(form).type).toBe(type);
-      expect(form.outerHTML).not.toContain('hunter');
-    }
+  it.each(['password', 'text'])(
+    'is one while and after a button shows it, first as %s',
+    async (first) => {
+      const { kit, form, mountIn } = inRemoteForm();
+      const props = bound({ field: kit.field('_password'), type: first, value: '' });
+      mountIn(Input, props);
+      for (const type of ['text', 'password', 'text']) {
+        props.type = type;
+        await settle();
+        expect(textInput(form).type).toBe(type);
+        expect(textInput(form).value).toBe(props.value);
+        typeText(textInput(form), `hunter2 ${type}`);
+        await settle();
+        expect(form.outerHTML).not.toContain('hunter2');
+      }
 
+      form.reset();
+      await settle();
+      expect(textInput(form).value).toBe('');
+      expect(props.value).toBe('');
+    }
+  );
+});
+
+describe.each([
+  { title: 'Input', component: Input },
+  { title: 'Textarea', component: Textarea }
+])('$title and its field', ({ component }) => {
+  it('keeps its text when the field goes', async () => {
+    const { kit, form, mountIn } = inRemoteForm();
+    const props = bound<Record<string, unknown>>({ field: kit.field('city'), value: 'Berlin' });
+    mountIn(component, props);
     form.reset();
     await settle();
-    expect(props.value).toBe('');
+    props.field = undefined;
+    await settle();
+    expect(textInput(form).value).toBe('Berlin');
+    expect(props.value).toBe('Berlin');
   });
+
+  // A default that changes with each key cuts a textarea's undo into letters.
+  it('leaves the default alone while the user types', async () => {
+    const { kit, form, mountIn } = inRemoteForm();
+    mountIn(component, bound({ field: kit.field('city'), value: 'Berlin' }));
+    const before = textInput(form).defaultValue;
+    typeText(textInput(form), 'Bonn');
+    await settle();
+    expect(textInput(form).defaultValue).toBe(before);
+  });
+
+  // Before the reset has reached the control, as by a reset button, or after it.
+  it.each([true, false])(
+    "keeps what the form's onreset writes (flushed there: %s)",
+    async (flush) => {
+      const { kit, form, mountIn } = inRemoteForm();
+      const field = kit.field('city');
+      const props = bound({ field, value: '' });
+      mountIn(component, props);
+      typeText(textInput(form), 'Bonn');
+      form.addEventListener('reset', () => {
+        props.value = 'Kiel';
+        if (flush) flushSync();
+      });
+      form.reset();
+      await settle();
+      expect(textInput(form).value).toBe('Kiel');
+      expect(props.value).toBe('Kiel');
+      expect(field.value()).toBe('Kiel');
+    }
+  );
+
+  it.each(resets)('takes what is typed right after $dispatch', async ({ reset }) => {
+    const { kit, form, mountIn } = inRemoteForm();
+    const field = kit.field('city');
+    const props = bound({ field, value: 'Berlin' });
+    mountIn(component, props);
+    reset(form);
+    typeText(textInput(form), 'Bonn');
+    await settle();
+    expect(textInput(form).value).toBe('Bonn');
+    expect(props.value).toBe('Bonn');
+    expect(field.sets).toEqual([]);
+  });
+
+  it('drops a change from code that is still to be handed over once it is gone', async () => {
+    const { kit, form, mountIn } = inRemoteForm();
+    const field = kit.field('city');
+    const state = bound<{ record: { city: string } | null }>({ record: { city: '' } });
+    mountIn(component, {
+      field,
+      get value() {
+        return state.record?.city ?? 'no record';
+      },
+      set value(text: string) {
+        state.record = { city: text.toUpperCase() };
+      }
+    });
+    textInput(form).addEventListener('input', () => {
+      flushSync();
+      dispose?.();
+      dispose = undefined;
+      state.record = null;
+    });
+    typeText(textInput(form), 'a');
+    await settle();
+    expect(field.sets).toEqual([]);
+  });
+});
+
+it('shows the default text of an Input with a field', () => {
+  const { kit, form, mountIn } = inRemoteForm();
+  mountIn(Input, { field: kit.field('city'), defaultValue: 'Saved' });
+  expect(textInput(form).value).toBe('Saved');
 });
 
 // The page has an `await` that depends on the value, so nothing of a change is
@@ -2088,7 +2184,8 @@ describe.runIf(process.env.SVELTE_ASYNC === '1')('changes that an await holds ba
     expect(field.touched()).toBe(false);
   });
 
-  it.each(resets)("keep what the form's onreset writes into Input, on $dispatch", async (c) => {
+  const kept = [Input, Textarea].flatMap((Control) => resets.map((c) => ({ ...c, Control })));
+  it.each(kept)("keep what the form's onreset writes into a text, on $dispatch", async (c) => {
     const { form } = inRemoteForm();
     const Page = compileAsync(
       `<script>
@@ -2098,11 +2195,11 @@ describe.runIf(process.env.SVELTE_ASYNC === '1')('changes that an await holds ba
         export const held = () => city;
       </script>
       <svelte:boundary>
-        <Input {field} bind:value={city} />
+        <Control {field} bind:value={city} />
         <output>{await price(city)}</output>
         {#snippet pending()}…{/snippet}
       </svelte:boundary>`,
-      { Input, field: remoteField('city') }
+      { Control: c.Control, field: remoteField('city') }
     );
     const page = mount(Page, {
       target: form,

@@ -1,4 +1,4 @@
-import { settled, tick, untrack } from 'svelte';
+import { onDestroy, settled, tick, untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import { on } from 'svelte/events';
 
@@ -234,12 +234,15 @@ export function useRemoteField<Value, Type extends string>(
 
   // The latest `input` event of a `native` control.
   let typing: Event | undefined;
+  let late: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(late));
 
   // The browser runs effects between two listeners of one event, so while that
   // event is under way the form may be about to read the control itself.
   function handOver(value: Value) {
     if (typing?.eventPhase) {
-      setTimeout(() => handOver(untrack(posted)));
+      clearTimeout(late);
+      late = setTimeout(() => handOver(untrack(posted)));
       return;
     }
     const held = untrack(() => inputs().field?.value());

@@ -62,6 +62,11 @@ describe('the page answering a refused submit', () => {
       expect(text(undefined)).toBe('Berlin');
     }
   );
+
+  it.each(texts)('is served $title with its text once', ({ component }) => {
+    const { body } = render(component, { props: { value: 'Berlin', field: field(undefined) } });
+    expect(body.split('Berlin')).toHaveLength(2);
+  });
 });
 
 describe('PinInput on the server', () => {

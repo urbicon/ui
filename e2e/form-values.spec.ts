@@ -336,6 +336,9 @@ test.describe('Form values', () => {
     await expect(held('code')).toHaveText('code=AB1 after 0 set()');
 
     const note = page.getByRole('textbox', { name: 'Note' });
+    await note.pressSequentially('abc');
+    await note.press('ControlOrMeta+z');
+    await expect(note).toHaveValue('');
     await note.pressSequentially('one\ntwo');
     await expect(held('note')).toHaveText('note=one two after 0 set()');
 

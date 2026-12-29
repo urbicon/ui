@@ -34,8 +34,11 @@ track by half its width.
 
 ### Combobox: Enter takes what was typed under `allowCustom`
 
-It did nothing until the arrow keys had highlighted the row. Remove a `keydown` handler that picks
-the text for the user, or it is added twice.
+It did nothing until the arrow keys had highlighted the row. A `keydown` handler that picked the text
+for the user can go.
+
+The row is no longer offered for a text that is the value of a tag, where it took the tag away, or of
+a disabled option, which it picked.
 
 ## 8.57.0
 

@@ -1372,6 +1372,24 @@ describe('Combobox (allowCustom)', () => {
       expect((await enter('nachtrag', tags)).reported).toEqual([]);
     });
 
+    // Country codes: the text is no label, but the value behind one.
+    it('takes no tag away, and no disabled option, whose value is typed', async () => {
+      const options = [
+        { value: 'DE', label: 'Germany' },
+        { value: 'FR', label: 'France', disabled: true }
+      ];
+      const tags = { options, multiple: true, value: ['DE'] };
+      expect((await enter('DE', tags)).reported).toEqual([]);
+      expect((await enter('DE', { ...tags, maxItems: 1 })).reported).toEqual([]);
+      expect((await enter('FR', tags)).reported).toEqual([]);
+      expect((await enter('FR', { options })).reported).toEqual([]);
+    });
+
+    it('takes the text as it is where only a disabled option has that label', async () => {
+      const options = [{ value: 'power', label: 'Strom', disabled: true }];
+      expect((await enter('Strom', { options })).reported).toEqual(['Strom']);
+    });
+
     it('takes nothing without text, at the cap, or without allowCustom', async () => {
       const full = { multiple: true, value: ['green'], maxItems: 1 };
       expect((await enter('', {})).reported).toEqual([]);

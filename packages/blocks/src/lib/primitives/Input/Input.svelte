@@ -126,7 +126,8 @@
     if (store !== reconciled) {
       const first = reconciled === null;
       reconciled = store;
-      if (store.hasStoredValue) {
+      // The text of a refused submit is newer than the entry.
+      if (store.hasStoredValue && !(first && sent !== undefined)) {
         value = fromText(store.value);
         return;
       }
@@ -137,17 +138,19 @@
     store.value = text;
   });
 
+  function postedText() {
+    const text = toText(value);
+    // The text of a number-like input can spell its number another way: "007".
+    const shown = typeof value === 'number' ? inputRef?.value : undefined;
+    return shown && Number(shown) === value ? shown : text;
+  }
+
   // After the entry above has been restored: what a field mounts with is not
   // handed to its form.
   const remote = useRemoteField(
     'Input',
     () => ({ field, type: 'text', name: nameProp ?? undefined }),
-    () => {
-      const text = toText(value);
-      // The text of a number-like input can spell its number another way: "007".
-      const shown = typeof value === 'number' ? inputRef?.value : undefined;
-      return shown && Number(shown) === value ? shown : text;
-    }
+    postedText
   );
   const error = $derived(errorProp ?? remote.issue);
 
@@ -162,20 +165,27 @@
   const sent = remote.sent(untrack(() => servedElement(fieldId)) !== undefined);
   if (sent !== undefined) value = fromText(String(sent));
 
-  // With a `field` the text is the input's default as well, so a form reset
-  // (Kit's after a successful submit) keeps it, as every block with a field
-  // does. Not a password, which would stand in an attribute for any script that
-  // records the page: that one goes with the reset. One that a button shows by
-  // switching `type` to "text" stays a password here.
+  // A form reset (Kit's after a successful submit) keeps the text of an input
+  // with a `field`, as every block with a field does. Not a password: kept, it
+  // would stand in the `value` attribute for any script that records the page.
+  // One that a button shows by switching `type` to "text" is still a password.
   let secret = false;
-  const heldText = $derived.by(() => {
-    secret ||= restProps.type === 'password';
-    return field && !secret ? toText(value) : undefined;
+  $effect(() => {
+    if (restProps.type === 'password') secret = true;
   });
-  const formReset = useFormReset(() => (heldText === undefined ? undefined : inputRef));
+  const formReset = useFormReset(
+    () => (field ? inputRef : undefined),
+    () => {
+      if (inputRef && !secret) inputRef.defaultValue = postedText();
+    }
+  );
   function acceptValue(next: unknown) {
-    if (heldText !== undefined && formReset.resetting()) return;
+    const resetting = !!field && formReset.resetting();
+    if (resetting && !secret) return;
     value = next;
+    // Kit has read the form for this reset, and a `set()` now would mark the
+    // emptied password as edited.
+    if (resetting) remote.adopt();
   }
 
   const shouldShowClear = $derived(clearable && !!value && !disabled && !readonly);
@@ -337,7 +347,6 @@
 
     <input
       {...restProps}
-      {...heldText === undefined ? undefined : { defaultValue: heldText }}
       bind:this={inputRef}
       {@attach mintAttachment(mint, { enabled: !disabled })}
       {@attach markMounted}

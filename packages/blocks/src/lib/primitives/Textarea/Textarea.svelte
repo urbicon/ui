@@ -71,9 +71,16 @@
   const sent = remote.sent(untrack(() => servedElement(fieldId)) !== undefined);
   if (sent !== undefined) value = String(sent);
 
-  // With a `field` the text is the textarea's default as well, so a form reset
-  // (Kit's after a successful submit) keeps it, as every block with a field does.
-  const formReset = useFormReset(() => (field ? textareaRef : undefined));
+  // A form reset (Kit's after a successful submit) keeps the text of a textarea
+  // with a `field`, as every block with a field does: it is the default from the
+  // moment the reset begins. One that followed each key would cut the undo into
+  // single letters.
+  const formReset = useFormReset(
+    () => (field ? textareaRef : undefined),
+    () => {
+      if (textareaRef) textareaRef.defaultValue = text;
+    }
+  );
   function acceptValue(next: typeof value) {
     if (field && formReset.resetting()) return;
     value = next;
@@ -186,7 +193,6 @@
 
   <textarea
     {...restProps}
-    {...field ? { defaultValue: text } : undefined}
     bind:this={textareaRef}
     {@attach mintAttachment(mint, { enabled: !disabled })}
     {@attach markMounted}
