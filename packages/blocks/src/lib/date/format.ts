@@ -239,11 +239,36 @@ export function formatTimeRange(start: Date, end?: Date, locale: string = DEFAUL
   const formatter = getTimeFormatter(locale);
   if (!end) return formatter.format(start);
   if (isSameDay(start, end)) return formatter.formatRange(start, end);
-  // Joined by hand: `formatRange` prints both dates as soon as the two differ.
-  if (isSameDay(start, lastDayBefore(end))) {
+  if (isSameDay(start, lastDayBefore(end))) return formatUntilMidnight(formatter, start, end);
+  return formatter.format(start);
+}
+
+/**
+ * `formatRange` prints both dates as soon as the two differ, so the range is
+ * written up to 23:59 and that is replaced by the locale's own midnight. Where a
+ * range can share one "AM" or "PM" between its ends that would lose one of them,
+ * so there the two times are joined.
+ */
+function formatUntilMidnight(formatter: Intl.DateTimeFormat, start: Date, end: Date): string {
+  // A day without a clock change: only the clock times are written.
+  const until2359 = (hour: number, minute: number) =>
+    formatter.formatRangeToParts(
+      new Date(2026, 0, 15, hour, minute),
+      new Date(2026, 0, 15, 23, 59)
+    );
+  const parts = until2359(start.getHours(), start.getMinutes());
+  const isRange = parts.some((part) => part.source === 'endRange');
+  if (!isRange || parts.some((part) => part.type === 'dayPeriod') || end.getHours() !== 0) {
     return `${formatter.format(start)} – ${formatter.format(end)}`;
   }
-  return formatter.format(start);
+  const midnight = until2359(0, 0).filter((part) => part.source === 'startRange');
+  return parts
+    .map((part) =>
+      part.source === 'endRange' && part.type !== 'literal'
+        ? (midnight.find(({ type }) => type === part.type)?.value ?? part.value)
+        : part.value
+    )
+    .join('');
 }
 
 /**

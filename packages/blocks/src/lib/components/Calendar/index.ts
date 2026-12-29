@@ -130,7 +130,8 @@ export interface CalendarProps
    * while it does and the day heads — with the all-day band under them — to the
    * top, and arrow-key navigation brings the focused day into view. Set the
    * property on the calendar — `style="--blocks-calendar-day-min-width: 8rem"` —
-   * to trade more scrolling for wider days.
+   * to trade more scrolling for wider days. The all-day band scrolls beyond
+   * `--blocks-calendar-all-day-max-height` (8 rem), so the hours keep their room.
    *
    * While the week is scrolling, a horizontal touch drag belongs to the
    * scroller: it moves the days rather than paging to the next week. A week that
@@ -359,9 +360,13 @@ export interface CalendarProps
   agendaDays?: number;
 
   // === Time grid ===
-  /** First visible hour in time grid. @default 7 */
+  /**
+   * First hour of the time grid. An event outside the hours is drawn above the grid,
+   * with its time.
+   * @default 7
+   */
   timeGridStartHour?: number;
-  /** Last visible hour in time grid (exclusive). @default 20 */
+  /** The hour the time grid ends at. @default 20 */
   timeGridEndHour?: number;
   /** Time slot interval in minutes. @default 60 */
   timeGridInterval?: 30 | 60;
@@ -407,9 +412,10 @@ export interface CalendarProps
    * the week, day and agenda views and, in the month view, those in the list of the
    * selected day. Not the bars of the month view, and not what an `eventItem` snippet
    * draws. They can be dropped on every day the view shows, the days of the mini
-   * calendar included; the agenda shows only days with events. A finger on a draggable
-   * event drags it instead of scrolling the page. There is no way to do it with the
-   * keyboard: let people change the date in what `onEventClick` opens, too.
+   * calendar included; the agenda shows only days with events. A finger picks an
+   * event up by resting on it; one that moves at once scrolls the page. There is no
+   * way to do it with the keyboard: let people change the date in what `onEventClick`
+   * opens, too.
    * @default false
    * @summary Let events be dragged to another day, and in the hour grid to another time.
    */
@@ -419,7 +425,9 @@ export interface CalendarProps
    * the pointer did: of an event over several days, the day you picked up lands on
    * the one you drop it on. The event keeps its clock times and the number of days
    * between them, so a 22:00–06:00 shift dropped on the night of a clock change still
-   * ends at 06:00. Dropped higher or lower in the hour grid, both times move along.
+   * ends at 06:00. Dropped higher or lower in the hour grid, both times move along; an
+   * event from above the grid, outside its hours, starts where it is dropped. What
+   * is drawn there on a later day of an event keeps its times.
    * `newEnd` equals `newStart` for an event without an `end`.
    * @summary Fires when an event is moved via drag & drop, with its new start and end.
    */

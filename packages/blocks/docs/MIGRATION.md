@@ -124,6 +124,30 @@ the built-in one, which on the first two lists the data. A range Slider reads "P
 
 A test or a style that finds the component by `[aria-label="…"]` now gets that inner element.
 
+### Calendar: a finger picks up an event by resting on it
+
+With `draggable`, a finger that moved on an event dragged it, so a full week could not be scrolled. Now
+it scrolls or swipes, and drags only after it has rested on the event for 0.4 seconds. A pen has to rest
+as well, on a drawing tablet too, where it does not scroll. A mouse drags at once, as before. If you left
+`draggable` out on phones and tablets because of this, as advised under 8.55.0, you can set it there.
+
+### Calendar: events outside the hours of the grid are shown
+
+An event before `timeGridStartHour` or after `timeGridEndHour` (7 to 20 by default) was missing in the
+week and day views. It now stands above the grid, among the all-day events, with its time. If you set
+the hours to hide such events, filter `events` instead.
+
+In the week that band is at most 8 rem high and scrolls, all-day events included.
+`--blocks-calendar-all-day-max-height` on the calendar sets another height, `none` the old behaviour.
+
+A time range up to midnight reads "20:00–00:00 Uhr" in German, no longer "20:00 – 0:00". A test that
+compares the text needs the new one.
+
+### Calendar: a swipe in the hour grid turns the page
+
+A finger could not turn the page in the week, nor from the hours of the day. Now it can, unless the days
+scroll sideways. `swipeable={false}` switches it off.
+
 ## 8.56.0
 
 ### Your styles on `<body>` win
@@ -273,8 +297,8 @@ Only the days of the month view took a drop. In the week, day and agenda views a
 - **Of an event over several days, the day you pick up lands on the day you drop it on.** Its first day
   used to land there, whichever you had picked up.
 - **On a phone, a finger that starts to scroll on an event moves it.** Between the events the page
-  scrolls as before, and a week that is full has little between them. To leave dragging out on phones and
-  tablets, ask for the main pointer: `const mouse = new MediaQuery('(pointer: fine)')` from
+  scrolls as before, and a week that is full has little between them. Since 8.57.0 the finger has to rest
+  on the event first. Before that, to leave dragging out on phones and tablets, ask for the main pointer: `const mouse = new MediaQuery('(pointer: fine)')` from
   `svelte/reactivity`, and `draggable={mouse.current}`. On a laptop with a touchscreen a finger still drags.
 - **A drop where the event already is no longer calls `onEventMove`.** It used to, with the same times.
 - **A drop only counts in the calendar the event is in**, not on a second one on the page.

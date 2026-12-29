@@ -946,6 +946,8 @@ describe('moveDroppedEvent', () => {
       moveDroppedEvent(event, on(10), { date: on(10), share: down(minutes) }, hours)?.start;
     expect(move(meeting, -300)).toEqual(at(10, 8));
     expect(move(meeting, 900)).toEqual(at(10, 17, 45));
+    const evening = { ...meeting, start: at(10, 20), end: at(10, 21) };
+    expect(move(evening, -120)).toEqual(at(10, 17, 45));
     // One that starts above them stays as far out as it is.
     const early = { ...meeting, start: at(10, 6) };
     expect(move(early, -60)).toBeUndefined();

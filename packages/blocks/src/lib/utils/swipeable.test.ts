@@ -63,9 +63,8 @@ describe('swipeable — touch-action', () => {
   });
 
   it('clears a value it wrote itself when the call site flips to null', () => {
-    // The week view flips this with its layout — columns fit ⇒ `pan-y`, columns
-    // overflow ⇒ null — so a `pan-y` left over from the previous attach would
-    // keep the inner scroller unpannable for the rest of the session.
+    // The week view flips this with its layout: `pan-y` while the columns fit,
+    // `null` while they overflow.
     const node = document.createElement('div');
     swipeable({ onSwipeLeft: noop, onSwipeRight: noop })(node);
     expect(node.style.touchAction).toBe('pan-y');
