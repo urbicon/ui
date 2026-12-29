@@ -13,6 +13,32 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.59.0
+
+### A button under the pointer has a shadow step of its own
+
+Button, Badge, the Slider's thumb and the close buttons of Dialog and Drawer rise to
+`--blocks-shadow-hover`, no longer to `--blocks-shadow-md`, on which menus and popovers rest. It looks
+the same: `--blocks-shadow-scale-hover` is `--blocks-shadow-scale-md` unless you set it. If you set
+`--blocks-shadow-md` on an element for its area, set `--blocks-shadow-hover` beside it.
+
+A flat theme no longer needs `shadow-none` on its buttons. Set four steps in `@theme`, and menus and
+dialogs keep their shadow:
+
+```css
+@theme {
+  --blocks-shadow-scale-xs: 0 0 #0000;
+  --blocks-shadow-scale-sm: 0 0 #0000;
+  --blocks-shadow-scale-base: 0 0 #0000;
+  --blocks-shadow-scale-hover: 0 0 #0000;
+}
+```
+
+```sh
+rg -n 'shadow-none' --glob '*.{svelte,ts}' src
+rg -n -- '--blocks-shadow-md\s*:' --glob '*.{css,svelte}' src
+```
+
 ## 8.58.0
 
 ### CommandPalette draws one frame

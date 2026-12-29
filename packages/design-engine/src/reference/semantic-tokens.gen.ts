@@ -452,6 +452,7 @@ export const SEMANTIC_TOKENS: SemanticTokens = {
     '--blocks-shadow-scale-sm',
     '--blocks-shadow-scale-base',
     '--blocks-shadow-scale-md',
-    '--blocks-shadow-scale-lg'
+    '--blocks-shadow-scale-lg',
+    '--blocks-shadow-scale-hover'
   ]
 };

@@ -8,7 +8,7 @@ describe('buttonVariants', () => {
 
     expect(base).toContain('duration-[var(--blocks-duration-fast)]');
     expect(base).toContain('shadow-[var(--blocks-shadow-sm)]');
-    expect(base).toContain('hover:shadow-[var(--blocks-shadow-md)]');
+    expect(base).toContain('hover:shadow-[var(--blocks-shadow-hover)]');
     expect(base).toContain('focus-visible:ring-primary/50');
   });
 

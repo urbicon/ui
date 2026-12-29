@@ -54,6 +54,13 @@
 --blocks-shadow-sm: var(--blocks-shadow-scale-sm);
 --blocks-shadow-md: var(--blocks-shadow-scale-md);`;
 
+  const flatTheme = `@theme {
+  --blocks-shadow-scale-xs: 0 0 #0000;
+  --blocks-shadow-scale-sm: 0 0 #0000;
+  --blocks-shadow-scale-base: 0 0 #0000;
+  --blocks-shadow-scale-hover: 0 0 #0000;
+}`;
+
   // Custom brand tokens get Tailwind utilities for free.
   const brandTokenExample = `@theme {
   /* bg-brand-500, text-brand-500, border-brand-500, … */
@@ -651,10 +658,23 @@
       <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm"
         >prefers-contrast: more</code
       >
-      widens the focus ring to 3px and darkens subtle borders to text colour; in print, shadows drop to
-      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">none</code> and hairlines promote
-      to a real grey rule.
+      widens the focus ring to 3px and darkens subtle borders to text colour; in print, shadows go and
+      hairlines promote to a real grey rule.
     </p>
+    <p class="text-text-secondary mb-6">
+      A flat theme switches these four steps off, and every button and badge follows, with no
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">shadow-none</code>
+      anywhere.
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">md</code> and
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">lg</code> stay for what
+      floats over the page: menus, popovers, dialogs and toasts. Write
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">0 0 #0000</code> and not
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">none</code>, which takes
+      the
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">ring-*</code> of the same element
+      away too.
+    </p>
+    <CodeExample title="A theme without shadows" code={flatTheme} language="css" preview={false} />
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div class="border-border-subtle bg-surface-base rounded-contain overflow-hidden border">
@@ -791,7 +811,7 @@
       <code class="text-xs">:root</code>, so it is substituted there and every descendant inherits a
       finished shadow — setting
       <code class="text-xs">--blocks-shadow-tint</code> on a scoped element moves nothing. A scope that
-      needs its own tint has to re-declare the five steps beside it.
+      needs its own tint has to re-declare the six steps beside it.
     </div>
   </Section>
 </DocsPageLayout>
