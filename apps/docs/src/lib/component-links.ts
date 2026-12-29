@@ -99,6 +99,7 @@ export const componentLinks: Record<string, string> = {
   Skeleton: '/blocks/primitives/skeleton',
   Slider: '/blocks/primitives/slider',
   Sparkline: '/blocks/components/sparkline',
+  StatTile: '/blocks/components/stat-tile',
   Spinner: '/blocks/primitives/spinner',
   SplitPane: '/blocks/primitives/split-pane',
   Stepper: '/blocks/primitives/stepper',

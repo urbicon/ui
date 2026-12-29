@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Sparkline } from '@urbicon-ui/blocks';
+  import { Sparkline, StatTile } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
 
   const up = [4, 6, 5, 8, 7, 10, 9, 12, 14];
@@ -33,17 +33,15 @@
     </CodeExample>
 
     <CodeExample
-      title="In a stat card"
-      description="A KPI number paired with its recent trend."
+      title="In a stat tile"
+      description="The number, and how it got there."
       isolate
       previewClass="flex w-full justify-center p-6"
     >
-      <div class="border-border-subtle bg-surface-elevated w-56 rounded-2xl border p-4">
-        <p class="text-text-tertiary text-xs">Revenue (7d)</p>
-        <div class="mt-1 flex items-end justify-between gap-3">
-          <span class="text-text-primary text-2xl font-semibold tabular-nums">€42k</span>
-          <Sparkline area showEndPoint data={up} width={88} height={32} />
-        </div>
+      <div class="w-56">
+        <StatTile label="Revenue, last 7 days" value="€42k">
+          <Sparkline area showEndPoint data={up} width={192} height={32} />
+        </StatTile>
       </div>
     </CodeExample>
 

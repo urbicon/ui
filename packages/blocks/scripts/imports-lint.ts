@@ -87,6 +87,7 @@ const ALLOWLIST: ReadonlyArray<readonly [edge: string, why: string]> = [
   ['AreaChart -> ChartFrame', 'shared chart chrome (frame, axes, legend)'],
   ['LineChart -> ChartFrame', 'shared chart chrome (frame, axes, legend)'],
   ['BarChart -> ChartFrame', 'shared chart chrome (frame, axes, legend)'],
+  ['StatTile -> Card', 'is-a card with one figure on it — link, padding and weight are the card’s'],
   // Chat family → outside components (family-internal imports — ChatMessage →
   // StreamingMarkdown, MdBlock → CodeBlock … — are same-dir, never edges)
   ['ChatMessage -> Alert', 'error/aborted surface with retry action'],

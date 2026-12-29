@@ -125,6 +125,7 @@ prop-conditional `overrides` (e.g. style only `variant="outlined"`).
 - [Sankey](https://ui.urbicon.de/blocks/components/sankey/llm.txt): Where the volume goes: flows through stages, drawn to scale.
 - [SidebarLayout](https://ui.urbicon.de/blocks/components/sidebar-layout/llm.txt): The app shell — sidebar, content, and the mobile header that opens it.
 - [Sparkline](https://ui.urbicon.de/blocks/components/sparkline/llm.txt): A trend small enough to sit inside a table cell.
+- [StatTile](https://ui.urbicon.de/blocks/components/stat-tile/llm.txt): One number with its name, and a line that says what to make of it. (beta)
 - [StreamingMarkdown](https://ui.urbicon.de/blocks/components/streaming-markdown/llm.txt): Renders markdown as it arrives, without redrawing what has already settled. (experimental)
 - [ThemeSwitcher](https://ui.urbicon.de/blocks/components/theme-switcher/llm.txt): Light, dark, or whatever the system says.
 - [TimeInput](https://ui.urbicon.de/blocks/components/time-input/llm.txt): A time of day, one segment per field. (beta)

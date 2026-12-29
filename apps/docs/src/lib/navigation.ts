@@ -212,6 +212,7 @@ const allNavigationItems: NavItem[] = [
           { name: 'ResourceTimeline', href: '/blocks/components/resource-timeline' },
           { name: 'Sankey', href: '/blocks/components/sankey' },
           { name: 'Sparkline', href: '/blocks/components/sparkline' },
+          { name: 'StatTile', href: '/blocks/components/stat-tile' },
           { name: 'Tooltip', href: '/blocks/primitives/tooltip' }
         ]
       },
@@ -419,7 +420,6 @@ const allNavigationItems: NavItem[] = [
       { name: 'Pricing Cards', nameKey: 'nav.pricingCards', href: '/recipes/pricing' },
       { name: 'Range Hint Input', href: '/recipes/range-hint-input' },
       { name: 'Settings Page', nameKey: 'nav.settingsPage', href: '/recipes/settings' },
-      { name: 'Stat Tile', href: '/recipes/stat-tile' },
       { name: 'Table with Detail Panel', href: '/recipes/table-detail' },
       { name: 'Trace Drawer', href: '/recipes/trace-drawer' },
       { name: 'Unsaved Changes Guard', href: '/recipes/unsaved-changes-guard' }

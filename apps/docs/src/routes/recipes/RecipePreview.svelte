@@ -462,31 +462,6 @@
         </div>
       </div>
     </div>
-  {:else if href === '/recipes/stat-tile'}
-    <!-- KPI tiles: label, value, trend, icon -->
-    <div class="grid h-full grid-cols-2 gap-1.5 p-2.5">
-      {#each [{ l: 'Revenue', v: '€42.1k', i: WalletIcon, up: true, t: '+12%' }, { l: 'Consumption', v: '8,420', i: GaugeIcon, up: false, t: '−3%' }, { l: 'Invoices', v: '5', i: ReceiptIcon, up: true, t: '+2' }, { l: 'Tenants', v: '38', i: UsersIcon, up: true, t: '+4' }] as s (s.l)}
-        <div class="border-border-subtle flex items-center gap-1.5 rounded-md border p-1.5">
-          <div class="bg-primary-subtle flex h-5 w-5 shrink-0 items-center justify-center rounded">
-            <s.i class="text-primary h-3 w-3" />
-          </div>
-          <div class="min-w-0">
-            <div class="text-text-quaternary truncate text-[6px]">{s.l}</div>
-            <div class="text-text-primary text-3xs leading-tight font-bold">{s.v}</div>
-            <div
-              class="flex items-center gap-0.5 text-[6px] {s.up ? 'text-success' : 'text-danger'}"
-            >
-              {#if s.up}
-                <TrendingUpIcon class="h-2 w-2" />
-              {:else}
-                <TrendingDownIcon class="h-2 w-2" />
-              {/if}
-              {s.t}
-            </div>
-          </div>
-        </div>
-      {/each}
-    </div>
   {:else if href === '/recipes/page-header'}
     <!-- Eyebrow, title, actions, tab row — the top of a detail page -->
     <div class="flex h-full flex-col gap-1.5 p-2.5">

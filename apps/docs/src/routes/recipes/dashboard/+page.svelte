@@ -11,7 +11,7 @@
     Progress,
     SettingsIcon,
     SidebarLayout,
-    Tooltip,
+    StatTile,
     UsersIcon
   } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
@@ -36,7 +36,7 @@
       change: '+12.5%',
       intent: 'success' as const,
       progress: 78,
-      tooltip: 'Target: 16,500 users by Q2'
+      target: 'of 16,500'
     },
     {
       label: 'Revenue',
@@ -44,15 +44,15 @@
       change: '+8.2%',
       intent: 'success' as const,
       progress: 64,
-      tooltip: 'Target: $75,000 monthly'
+      target: 'of $75,000'
     },
     {
       label: 'Active Sessions',
       value: '1,429',
-      change: '-3.1%',
+      change: '−3.1%',
       intent: 'danger' as const,
       progress: 45,
-      tooltip: 'Down from 1,475 last week'
+      target: 'of 3,200'
     },
     {
       label: 'Conversion',
@@ -60,7 +60,7 @@
       change: '+0.8%',
       intent: 'success' as const,
       progress: 81,
-      tooltip: 'Target: 4.0% conversion rate'
+      target: 'of 4.0%'
     }
   ];
 
@@ -113,7 +113,7 @@
     Progress,
     SettingsIcon,
     SidebarLayout,
-    Tooltip,
+    StatTile,
     UsersIcon
   } from '@urbicon-ui/blocks';
 
@@ -130,10 +130,10 @@
   ];
 
   const stats = [
-    { label: 'Total Users', value: '12,847', change: '+12.5%', intent: 'success' as const, progress: 78, tooltip: 'Target: 16,500 users by Q2' },
-    { label: 'Revenue', value: '$48,392', change: '+8.2%', intent: 'success' as const, progress: 64, tooltip: 'Target: $75,000 monthly' },
-    { label: 'Active Sessions', value: '1,429', change: '-3.1%', intent: 'danger' as const, progress: 45, tooltip: 'Down from 1,475 last week' },
-    { label: 'Conversion', value: '3.24%', change: '+0.8%', intent: 'success' as const, progress: 81, tooltip: 'Target: 4.0% conversion rate' }
+    { label: 'Total Users', value: '12,847', change: '+12.5%', intent: 'success' as const, progress: 78, target: 'of 16,500' },
+    { label: 'Revenue', value: '$48,392', change: '+8.2%', intent: 'success' as const, progress: 64, target: 'of $75,000' },
+    { label: 'Active Sessions', value: '1,429', change: '−3.1%', intent: 'danger' as const, progress: 45, target: 'of 3,200' },
+    { label: 'Conversion', value: '3.24%', change: '+0.8%', intent: 'success' as const, progress: 81, target: 'of 4.0%' }
   ];
 
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -204,26 +204,14 @@
       <Button size="sm" intent="primary">Export Report</Button>
     </div>
 
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {#each stats as stat (stat.label)}
-        <Card variant="elevated">
-          <Tooltip label={stat.tooltip}>
-            <div class="flex flex-col gap-2">
-              <!-- min-h-8 holds two label lines, so the value row keeps one
-                   baseline across the grid when a label wraps. -->
-              <p class="text-text-tertiary min-h-8 text-xs font-medium">{stat.label}</p>
-              <div class="flex items-baseline gap-2">
-                <span class="text-text-primary text-2xl font-bold tabular-nums">{stat.value}</span>
-                <Badge variant="soft" intent={stat.intent} size="sm">{stat.change}</Badge>
-              </div>
-              <Progress
-                value={stat.progress}
-                size="xs"
-                intent={stat.intent === 'danger' ? 'danger' : 'primary'}
-              />
-            </div>
-          </Tooltip>
-        </Card>
+        <StatTile variant="elevated" label={stat.label} value={stat.value} sublabel={stat.target}>
+          {#snippet trend()}
+            <Badge variant="soft" intent={stat.intent} size="sm">{stat.change}</Badge>
+          {/snippet}
+          <Progress value={stat.progress} size="xs" aria-label={\`\${stat.label}, share of the target\`} />
+        </StatTile>
       {/each}
     </div>
 
@@ -264,7 +252,7 @@
   <Section id="preview" title="Live preview" titleHidden>
     <CodeExample
       title="DashboardPage.svelte"
-      description="Hover a stat tile for its target; narrow the window below 1024px and the rail moves behind the menu button."
+      description="Narrow the window below 1024px and the rail moves behind the menu button."
       code={recipeCode}
       language="svelte"
       headingLevel={2}
@@ -343,26 +331,23 @@
               <Button size="sm" intent="primary">Export Report</Button>
             </div>
 
-            <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {#each stats as stat (stat.label)}
-                <Card variant="elevated">
-                  <Tooltip label={stat.tooltip}>
-                    <div class="flex flex-col gap-2">
-                      <p class="text-text-tertiary min-h-8 text-xs font-medium">{stat.label}</p>
-                      <div class="flex items-baseline gap-2">
-                        <span class="text-text-primary text-2xl font-bold tabular-nums"
-                          >{stat.value}</span
-                        >
-                        <Badge variant="soft" intent={stat.intent} size="sm">{stat.change}</Badge>
-                      </div>
-                      <Progress
-                        value={stat.progress}
-                        size="xs"
-                        intent={stat.intent === 'danger' ? 'danger' : 'primary'}
-                      />
-                    </div>
-                  </Tooltip>
-                </Card>
+                <StatTile
+                  variant="elevated"
+                  label={stat.label}
+                  value={stat.value}
+                  sublabel={stat.target}
+                >
+                  {#snippet trend()}
+                    <Badge variant="soft" intent={stat.intent} size="sm">{stat.change}</Badge>
+                  {/snippet}
+                  <Progress
+                    value={stat.progress}
+                    size="xs"
+                    aria-label={`${stat.label}, share of the target`}
+                  />
+                </StatTile>
               {/each}
             </div>
 
@@ -431,11 +416,5 @@
         </p>
       </Note>
     </NoteList>
-
-    <p class="text-text-secondary mt-6 text-sm">
-      The stat tiles are the short form of a pattern with a page of its own:
-      <a href={resolve('/recipes/stat-tile')}>Stat Tile</a>
-      isolates the KPI card, with an icon tile and trend indicator.
-    </p>
   </Section>
 </RecipeShell>

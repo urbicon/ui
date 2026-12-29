@@ -678,14 +678,17 @@
 .docs-rooms
   #main-content
   section:not(#playground)
-  :is(p, ul, ol, dl, blockquote, hr, h2, h3, h4):not([data-docs-stage] *) {
+  :is(p, ul, ol, dl, blockquote, hr, h2, h3, h4):not([data-docs-stage] *, [data-specimen] *) {
   max-width: var(--docs-measure);
 }
 
 /* Structural, not class-keyed: a paragraph is body copy because of where it
- * sits, not because someone remembered a utility. Demo markup inside a stage
- * keeps the component's own scale. */
-.docs-rooms #main-content section:not(#playground) :is(p, ul, ol):not([data-docs-stage] *) {
+ * sits, not because someone remembered a utility. Demo markup inside a stage or
+ * a specimen keeps the component's own scale. */
+.docs-rooms
+  #main-content
+  section:not(#playground)
+  :is(p, ul, ol):not([data-docs-stage] *, [data-specimen] *) {
   font-size: var(--docs-prose-size);
   line-height: var(--docs-prose-leading);
   color: var(--color-text-primary);
