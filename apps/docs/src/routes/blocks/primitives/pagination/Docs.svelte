@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Kbd, Pagination } from '@urbicon-ui/blocks';
+  import { Kbd, Pagination, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
 
@@ -24,54 +24,46 @@
     the surface. The Playground above lets you flip between them live.
   </p>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-primary border-border-subtle border-b">
-        <tr>
-          <th class="py-2 pr-4 font-semibold"><code class="text-text-primary">layout</code></th>
-          <th class="py-2 pr-4 font-semibold">What it renders</th>
-          <th class="py-2 font-semibold">When to reach for it</th>
-        </tr>
-      </thead>
-      <tbody class="text-text-secondary divide-border-subtle divide-y">
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <code class="text-text-primary">default</code>
-            <span class="text-text-tertiary">(default)</span>
-          </td>
-          <td class="py-3 pr-4 align-top">
-            A number window with ellipses, prev / next, and ellipsis-gated first / last.
-          </td>
-          <td class="py-3 align-top">List and search-result pages.</td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">navigation</code></td>
-          <td class="py-3 pr-4 align-top">Previous / Next buttons only, with no page numbers.</td>
-          <td class="py-3 align-top"
-            >Article or record flows where the page number does not matter.</td
+  <SpecTable caption="Values of layout" captionHidden>
+    <thead>
+      <tr>
+        <th><code class="text-text-primary">layout</code></th>
+        <th>What it renders</th>
+        <th>When to reach for it</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th>
+          <code class="text-text-primary">default</code>
+          <span class="text-text-tertiary">(default)</span>
+        </th>
+        <td> A number window with ellipses, prev / next, and ellipsis-gated first / last. </td>
+        <td>List and search-result pages.</td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">navigation</code></th>
+        <td>Previous / Next buttons only, with no page numbers.</td>
+        <td>Article or record flows where the page number does not matter.</td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">table</code></th>
+        <td> A row-count summary (e.g. "1&ndash;25 of 500") beside prev / next. </td>
+        <td>
+          The footer of a data table. Pair it with <code class="text-text-primary"
+            >itemsPerPage</code
           >
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">table</code></td>
-          <td class="py-3 pr-4 align-top">
-            A row-count summary (e.g. "1&ndash;25 of 500") beside prev / next.
-          </td>
-          <td class="py-3 align-top">
-            The footer of a data table. Pair it with <code class="text-text-primary"
-              >itemsPerPage</code
-            >
-            /
-            <code class="text-text-primary">totalItems</code>.
-          </td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">minimal</code></td>
-          <td class="py-3 pr-4 align-top">A single "Page 3 of 20" indicator, no buttons.</td>
-          <td class="py-3 align-top">Tight toolbars and mobile bars.</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+          /
+          <code class="text-text-primary">totalItems</code>.
+        </td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">minimal</code></th>
+        <td>A single "Page 3 of 20" indicator, no buttons.</td>
+        <td>Tight toolbars and mobile bars.</td>
+      </tr>
+    </tbody>
+  </SpecTable>
 </Section>
 
 <!-- ─── Examples ─── -->
@@ -131,32 +123,32 @@
       previewClass="w-full"
     >
       <div class="border-border-subtle w-full overflow-hidden rounded-lg border">
-        <table class="w-full text-left text-sm">
-          <thead class="text-text-secondary border-border-subtle bg-surface-quiet border-b">
+        <SpecTable caption="Invoices" captionHidden>
+          <thead>
             <tr>
-              <th class="px-4 py-2 font-medium">Invoice</th>
-              <th class="px-4 py-2 font-medium">Customer</th>
-              <th class="px-4 py-2 pr-4 text-right font-medium">Amount</th>
+              <th>Invoice</th>
+              <th>Customer</th>
+              <th class="text-end">Amount</th>
             </tr>
           </thead>
-          <tbody class="text-text-secondary divide-border-subtle divide-y">
+          <tbody>
             <tr>
-              <td class="px-4 py-2.5">INV-1042</td>
-              <td class="px-4 py-2.5">Northwind Traders</td>
-              <td class="px-4 py-2.5 text-right tabular-nums">$2,400.00</td>
+              <th>INV-1042</th>
+              <td>Northwind Traders</td>
+              <td class="text-end tabular-nums">$2,400.00</td>
             </tr>
             <tr>
-              <td class="px-4 py-2.5">INV-1041</td>
-              <td class="px-4 py-2.5">Aperture Labs</td>
-              <td class="px-4 py-2.5 text-right tabular-nums">$980.00</td>
+              <th>INV-1041</th>
+              <td>Aperture Labs</td>
+              <td class="text-end tabular-nums">$980.00</td>
             </tr>
             <tr>
-              <td class="px-4 py-2.5">INV-1040</td>
-              <td class="px-4 py-2.5">Soylent Corp</td>
-              <td class="px-4 py-2.5 text-right tabular-nums">$12,150.00</td>
+              <th>INV-1040</th>
+              <td>Soylent Corp</td>
+              <td class="text-end tabular-nums">$12,150.00</td>
             </tr>
           </tbody>
-        </table>
+        </SpecTable>
         <div class="border-border-subtle border-t px-4 py-3">
           <Pagination
             currentPage={tablePage}

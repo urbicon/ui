@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Kbd, Menu } from '@urbicon-ui/blocks';
+  import { Kbd, Menu, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
   import {
@@ -24,42 +24,40 @@
     <a href={resolve('/blocks/primitives/combobox')}>Combobox</a> instead.
   </p>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-primary border-border-subtle border-b">
-        <tr>
-          <th class="py-2 pr-4 font-semibold">Component</th>
-          <th class="py-2 pr-4 font-semibold">Role</th>
-          <th class="py-2 font-semibold">Reach for it when</th>
-        </tr>
-      </thead>
-      <tbody class="text-text-secondary divide-border-subtle divide-y">
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <code class="text-text-primary">Menu</code>
-            <span class="text-text-tertiary">(this)</span>
-          </td>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">menu</code></td>
-          <td class="py-3 align-top">
-            The items are verbs: Edit, Delete, Share, Export. Each runs its
-            <code class="text-text-primary">onSelect</code>. An item given
-            <code class="text-text-primary">checked</code> also displays a setting — Menu shows the state
-            you supply but never stores a selection.
-          </td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">Select</code></td>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">listbox</code></td>
-          <td class="py-3 align-top">The user commits a value to a form. Single or multiple.</td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">Combobox</code></td>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">listbox</code></td>
-          <td class="py-3 align-top">A value from a long list, narrowed by type-ahead.</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <SpecTable caption="Menu, Select and Combobox compared" captionHidden>
+    <thead>
+      <tr>
+        <th>Component</th>
+        <th>Role</th>
+        <th>Reach for it when</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th>
+          <code class="text-text-primary">Menu</code>
+          <span class="text-text-tertiary">(this)</span>
+        </th>
+        <td><code class="text-text-primary">menu</code></td>
+        <td>
+          The items are verbs: Edit, Delete, Share, Export. Each runs its
+          <code class="text-text-primary">onSelect</code>. An item given
+          <code class="text-text-primary">checked</code> also displays a setting — Menu shows the state
+          you supply but never stores a selection.
+        </td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">Select</code></th>
+        <td><code class="text-text-primary">listbox</code></td>
+        <td>The user commits a value to a form. Single or multiple.</td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">Combobox</code></th>
+        <td><code class="text-text-primary">listbox</code></td>
+        <td>A value from a long list, narrowed by type-ahead.</td>
+      </tr>
+    </tbody>
+  </SpecTable>
 </Section>
 
 <!-- ─── Examples ─── -->

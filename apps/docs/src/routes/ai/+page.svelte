@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buttonVariants, Card } from '@urbicon-ui/blocks';
+  import { buttonVariants, Card, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { REPO_URL } from '#lib/seo.js';
@@ -86,26 +86,24 @@ urbicon record-decision --title …  # write a decision the next session will se
 </div>
 
 <div class="mx-auto max-w-4xl px-6 pt-10 pb-12" data-docs-content>
-  <div class="border-border-subtle mb-12 overflow-x-auto rounded-xl border">
-    <table class="w-full text-sm">
-      <thead>
-        <tr class="bg-surface-subtle border-border-subtle border-b">
-          <th class="text-text-primary px-4 py-2 text-left font-medium">Situation</th>
-          <th class="text-text-primary px-4 py-2 text-left font-medium">Reach for</th>
+  <SpecTable caption="Which AI feature for which situation" captionHidden class="mb-12">
+    <thead>
+      <tr>
+        <th>Situation</th>
+        <th>Reach for</th>
+      </tr>
+    </thead>
+    <tbody>
+      {#each surfaces as surface (surface.anchor)}
+        <tr>
+          <th>{surface.when}</th>
+          <td class="whitespace-nowrap">
+            <a href="#{surface.anchor}">{surface.name}</a>
+          </td>
         </tr>
-      </thead>
-      <tbody>
-        {#each surfaces as surface (surface.anchor)}
-          <tr class="border-border-subtle border-b last:border-0">
-            <td class="text-text-secondary px-4 py-3">{surface.when}</td>
-            <td class="px-4 py-3 whitespace-nowrap">
-              <a href="#{surface.anchor}">{surface.name}</a>
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
+      {/each}
+    </tbody>
+  </SpecTable>
 
   <!-- urbicon CLI -->
   <section class="mb-12" aria-labelledby="the-urbicon-cli-title">

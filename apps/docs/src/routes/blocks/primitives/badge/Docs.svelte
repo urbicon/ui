@@ -3,7 +3,7 @@
      because frosted glass has no token equivalent. Every other section on this page stays under the
      rule. -->
 <script lang="ts">
-  import { Avatar, Badge, Button, Kbd } from '@urbicon-ui/blocks';
+  import { Avatar, Badge, Button, Kbd, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
 
@@ -23,59 +23,55 @@
     <code class="text-text-primary">outlined</code>.
   </p>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-primary border-border-subtle border-b">
-        <tr>
-          <th class="py-2 pr-4 font-semibold"><code class="text-text-primary">purpose</code></th>
-          <th class="py-2 pr-4 font-semibold">What it renders</th>
-          <th class="py-2 font-semibold">Example</th>
-        </tr>
-      </thead>
-      <tbody class="text-text-secondary divide-border-subtle divide-y">
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <code class="text-text-primary">status</code>
-            <span class="text-text-tertiary">(default)</span>
-          </td>
-          <td class="py-3 pr-4 align-top">A coloured label for an entity's state.</td>
-          <td class="py-3 align-top"><Badge variant="soft" intent="success">Active</Badge></td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">tag</code></td>
-          <td class="py-3 pr-4 align-top">
-            A neutral label for a category. Defaults
-            <code class="text-text-primary">intent</code> to
-            <code class="text-text-primary">neutral</code>, because a category carries no severity.
-          </td>
-          <td class="py-3 align-top"><Badge purpose="tag" variant="outlined">Beta</Badge></td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">counter</code></td>
-          <td class="py-3 pr-4 align-top">A circular numeric pill for a count.</td>
-          <td class="py-3 align-top"><Badge intent="primary" purpose="counter">8</Badge></td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">dot</code></td>
-          <td class="py-3 pr-4 align-top">A contentless indicator for presence or unread state.</td>
-          <td class="py-3 align-top"><Badge intent="success" purpose="dot" /></td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">chip</code></td>
-          <td class="py-3 pr-4 align-top">
-            An action-styled label. With an <code class="text-text-primary">onclick</code> it
-            becomes focusable and carries <code class="text-text-primary">role="button"</code>;
-            without one it keeps the look and stays static.
-          </td>
-          <td class="py-3 align-top">
-            <Badge purpose="chip" variant="soft" intent="primary" onclick={() => {}}
-              >Clickable</Badge
-            >
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <SpecTable caption="Values of purpose" captionHidden>
+    <thead>
+      <tr>
+        <th><code class="text-text-primary">purpose</code></th>
+        <th>What it renders</th>
+        <th>Example</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th>
+          <code class="text-text-primary">status</code>
+          <span class="text-text-tertiary">(default)</span>
+        </th>
+        <td>A coloured label for an entity's state.</td>
+        <td><Badge variant="soft" intent="success">Active</Badge></td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">tag</code></th>
+        <td>
+          A neutral label for a category. Defaults
+          <code class="text-text-primary">intent</code> to
+          <code class="text-text-primary">neutral</code>, because a category carries no severity.
+        </td>
+        <td><Badge purpose="tag" variant="outlined">Beta</Badge></td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">counter</code></th>
+        <td>A circular numeric pill for a count.</td>
+        <td><Badge intent="primary" purpose="counter">8</Badge></td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">dot</code></th>
+        <td>A contentless indicator for presence or unread state.</td>
+        <td><Badge intent="success" purpose="dot" /></td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">chip</code></th>
+        <td>
+          An action-styled label. With an <code class="text-text-primary">onclick</code> it becomes
+          focusable and carries <code class="text-text-primary">role="button"</code>; without one it
+          keeps the look and stays static.
+        </td>
+        <td>
+          <Badge purpose="chip" variant="soft" intent="primary" onclick={() => {}}>Clickable</Badge>
+        </td>
+      </tr>
+    </tbody>
+  </SpecTable>
 
   <p class="text-text-tertiary mt-4 text-xs leading-relaxed">
     <code class="text-text-primary">removable</code> is separate from

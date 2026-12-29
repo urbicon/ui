@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, InfoCard, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
@@ -205,27 +206,23 @@ import { auditPackage } from '@urbicon-ui/i18n/audit';`;
       locales (in the <code>Locale</code> union and <code>SUPPORTED_LOCALES</code>) — register your
       own bundles for them via <code>createPackageI18n</code>.
     </p>
-    <div class="border-border-subtle overflow-x-auto rounded-lg border">
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="bg-surface-subtle border-border-subtle border-b">
-            <th class="text-text-primary px-4 py-2 text-left font-medium">Locale</th>
-            <th class="text-text-primary px-4 py-2 text-left font-medium">Status</th>
-            <th class="text-text-primary hidden px-4 py-2 text-left font-medium sm:table-cell"
-              >Notes</th
-            >
+    <SpecTable caption="Supported locales" captionHidden>
+      <thead>
+        <tr>
+          <th>Locale</th>
+          <th>Status</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each [['en', 'Ships data (base)', 'The base & default fallback locale'], ['de', 'Ships data', 'Full parity with en across all packages'], ['fr', 'Declared', 'Register your own bundles'], ['es', 'Declared', 'Register your own bundles'], ['it', 'Declared', 'Register your own bundles'], ['nl', 'Declared', 'Register your own bundles']] as [code, status, note] (code)}
+          <tr>
+            <th class="font-mono text-xs">{code}</th>
+            <td class="text-xs">{status}</td>
+            <td class="text-xs">{note}</td>
           </tr>
-        </thead>
-        <tbody>
-          {#each [['en', 'Ships data (base)', 'The base & default fallback locale'], ['de', 'Ships data', 'Full parity with en across all packages'], ['fr', 'Declared', 'Register your own bundles'], ['es', 'Declared', 'Register your own bundles'], ['it', 'Declared', 'Register your own bundles'], ['nl', 'Declared', 'Register your own bundles']] as [code, status, note] (code)}
-            <tr class="border-border-subtle border-b last:border-0">
-              <td class="text-text-primary px-4 py-2 font-mono text-xs">{code}</td>
-              <td class="text-text-secondary px-4 py-2 text-xs">{status}</td>
-              <td class="text-text-tertiary hidden px-4 py-2 text-xs sm:table-cell">{note}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+        {/each}
+      </tbody>
+    </SpecTable>
   </Section>
 </DocsPageLayout>

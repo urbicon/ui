@@ -5,7 +5,8 @@
     type JourneyNode,
     type JourneyStatus,
     JourneyTimeline,
-    Kbd
+    Kbd,
+    SpecTable
   } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
@@ -281,49 +282,47 @@
     <p class="text-text-secondary text-sm">
       Each node's <code>status</code> sets its marker and its title tone:
     </p>
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
-        <thead class="text-text-primary border-border-subtle border-b">
-          <tr>
-            <th class="py-2 pr-4 font-semibold"><code class="text-text-primary">status</code></th>
-            <th class="py-2 pr-4 font-semibold">Marker</th>
-            <th class="py-2 font-semibold">Meaning</th>
-          </tr>
-        </thead>
-        <tbody class="text-text-secondary divide-border-subtle divide-y">
-          <tr>
-            <td class="py-3 pr-4 align-top"><code class="text-text-primary">complete</code></td>
-            <td class="py-3 pr-4 align-top">Filled success dot</td>
-            <td class="py-3 align-top">Done. The connector leaving it reads as “travelled”.</td>
-          </tr>
-          <tr>
-            <td class="py-3 pr-4 align-top"><code class="text-text-primary">active</code></td>
-            <td class="py-3 pr-4 align-top">Ringed primary dot</td>
-            <td class="py-3 align-top">The step in progress right now.</td>
-          </tr>
-          <tr>
-            <td class="py-3 pr-4 align-top"><code class="text-text-primary">pending</code></td>
-            <td class="py-3 pr-4 align-top">Hollow dot</td>
-            <td class="py-3 align-top">Work not yet started.</td>
-          </tr>
-          <tr>
-            <td class="py-3 pr-4 align-top"><code class="text-text-primary">attention</code></td>
-            <td class="py-3 pr-4 align-top">Hollow warning dot</td>
-            <td class="py-3 align-top">Worth a look, but it does not block.</td>
-          </tr>
-          <tr>
-            <td class="py-3 pr-4 align-top"><code class="text-text-primary">blocked</code></td>
-            <td class="py-3 pr-4 align-top">Danger dot, and the title turns danger too</td>
-            <td class="py-3 align-top">A hard stop, so colour is never the only cue.</td>
-          </tr>
-          <tr>
-            <td class="py-3 pr-4 align-top"><code class="text-text-primary">skipped</code></td>
-            <td class="py-3 pr-4 align-top">Muted dot</td>
-            <td class="py-3 align-top">Not applicable to this run.</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <SpecTable caption="Values of status" captionHidden>
+      <thead>
+        <tr>
+          <th><code class="text-text-primary">status</code></th>
+          <th>Marker</th>
+          <th>Meaning</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th><code class="text-text-primary">complete</code></th>
+          <td>Filled success dot</td>
+          <td>Done. The connector leaving it reads as “travelled”.</td>
+        </tr>
+        <tr>
+          <th><code class="text-text-primary">active</code></th>
+          <td>Ringed primary dot</td>
+          <td>The step in progress right now.</td>
+        </tr>
+        <tr>
+          <th><code class="text-text-primary">pending</code></th>
+          <td>Hollow dot</td>
+          <td>Work not yet started.</td>
+        </tr>
+        <tr>
+          <th><code class="text-text-primary">attention</code></th>
+          <td>Hollow warning dot</td>
+          <td>Worth a look, but it does not block.</td>
+        </tr>
+        <tr>
+          <th><code class="text-text-primary">blocked</code></th>
+          <td>Danger dot, and the title turns danger too</td>
+          <td>A hard stop, so colour is never the only cue.</td>
+        </tr>
+        <tr>
+          <th><code class="text-text-primary">skipped</code></th>
+          <td>Muted dot</td>
+          <td>Not applicable to this run.</td>
+        </tr>
+      </tbody>
+    </SpecTable>
     <p class="text-text-secondary text-sm">
       Set <code>focusable: false</code> for pure waypoints: they render a marker and label but never take
       focus and are skipped by keyboard navigation.
@@ -352,47 +351,45 @@
     <p class="text-text-secondary text-sm">
       Three components, three different jobs, and the overlap is smaller than it looks:
     </p>
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
-        <thead class="text-text-primary border-border-subtle border-b">
-          <tr>
-            <th class="py-2 pr-4 font-semibold">Component</th>
-            <th class="py-2 pr-4 font-semibold">Its job</th>
-            <th class="py-2 font-semibold">Reach for it when</th>
-          </tr>
-        </thead>
-        <tbody class="text-text-secondary divide-border-subtle divide-y">
-          <tr>
-            <td class="text-text-primary py-3 pr-4 align-top font-semibold">JourneyTimeline</td>
-            <td class="py-3 pr-4 align-top">Retrospective observation</td>
-            <td class="py-3 align-top">
-              An ordered record of what happened or where things stand: shipment tracking, audit
-              trails, billing runs, travel logs. Time (<code class="text-text-primary">meta</code>)
-              is the first axis, and connectors and segment labels describe the stretches between
-              events. Focus reveals detail. It never advances a process.
-            </td>
-          </tr>
-          <tr>
-            <td class="text-text-primary py-3 pr-4 align-top font-semibold">Stepper</td>
-            <td class="py-3 pr-4 align-top">Prospective process</td>
-            <td class="py-3 align-top">
-              A wizard the user walks through: checkout, onboarding, multi-step forms. Steps are
-              tasks to complete (often with embedded inputs), progress moves forward, and the
-              component may gate navigation. No time axis. The user is the timeline.
-            </td>
-          </tr>
-          <tr>
-            <td class="text-text-primary py-3 pr-4 align-top font-semibold">Tab</td>
-            <td class="py-3 pr-4 align-top">Peer views</td>
-            <td class="py-3 align-top">
-              Unordered, equivalent surfaces of one thing: Account, Billing, Team. No sequence, no
-              status, no chronology. If reordering the items would change their meaning, they are
-              not tabs.
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <SpecTable caption="JourneyTimeline, Stepper and Tab compared" captionHidden>
+      <thead>
+        <tr>
+          <th>Component</th>
+          <th>Its job</th>
+          <th>Reach for it when</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th>JourneyTimeline</th>
+          <td>Retrospective observation</td>
+          <td>
+            An ordered record of what happened or where things stand: shipment tracking, audit
+            trails, billing runs, travel logs. Time (<code class="text-text-primary">meta</code>) is
+            the first axis, and connectors and segment labels describe the stretches between events.
+            Focus reveals detail. It never advances a process.
+          </td>
+        </tr>
+        <tr>
+          <th>Stepper</th>
+          <td>Prospective process</td>
+          <td>
+            A wizard the user walks through: checkout, onboarding, multi-step forms. Steps are tasks
+            to complete (often with embedded inputs), progress moves forward, and the component may
+            gate navigation. No time axis. The user is the timeline.
+          </td>
+        </tr>
+        <tr>
+          <th>Tab</th>
+          <td>Peer views</td>
+          <td>
+            Unordered, equivalent surfaces of one thing: Account, Billing, Team. No sequence, no
+            status, no chronology. If reordering the items would change their meaning, they are not
+            tabs.
+          </td>
+        </tr>
+      </tbody>
+    </SpecTable>
     <p class="text-text-secondary text-sm">
       Rule of thumb: does each item carry a <em>status</em> and does their
       <em>order tell a story</em>? JourneyTimeline. Does the user <em>complete</em> the items one by
