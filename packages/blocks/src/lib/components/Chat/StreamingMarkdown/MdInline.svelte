@@ -74,7 +74,9 @@
           source: safeCitationSource(ctx.citations?.get(node.id)?.source),
           index: ctx.citations?.get(node.id)?.index
         }
-      )}{:else}{const entry = $derived(ctx.citations?.get(node.id))}{#if entry}<CitationChip
+      )}{:else}{const entry = $derived(
+        ctx.citations?.get(node.id)
+      )}{#if entry}{#if nodes[i - 1]?.kind === 'citation'}{' '}{/if}<CitationChip
           source={entry.source}
           index={entry.index}
           urlPolicy={ctx.urlPolicy}

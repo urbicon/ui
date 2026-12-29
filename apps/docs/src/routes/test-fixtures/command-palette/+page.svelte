@@ -3,8 +3,9 @@
   // E2E fixture for e2e/command-palette.spec.ts: an info row above and below
   // more commands than the palette's list shows at once, so the spec can watch
   // which rows Home, End and the wraps bring into view, and a second palette
-  // whose info rows above the first command are taller than the list. The page
-  // keeps the docs chrome, whose search is one more CommandPalette.
+  // whose info rows above the first command are taller than the list, at the
+  // largest size. The page keeps the docs chrome, whose search is one more
+  // CommandPalette.
   import { Button, CommandPalette } from '@urbicon-ui/blocks';
 
   const commands = Array.from({ length: 30 }, (_, i) => ({
@@ -44,6 +45,7 @@
   <CommandPalette
     bind:open={tallOpen}
     items={tallPreamble}
+    size="lg"
     shortcut={false}
     aria-label="Fixture commands below a tall preamble"
   />

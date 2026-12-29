@@ -16,7 +16,7 @@ import { manualAnimations } from './__fixtures__/manual-animations';
 import NestedSurfaceHarness from './__fixtures__/NestedSurfaceHarness.svelte';
 import StepSurfaceHarness from './__fixtures__/StepSurfaceHarness.svelte';
 import SurfaceHarness from './__fixtures__/SurfaceHarness.svelte';
-import { registerClosableGuest } from './modal-hosts';
+import { registerClosableGuest, topModalHost } from './modal-hosts';
 
 // The modal-surface contract, run against each component in SURFACES — a new
 // consumer of `createModalSurface` belongs in that list: lifecycle (deferred
@@ -1121,6 +1121,72 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(document.activeElement).toBe(opener);
     });
 
+    it('is modal again when a reopen follows a close by the browser', async () => {
+      const animations = manualAnimations();
+      disposers.push(animations.restore);
+      const harness = renderHarness({ transitionDuration: 100 });
+      await animations.finish();
+      await settleFocus();
+
+      // As a form with method="dialog" does it.
+      surface().close();
+      flushSync();
+      expect(surface().getAttribute('data-state')).toBe('closed');
+      (document.activeElement as HTMLElement).blur();
+      harness.setOpen(true);
+      flushSync();
+      expect(surface().open).toBe(true);
+      expect(document.activeElement).toBe(closeButton());
+      expect(document.body.style.overflow).toBe('hidden');
+
+      // One lock, not two.
+      harness.setOpen(false);
+      flushSync();
+      await animations.finish();
+      expect(document.body.style.overflow).toBe('');
+    });
+
+    it('frees the page after an open, a close and an open in one go', async () => {
+      const harness = renderHarness({ transitionDuration: 0 });
+      harness.setOpen(false);
+      flushSync();
+      harness.setOpen(true);
+      flushSync();
+      await tick();
+      await tick();
+      expect(surface().open).toBe(true);
+      expect(document.body.style.overflow).toBe('hidden');
+      harness.setOpen(false);
+      flushSync();
+      await tick();
+      expect(document.body.style.overflow).toBe('');
+      expect(topModalHost()).toBeNull();
+    });
+
+    it('takes the toasts back from a dialog that opened in between', async () => {
+      const animations = manualAnimations();
+      disposers.push(animations.restore);
+      const harness = renderHarness({ transitionDuration: 100 });
+      await tick();
+      const first = surface();
+      first.close();
+      flushSync();
+      const second = mount(component, {
+        target: document.body,
+        props: { open: true, children: body('Discard changes?') }
+      });
+      disposers.push(() => unmount(second));
+      flushSync();
+      await tick();
+      expect(topModalHost()).not.toBe(first);
+
+      // `showModal()` puts it over the other one, which is inert then.
+      harness.setOpen(true);
+      flushSync();
+      expect(first.open).toBe(true);
+      expect(topModalHost()).toBe(first);
+    });
+
     it('leaves focus that has stayed in the surface through such a reopen', async () => {
       const animations = manualAnimations();
       disposers.push(animations.restore);
@@ -1326,6 +1392,31 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(onClose).toHaveBeenCalledOnce();
       expect(harness.getOpen()).toBe(true);
       expect(first.getAttribute('data-state')).toBe('open');
+    });
+
+    it('ignores that close event between a reopen and its showModal(), too', async () => {
+      const onClose = vi.fn();
+      const harness = renderHarness({ transitionDuration: 0, onClose });
+      await settleFocus();
+      const first = surface();
+
+      harness.setOpen(false);
+      flushSync();
+      expect(first.isConnected).toBe(false);
+
+      harness.setOpen(true);
+      flushSync();
+      const second = surface();
+      expect(second).not.toBe(first);
+      expect(second.open).toBe(false);
+      first.dispatchEvent(new Event('close'));
+      flushSync();
+      await settleFocus();
+
+      expect(onClose).not.toHaveBeenCalled();
+      expect(harness.getOpen()).toBe(true);
+      expect(second.getAttribute('data-state')).toBe('open');
+      expect(second.open).toBe(true);
     });
   });
 

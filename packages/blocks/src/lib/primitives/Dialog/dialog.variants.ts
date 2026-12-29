@@ -13,8 +13,8 @@ export const dialogVariants = tv({
       'fixed inset-0 z-[var(--z-overlay)] bg-black/50 backdrop-blur-[var(--blocks-overlay-backdrop-blur)]',
     // tier: contain — modal panel surface.
     // Panel border is a hairline (barely visible) — the shadow carries the
-    // lift perception. Header/footer use a hairline border as well.
-    // Mobile bottom-sheet keeps top-only rounding; desktop rounds all corners.
+    // lift perception. Header/footer use a hairline border as well. The
+    // rounding comes from the placement variant.
     panel: [
       'relative flex flex-col bg-surface-overlay border border-border-hairline',
       // `focus:outline-none`, NOT the usual `focus-visible:` form: the panel is
@@ -26,7 +26,6 @@ export const dialogVariants = tv({
       // information that ring carried alone. Focusable children keep their
       // `focus-visible:` rings.
       'focus:outline-none',
-      'rounded-t-contain sm:rounded-contain',
       'shadow-[var(--blocks-shadow-lg)] w-full z-[var(--z-modal)]',
       'max-h-[85dvh] sm:max-h-[calc(100vh-3rem)] lg:max-h-[calc(100vh-4rem)]',
       'overflow-hidden'
@@ -105,21 +104,25 @@ export const dialogVariants = tv({
         panel: ['max-w-[95vw] max-h-[95vh] w-full h-full', 'lg:max-w-[90vw] lg:max-h-[90vh]']
       },
       fullscreen: {
-        panel: [
-          'max-w-none w-screen h-screen max-h-screen',
-          'rounded-none sm:rounded-none',
-          'border-0'
-        ]
+        panel: ['max-w-none w-screen h-screen max-h-screen', 'border-0']
       }
     },
     placement: {
       /**
        * Mobile keeps the bottom-sheet alignment so a swipe-up gesture hits the
-       * bottom edge; desktop opens centered.
+       * bottom edge, and top-only rounding with it; desktop opens centered.
        */
-      center: { dialog: 'items-end p-0 sm:items-center sm:p-6 lg:p-8' },
+      center: {
+        dialog: 'items-end p-0 sm:items-center sm:p-6 lg:p-8',
+        panel: 'rounded-t-contain sm:rounded-contain'
+      },
       // pt-12 keeps a comfortable top breathing room on mobile; sm:pt-16 covered desktop.
-      top: { dialog: 'items-start justify-center pt-12 sm:pt-16 px-4 sm:px-6 lg:px-8' }
+      // Off the bottom edge there is no sheet, so all four corners round on mobile
+      // too. One class for every width, which a consumer's `rounded-*` replaces.
+      top: {
+        dialog: 'items-start justify-center pt-12 sm:pt-16 px-4 sm:px-6 lg:px-8',
+        panel: 'rounded-contain'
+      }
     },
     // Intent colours the MARKERS (header title + optional header icon), never
     // the panel surface — the same split the Toast makes (toast.variants.ts:7:
@@ -145,8 +148,9 @@ export const dialogVariants = tv({
     }
   },
   compoundVariants: [
-    // Fullscreen owns the entire viewport — cancel any placement padding
-    // so the panel can render at the true 100vw/100vh extent.
+    // Fullscreen owns the entire viewport — cancel any placement padding and
+    // rounding so the panel can render at the true 100vw/100vh extent.
+    { size: 'fullscreen', class: { panel: 'rounded-none sm:rounded-none' } },
     { size: 'fullscreen', placement: 'center', class: { dialog: 'p-0 sm:p-0 lg:p-0' } },
     {
       size: 'fullscreen',

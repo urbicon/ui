@@ -19,6 +19,8 @@ interface ModalHost {
 
 export interface ModalHostEntry {
   setClosing: (closing: boolean) => void;
+  /** Puts the dialog on top again, as a second `showModal()` does. */
+  raise: () => void;
   /** Idempotent. */
   leave: () => void;
 }
@@ -41,6 +43,11 @@ export function enterModalHosts(dialog: HTMLDialogElement, closing = false): Mod
       if (host.closing === next) return;
       host.closing = next;
       if (hosts.includes(host)) notify();
+    },
+    raise() {
+      if (!hosts.includes(host) || hosts.at(-1) === host) return;
+      hosts = [...hosts.filter((other) => other !== host), host];
+      notify();
     },
     leave() {
       if (!hosts.includes(host)) return;

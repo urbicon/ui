@@ -283,19 +283,26 @@ export interface CommandPaletteProps
 
   // ── Variants ─────────────────────────────────────────────
 
-  /** Maximum width of the palette panel. @default 'md' */
+  /**
+   * Maximum width of the palette: 24, 28 or 42 rem. Below the `sm` breakpoint
+   * it fills the page's width.
+   * @default 'md'
+   */
   size?: CommandPaletteVariants['size'];
 
   // ── Styling ──────────────────────────────────────────────
 
-  /** Additional CSS classes on the root wrapper. */
+  /** Extra classes on the palette's panel, after the `wrapper` slot's. */
   class?: string;
 
   /** Strip all default styles, the modal Dialog's included. @default false */
   unstyled?: boolean;
 
   /**
-   * Per-slot class overrides. A row is built from four sources in order — the
+   * Per-slot class overrides. `wrapper` is the palette's panel, which the
+   * Dialog draws: `border-0` or `shadow-none` there takes the Dialog's border or
+   * shadow away. The Dialog sets a width from `sm:` on, and a height at `sm:` and
+   * `lg:` as well, so a `max-w-*` or `max-h-*` of yours needs those prefixes. A row is built from four sources in order — the
    * library's `item` classes, the library's classes for the row's state
    * (`itemInfo` for an `info` row, `itemDisabled` when the item is disabled,
    * `itemHighlighted` when selected, `itemDefault` otherwise), then your
