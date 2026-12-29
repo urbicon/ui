@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.57.0](https://github.com/urbicon/ui/compare/v8.56.0...v8.57.0) - 2026-12-29
+
+### Breaking Changes
+- **blocks**: Tell a remote form what the user changes by events, as a native control does ([#707](https://github.com/urbicon/ui/issues/707))
+> **BREAKING:** a form with `oninput` or `onchange` now hears blocks with a remote `field`, and a field object of your own needs a `value()`.
+> **BREAKING:** `onCheckedChange`, `onComplete` and `onFilesChange` can run right after mount, for what was entered before hydration.
+- Ask for the packages of the same minor ([#710](https://github.com/urbicon/ui/issues/710))
+> **BREAKING:** raise `@urbicon-ui/blocks` together with `table`, `auth` and `docs`, in one install. npm refuses one of them alone with `ERESOLVE`.
+- **blocks**: Hold what the user picks in a variable bound while undefined, and put names and handlers where they work ([#708](https://github.com/urbicon/ui/issues/708))
+> **BREAKING:** the ids, roles and states that TabItem, TabPanel and SegmentItem set can no longer be overridden.
+> **BREAKING:** `onValueChange` on Tab and SegmentGroup is silent for a click that leaves `value` as it is.
+> **BREAKING:** an `onkeydown` on Badge or Avatar no longer switches off Enter and Space, and a selector on `[aria-label]` finds the inner element.
+- **blocks**: Scroll a calendar by finger, and show what lies outside its hours ([#709](https://github.com/urbicon/ui/issues/709))
+> **BREAKING:** a finger or a pen drags a calendar event only after a rest of 0.4 seconds.
+> **BREAKING:** the week and day views show events outside the hours of the grid.
+
 ## [8.56.0](https://github.com/urbicon/ui/compare/v8.55.0...v8.56.0) - 2026-12-28
 
 ### Breaking Changes
