@@ -301,6 +301,9 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
       // and onDestroy has already run — a lock taken now could never be
       // released.
       tick().then(() => {
+        // A close without a duration and the next opening fit in this gap: the
+        // first of the two to get here has shown the new `<dialog>`.
+        if (release) return;
         const dialog = options.dialog();
         if (dialog) {
           setFocusReturnPath(dialog, () => returnPath);

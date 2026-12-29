@@ -1146,6 +1146,23 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(document.body.style.overflow).toBe('');
     });
 
+    it('frees the page after an open, a close and an open in one go', async () => {
+      const harness = renderHarness({ transitionDuration: 0 });
+      harness.setOpen(false);
+      flushSync();
+      harness.setOpen(true);
+      flushSync();
+      await tick();
+      await tick();
+      expect(surface().open).toBe(true);
+      expect(document.body.style.overflow).toBe('hidden');
+      harness.setOpen(false);
+      flushSync();
+      await tick();
+      expect(document.body.style.overflow).toBe('');
+      expect(topModalHost()).toBeNull();
+    });
+
     it('takes the toasts back from a dialog that opened in between', async () => {
       const animations = manualAnimations();
       disposers.push(animations.restore);
