@@ -166,12 +166,18 @@ describe('generateRegistrationOptions', () => {
     const options = await generateRegistrationOptions(
       isolatedConfig(),
       { id: 'user-1', name: 'a', displayName: 'A' },
-      ['cred-1', 'cred-2']
+      [
+        { credentialId: 'cred-1', transports: ['usb', 'nfc'] },
+        { credentialId: 'cred-2', transports: [] }
+      ]
     );
 
-    expect(options.excludeCredentials).toHaveLength(2);
-    expect(options.excludeCredentials?.[0].id).toBe('cred-1');
-    expect(options.excludeCredentials?.[0].type).toBe('public-key');
+    // The transports as stored, and no key at all where none are.
+    expect(options.excludeCredentials).toEqual([
+      { type: 'public-key', id: 'cred-1', transports: ['usb', 'nfc'] },
+      { type: 'public-key', id: 'cred-2' }
+    ]);
+    expect(options.excludeCredentials?.[1]).not.toHaveProperty('transports');
   });
 
   it('persists the challenge into the configured store', async () => {
@@ -189,12 +195,15 @@ describe('generateRegistrationOptions', () => {
 
 describe('generateAuthenticationOptions', () => {
   it('should generate valid authentication options', async () => {
-    const options = await generateAuthenticationOptions(isolatedConfig(), 'user-1', ['cred-1']);
+    const options = await generateAuthenticationOptions(isolatedConfig(), 'user-1', [
+      { credentialId: 'cred-1', transports: ['usb'] }
+    ]);
 
     expect(options.rpId).toBe('localhost');
     expect(options.challenge).toBeTruthy();
-    expect(options.allowCredentials).toHaveLength(1);
-    expect(options.allowCredentials?.[0].id).toBe('cred-1');
+    expect(options.allowCredentials).toEqual([
+      { type: 'public-key', id: 'cred-1', transports: ['usb'] }
+    ]);
     expect(options.userVerification).toBe('required');
   });
 

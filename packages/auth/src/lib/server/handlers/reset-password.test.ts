@@ -1,9 +1,38 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
+import { hashToken } from '../auth.js';
 import { createMockAuthDeps, createMockUser, mockPostEvent } from '../test-utils.js';
-import { createResetPasswordHandler } from './reset-password.js';
+import { createResetPasswordHandler, findResetTokenEmail } from './reset-password.js';
 
 const event = (body: unknown) => mockPostEvent(body) as unknown as RequestEvent;
+
+describe('findResetTokenEmail', () => {
+  const owner = createMockUser({ email: 'ada@example.com' });
+
+  it('looks the token up by its hash and answers with the address', async () => {
+    const findByResetToken = vi.fn(async (hash: string) =>
+      hash === hashToken('tok') ? owner : null
+    );
+    const deps = createMockAuthDeps({ user: { findByResetToken } });
+
+    expect(await findResetTokenEmail(deps, 'tok')).toBe('ada@example.com');
+    expect(await findResetTokenEmail(deps, 'other')).toBeNull();
+    expect(deps.repos.user.consumeResetToken).not.toHaveBeenCalled();
+  });
+
+  it.each([null, undefined, ''])('asks nobody about a missing token: %s', async (token) => {
+    const findByResetToken = vi.fn().mockResolvedValue(owner);
+    const deps = createMockAuthDeps({ user: { findByResetToken } });
+
+    expect(await findResetTokenEmail(deps, token)).toBeNull();
+    expect(findByResetToken).not.toHaveBeenCalled();
+  });
+
+  it('names the missing method when the adapter has none', async () => {
+    const deps = createMockAuthDeps({ user: { findByResetToken: undefined } });
+    await expect(findResetTokenEmail(deps, 'tok')).rejects.toThrow('findByResetToken');
+  });
+});
 
 describe('createResetPasswordHandler', () => {
   it('returns 400 when token or password is missing', async () => {

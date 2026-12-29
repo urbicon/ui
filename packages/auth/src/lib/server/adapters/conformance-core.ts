@@ -431,6 +431,29 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
   }),
 
   check(
+    'user.findByResetToken, where implemented, finds the owner and leaves the token',
+    [],
+    async (repos, h) => {
+      // Optional in the contract, so an adapter without it has nothing to prove.
+      const { user: users } = repos;
+      if (!users.findByResetToken) return;
+      const user = await seedUser(repos, h.role);
+      expect(await users.findByResetToken('reset-hash'), 'unknown token').toBeNull();
+
+      await users.setPasswordResetToken(user.id, 'reset-hash', futureDate());
+      expect((await users.findByResetToken('reset-hash'))?.id).toBe(user.id);
+      expect(
+        (await users.consumeResetToken('reset-hash'))?.id,
+        'the token must still be claimable after a read'
+      ).toBe(user.id);
+      expect(await users.findByResetToken('reset-hash'), 'consumed token').toBeNull();
+
+      await users.setPasswordResetToken(user.id, 'old-hash', pastDate());
+      expect(await users.findByResetToken('old-hash'), 'expired token').toBeNull();
+    }
+  ),
+
+  check(
     'user.consumeVerificationToken is single-use and flips emailVerified',
     [],
     async (repos, h) => {

@@ -17,8 +17,9 @@ import type { AuthPageSlotClasses } from '../types.js';
  * ```svelte
  * <script>
  *   import { page } from '$app/state';
+ *   let { data } = $props();
  * </script>
- * <ResetPasswordPage {t} token={page.url.searchParams.get('token') ?? ''} />
+ * <ResetPasswordPage {t} token={page.url.searchParams.get('token') ?? ''} email={data.email} />
  * ```
  */
 export interface ResetPasswordPageProps {
@@ -30,6 +31,13 @@ export interface ResetPasswordPageProps {
   t?: PartialAuthLocale;
   /** Reset token from URL query parameter. */
   token: string;
+  /**
+   * Address of the account the token belongs to, from `findResetTokenEmail` in
+   * the page's server `load`. Shown read-only above the password fields, so a
+   * password manager files the new password under the right account instead of
+   * asking for it. Without it the form names no account.
+   */
+  email?: string | null;
   /** URL for the login page link. @default '/auth/login' */
   loginUrl?: string;
   /** API endpoint for the reset request. @default '/api/auth/reset-password' */

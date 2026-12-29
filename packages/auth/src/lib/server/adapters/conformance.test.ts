@@ -1047,6 +1047,35 @@ describe('conformance suite — negative control (new passwords)', () => {
     await run(CAS, () => ({ updatePasswordIfCurrent: undefined }));
   });
 
+  const BY_RESET_TOKEN =
+    'user.findByResetToken, where implemented, finds the owner and leaves the token';
+
+  it('rejects a lookup that spends the reset token', async () => {
+    const broken = run(BY_RESET_TOKEN, (user) => ({ findByResetToken: user.consumeResetToken }));
+    await expect(broken).rejects.toThrow(/still be claimable after a read/);
+  });
+
+  it('rejects a lookup that ignores when the reset token expires', async () => {
+    const broken = run(BY_RESET_TOKEN, (user) => {
+      const owners = new Map<string, string>();
+      return {
+        setPasswordResetToken: async (id, hash, expires) => {
+          owners.set(hash, id);
+          await user.setPasswordResetToken(id, hash, expires);
+        },
+        findByResetToken: async (hash) => {
+          const owner = await user.findById(owners.get(hash) ?? '');
+          return owner?.passwordResetToken === hash ? owner : null;
+        }
+      };
+    });
+    await expect(broken).rejects.toThrow(/expired token/);
+  });
+
+  it('accepts an adapter without the lookup', async () => {
+    await run(BY_RESET_TOKEN, () => ({ findByResetToken: undefined }));
+  });
+
   const SNAPSHOTS = 'user.findById and findByEmail return snapshots';
 
   /** One instance per account, refreshed by every read that finds it. */

@@ -65,6 +65,18 @@ const confirmButton = () =>
   });
 
 describe('AccountSettings — forms', () => {
+  it('names the account in the password form, for the password manager only', () => {
+    render({ fetcher: fetcherReturning(), passwordPolicy: DEFAULT_PASSWORD_POLICY });
+
+    const form = formOf('New password');
+    const account = form.querySelector<HTMLInputElement>('[autocomplete="username"]');
+    expect(account?.value).toBe('a@example.com');
+    expect(form.elements[0]).toBe(account);
+    // Out of the tab order and the accessibility tree: the address is on screen above.
+    expect(account?.tabIndex).toBe(-1);
+    expect(account?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('ties the new-password field to the requirements checklist', () => {
     render({ fetcher: fetcherReturning(), passwordPolicy: DEFAULT_PASSWORD_POLICY });
 
