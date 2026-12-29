@@ -281,9 +281,8 @@ describe('StreamingMarkdown (renderer)', () => {
       LinkRenderer
     );
     const link = document.querySelector('[data-link]');
-    expect(link?.innerHTML.replaceAll(/<!--.*?-->|<!---->/g, '')).toMatch(
-      /^the <strong><code class="[^"]*">tv\(\)<\/code><\/strong> engine$/
-    );
+    expect(link?.textContent).toBe('the tv() engine');
+    expect(link?.querySelector('strong > code')?.textContent).toBe('tv()');
     expect(link?.getAttribute('aria-label')).toBe('the tv() engine');
     expect(link?.getAttribute('href')).toBe('#m7-engine');
     expect(document.querySelector('p')?.textContent).toBe('See the tv() engine, then.');
