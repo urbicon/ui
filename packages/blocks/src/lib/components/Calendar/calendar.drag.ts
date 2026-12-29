@@ -14,7 +14,7 @@
 import type { Attachment } from 'svelte/attachments';
 import { formatTimeRange, isoToDate } from '#lib/date/index.js';
 import type { CalendarContext } from './calendar.context';
-import { type EventDrop, moveDroppedEvent, SNAP_MINUTES } from './calendar.engine';
+import { type EventDrop, moveDroppedEvent, SNAP_MINUTES, startShare } from './calendar.engine';
 import type { CalendarEvent } from './calendar.types';
 
 /** How far, in px, a press travels before it is a drag and no longer a click. */
@@ -59,7 +59,8 @@ function shareOf(column: Element, e: PointerEvent): number {
 /**
  * The browser ends a gesture with a click: on the element it began on when it
  * ends there too, which would open the event that has just been moved, else on
- * what holds both ends. It comes in the task of the `pointerup`, or not at all.
+ * what holds both ends. After a mouse it comes in the task of the `pointerup`, or
+ * not at all; after a finger later, unless its `touchend` is refused.
  */
 function swallowClick(node: Node) {
   const swallow = (e: Event) => {
@@ -91,31 +92,45 @@ export interface DraggableEventOptions {
  */
 export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElement> {
   return (node) => {
+    // `share` is where in an hour column the pointer holds the event.
     let press: { id: number; x: number; y: number; share: number | undefined } | undefined;
     // Kept, since an unmount takes `node` out of the document before it ends the drag.
     let calendar: Element | null = null;
     let ghost: HTMLElement | undefined;
     let hovered: HTMLElement | undefined;
     let rest: ReturnType<typeof setTimeout> | undefined;
+    // Where the finger is while it rests.
+    let resting: PointerEvent | undefined;
+    // Until the next press: the finger's `touchend` follows its `pointerup`.
+    let pickedUp = false;
+
+    const hours = () => ({
+      startHour: opts.calendar.timeGridStartHour,
+      endHour: opts.calendar.timeGridEndHour
+    });
+
+    // An event above the hours is held by its start.
+    function heldAt(e: PointerEvent): number | undefined {
+      const column = node.closest(HOUR_COLUMN);
+      return column ? shareOf(column, e) : startShare(opts.event(), opts.day(), hours());
+    }
 
     function handlePointerDown(e: PointerEvent) {
       if (!begins(e)) return;
       end();
+      pickedUp = false;
       calendar = node.closest(CALENDAR);
-      const column = node.closest(HOUR_COLUMN);
-      press = {
-        id: e.pointerId,
-        x: e.clientX,
-        y: e.clientY,
-        share: column ? shareOf(column, e) : undefined
-      };
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, share: heldAt(e) };
       // On the document, so they arrive wherever the pointer goes, and in the
       // capture phase, so the end of a drag can be kept from the swipe that
       // turns the page.
       document.addEventListener('pointermove', handlePointerMove, true);
       document.addEventListener('pointerup', handlePointerUp, true);
       document.addEventListener('pointercancel', handlePointerCancel, true);
-      if (scrolls(e)) rest = setTimeout(() => pickUp(e), LONG_PRESS);
+      if (scrolls(e)) {
+        resting = e;
+        rest = setTimeout(pickUpAtRest, LONG_PRESS);
+      }
     }
 
     function handlePointerMove(e: PointerEvent) {
@@ -128,12 +143,21 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
         follow(e, ghost);
       } else if (scrolls(e)) {
         if (travelled(e, press, REST_TOLERANCE)) end();
+        else resting = e;
       } else if (travelled(e, press)) {
         pickUp(e);
       }
     }
 
+    // From where the finger is by now: what it strayed is no move of the event.
+    function pickUpAtRest() {
+      if (!press || !resting) return;
+      press.share = heldAt(resting);
+      pickUp(resting);
+    }
+
     function pickUp(e: PointerEvent) {
+      pickedUp = true;
       ghost = createGhost();
       node.style.opacity = '0.4';
       document.body.style.cursor = 'grabbing';
@@ -155,6 +179,11 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
     // finger came down, and is not passive, can refuse.
     function handleTouchMove(e: TouchEvent) {
       if (ghost) e.preventDefault();
+    }
+
+    // The click that opens the event comes after this one, and only if it is let through.
+    function handleTouchEnd(e: TouchEvent) {
+      if (pickedUp) e.preventDefault();
     }
 
     // Android asks for the context menu in a long press, which would cancel it.
@@ -200,11 +229,7 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
       };
     }
 
-    const moveTo = (drop: EventDrop) =>
-      moveDroppedEvent(opts.event(), opts.day(), drop, {
-        startHour: opts.calendar.timeGridStartHour,
-        endHour: opts.calendar.timeGridEndHour
-      });
+    const moveTo = (drop: EventDrop) => moveDroppedEvent(opts.event(), opts.day(), drop, hours());
 
     /** The title, and over an hour column the time it would start at. */
     function labelFor(drop: EventDrop | undefined): string {
@@ -256,6 +281,7 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
       press = undefined;
       clearTimeout(rest);
       rest = undefined;
+      resting = undefined;
       document.removeEventListener('pointermove', handlePointerMove, true);
       document.removeEventListener('pointerup', handlePointerUp, true);
       document.removeEventListener('pointercancel', handlePointerCancel, true);
@@ -270,11 +296,13 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
 
     node.addEventListener('pointerdown', handlePointerDown);
     node.addEventListener('touchmove', handleTouchMove, { passive: false });
+    node.addEventListener('touchend', handleTouchEnd, { passive: false });
     node.addEventListener('contextmenu', handleContextMenu);
 
     return () => {
       node.removeEventListener('pointerdown', handlePointerDown);
       node.removeEventListener('touchmove', handleTouchMove);
+      node.removeEventListener('touchend', handleTouchEnd);
       node.removeEventListener('contextmenu', handleContextMenu);
       end();
     };

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { type Snippet, untrack } from 'svelte';
   import { isSameDay, toIso } from '#lib/date/index.js';
   import CalendarTimeEvent from './CalendarTimeEvent.svelte';
   import { createSlotHelper, getCalendarContext } from './calendar.context';
@@ -102,40 +102,47 @@
   // scroll port — so the offset is read off the layout (`offsetTop` against the
   // positioned grid; the gutter is sticky on the horizontal axis only, so its
   // vertical offset is the strip's height) instead of being assumed to be zero.
+  // The line comes to a third of what the strip leaves free, never behind it.
   // The `relative` on the `timeGrid` slot is what `offsetTop` resolves against;
   // calendar.variants.test.ts holds it there.
   let hasAutoScrolled = false;
   $effect(() => {
     if (!gridEl || currentTimePercent === null || hasAutoScrolled) return;
-    const hoursTop = hourGutterEl?.offsetTop ?? 0;
-    const scrollTo = hoursTop + (currentTimePercent / 100) * totalHeight - gridEl.clientHeight / 3;
+    const free = gridEl.clientHeight - (hourGutterEl?.offsetTop ?? 0);
+    const scrollTo = (currentTimePercent / 100) * totalHeight - free / 3;
     gridEl.scrollTop = Math.max(0, scrollTo);
     hasAutoScrolled = true;
   });
 
-  // Does the grid actually overflow sideways? Reported up rather than guessed
-  // from the viewport, because the answer is a layout fact: card width against
+  // Does the grid actually overflow sideways? Measured rather than guessed from
+  // the viewport, because the answer is a layout fact: card width against
   // day count × `--blocks-calendar-day-min-width`. A ResizeObserver on the port
   // covers the case that changes it (the card being resized); the column count
   // is read here so a view/date change re-measures too.
-  let reportedOverflow: boolean | undefined;
+  let overflows = $state<boolean>();
   $effect(() => {
     const el = gridEl;
     const report = onHorizontalOverflow;
     void dates.length; // read as a dependency: a changed column count re-measures
-    if (!el || !report) return;
+    if (!el) return;
     const measure = () => {
       // 1 px of slack: fractional track widths round the two apart on their own.
       const overflowing = el.scrollWidth - el.clientWidth > 1;
-      if (overflowing === reportedOverflow) return;
-      reportedOverflow = overflowing;
-      report(overflowing);
+      if (overflowing === untrack(() => overflows)) return;
+      overflows = overflowing;
+      report?.(overflowing);
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   });
+
+  // The `pan-y` that `swipeable` sets around the grid ends at a scroll container,
+  // so each one in here needs its own for a swipe to turn the page.
+  const touchAction = $derived(
+    ctx.swipeable && !ctx.disabled && overflows === false ? 'pan-y' : undefined
+  );
 
   const canCreate = $derived(!!ctx.onTimeSlotCreate);
 
@@ -163,6 +170,7 @@
   bind:this={gridEl}
   class={slot('timeGrid', className)}
   style="--blocks-calendar-day-count: {dates.length};"
+  style:touch-action={touchAction}
 >
   <!-- Pinned strip: the corner sits over both sticky axes, the day heads over
        the vertical one. Head and all-day band share ONE cell per column so a
@@ -170,12 +178,16 @@
   {#if columnHeader || columnAllDay}
     <div class={slot('timeCorner')}></div>
     {#each dates as date, i (date.getTime())}
-      <div class={slot('timeHeadCell')} data-drop-target={ctx.draggable ? toIso(date) : undefined}>
+      <div
+        class={slot('timeHeadCell')}
+        data-head-cell
+        data-drop-target={ctx.draggable ? toIso(date) : undefined}
+      >
         {#if columnHeader}
           {@render columnHeader({ date, index: i })}
         {/if}
         {#if columnAllDay}
-          <div class={slot('allDayArea')}>
+          <div class={slot('allDayArea')} style:touch-action={touchAction}>
             {@render columnAllDay({ date, index: i })}
           </div>
         {/if}

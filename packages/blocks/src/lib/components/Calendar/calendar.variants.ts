@@ -264,8 +264,13 @@ export const calendarVariants = tv({
     // than stop under the tallest column's events. The band draws no border of
     // its own: the strip's bottom edge belongs to `timeHeadCell`, and in the
     // day view the grid's own `border-t` separates band and hours (#210). In
-    // the day view the declaration is inert.
-    allDayArea: ['grow'],
+    // the day view the declaration is inert, and so is the height: the strip is
+    // pinned, and a tall one would leave no room for the hours under it.
+    allDayArea: [
+      'grow',
+      'in-data-head-cell:max-h-[var(--blocks-calendar-all-day-max-height,8rem)] in-data-head-cell:overflow-y-auto',
+      'print:in-data-head-cell:max-h-none print:in-data-head-cell:overflow-visible'
+    ],
     // `live` is the dedicated "now" accent (red by convention, themes via
     // --color-live) — deliberately not `danger`, which signals errors. z-10 puts
     // it over every event (inline 1…n) and under the pinned strip (30…50).

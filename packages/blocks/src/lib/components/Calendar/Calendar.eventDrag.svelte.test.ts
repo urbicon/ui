@@ -255,6 +255,25 @@ describe('onEventMove in the week, day and agenda views', () => {
   };
   const times = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.map((call) => call.slice(1));
 
+  it.each([
+    ['day', at(10, 20, 30), at(10, 13)],
+    ['week', at(10, 5), at(10, 13)],
+    // Its part for the 10th is only the end of it.
+    ['week', at(9, 20), undefined]
+  ] as const)(
+    'gives an event from above the hours the time it is dropped on: %s',
+    (view, start, moved) => {
+      const night = timed(start, at(10, 6));
+      if (moved) night.end = new Date(+start + 3_600_000);
+      const hours = { timeGridStartHour: 8, timeGridEndHour: 18 };
+      const onEventMove = show(view, { events: [night], ...hours });
+      const tile = drawn('Shift').at(-1) as Element;
+      expect(tile.closest(HOUR)).toBeNull();
+      dropOn(tile, dayTarget('2026-03-10', HOUR), 520);
+      expect(onEventMove.mock.calls[0]?.[1]).toEqual(moved);
+    }
+  );
+
   it('takes the day of another hour column, and the time when it is dropped lower', () => {
     const onEventMove = show('week');
     dropOn(drawn('Shift')[0], dayTarget('2026-03-12', HOUR));
@@ -505,8 +524,8 @@ describe('onEventMove in the week, day and agenda views', () => {
       const event = new MouseEvent(type, { ...init, buttons: type === 'pointerup' ? 0 : 1 });
       target.dispatchEvent(Object.assign(event, { isPrimary: true, pointerType }));
     }
-    /** Whether the browser may pan the page, or open its menu. */
-    const allows = (el: Element, type: 'touchmove' | 'contextmenu') =>
+    /** Whether the browser may pan the page, send a click, or open its menu. */
+    const allows = (el: Element, type: 'touchmove' | 'touchend' | 'contextmenu') =>
       el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
 
     it.each(['touch', 'pen'])('picks it up by resting on it, by %s', (pointerType) => {
@@ -532,6 +551,7 @@ describe('onEventMove in the week, day and agenda views', () => {
 
       touch(block, 'pointermove', 0, 260, pointerType);
       touch(block, 'pointerup', 0, 260, pointerType);
+      expect(allows(block, 'touchend')).toBe(false);
       pointer(block, 'click', 0, 260);
       expect(times(onEventMove)).toEqual([[at(12, 15), at(12, 16)]]);
       expect(onEventClick).not.toHaveBeenCalled();
@@ -553,6 +573,7 @@ describe('onEventMove in the week, day and agenda views', () => {
       touch(block, 'pointerdown', 200, 200);
       act(block);
       expect(allows(block, 'touchmove')).toBe(true);
+      expect(allows(block, 'touchend')).toBe(true);
       vi.advanceTimersByTime(2 * LONG_PRESS);
       touch(block, 'pointermove', 200, 300);
       touch(block, 'pointerup', 200, 300);
@@ -577,10 +598,19 @@ describe('onEventMove in the week, day and agenda views', () => {
       const target = dayTarget('2026-03-10', HOUR);
       document.elementsFromPoint = () => [target];
       touch(block, 'pointerdown', 200, 200);
+      // It strayed by more than half a step of 15 minutes before that.
+      touch(block, 'pointermove', 200, 209);
       vi.advanceTimersByTime(LONG_PRESS);
-      touch(block, 'pointerup', 200, 200);
+      expect(document.body.lastElementChild?.textContent).toBe(
+        `${formatTimeRange(at(10, 14), undefined, 'en-US')} Shift`
+      );
+      touch(block, 'pointerup', 200, 209);
       expect(onEventMove).not.toHaveBeenCalled();
       expect(block.style.opacity).toBe('');
+      // The next tap is a click again.
+      touch(block, 'pointerdown', 200, 200);
+      touch(block, 'pointerup', 200, 200);
+      expect(allows(block, 'touchend')).toBe(true);
     });
   });
 });

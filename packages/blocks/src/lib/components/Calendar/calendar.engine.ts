@@ -113,15 +113,32 @@ export function moveEventToDay(event: EventTimes, day: Date, minutes = 0): Moved
 export interface EventDrop {
   date: Date;
   /**
-   * From one hour column to another, or in the same: how much further down than
-   * it was picked up, as a share of the column's height. `undefined` where a drop
-   * says nothing about the time.
+   * In an hour column: how much further down than it was held, as a share of the
+   * column's height. `undefined` where a drop says nothing about the time.
    */
   share: number | undefined;
 }
 
 /** What a dragged or resized event snaps to. */
 export const SNAP_MINUTES = 15;
+
+/** The hours a grid shows, `endHour` exclusive. */
+interface GridHours {
+  startHour: number;
+  endHour: number;
+}
+
+const minutesInto = (time: Date, { startHour }: GridHours) =>
+  time.getHours() * 60 + time.getMinutes() - startHour * 60;
+
+/**
+ * How far down an hour column the event starts: below 0 or from 1 on outside the
+ * hours. `undefined` for an all-day event, and on any day but its first.
+ */
+export function startShare(event: EventTimes, day: Date, hours: GridHours): number | undefined {
+  if (event.allDay !== false || !isSameDay(event.start, day)) return undefined;
+  return minutesInto(event.start, hours) / ((hours.endHour - hours.startHour) * 60);
+}
 
 /**
  * The start and end of an event whose part for `day` was picked up and dropped.
@@ -133,15 +150,15 @@ export function moveDroppedEvent(
   event: EventTimes,
   day: Date,
   drop: EventDrop,
-  { startHour, endHour }: { startHour: number; endHour: number }
+  hours: GridHours
 ): MovedEvent | undefined {
   const days = daysBetween(day, drop.date);
   let minutes = 0;
   if (drop.share !== undefined && event.allDay === false) {
-    const shown = (endHour - startHour) * 60;
+    const shown = (hours.endHour - hours.startHour) * 60;
     minutes = Math.round((drop.share * shown) / SNAP_MINUTES) * SNAP_MINUTES;
     if (isSameDay(event.start, day)) {
-      const start = event.start.getHours() * 60 + event.start.getMinutes() - startHour * 60;
+      const start = minutesInto(event.start, hours);
       const earliest = Math.min(-start, 0);
       const latest = Math.max(shown - SNAP_MINUTES - start, 0);
       minutes = Math.min(Math.max(minutes, earliest), latest);

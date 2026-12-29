@@ -456,7 +456,10 @@ test.describe('Calendar: dragging an event', () => {
   async function show(page: Page, view: 'Week' | 'Day' | 'Agenda') {
     await setupPage(page);
     if (view !== 'Week') await cal(page).getByRole('radio', { name: view }).click();
-    // The page scrolls smoothly, and a box measured on the way is somewhere else.
+    // A box measured while the page still moves is somewhere else: a late font
+    // shifts it, and it scrolls smoothly.
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => document.fonts.ready);
     await cal(page).evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
   }
 
@@ -605,16 +608,12 @@ test.describe('Calendar: dragging an event', () => {
     expect(Math.abs((line?.y ?? 0) - (label?.y ?? 99))).toBeLessThan(10);
   });
 
-  test('a finger scrolls the page from an event, and drags it after a rest', async ({
-    page,
-    browserName
-  }) => {
-    test.skip(browserName !== 'chromium', 'Real touch input goes through CDP.');
-    await show(page, 'Week');
+  /** A finger that goes from one point to another, after a rest of so many ms. */
+  async function finger(page: Page) {
     const cdp = await page.context().newCDPSession(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Point[]) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
-    async function swipe(a: Point, b: Point, rest = 0) {
+    return async (a: Point, b: Point, rest = 0) => {
       await touch('touchStart', [a]);
       if (rest) await page.waitForTimeout(rest);
       for (let i = 1; i <= 8; i++) {
@@ -623,7 +622,16 @@ test.describe('Calendar: dragging an event', () => {
         await touch('touchMove', [{ x, y }]);
       }
       await touch('touchEnd', []);
-    }
+    };
+  }
+
+  test('a finger scrolls the page from an event, and drags it after a rest', async ({
+    page,
+    browserName
+  }) => {
+    test.skip(browserName !== 'chromium', 'Real touch input goes through CDP.');
+    await show(page, 'Week');
+    const swipe = await finger(page);
     // The page, and the hours in their own box.
     const scrolled = () =>
       cal(page)
@@ -647,6 +655,53 @@ test.describe('Calendar: dragging an event', () => {
     expect(await scrolled()).toBe(still);
     await expect(page.getByTestId('cal-drag-clicks')).toHaveText('0');
     await expect(page.getByTestId('cal-drag-navigated')).toHaveText('0');
+  });
+
+  test('a finger turns the page from the hours and from the strip above', async ({
+    page,
+    browserName
+  }) => {
+    test.skip(browserName !== 'chromium', 'Real touch input goes through CDP.');
+    const swipe = await finger(page);
+    for (const [view, title] of [
+      ['Week', 'Review'],
+      ['Week', 'Fair'],
+      ['Day', 'Review']
+    ] as const) {
+      await show(page, view);
+      // Beside the mini calendar the week overflows, and the swipe would pan it.
+      await cal(page).evaluate((el) => {
+        el.style.maxWidth = 'none';
+      });
+      await expect(cal(page).locator(HOURS).first().locator('..')).toHaveCSS(
+        'touch-action',
+        'pan-y'
+      );
+      const turned = page.getByTestId('cal-drag-navigated');
+      // The change of view counts as well.
+      const before = Number(await turned.textContent());
+      const from = await middle(event(page, title).first());
+      await swipe(from, { x: from.x - 150, y: from.y });
+      await expect(turned).toHaveText(String(before + 1));
+    }
+    await expect(times(page, 'd1')).toHaveText('2026-06-17 10:00 – 2026-06-17 11:00');
+  });
+
+  test('a day full of events above the hours leaves room for them', async ({ page }) => {
+    await show(page, 'Week');
+    const band = event(page, 'Fair').first();
+    await band.evaluate((el) => {
+      for (let i = 0; i < 25; i++) el.after(el.cloneNode(true));
+    });
+    const column = cal(page).locator(HOURS).first();
+    const [free, port] = await column.evaluate((el) => {
+      const grid = el.parentElement as HTMLElement;
+      return [grid.clientHeight - (el as HTMLElement).offsetTop, grid.clientHeight];
+    });
+    expect(free).toBeGreaterThan(port / 2);
+    // The last one can still be reached.
+    await event(page, 'Fair').nth(25).focus();
+    await expect(event(page, 'Fair').nth(25)).toBeInViewport();
   });
 });
 

@@ -248,12 +248,39 @@ describe('Calendar week view — one scrolling column system (#96)', () => {
     stubHorizontalOverflow(true);
     renderCalendar({ view: 'week' });
     expect(weekLayout().style.touchAction).toBe('');
+    expect(timeGrid().style.touchAction).toBe('');
   });
 
   it('keeps the swipe while the seven columns fit', () => {
     stubHorizontalOverflow(false);
-    renderCalendar({ view: 'week' });
+    const holiday = { id: 'h', title: 'Holiday', start: anchor };
+    renderCalendar({ view: 'week', events: [holiday] });
     expect(weekLayout().style.touchAction).toBe('pan-y');
+    // The value ends at a scroll container, so both in it have their own.
+    const band = [...document.querySelectorAll('button')].find((el) => el.title === 'Holiday');
+    expect(timeGrid().style.touchAction).toBe('pan-y');
+    expect(band?.closest<HTMLElement>('[data-head-cell] > div')?.style.touchAction).toBe('pan-y');
+  });
+
+  it('leaves the finger to the browser where swiping is off', () => {
+    stubHorizontalOverflow(false);
+    renderCalendar({ view: 'week', swipeable: false });
+    expect(timeGrid().style.touchAction).toBe('');
+  });
+
+  it('opens with the current time below the pinned strip, however tall that is', () => {
+    vi.useFakeTimers({ now: new Date(2026, 5, 15, 12), toFake: ['Date'] });
+    try {
+      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(480);
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(240);
+      renderCalendar({ view: 'week', timeGridStartHour: 0, timeGridEndHour: 24 });
+      const rows = [...dayColumns()[0].children] as HTMLElement[];
+      const hours = rows.reduce((sum, row) => sum + (Number.parseFloat(row.style.height) || 0), 0);
+      expect(hours).toBeGreaterThan(480);
+      expect(240 + hours / 2 - timeGrid().scrollTop).toBe(240 + 80);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

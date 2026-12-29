@@ -18,9 +18,9 @@ for the v8 view-state rewrite.
 ### Calendar: a finger picks up an event by resting on it
 
 With `draggable`, a finger that moved on an event dragged it, so a full week could not be scrolled. Now
-it scrolls or swipes, and drags only after it has rested on the event for 0.4 seconds. So does a pen. A
-mouse drags at once, as before. If you left `draggable` out on phones and tablets because of this, as advised
-under 8.55.0, you can set it there.
+it scrolls or swipes, and drags only after it has rested on the event for 0.4 seconds. A pen has to rest
+as well, on a drawing tablet too, where it does not scroll. A mouse drags at once, as before. If you left
+`draggable` out on phones and tablets because of this, as advised under 8.55.0, you can set it there.
 
 ### Calendar: events outside the hours of the grid are shown
 
@@ -28,8 +28,16 @@ An event before `timeGridStartHour` or after `timeGridEndHour` (7 to 20 by defau
 week and day views. It now stands above the grid, among the all-day events, with its time. If you set
 the hours to hide such events, filter `events` instead.
 
+In the week that band is at most 8 rem high and scrolls, all-day events included.
+`--blocks-calendar-all-day-max-height` on the calendar sets another height, `none` the old behaviour.
+
 A time range up to midnight reads "20:00–00:00 Uhr" in German, no longer "20:00 – 0:00". A test that
 compares the text needs the new one.
+
+### Calendar: a swipe in the hour grid turns the page
+
+A finger could not turn the page in the week, nor from the hours of the day. Now it can, unless the days
+scroll sideways. `swipeable={false}` switches it off.
 
 ## 8.56.0
 
