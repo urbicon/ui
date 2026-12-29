@@ -140,7 +140,9 @@ export interface InputProps
    * changed key, `persistNamespace` or `persistVersion` — restores what that
    * entry holds, and an empty entry stays empty until the next edit: the text
    * on screen is not carried into it. On `type="number"` and `type="range"` a
-   * restored entry reaches `bind:value` as a number, `null` when empty.
+   * restored entry reaches `bind:value` as a number, `null` when empty. With a
+   * `field`, the form posts the restored text, and `field.value()` has it from
+   * the next edit on.
    */
   persistKey?: string;
   /** Storage backend for persistence. @default 'localStorage' */

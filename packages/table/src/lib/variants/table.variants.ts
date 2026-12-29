@@ -7,6 +7,13 @@
 import { type TVConfig, tv, type VariantProps } from '@urbicon-ui/blocks';
 import { TABLE_DIMENSIONS, TABLE_INDICATORS, TABLE_STATES } from './table.system';
 
+/** The chrome of every `<th>`, so that only the padding of the two slots can differ. */
+const HEADER_CELL_CHROME = [
+  'font-semibold text-text-secondary uppercase ',
+  'relative group',
+  'transition-[color,background-color,border-color,box-shadow,opacity] duration-[var(--blocks-duration-fast)]'
+];
+
 /**
  * TABLE HEADER VARIANTS
  *
@@ -24,26 +31,11 @@ import { TABLE_DIMENSIONS, TABLE_INDICATORS, TABLE_STATES } from './table.system
  * box holding the title text, which is exactly as wide as that text. It was
  * removed rather than left in place doing nothing (2026-08-14).
  *
- * What still stands between a header and its column, now that #256 has put the
- * body's inset on one measure:
- *
- *   - a title starts further in than its column's content, by exactly
- *     `TABLE_DIMENSIONS.padding.cellX` minus `padding.headerCell` — 4px at
- *     `sm`, 8px at `md`, 12px at `lg`. One number per size for every column
- *     kind, where it used to be three (a default cell, a typed cell and a
- *     snippet cell each had their own). Closing it means either giving the
- *     header the cell's inset or naming a deliberate difference; both scales
- *     now sit as neighbours in `table.system.ts`, so the fix is a value, not a
- *     hunt;
- *   - the header carries chrome the cell does not — a menu button that held
- *     40px of every cell in the flow and painted over the title out of it, a
- *     sort chevron, indicator dots — and each of them shifts the title. This is
- *     the part that makes alignment a layout change rather than a variant
- *     value, and it is untouched.
- *
- * The first is not about alignment at all: a left-aligned header title starts
- * inside its own column's text in every table, at every alignment. It is a
- * plain defect whoever decides the alignment question.
+ * What still stands between a header and its column is the chrome a cell does
+ * not have: a menu button, a sort chevron, indicator dots, each of which shifts
+ * the title. That makes alignment a layout change rather than a variant value.
+ * A left-aligned column has no such gap: title and content share
+ * `TABLE_DIMENSIONS.padding.cellX`.
  */
 export const tableHeaderVariants = tv({
   slots: {
@@ -53,11 +45,10 @@ export const tableHeaderVariants = tv({
     // compatibility: old code used `header` instead of `row`
     header: ['border-b border-border-hairline'],
     row: [],
-    cell: [
-      'font-semibold text-text-secondary uppercase ',
-      'relative group',
-      'transition-[color,background-color,border-color,box-shadow,opacity] duration-[var(--blocks-duration-fast)]'
-    ],
+    // The `<th>` of a data column, with the inset of the cells below it.
+    cell: HEADER_CELL_CHROME,
+    // The `<th>` of a structural column, with the control step of its cells.
+    controlCell: HEADER_CELL_CHROME,
     // compatibility: old code used `cellContent`
     cellContent: ['flex items-center justify-between gap-2'],
     // compatibility: old code used `titleContainer` and `titleContent`
@@ -93,15 +84,42 @@ export const tableHeaderVariants = tv({
   variants: {
     size: {
       sm: {
-        cell: [TABLE_DIMENSIONS.padding.headerCell.sm, TABLE_DIMENSIONS.height.header.sm],
+        cell: [
+          TABLE_DIMENSIONS.padding.cellX.sm,
+          TABLE_DIMENSIONS.padding.headerCellY.sm,
+          TABLE_DIMENSIONS.height.header.sm
+        ],
+        controlCell: [
+          TABLE_DIMENSIONS.padding.controlCellX.sm,
+          TABLE_DIMENSIONS.padding.headerCellY.sm,
+          TABLE_DIMENSIONS.height.header.sm
+        ],
         title: 'text-xs'
       },
       md: {
-        cell: [TABLE_DIMENSIONS.padding.headerCell.md, TABLE_DIMENSIONS.height.header.md],
+        cell: [
+          TABLE_DIMENSIONS.padding.cellX.md,
+          TABLE_DIMENSIONS.padding.headerCellY.md,
+          TABLE_DIMENSIONS.height.header.md
+        ],
+        controlCell: [
+          TABLE_DIMENSIONS.padding.controlCellX.md,
+          TABLE_DIMENSIONS.padding.headerCellY.md,
+          TABLE_DIMENSIONS.height.header.md
+        ],
         title: 'text-sm'
       },
       lg: {
-        cell: [TABLE_DIMENSIONS.padding.headerCell.lg, TABLE_DIMENSIONS.height.header.lg],
+        cell: [
+          TABLE_DIMENSIONS.padding.cellX.lg,
+          TABLE_DIMENSIONS.padding.headerCellY.lg,
+          TABLE_DIMENSIONS.height.header.lg
+        ],
+        controlCell: [
+          TABLE_DIMENSIONS.padding.controlCellX.lg,
+          TABLE_DIMENSIONS.padding.headerCellY.lg,
+          TABLE_DIMENSIONS.height.header.lg
+        ],
         title: 'text-base'
       }
     },

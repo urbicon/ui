@@ -170,9 +170,11 @@ export const TableColumns = {
    *
    * `w-8` and not `w-9` at `lg`, because `TableCell` hands a `lg` table's cell
    * components the `md` size. `md` then needs 8rem and `sm` 6.5rem, so 9rem
-   * holds at every size, and it holds at every root font size because every
-   * term is a rem: the `w-*` step IS the button's width. An action button has
-   * no horizontal padding (`actionCellVariants.button`, `px-0`) and the blocks
+   * holds the cells at every size, and at every root font size because every
+   * term is a rem: the `w-*` step IS the button's width. At `lg` the default
+   * title and its menu need about 9.6rem; the column grows to that, and a
+   * virtualized one, which cannot, still keeps the menu inside. An action
+   * button has no horizontal padding (`actionCellVariants.button`, `px-0`) and the blocks
    * `Button` clips nothing and declares no floor of its own, so a flex item's
    * automatic minimum is the smaller of the step and the icon-plus-border — and
    * the used width is the step. A column with `extraActions` needs its own
@@ -213,6 +215,9 @@ export const TableColumns = {
 
   /**
    * Creates a StatusBadge column displaying a colored badge. Centered, groupable.
+   *
+   * The default width holds the default title with its sort icon and menu at every
+   * size: a virtualized table never widens a column for its title.
    */
   status: <Item>(
     accessor: DataAccessor<Item>,
@@ -252,7 +257,7 @@ export const TableColumns = {
       dataType: dataType ?? 'text',
       priority,
       align: align ?? 'center',
-      width: width ?? '100px',
+      width: width ?? '8.5rem',
       minWidth,
       flex,
       hideable
@@ -261,6 +266,7 @@ export const TableColumns = {
 
   /**
    * Creates a CopyButton column with a click-to-copy button. Centered, non-sortable.
+   * Its default width holds the default title and the menu, as in `status`.
    */
   copy: <Item>(
     accessor: DataAccessor<Item>,
@@ -300,7 +306,7 @@ export const TableColumns = {
       dataType: dataType ?? 'text',
       priority,
       align: align ?? 'center',
-      width: width ?? '100px',
+      width: width ?? '8rem',
       minWidth,
       flex,
       hideable

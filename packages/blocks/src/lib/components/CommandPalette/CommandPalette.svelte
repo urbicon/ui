@@ -348,100 +348,98 @@
   bind:open
   size="md"
   placement="top"
-  class="mt-[15vh]"
+  class={unstyled
+    ? resolveClassChain(slotClasses?.wrapper, className)
+    : styles.wrapper({ class: [slotClasses?.wrapper, className] })}
+  slotClasses={unstyled ? undefined : { content: 'p-0' }}
   onClose={() => setOpen(false)}
   onClosed={handleClosed}
 >
+  <!-- Search input -->
   <div
     class={unstyled
-      ? resolveClassChain(slotClasses?.wrapper, className)
-      : styles.wrapper({ class: [slotClasses?.wrapper, className] })}
+      ? (slotClasses?.inputWrapper ?? '')
+      : styles.inputWrapper({ class: slotClasses?.inputWrapper })}
   >
-    <!-- Search input -->
-    <div
+    <SearchIcon
       class={unstyled
-        ? (slotClasses?.inputWrapper ?? '')
-        : styles.inputWrapper({ class: slotClasses?.inputWrapper })}
-    >
-      <SearchIcon
+        ? (slotClasses?.inputIcon ?? '')
+        : styles.inputIcon({ class: slotClasses?.inputIcon })}
+    />
+    <input
+      bind:this={inputEl}
+      type="text"
+      bind:value={query}
+      onkeydown={handleKeydown}
+      {placeholder}
+      class={unstyled ? (slotClasses?.input ?? '') : styles.input({ class: slotClasses?.input })}
+      role="combobox"
+      aria-expanded={hasOptions}
+      aria-controls={listId}
+      aria-activedescendant={rows[highlightIndex] ? itemId(highlightIndex) : undefined}
+      autocomplete="off"
+    />
+    {#if query}
+      <button
+        type="button"
         class={unstyled
-          ? (slotClasses?.inputIcon ?? '')
-          : styles.inputIcon({ class: slotClasses?.inputIcon })}
-      />
-      <input
-        bind:this={inputEl}
-        type="text"
-        bind:value={query}
-        onkeydown={handleKeydown}
-        {placeholder}
-        class={unstyled ? (slotClasses?.input ?? '') : styles.input({ class: slotClasses?.input })}
-        role="combobox"
-        aria-expanded={hasOptions}
-        aria-controls={listId}
-        aria-activedescendant={rows[highlightIndex] ? itemId(highlightIndex) : undefined}
-        autocomplete="off"
-      />
-      {#if query}
-        <button
-          type="button"
-          class={unstyled
-            ? (slotClasses?.clearButton ?? '')
-            : styles.clearButton({ class: slotClasses?.clearButton })}
-          aria-label={bt('accessibility.clearSearch')}
-          onclick={() => {
-            query = '';
-            inputEl?.focus();
-          }}
-        >
-          <CloseIcon class="h-4 w-4" />
-        </button>
-      {/if}
-    </div>
+          ? (slotClasses?.clearButton ?? '')
+          : styles.clearButton({ class: slotClasses?.clearButton })}
+        aria-label={bt('accessibility.clearSearch')}
+        onclick={() => {
+          query = '';
+          inputEl?.focus();
+        }}
+      >
+        <CloseIcon class="h-4 w-4" />
+      </button>
+    {/if}
+  </div>
 
-    <!-- Results -->
-    <div
-      bind:this={listEl}
-      id={listId}
-      role={hasOptions ? 'listbox' : undefined}
-      class={unstyled ? (slotClasses?.list ?? '') : styles.list({ class: slotClasses?.list })}
-      onpointerdown={keepFocus}
-    >
-      {#if rows.length === 0}
-        {#if customEmpty}
-          {@render customEmpty(query)}
-        {:else}
+  <!-- Results -->
+  <div
+    bind:this={listEl}
+    id={listId}
+    role={hasOptions ? 'listbox' : undefined}
+    class={unstyled ? (slotClasses?.list ?? '') : styles.list({ class: slotClasses?.list })}
+    onpointerdown={keepFocus}
+  >
+    {#if rows.length === 0}
+      {#if customEmpty}
+        {@render customEmpty(query)}
+      {:else}
+        <div
+          class={unstyled
+            ? (slotClasses?.empty ?? '')
+            : styles.empty({ class: slotClasses?.empty })}
+        >
+          {emptyText}{#if query}&nbsp;"{query}"{/if}
+        </div>
+      {/if}
+    {:else}
+      {#each grouped as group, groupIdx (group.category)}
+        {#if groupIdx > 0}
+          <Separator
+            class={unstyled
+              ? (slotClasses?.separator ?? '')
+              : styles.separator({ class: slotClasses?.separator })}
+          />
+        {/if}
+        {#if group.category}
           <div
             class={unstyled
-              ? (slotClasses?.empty ?? '')
-              : styles.empty({ class: slotClasses?.empty })}
+              ? (slotClasses?.groupLabel ?? '')
+              : styles.groupLabel({ class: slotClasses?.groupLabel })}
+            role="presentation"
           >
-            {emptyText}{#if query}&nbsp;"{query}"{/if}
+            {group.category}
           </div>
         {/if}
-      {:else}
-        {#each grouped as group, groupIdx (group.category)}
-          {#if groupIdx > 0}
-            <Separator
-              class={unstyled
-                ? (slotClasses?.separator ?? '')
-                : styles.separator({ class: slotClasses?.separator })}
-            />
-          {/if}
-          {#if group.category}
-            <div
-              class={unstyled
-                ? (slotClasses?.groupLabel ?? '')
-                : styles.groupLabel({ class: slotClasses?.groupLabel })}
-              role="presentation"
-            >
-              {group.category}
-            </div>
-          {/if}
-          {#each group.entries as item, i (rowKeys[group.first + i])}
-            {const index = $derived(group.first + i)}
-            {const isHighlighted = $derived(index === highlightIndex)}
-            {const isDisabled = $derived(item.disabled ?? false)}
-            <!--
+        {#each group.entries as item, i (rowKeys[group.first + i])}
+          {const index = $derived(group.first + i)}
+          {const isHighlighted = $derived(index === highlightIndex)}
+          {const isDisabled = $derived(item.disabled ?? false)}
+          <!--
               role="option" requires a non-button host so screenreaders
               announce the item as an option rather than a button. Activation
               is driven through the input's aria-activedescendant pattern
@@ -470,81 +468,76 @@
               colliding `item` entry now removes the state class — which is
               what the `slotClasses` JSDoc has to keep saying.
             -->
-            {const stateSlot = $derived(
-              isInfo(item)
-                ? 'itemInfo'
-                : isDisabled
-                  ? 'itemDisabled'
-                  : isHighlighted
-                    ? 'itemHighlighted'
-                    : 'itemDefault'
-            )}
-            {const rowClass = $derived(
-              resolveClassChain(
-                unstyled ? '' : styles.item(),
-                unstyled ? '' : styles[stateSlot](),
-                slotClasses?.item,
-                slotClasses?.[stateSlot]
-              )
-            )}
-            {const select = $derived(() => selectItem(item))}
-            {#if isInfo(item)}
-              <div role="presentation" class={rowClass}>
-                {@render rowContent(item, false, index, select)}
-              </div>
-            {:else}
-              <!-- svelte-ignore a11y_click_events_have_key_events -->
-              <!-- biome-ignore lint/a11y/useKeyWithClickEvents: an option under aria-activedescendant: keys are handled on the input (APG combobox) -->
-              <div
-                id={itemId(index)}
-                role="option"
-                tabindex="-1"
-                aria-selected={isHighlighted}
-                aria-disabled={isDisabled}
-                data-command-palette-selected={isHighlighted}
-                class={rowClass}
-                onclick={select}
-                onmousemove={(event) => {
-                  if (!isDisabled && pointerMoved(event)) selectedIndex = index;
-                }}
-              >
-                {@render rowContent(item, isHighlighted, index, select)}
-              </div>
-            {/if}
-          {/each}
+          {const stateSlot = $derived(
+            isInfo(item)
+              ? 'itemInfo'
+              : isDisabled
+                ? 'itemDisabled'
+                : isHighlighted
+                  ? 'itemHighlighted'
+                  : 'itemDefault'
+          )}
+          {const rowClass = $derived(
+            resolveClassChain(
+              unstyled ? '' : styles.item(),
+              unstyled ? '' : styles[stateSlot](),
+              slotClasses?.item,
+              slotClasses?.[stateSlot]
+            )
+          )}
+          {const select = $derived(() => selectItem(item))}
+          {#if isInfo(item)}
+            <div role="presentation" class={rowClass}>
+              {@render rowContent(item, false, index, select)}
+            </div>
+          {:else}
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- biome-ignore lint/a11y/useKeyWithClickEvents: an option under aria-activedescendant: keys are handled on the input (APG combobox) -->
+            <div
+              id={itemId(index)}
+              role="option"
+              tabindex="-1"
+              aria-selected={isHighlighted}
+              aria-disabled={isDisabled}
+              data-command-palette-selected={isHighlighted}
+              class={rowClass}
+              onclick={select}
+              onmousemove={(event) => {
+                if (!isDisabled && pointerMoved(event)) selectedIndex = index;
+              }}
+            >
+              {@render rowContent(item, isHighlighted, index, select)}
+            </div>
+          {/if}
+        {/each}
+      {/each}
+    {/if}
+  </div>
+
+  <!-- Footer -->
+  {#if showFooter}
+    <div
+      class={unstyled ? (slotClasses?.footer ?? '') : styles.footer({ class: slotClasses?.footer })}
+    >
+      {#if footer}
+        {@render footer({ hints })}
+      {:else}
+        {#each hints as hint (hint.id)}
+          <span
+            class={unstyled
+              ? (slotClasses?.footerHint ?? '')
+              : styles.footerHint({ class: slotClasses?.footerHint })}
+          >
+            <Kbd
+              keys={hint.keys}
+              size="sm"
+              {unstyled}
+              class={unstyled ? (slotClasses?.kbd ?? '') : styles.kbd({ class: slotClasses?.kbd })}
+            />
+            {hint.label}
+          </span>
         {/each}
       {/if}
     </div>
-
-    <!-- Footer -->
-    {#if showFooter}
-      <div
-        class={unstyled
-          ? (slotClasses?.footer ?? '')
-          : styles.footer({ class: slotClasses?.footer })}
-      >
-        {#if footer}
-          {@render footer({ hints })}
-        {:else}
-          {#each hints as hint (hint.id)}
-            <span
-              class={unstyled
-                ? (slotClasses?.footerHint ?? '')
-                : styles.footerHint({ class: slotClasses?.footerHint })}
-            >
-              <Kbd
-                keys={hint.keys}
-                size="sm"
-                {unstyled}
-                class={unstyled
-                  ? (slotClasses?.kbd ?? '')
-                  : styles.kbd({ class: slotClasses?.kbd })}
-              />
-              {hint.label}
-            </span>
-          {/each}
-        {/if}
-      </div>
-    {/if}
-  </div>
+  {/if}
 </Dialog>

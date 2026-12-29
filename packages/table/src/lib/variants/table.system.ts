@@ -34,8 +34,9 @@ export const TABLE_DIMENSIONS = {
   // Cell Padding
   padding: {
     /**
-     * THE cell inset — the whole distance from the `<td>` edge to a body
-     * cell's content, at each size, and the only place it is written down.
+     * THE cell inset — the whole distance from the edge of a `<td>`, or of the
+     * `<th>` over it, to the content, at each size, and the only place it is
+     * written down.
      *
      * It sits on the `<td>` because that is the one box all three render paths
      * share. A default cell wraps its value in `customCellVariants`, a typed
@@ -59,8 +60,8 @@ export const TABLE_DIMENSIONS = {
     },
     /**
      * Cells that hold a control instead of content: the group indent, the
-     * selection checkbox, the expand chevron, and the group header's own
-     * full-width band.
+     * selection checkbox, the expand chevron, the heads of those three, and the
+     * group header's own full-width band.
      *
      * They centre a fixed-size control or span the whole row, so the reading
      * edge above is not theirs to keep — and widening them would push against
@@ -86,10 +87,10 @@ export const TABLE_DIMENSIONS = {
       md: 'py-1',
       lg: 'py-1.5'
     },
-    headerCell: {
-      sm: 'px-0.5 py-0.5',
-      md: 'px-1 py-1',
-      lg: 'px-2 py-2'
+    headerCellY: {
+      sm: 'py-0.5',
+      md: 'py-1',
+      lg: 'py-2'
     }
   },
 

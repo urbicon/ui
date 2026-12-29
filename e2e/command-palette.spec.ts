@@ -84,3 +84,36 @@ test('Home keeps the first command in view below info rows taller than the list'
     .poll(async () => (await rowsInView(input)).highlight, { message: 'Home' })
     .toBe(true);
 });
+
+/** The palette's panel, and how far its search row stands off the panel's edges. */
+function frame(input: Locator) {
+  return input.evaluate((el) => {
+    const panel = el.closest('[role="document"]');
+    const row = el.parentElement;
+    if (!panel || !row) throw new Error('no panel around the search row');
+    const outer = panel.getBoundingClientRect();
+    const inner = row.getBoundingClientRect();
+    const { borderBottomLeftRadius: bottom, borderTopLeftRadius: top } = getComputedStyle(panel);
+    return {
+      width: outer.width,
+      inset: [inner.left - outer.left, inner.top - outer.top, outer.right - inner.right],
+      roundedAlike: top === bottom && top !== '0px'
+    };
+  });
+}
+
+test('one frame: the search row reaches the border, and `size` is the width', async ({ page }) => {
+  const edge = [1, 1, 1];
+  const input = await openPalette(page, 'palette-trigger', 'Fixture commands');
+  await expect.poll(() => frame(input)).toEqual({ width: 448, inset: edge, roundedAlike: true });
+
+  const large = await openPalette(
+    page,
+    'tall-palette-trigger',
+    'Fixture commands below a tall preamble'
+  );
+  await expect.poll(() => frame(large)).toEqual({ width: 672, inset: edge, roundedAlike: true });
+
+  await page.setViewportSize({ width: 393, height: 800 });
+  await expect.poll(() => frame(large)).toEqual({ width: 393, inset: edge, roundedAlike: true });
+});

@@ -41,6 +41,25 @@ describe('modal hosts', () => {
     expect(nextModalHost()).toBeNull();
   });
 
+  it('names a dialog that is shown again as the topmost, and tells it once', () => {
+    const [a, b] = [dialog(), dialog()];
+    const lower = enterModalHosts(a);
+    const upper = enterModalHosts(b);
+    const follow = vi.fn();
+    const stop = followModalHosts(follow);
+
+    lower.raise();
+    expect(topModalHost()).toBe(a);
+    lower.raise();
+    expect(follow).toHaveBeenCalledTimes(1);
+
+    stop();
+    lower.leave();
+    lower.raise();
+    expect(topModalHost()).toBe(b);
+    upper.leave();
+  });
+
   it('asks the guests who is in front, for the dialog that is to close', () => {
     const [a, b] = [dialog(), dialog()];
     let inFront = true;

@@ -196,6 +196,14 @@ describe('StreamingMarkdown (renderer)', () => {
     expect(pAfter?.textContent).not.toContain('[1]');
   });
 
+  it('keeps a space between two citations, and none in front of the full stop', () => {
+    render({
+      content: 'Grounded 【1】【2】.',
+      sources: ['1', '2'].map((id) => ({ id, title: `Source ${id}` }))
+    });
+    expect(document.querySelector('p')?.textContent).toBe('Grounded 1 2.');
+  });
+
   it('lets a renderers.codeBlock snippet replace the built-in CodeBlock', () => {
     const codeBlock = createRawSnippet<[{ code: string; lang?: string; meta?: string }]>(
       (params) => ({

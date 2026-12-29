@@ -664,50 +664,53 @@
   >
     {@render trigger()}
   </svelte:element>
-{/if}
+{/if}{#if panelRendered}
+  <!--
+    The two blocks touch: any whitespace between them is a text node after the
+    trigger, and with `inline` a word space in front of the next character.
+  -->
 
-<!--
-  Load-bearing attributes (`popover`, `role`, `id`, `aria-modal`) follow
-  `{...restProps}` so a consumer-supplied `popover="manual"` or override
-  of `role`/`id` cannot silently break the show/hide flow or ARIA pairing.
+  <!--
+    Load-bearing attributes (`popover`, `role`, `id`, `aria-modal`) follow
+    `{...restProps}` so a consumer-supplied `popover="manual"` or override
+    of `role`/`id` cannot silently break the show/hide flow or ARIA pairing.
 
-  The consumer `style` prop is the static `style` attribute; the load-bearing
-  positioning frame follows as per-property `style:` directives, which the
-  browser applies on top of (and so win over) the consumer string. A consumer
-  passing `style="background: red"` still works; `style="position: absolute"`
-  is overridden by `style:position` and cannot break Floating UI's coordinates.
-  Keep the prop static — a reactive `style` recompiles to `setAttribute('style')`
-  and would momentarily wipe the directive + Floating UI writes.
+    The consumer `style` prop is the static `style` attribute; the load-bearing
+    positioning frame follows as per-property `style:` directives, which the
+    browser applies on top of (and so win over) the consumer string. A consumer
+    passing `style="background: red"` still works; `style="position: absolute"`
+    is overridden by `style:position` and cannot break Floating UI's coordinates.
+    Keep the prop static — a reactive `style` recompiles to `setAttribute('style')`
+    and would momentarily wipe the directive + Floating UI writes.
 
-  Non-top-layer render (`panel.topLayer === false`): the `popover` attribute is
-  suppressed so the browser does not promote the element to the top layer; the
-  `style:` directives drive `position` + `display` while Floating UI drives
-  `left` / `top` and the hook stamps the in-place `z-index` imperatively. Per-property `style:` directives are used (never a single
-  dynamic `style={…}` string) so Svelte's `setAttribute('style')` can't wipe the
-  imperative `left`/`top` writes — the iOS `inset: auto` clobber (Codeberg #23).
-  Two triggers:
-    • `usePortal=false` (e.g. Menu / Select inside another popover) →
-      `position: absolute`, avoiding nested-top-layer focus & z-index quirks.
-    • nested in an open modal `<dialog>` → `position: fixed`, so the panel paints
-      in the dialog's own top-layer subtree instead of a second popover WebKit
-      drops over a modal dialog (Codeberg #23).
--->
+    Non-top-layer render (`panel.topLayer === false`): the `popover` attribute is
+    suppressed so the browser does not promote the element to the top layer; the
+    `style:` directives drive `position` + `display` while Floating UI drives
+    `left` / `top` and the hook stamps the in-place `z-index` imperatively. Per-property `style:` directives are used (never a single
+    dynamic `style={…}` string) so Svelte's `setAttribute('style')` can't wipe the
+    imperative `left`/`top` writes — the iOS `inset: auto` clobber (Codeberg #23).
+    Two triggers:
+      • `usePortal=false` (e.g. Menu / Select inside another popover) →
+        `position: absolute`, avoiding nested-top-layer focus & z-index quirks.
+      • nested in an open modal `<dialog>` → `position: fixed`, so the panel paints
+        in the dialog's own top-layer subtree instead of a second popover WebKit
+        drops over a modal dialog (Codeberg #23).
+  -->
 
-<!--
-  `data-state` sits after `{...restProps}` like the other load-bearing
-  attributes: it drives the enter/exit motion CSS (popoverMotion) and is the
-  documented styling hook for consumers rebuilding motion under `unstyled`.
-  `{#if panelVisible}` (not `open`) keeps the children mounted while the exit
-  transition plays; `style:display` follows the same lagged flag so the
-  in-place modes can fade out before they hide.
+  <!--
+    `data-state` sits after `{...restProps}` like the other load-bearing
+    attributes: it drives the enter/exit motion CSS (popoverMotion) and is the
+    documented styling hook for consumers rebuilding motion under `unstyled`.
+    `{#if panelVisible}` (not `open`) keeps the children mounted while the exit
+    transition plays; `style:display` follows the same lagged flag so the
+    in-place modes can fade out before they hide.
 
-  `inert` while closed (GuidePanel's pattern): the exit-fading children are
-  still mounted and displayed, so without it a Tab right after dismiss would
-  focus into the visually dismissed panel and Enter could re-fire a consumer
-  action; pointer-events-none (popoverMotion) only covers mouse/touch. Also
-  drops the fading subtree from the a11y tree immediately.
--->
-{#if panelRendered}
+    `inert` while closed (GuidePanel's pattern): the exit-fading children are
+    still mounted and displayed, so without it a Tab right after dismiss would
+    focus into the visually dismissed panel and Enter could re-fire a consumer
+    action; pointer-events-none (popoverMotion) only covers mouse/touch. Also
+    drops the fading subtree from the a11y tree immediately.
+  -->
   <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useAriaPropsSupportedByRole: the role is an expression the rule reads as none; the default `dialog` supports `aria-modal` and the Escape handler, and any other role is the consumer's -->
   <div
     bind:this={popoverElement}

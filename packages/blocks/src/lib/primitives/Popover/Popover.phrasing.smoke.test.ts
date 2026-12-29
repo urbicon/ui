@@ -22,6 +22,7 @@ import { dirname, resolve } from 'node:path';
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import CitationChip from '#lib/components/Chat/CitationChip/CitationChip.svelte';
 import Popover from './Popover.svelte';
 
 /**
@@ -92,6 +93,13 @@ describe('Popover — phrasing-content mode', () => {
     // which would strip every popover's panel out of every prerendered page.
     const html = renderPopover();
     expect(html).toContain('role="dialog"');
+  });
+
+  it('adds no space of its own in front of what follows the trigger', () => {
+    const chip = render(CitationChip, { props: { source: { id: 's1', title: 'Source' } } }).body;
+    for (const html of [renderPopover({ inline: true }), chip]) {
+      expect(html).toMatch(/^(<!--[^>]*-->)*<span.*<\/span>(<!--[^>]*-->)*$/s);
+    }
   });
 
   it('a paragraph containing an inline popover survives with its <p> intact', () => {

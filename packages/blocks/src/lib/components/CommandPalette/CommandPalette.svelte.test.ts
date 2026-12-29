@@ -64,6 +64,46 @@ describe('CommandPalette (item icons)', () => {
   });
 });
 
+describe('CommandPalette (the frame)', () => {
+  const panel = () => screen.getByRole('document');
+  const tokens = (el: Element | null) => (el?.getAttribute('class') ?? '').split(/\s+/);
+
+  it('is the one the Dialog draws, with the results straight inside it', async () => {
+    render({ items: withIcon });
+    await tick();
+
+    const framed = [...document.querySelectorAll('dialog *')].filter((el) =>
+      tokens(el).includes('bg-surface-overlay')
+    );
+    expect(framed).toEqual([panel()]);
+    expect(tokens(panel().firstElementChild)).toContain('p-0');
+    expect(tokens(panel().firstElementChild)).not.toContain('p-6');
+  });
+
+  it('takes `size`, `slotClasses.wrapper` and `class`', async () => {
+    render({
+      items: withIcon,
+      size: 'lg',
+      slotClasses: { wrapper: 'border-0 shadow-none' },
+      class: 'shadow-xl'
+    });
+    await tick();
+
+    expect(tokens(panel())).toEqual(expect.arrayContaining(['sm:max-w-2xl', 'border-0']));
+    expect(tokens(panel())).toContain('shadow-xl');
+    expect(tokens(panel())).not.toContain('shadow-none');
+    expect(tokens(panel())).not.toContain('sm:max-w-md');
+  });
+
+  it('is bare under `unstyled`, but for your own classes', async () => {
+    render({ items: withIcon, unstyled: true, class: 'mine' });
+    await tick();
+
+    expect(tokens(panel())).toEqual(['mine']);
+    expect(panel().firstElementChild?.getAttribute('class') ?? '').toBe('');
+  });
+});
+
 /** One row per state: 0 highlighted, 1 default, 2 disabled. */
 const ROW_STATES: CommandPaletteItem[] = [
   { id: 'a', label: 'Alpha' },

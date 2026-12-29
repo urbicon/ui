@@ -2,11 +2,9 @@ import { type SlotNames, tv, type VariantProps } from '#lib/utils/variants.js';
 
 export const commandPaletteVariants = tv({
   slots: {
-    // tier: contain — floating modal-like surface.
-    wrapper: [
-      'overflow-hidden rounded-contain border border-border-hairline',
-      'bg-surface-overlay shadow-[var(--blocks-shadow-lg)]'
-    ],
+    // Lands on the Dialog's panel, which draws the surface, border, radius and
+    // shadow: a frame of the palette's own would sit inside that one.
+    wrapper: 'mt-[15vh]',
     inputWrapper: ['flex items-center gap-3 border-b border-border-hairline px-4'],
     input: [
       // `pointer-coarse:text-base` floors the search field to 16px on touch
@@ -58,9 +56,10 @@ export const commandPaletteVariants = tv({
   },
   variants: {
     size: {
-      sm: { wrapper: 'max-w-sm' },
-      md: { wrapper: 'max-w-lg' },
-      lg: { wrapper: 'max-w-2xl' }
+      // `sm:`, like the Dialog's own size steps, which these displace.
+      sm: { wrapper: 'sm:max-w-sm' },
+      md: { wrapper: 'sm:max-w-md' },
+      lg: { wrapper: 'sm:max-w-2xl' }
     }
   },
   defaultVariants: {

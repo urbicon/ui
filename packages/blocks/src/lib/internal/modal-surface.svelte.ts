@@ -227,13 +227,14 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   function handleNativeClose() {
     // The event arrives a task after the `.close()` that caused it, and by then
     // it may not be about this surface any more. After its own outro-end
-    // `.close()`, `onClosed` may have reopened it — on a new element, or on the
+    // `.close()` the surface may be open again — on a new element, or on the
     // same one after a zero-duration outro (measured, Chromium and WebKit;
-    // without this check the reopened surface closes again). And a surface
-    // around this one that has closed takes its `<dialog>` along
-    // (`closeDialogModal`) and is gone with it: nobody dismissed this one.
+    // without this check the reopened surface closes again). Its `<dialog>` is
+    // shown by then, or still waits for `showModal()`, which holds no `release`
+    // yet. And a surface around this one that has closed takes its `<dialog>`
+    // along (`closeDialogModal`) and is gone with it: nobody dismissed this one.
     const dialog = options.dialog();
-    if (!dialog || dialog.open) return;
+    if (!release || !dialog || dialog.open) return;
     if (!options.open()) return;
     requestClose();
     if (!options.open()) return;
@@ -300,6 +301,9 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
       // and onDestroy has already run — a lock taken now could never be
       // released.
       tick().then(() => {
+        // A close without a duration and the next opening fit in this gap: the
+        // first of the two to get here has shown the new `<dialog>`.
+        if (release) return;
         const dialog = options.dialog();
         if (dialog) {
           setFocusReturnPath(dialog, () => returnPath);
@@ -318,10 +322,15 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     }
   });
 
-  // For a reopen that interrupts the exit: the panel is inert while it plays,
-  // which has dropped focus to `<body>`.
-  function refocus() {
-    if (options.dialog()?.contains(document.activeElement)) return;
+  // For a reopen that interrupts the exit. A `<dialog>` that the browser closed
+  // (see `handleNativeClose`) has left the top layer; the lock is still held.
+  // The panel is inert while the exit plays, which has dropped focus to `<body>`.
+  function resume() {
+    const dialog = options.dialog();
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      hostEntry?.raise();
+    } else if (dialog?.contains(document.activeElement)) return;
     focusFirstControl(options.panel());
   }
 
@@ -354,7 +363,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     holdStackEntry();
     if (hostEntry) {
       hostEntry.setClosing(false);
-      untrack(refocus);
+      untrack(resume);
     }
     return () => {
       releaseStackEntry();
