@@ -20,7 +20,7 @@ Peer dependencies: `svelte` (^5.57.1 — uses runes + `createContext`-era contex
 
 ### One copy per app
 
-The provider's context belongs to the copy it was imported from. When your app and blocks load two copies, `<I18nProvider locale="de">` does not reach the blocks components: they stay English, and nothing reports it.
+The provider's context belongs to the copy it was imported from. When your app and blocks load two copies, `<I18nProvider locale="de">` does not reach the blocks components: they stay English. In development the browser console says so once, if `<html lang>` names another language.
 
 **Keep every `@urbicon-ui/*` package at the same version, in every app of a workspace.** When a component ignores the locale, list the copies:
 
@@ -76,7 +76,7 @@ Without a provider, reads resolve against the **base locale** (`en`) — a `<But
 
 ## Read-tolerant, write-strict
 
-- **Reading** without a provider → the constant base locale (`en`). Zero-config, SSR-safe, identical on server and client (no hydration mismatch).
+- **Reading** without a provider → the constant base locale (`en`). Zero-config, SSR-safe, identical on server and client (no hydration mismatch). In development the browser console warns once when `<html lang>` names another supported language, so set `lang` to the language of the page.
 - **Writing** (`setLocale`) without a provider → **throws**. There is no request-scoped state to mutate — you forgot the provider. Loud by design.
 
 ## Locale switching
