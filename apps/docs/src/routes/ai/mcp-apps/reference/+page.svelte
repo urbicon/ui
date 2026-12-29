@@ -1,8 +1,19 @@
 <script lang="ts">
   import GuideProse from '#lib/GuideProse.svelte';
   import SeoMeta from '#lib/SeoMeta.svelte';
+  import { SITE_URL } from '#lib/seo.js';
+  import { resolve } from '$app/paths';
 
   let { data } = $props();
+
+  // The README links the walkthrough as `./docs/WALKTHROUGH.md` (the shipped copy) and
+  // the site absolutely, because npmjs resolves no relative link; both are the
+  // walkthrough route here.
+  function rewriteLink(href: string): string {
+    const walkthrough = /^(?:\.\/)?docs\/WALKTHROUGH\.md(#.*)?$/.exec(href);
+    if (walkthrough) return `${resolve('/ai/mcp-apps/walkthrough')}${walkthrough[1] ?? ''}`;
+    return href.startsWith(`${SITE_URL}/`) ? href.slice(SITE_URL.length) : href;
+  }
 </script>
 
 <SeoMeta
@@ -23,5 +34,5 @@
     npm shows and <code class="text-text-primary">urbicon guide mcp-app</code> prints for coding agents.
   </p>
 
-  <GuideProse html={data.html} headings={data.headings} />
+  <GuideProse content={data.content} headings={data.headings} {rewriteLink} />
 </div>

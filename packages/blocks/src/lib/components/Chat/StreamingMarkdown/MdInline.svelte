@@ -11,6 +11,7 @@
   import { resolveIcon } from '#lib/icons/index.js';
   import type { CitationSource } from '../CitationChip';
   import CitationChip from '../CitationChip/CitationChip.svelte';
+  import { inlineText } from '../markdown/plain-text';
   import type { InlineNode } from '../markdown/types';
   import { checkLinkUrl } from '../markdown/url-policy';
   import MdInlineSelf from './MdInline.svelte';
@@ -28,6 +29,16 @@
     const check = checkLinkUrl(source.url, ctx.urlPolicy);
     return check.ok ? { ...source, url: check.href } : { ...source, url: undefined };
   }
+
+  // A link to a place on the same page never opens a tab.
+  function target(href: string): string {
+    return href.startsWith('#') ? '_self' : ctx.linkTarget;
+  }
+
+  // `#setup` in the text means the heading of this text, whose id has the prefix.
+  function linkHref(href: string): string {
+    return href.startsWith('#') ? `#${ctx.headingIdPrefix ?? ''}${href.slice(1)}` : href;
+  }
 </script>
 
 <!--
@@ -41,19 +52,23 @@
     >{:else if node.kind === 'em'}<em><MdInlineSelf nodes={node.children} {ctx} /></em
     >{:else if node.kind === 'strike'}<del><MdInlineSelf nodes={node.children} {ctx} /></del
     >{:else if node.kind === 'code'}<code class={ctx.classes.inlineCode}>{node.text}</code
-    >{:else if node.kind === 'link'}{#if ctx.renderers?.link}{@render ctx.renderers.link({
-        href: node.href,
+    >{:else if node.kind === 'link'}{#if ctx.renderers?.link}{#snippet children()}<MdInlineSelf
+          nodes={node.children}
+          {ctx}
+        />{/snippet}{@render ctx.renderers.link({
+        href: linkHref(node.href),
         title: node.title,
-        children: node.children,
+        children,
+        text: inlineText(node.children),
         blocked: node.blocked === true
       })}{:else if node.blocked}<span class={ctx.classes.linkBlocked}
         ><MdInlineSelf nodes={node.children} {ctx} /></span
       >{:else}<a
         class={ctx.classes.link}
-        href={node.href}
+        href={linkHref(node.href)}
         title={node.title}
-        target={ctx.linkTarget}
-        rel={ctx.linkTarget === '_blank' ? 'noopener noreferrer' : undefined}
+        target={target(node.href)}
+        rel={target(node.href) === '_blank' ? 'noopener noreferrer' : undefined}
         ><MdInlineSelf nodes={node.children} {ctx} /></a
       >{/if}{:else if node.kind === 'image'}{#if ctx.renderers?.image}{@render ctx.renderers.image({
         src: node.src,

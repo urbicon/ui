@@ -26,7 +26,7 @@
   <p class="text-text-secondary mt-3 text-sm leading-relaxed">
     Pick a different overlay if you need:
   </p>
-  <ul class="text-text-secondary mt-2 list-outside list-disc space-y-1.5 pl-5 text-sm">
+  <ul>
     <li>
       A side panel that is <em>part of the page layout</em> (persistent on desktop, no backdrop) →
       <a href={r('/blocks/primitives/sidebar')}>Sidebar</a>.

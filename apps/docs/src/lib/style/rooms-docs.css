@@ -691,6 +691,34 @@
   color: var(--color-text-primary);
 }
 
+/* A list without a class is prose and takes its look from here. One with a class
+ * is something else that happens to be a list (a card's features, a row of files)
+ * and brings its own. */
+.docs-rooms
+  #main-content
+  section:not(#playground)
+  :is(ul, ol):not([class], [data-docs-stage] *) {
+  margin-block: 0.75rem;
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+
+  &:is(ol) {
+    list-style: decimal;
+  }
+
+  &:last-child {
+    margin-block-end: 0;
+  }
+
+  > li + li {
+    margin-block-start: 0.5rem;
+  }
+
+  > li::marker {
+    color: var(--color-text-tertiary);
+  }
+}
+
 /* Code is not prose and must not be wrapped to fit the measure — a broken
  * import line is harder to read than a scrollbar. */
 .docs-rooms #main-content section:not(#playground) pre {

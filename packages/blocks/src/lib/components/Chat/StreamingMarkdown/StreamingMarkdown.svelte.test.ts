@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
+import { linkVariants } from '#lib/primitives/Link/link.variants.js';
+import { markdownHeadings } from '../markdown/headings';
+import LinkRenderer from './__fixtures__/LinkRenderer.svelte';
 import type { StreamingMarkdownProps } from './index';
 import StreamingMarkdown from './StreamingMarkdown.svelte';
 
@@ -19,9 +22,9 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function render(initial: StreamingMarkdownProps) {
+function render(initial: StreamingMarkdownProps, component = StreamingMarkdown) {
   const props = $state(initial);
-  const instance = mount(StreamingMarkdown, { target: document.body, props });
+  const instance = mount(component, { target: document.body, props });
   dispose = () => unmount(instance);
   flushSync();
   return props;
@@ -213,6 +216,77 @@ describe('StreamingMarkdown (renderer)', () => {
     render({ content: '```ts a.ts\nconst x = 1;\n```', renderers: { codeBlock } });
     expect(document.querySelector('[data-custom-code]')?.textContent).toBe('ts|a.ts');
     expect(document.querySelector('pre')).toBeNull();
+  });
+
+  it('gives headings no id unless asked', () => {
+    render({ content: '## Setup' });
+    expect(document.querySelector('h2')?.hasAttribute('id')).toBe(false);
+  });
+
+  it('gives headings the ids markdownHeadings lists, nested ones included', () => {
+    const content = '## Setup\n\n> ### Setup\n\n- #### In a list\n\n## Setup';
+    render({ content, headingIdPrefix: 'm7-', headingLevelStart: 2 });
+    const listed = markdownHeadings(content, { idPrefix: 'm7-' }).map(({ id }) => id);
+    expect(listed).toEqual(['m7-setup', 'm7-setup-1', 'm7-in-a-list', 'm7-setup-2']);
+    expect([...document.querySelectorAll('h3,h4,h5')].map(({ id }) => id)).toEqual(listed);
+  });
+
+  it('runs no settled block again when a heading arrives', () => {
+    let reads = 0;
+    const codeBlock = createRawSnippet(() => ({ render: () => '<pre></pre>' }));
+    const renderers = {
+      get codeBlock() {
+        reads += 1;
+        return codeBlock;
+      }
+    };
+    const props = render({
+      content: '```ts\nconst x = 1;\n```\n\nA paragraph.\n\nAnother.\n\n',
+      streaming: true,
+      headingIdPrefix: '',
+      renderers
+    });
+    const settled = reads;
+    expect(settled).toBeGreaterThan(0);
+    for (const chunk of ['## Se', 'tup\n\n', '## Use']) {
+      props.content += chunk;
+      flushSync();
+    }
+    expect([...document.querySelectorAll('h2')].map(({ id }) => id)).toEqual(['setup', 'use']);
+    expect(reads).toBe(settled);
+  });
+
+  it('keeps a link to a heading of the text in the tab, and finds it under the prefix', () => {
+    render({
+      content: '[here](#setup) [there](https://example.com/#setup)\n\n## Setup',
+      headingIdPrefix: 'm7-'
+    });
+    const [here, there] = document.querySelectorAll('a');
+    expect(here.getAttribute('href')).toBe(`#${document.querySelector('h2')?.id}`);
+    expect(here.target).toBe('_self');
+    expect(here.hasAttribute('rel')).toBe(false);
+    expect(there.getAttribute('href')).toBe('https://example.com/#setup');
+    expect(there.target).toBe('_blank');
+    expect(there.rel).toBe('noopener noreferrer');
+  });
+
+  it("draws a link in Link's inline voice", () => {
+    render({ content: '[docs](https://example.com)' });
+    expect(document.querySelector('a')?.className).toBe(linkVariants({ variant: 'inline' }).base());
+  });
+
+  it('hands a link renderer its content with the markup, and as words', () => {
+    render(
+      { content: 'See [the **`tv()`** engine](#engine), then.', headingIdPrefix: 'm7-' },
+      LinkRenderer
+    );
+    const link = document.querySelector('[data-link]');
+    expect(link?.innerHTML.replaceAll(/<!--.*?-->|<!---->/g, '')).toMatch(
+      /^the <strong><code class="[^"]*">tv\(\)<\/code><\/strong> engine$/
+    );
+    expect(link?.getAttribute('aria-label')).toBe('the tv() engine');
+    expect(link?.getAttribute('href')).toBe('#m7-engine');
+    expect(document.querySelector('p')?.textContent).toBe('See the tv() engine, then.');
   });
 
   it('strips a policy-blocked source.url before it reaches a citation renderer override', () => {

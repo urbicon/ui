@@ -80,12 +80,30 @@ export interface StreamingMarkdownProps
    * @summary Which DOM heading level a markdown hash maps to, so message headings continue the page outline.
    */
   headingLevelStart?: 1 | 2 | 3 | 4 | 5 | 6;
-  /** Target for rendered links; `rel="noopener noreferrer"` is added for `_blank` @default '_blank' */
+  /**
+   * Gives each heading an `id`: this prefix, then the anchor GitHub makes of its
+   * text, a repeat numbered. `''` gives GitHub's own anchors, for the one text of a
+   * page; a chat message needs a prefix of its own, because an id occurs once per
+   * page. A link to `#anchor` in the text finds its heading under any prefix.
+   * `markdownHeadings` lists the same ids for a table of contents.
+   * @summary Gives each heading an anchor, made of this prefix and its text.
+   */
+  headingIdPrefix?: string;
+  /**
+   * Target for rendered links; `rel="noopener noreferrer"` is added for `_blank`. A
+   * link to `#anchor` stays in the tab.
+   * @default '_blank'
+   */
   linkTarget?: '_blank' | '_self';
   /** aria-label for the focusable scrollable region around tables @default 'Table' */
   tableRegionLabel?: string;
-  /** Type scale: `md` inherits the surrounding font size, `sm` is compact @default 'md' */
-  size?: 'sm' | 'md';
+  /**
+   * Type scale. `sm` is compact; `md` and `lg` inherit the surrounding font size, and
+   * `lg` gives an article or a guide larger headings with more room around them.
+   * @default 'md'
+   * @summary Type scale: compact, the size of the text around it, or long-form.
+   */
+  size?: 'sm' | 'md' | 'lg';
   /** Custom CSS class */
   class?: string;
   /** Remove default styles */
