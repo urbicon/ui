@@ -39,7 +39,8 @@ rg -n '(CommandPalette|Dialog):' --glob '*.{svelte,ts}' src
 ### Popover puts no space after its trigger
 
 There was a word space between the trigger and whatever came next. Popovers in an `{#each}` that stand
-side by side in running text or a plain `<div>` touch now, unless their parent sets a `gap`.
+side by side in running text or a plain `<div>` touch now, unless their parent sets a `gap`. So do
+`CitationChip`s that you render yourself, in an `{#each}` or through `renderers.citation`.
 
 ## 8.57.0
 

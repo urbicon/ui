@@ -16,7 +16,7 @@ import { manualAnimations } from './__fixtures__/manual-animations';
 import NestedSurfaceHarness from './__fixtures__/NestedSurfaceHarness.svelte';
 import StepSurfaceHarness from './__fixtures__/StepSurfaceHarness.svelte';
 import SurfaceHarness from './__fixtures__/SurfaceHarness.svelte';
-import { registerClosableGuest } from './modal-hosts';
+import { registerClosableGuest, topModalHost } from './modal-hosts';
 
 // The modal-surface contract, run against each component in SURFACES — a new
 // consumer of `createModalSurface` belongs in that list: lifecycle (deferred
@@ -1144,6 +1144,30 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       flushSync();
       await animations.finish();
       expect(document.body.style.overflow).toBe('');
+    });
+
+    it('takes the toasts back from a dialog that opened in between', async () => {
+      const animations = manualAnimations();
+      disposers.push(animations.restore);
+      const harness = renderHarness({ transitionDuration: 100 });
+      await tick();
+      const first = surface();
+      first.close();
+      flushSync();
+      const second = mount(component, {
+        target: document.body,
+        props: { open: true, children: body('Discard changes?') }
+      });
+      disposers.push(() => unmount(second));
+      flushSync();
+      await tick();
+      expect(topModalHost()).not.toBe(first);
+
+      // `showModal()` puts it over the other one, which is inert then.
+      harness.setOpen(true);
+      flushSync();
+      expect(first.open).toBe(true);
+      expect(topModalHost()).toBe(first);
     });
 
     it('leaves focus that has stayed in the surface through such a reopen', async () => {

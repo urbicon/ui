@@ -324,8 +324,10 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   // The panel is inert while the exit plays, which has dropped focus to `<body>`.
   function resume() {
     const dialog = options.dialog();
-    if (dialog && !dialog.open) dialog.showModal();
-    else if (dialog?.contains(document.activeElement)) return;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      hostEntry?.raise();
+    } else if (dialog?.contains(document.activeElement)) return;
     focusFirstControl(options.panel());
   }
 
