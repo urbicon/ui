@@ -98,8 +98,7 @@ describe('Popover — phrasing-content mode', () => {
   it('adds no space of its own in front of what follows the trigger', () => {
     const chip = render(CitationChip, { props: { source: { id: 's1', title: 'Source' } } }).body;
     for (const html of [renderPopover({ inline: true }), chip]) {
-      const markup = html.replace(/<!--.*?-->/gs, '');
-      expect(markup).toMatch(/^<span.*<\/span>$/s);
+      expect(html).toMatch(/^(<!--[^>]*-->)*<span.*<\/span>(<!--[^>]*-->)*$/s);
     }
   });
 
