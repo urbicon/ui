@@ -176,13 +176,16 @@
     );
   }
 
-  // --- Reference date: controlled by `value`, else internal state seeded once ---
+  // --- Reference date ---
+  // Navigation always writes `value`, so a variable bound while it is `undefined`
+  // hears it. `internalRef` is the anchor while `value` is unset: the initial one,
+  // then the last one navigated to.
   let internalRef = $state(stripTime(value ?? selectedDate ?? new Date()));
   const referenceDate = $derived(value !== undefined ? stripTime(value) : internalRef);
   function setReference(next: Date) {
     const d = stripTime(next);
     internalRef = d;
-    if (value !== undefined) value = d;
+    value = d;
   }
 
   // --- Extra disable predicate (min/max are the controller's) ---

@@ -68,18 +68,23 @@ interface TabBaseProps
   panels?: Snippet;
 
   /**
-   * Controlled active tab value. Use with `bind:value` for two-way binding.
-   * When set, the component is controlled — you must handle `onValueChange` to update it.
+   * The active tab. Supports `bind:value`; the variable may start as
+   * `undefined` and holds the tab once the user picks one. Until then
+   * `defaultValue` or the first enabled tab shows. Without `bind:`, mirror
+   * `onValueChange` into your state.
    */
   value?: string;
 
   /**
-   * Default active tab for uncontrolled mode.
-   * Ignored when `value` is set.
+   * The tab that is active while `value` is unset.
    */
   defaultValue?: string;
 
-  /** Fires when the active tab changes. Receives the new tab value string. */
+  /**
+   * Fires when the user changes `value`, and receives the new one. A click on the
+   * active tab is silent, except the first on the tab that shows by default while
+   * `value` is unset.
+   */
   onValueChange?: (value: string) => void;
 
   /**

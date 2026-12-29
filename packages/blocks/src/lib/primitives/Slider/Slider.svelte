@@ -49,6 +49,7 @@
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
     'aria-describedby': ariaDescribedby,
+    'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledby,
     ...restProps
   }: SliderProps = $props();
@@ -69,7 +70,8 @@
   const remoteSingle = useRemoteField(
     'Slider',
     () => ({ field: range ? undefined : field, type: 'number', name: range ? undefined : name }),
-    () => singleValue
+    () => singleValue,
+    { change: 'leave' }
   );
   const remoteMin = useRemoteField(
     'Slider',
@@ -78,7 +80,8 @@
       type: 'number',
       name: range && name ? `${name}_min` : undefined
     }),
-    () => rangeValue[0]
+    () => rangeValue[0],
+    { change: 'leave' }
   );
   const remoteMax = useRemoteField(
     'Slider',
@@ -87,7 +90,8 @@
       type: 'number',
       name: range && name ? `${name}_max` : undefined
     }),
-    () => rangeValue[1]
+    () => rangeValue[1],
+    { change: 'leave' }
   );
 
   // All three are read, not short-circuited: Kit warns in development about
@@ -324,6 +328,7 @@
   // aria-labelledby concatenates its references in order, yielding
   // "Padding Minimum" / "Padding Maximum" and preserving the distinction the
   // `label`-prop arm gets for free.
+  const thumbName = $derived(label || ariaLabel);
   const startLabelledBy = $derived(ariaLabelledby ? `${ariaLabelledby} ${minLabelId}` : undefined);
   const endLabelledBy = $derived(ariaLabelledby ? `${ariaLabelledby} ${maxLabelId}` : undefined);
 
@@ -358,6 +363,7 @@
       value = newVal;
     }
     onValueChange?.(value);
+    for (const remote of [remoteSingle, remoteMin, remoteMax]) remote.edited();
   }
 
   function handlePointerDown(event: PointerEvent, target: 'single' | 'start' | 'end') {
@@ -460,6 +466,9 @@
     ? resolveClassChain(slotClasses?.wrapper, className)
     : styles.wrapper({ class: [slotClasses?.wrapper, className] })}
   {...restProps}
+  {@attach remoteSingle.block}
+  {@attach remoteMin.block}
+  {@attach remoteMax.block}
 >
   {#if label || showValue}
     <div
@@ -533,8 +542,8 @@
         aria-labelledby={startLabelledBy}
         aria-label={startLabelledBy
           ? undefined
-          : label
-            ? `${label} minimum`
+          : thumbName
+            ? `${thumbName} minimum`
             : bt('accessibility.minimum') || 'Minimum'}
         aria-describedby={describedBy}
         aria-invalid={error ? 'true' : undefined}
@@ -554,8 +563,8 @@
         aria-labelledby={endLabelledBy}
         aria-label={endLabelledBy
           ? undefined
-          : label
-            ? `${label} maximum`
+          : thumbName
+            ? `${thumbName} maximum`
             : bt('accessibility.maximum') || 'Maximum'}
         aria-describedby={describedBy}
         aria-invalid={error ? 'true' : undefined}
@@ -574,7 +583,9 @@
         aria-valuemax={max}
         aria-valuenow={singleValue}
         aria-labelledby={ariaLabelledby}
-        aria-label={ariaLabelledby ? undefined : label || bt('accessibility.slider') || 'Slider'}
+        aria-label={ariaLabelledby
+          ? undefined
+          : thumbName || bt('accessibility.slider') || 'Slider'}
         aria-describedby={describedBy}
         aria-invalid={error ? 'true' : undefined}
         aria-disabled={disabled || undefined}
@@ -601,13 +612,31 @@
   </div>
 
   {#if remoteSingle.name}
-    <input type="hidden" name={remoteSingle.name} {disabled} value={singleValue} />
+    <input
+      type="hidden"
+      {@attach remoteSingle.control}
+      name={remoteSingle.name}
+      {disabled}
+      value={singleValue}
+    />
   {/if}
   {#if remoteMin.name}
-    <input type="hidden" name={remoteMin.name} {disabled} value={rangeValue[0]} />
+    <input
+      type="hidden"
+      {@attach remoteMin.control}
+      name={remoteMin.name}
+      {disabled}
+      value={rangeValue[0]}
+    />
   {/if}
   {#if remoteMax.name}
-    <input type="hidden" name={remoteMax.name} {disabled} value={rangeValue[1]} />
+    <input
+      type="hidden"
+      {@attach remoteMax.control}
+      name={remoteMax.name}
+      {disabled}
+      value={rangeValue[1]}
+    />
   {/if}
 
   {#if hasRangeConstraints}

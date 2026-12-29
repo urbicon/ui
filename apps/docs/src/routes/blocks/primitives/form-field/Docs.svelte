@@ -96,7 +96,7 @@ export const checkout = form(
       block: 'FileUpload',
       type: 'File with maxFiles={1}, otherwise File[]',
       receives:
-        'The files the upload holds. The form needs enctype="multipart/form-data", and FileUpload shows no message, so render field.issues() beside it.'
+        'The files the upload holds. The form needs enctype="multipart/form-data", and FileUpload shows no message, so render one beside it, as below.'
     }
   ];
 </script>
@@ -213,6 +213,38 @@ export const checkout = form(
       </tbody>
     </table>
   </div>
+
+  <p class="text-text-secondary mt-6 text-sm leading-relaxed">
+    What the user does in a block reaches the form as from a native control: an
+    <code class="text-text-primary">input</code> event as the value changes, a
+    <code class="text-text-primary">change</code>
+    event, and
+    <code class="text-text-primary">focusout</code> once focus leaves the block. A form that
+    validates in
+    <code class="text-text-primary">oninput</code> or
+    <code class="text-text-primary">onchange</code>
+    needs nothing more, and Kit shows no issue of a field before the user has changed and left it. Select,
+    Combobox, DatePicker and FileUpload fire
+    <code class="text-text-primary">change</code> with each choice, the blocks whose value is typed or
+    dragged when focus leaves them. What your code writes fires no event.
+  </p>
+
+  <p class="text-text-secondary mt-6 text-sm leading-relaxed">
+    A form with several files or tags can have an issue on one of them. A block shows it, but Kit
+    leaves it out of the field's own <code class="text-text-primary">issues()</code>. For
+    FileUpload, read it from the form:
+    <code class="text-text-primary"
+      >{"{form.fields.allIssues()?.find((issue) => issue.path[0] === 'photos')?.message}"}</code
+    >.
+  </p>
+
+  <p class="text-text-secondary mt-6 text-sm leading-relaxed">
+    A submit before the page's JavaScript has loaded posts what the user entered in Checkbox,
+    Toggle, RadioGroup, Input and Textarea, and if the server refuses it, the page comes back with
+    it. FileUpload posts its files too, but no browser puts them back. The other blocks post through
+    a hidden input, which holds the value the page started with until the JavaScript runs. What the
+    user has entered in them by then is kept.
+  </p>
 
   <p class="text-text-secondary mt-6 text-sm leading-relaxed">
     Kit resets the form after a successful submit. A block with a

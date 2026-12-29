@@ -55,20 +55,19 @@
     return Array.isArray(v) ? v : [v];
   }
 
-  // Uncontrolled seed: capture only the initial `defaultValue`; later changes
-  // must not clobber user interaction.
+  // Capture only the initial `defaultValue`; later changes must not clobber user
+  // interaction.
   // svelte-ignore state_referenced_locally
-  let internalValue = $state.raw<string[]>(normalise(defaultValue));
+  const seed = normalise(defaultValue);
 
-  const openItems = $derived(value !== undefined ? normalise(value) : internalValue);
+  const openItems = $derived(value !== undefined ? normalise(value) : seed);
 
-  function update(next: string[]) {
-    if (value !== undefined) {
-      value = type === 'single' ? (next[0] ?? '') : next;
-    } else {
-      internalValue = next;
-    }
-    onValueChange?.(type === 'single' ? (next[0] ?? '') : next);
+  // Always into `value`: unbound it stays in this component, bound it reaches the
+  // variable, one that starts as `undefined` included.
+  function update(items: string[]) {
+    const next = type === 'single' ? (items[0] ?? '') : items;
+    value = next;
+    onValueChange?.(next);
   }
 
   const ctx: AccordionContext = {

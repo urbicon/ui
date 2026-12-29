@@ -64,9 +64,14 @@
   // `useDisclosure` hook, so a consumer whose revealed content is a sibling
   // rather than a child reads the same wiring out of `utils/` instead of
   // hand-writing it.
+  //
+  // The state is `open` itself, so the hook always runs controlled: a variable
+  // bound to it that starts as `undefined` would look unbound and never hear of
+  // a transition. Only the initial `defaultOpen` counts.
+  // svelte-ignore state_referenced_locally
+  const seed = defaultOpen;
   const disclosure = useDisclosure(() => ({
-    open,
-    defaultOpen,
+    open: open ?? seed,
     disabled,
     triggerId,
     contentId,
@@ -76,8 +81,7 @@
 
   // Single mutation point. Family contract (COMPONENT-API-CONVENTIONS.md
   // §Open-state vocabulary): the transition is applied optimistically — `open`
-  // is written *before* `onOpenChange` fires, once per transition (the
-  // uncontrolled seed is the hook's own and is written before it calls this).
+  // is written *before* `onOpenChange` fires, once per transition.
   // With `bind:open` that write is the propagation. A consumer passing `open`
   // without `bind:` must mirror every `onOpenChange` back into its state
   // (Svelte can't distinguish `open={x}` from `bind:open={x}` at runtime, so a
@@ -85,7 +89,7 @@
   // them instead: drive `open` from your source of truth and toggle it from a
   // custom `trigger` snippet — see AccordionItem's collapsible=false handling.
   function applyOpen(next: boolean) {
-    if (open !== undefined) open = next;
+    open = next;
     onOpenChange?.(next);
   }
 

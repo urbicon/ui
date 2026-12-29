@@ -151,7 +151,11 @@ export interface ResourceTimelineProps<T = unknown>
   view?: ResourceTimelineView;
   /** Column count for `view="days"`. Ignored in `week`. @default 14 */
   days?: number;
-  /** Reference date the window is anchored on. Supports `bind:value`. @default today */
+  /**
+   * Reference date the window is anchored on. Supports `bind:value`; the variable
+   * may start as `undefined`.
+   * @default today
+   */
   value?: Date;
   /** First day of the week for `view="week"` (0=Sun … 6=Sat). @default 1 */
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;

@@ -15,6 +15,115 @@ for the v8 view-state rewrite.
 
 ## 8.57.0
 
+### A block with a remote `field` tells the form what the user does
+
+NumberInput, CurrencyInput, PinInput, TimeInput, DatePicker, DateRangePicker, Select, Combobox, Slider
+and FileUpload used to hand each change to the field's `set()`, which no listener on the form could
+hear. Now their posted input fires `input`, `change` and `focusout` when the user changes or leaves
+them, as a native control does.
+
+- A form with `oninput` or `onchange` hears these blocks. Validation there starts to work for them. A
+  form that saves on every `input` now also saves when one of them changes, and can drop the
+  `onValueChange` that did it.
+- Typing in one of them fires two `input` events: the first from the visible text field, which has no
+  `name`, and the second once the posted input has the new value. A form that saves on each of them
+  sends the value before the keystroke, too. `onchange` runs less often and may run more than once, as
+  it hears the visible fields as well. Its last run carries the final value.
+- `touched()` becomes true when the user leaves the block, not with the first keystroke, and `validate()`
+  shows no issue before that. Call it in `onchange`, and the issue appears as the user leaves. In
+  `oninput` it appears with the next input anywhere in the form, as with a native control. To show it
+  while the user types, call `validate({ all: true })`.
+- A value your code writes still goes to `set()` and fires no event.
+
+```sh
+rg -nU '<form\b(?:=>|[^>])*?\bon(input|change)=' --glob '*.svelte' src
+```
+
+If you build a field object yourself instead of taking it from `form.fields`, give it a `value()` that
+returns the current value. `allIssues()` is optional.
+
+### Values entered before the page has loaded are kept
+
+DatePicker, DateRangePicker, TimeInput, PinInput, RadioGroup and FileUpload lost what the user had
+entered while the page's JavaScript was still loading. They take it over now and report it through
+their callbacks (`onValueChange`, `onComplete`, `onFilesChange`), as Checkbox and Toggle now do through
+`onCheckedChange`. A callback can therefore run right after the component mounts.
+
+After a reload or on the way back the browser may put a Checkbox or a Toggle back as it was. They keep
+that and call nothing, neither for it nor for a click before the JavaScript has run. `bind:checked` holds
+the state in both cases.
+
+### A variable bound while it is `undefined` is filled
+
+`let tab = $state()` with `<Tab bind:value={tab}>` stayed `undefined` whatever the user chose. It now
+holds the choice. The same goes for `bind:value` on Accordion, Planner and ResourceTimeline, `bind:open`
+on Collapsible, ToolCallCard and ReasoningDisclosure, and `bind:focusId` on JourneyTimeline. Nothing is
+written before the user does something, except by a ToolCallCard that opens itself when its call fails.
+Look for code that reads such a variable and has only ever seen `undefined`:
+
+```sh
+rg -nU '<(Tab|Accordion|Planner|ResourceTimeline|Collapsible|ToolCallCard|ReasoningDisclosure|JourneyTimeline)\b(?:"[^"]*"|=>| [<>]=? |[^>"])*?\bbind:' --glob '*.svelte' src
+```
+
+- **What you bind has to be reactive.** `bind:value={data.tab}` with a plain `data` from `load` used to
+  switch tabs while `data.tab` was missing, as the component kept the choice to itself. Now the click
+  goes to `data.tab`, and nothing shows it. Svelte warns of it in development
+  (`binding_property_non_reactive`). Copy the value into a `$state` of your own.
+- **JourneyTimeline shows its default node** when the one the user opened is removed, also while
+  `focusId` is bound. It used to show none.
+
+### `onclick` on TabItem and SegmentItem no longer replaces the selection
+
+Your `onclick` used to take the place of the component's own, so a click selected nothing. Now the
+component selects first and your handler runs after it. If it selected by hand, drop that part.
+
+What the component sets on TabItem, TabPanel and SegmentItem can no longer be overridden: `id`, `role`,
+`type`, `data-state`, `aria-selected`, `aria-checked`, `tabindex` on a tab or a segment, `hidden` and
+`aria-labelledby` on a panel, and `aria-controls` on a tab that has a TabPanel. Each could contradict
+the selection or break the link between tab and panel.
+
+```sh
+rg -nU '<(TabItem|TabPanel|SegmentItem)\b(?:"[^"]*"|=>| [<>]=? |[^>"])*?[\s{](onclick|id|role|type|tabindex|hidden|data-state|aria-(selected|checked|labelledby|controls))[=}>\s]' --glob '*.svelte' src
+```
+
+### Clicking the active tab or segment calls nothing
+
+`onValueChange` on Tab and SegmentGroup fired for a click on what was selected already. It now fires
+only when the click changes `value`. To react to every click, use `onclick` on the TabItem or
+SegmentItem. Two cases need a look:
+
+- **You pass a fallback**, as in `value={tabs.includes(chosen) ? chosen : tabs[0]}`. A click on the
+  fallback used to set `chosen`, and does not reach it now.
+- **You refuse a change by not taking it over**, as in `onValueChange={(v) => { if (confirm('Leave?')) tab
+= v; }}` with `value={tab}`. The component shows the new tab nevertheless, and a second click on it no
+  longer asks. Refuse with `bind:value={() => tab, (v) => { if (confirm('Leave?')) tab = v; }}`, which
+  keeps the old one.
+
+### More native handlers run
+
+These used to be dropped or to replace the component's own. They now run after it:
+
+- `onchange` on Toggle and RadioItem, `onkeydown` on RadioGroup: were never called.
+- `onkeydown`, `onmouseenter` and `onmouseleave` on Badge and Avatar: `onkeydown` switched off Enter and
+  Space, the other two `onHover`. If your `onkeydown` activates the badge itself, drop that part, or it
+  happens twice.
+- `ondragover`, `ondragleave` and `ondrop` on PromptInput: were never called.
+
+```sh
+rg -nU '<(Toggle|RadioItem|RadioGroup|Badge|Avatar|PromptInput)\b(?:"[^"]*"|=>| [<>]=? |[^>"])*?\bon(change|keydown|mouse(enter|leave)|drag(over|leave)|drop)[=}]' --glob '*.svelte' src
+```
+
+### `aria-label` sits on the element it names
+
+`aria-label`, `aria-labelledby` and `aria-describedby` landed on a `<div>` without a role, where no
+screen reader reads them. They are now on the thumb of Slider, the text field of DatePicker,
+DateRangePicker, Combobox and PromptInput, the group of PinInput, the diagram of Sankey and
+CompositionBar, and the list of JourneyTimeline. (Some had one or two of the three right.) On Sankey, CompositionBar and JourneyTimeline your name replaces
+the built-in one, which on the first two lists the data. A range Slider reads "Price minimum" and
+"Price maximum"; a visible `label` still wins.
+
+A test or a style that finds the component by `[aria-label="…"]` now gets that inner element.
+
 ### Calendar: a finger picks up an event by resting on it
 
 With `draggable`, a finger that moved on an event dragged it, so a full week could not be scrolled. Now

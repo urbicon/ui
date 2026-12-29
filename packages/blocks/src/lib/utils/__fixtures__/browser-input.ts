@@ -13,7 +13,10 @@ const task = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
  * delegated handlers do not see it, and once the microtasks have run, in
  * full. The input's own listeners see it a second time.
  */
-export async function typeAsBrowser(input: HTMLInputElement, text: string): Promise<void> {
+export async function typeAsBrowser(
+  input: HTMLInputElement | HTMLTextAreaElement,
+  text: string
+): Promise<void> {
   input.value = text;
   const stop = (event: Event) => event.stopPropagation();
   input.addEventListener('input', stop);

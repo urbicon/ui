@@ -1,6 +1,7 @@
 <script lang="ts">
   import { mintAttachment } from '#lib';
   import { getBlocksConfig, resolveSlotClasses } from '#lib/provider/index.js';
+  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { RadioItemProps } from './index';
   import { getRadioGroupContext } from './radioGroup.context';
@@ -16,6 +17,7 @@
     slotClasses: slotClassesProp = {},
     preset,
     id: idProp,
+    onchange: onchangeProp,
     ...restProps
   }: RadioItemProps = $props();
 
@@ -100,11 +102,15 @@
     `defaultChecked` follows `checked`: a form reset (Kit's after a successful
     remote form submit) restores each radio to its default, so the reset keeps
     the choice the indicator shows instead of unchecking the radio under it.
+
+    `autocomplete="off"` keeps the browser from putting back the choice of an earlier
+    visit, which the group would take for one made now.
   -->
   <input
     {...restProps}
     {id}
     type="radio"
+    autocomplete="off"
     name={ctx.name}
     {value}
     checked={isChecked}
@@ -113,7 +119,7 @@
     required={ctx.required}
     class="peer sr-only"
     tabindex={rovingTabindex}
-    onchange={handleChange}
+    onchange={composeHandlers(handleChange, onchangeProp)}
   />
 
   <span

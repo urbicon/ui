@@ -44,7 +44,8 @@ export interface CollapsibleProps
   extends CollapsibleVariants,
     Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   /**
-   * Whether the content is visible. Supports bind:open. Trigger-driven transitions
+   * Whether the content is visible. Supports `bind:open`; the variable may start as
+   * `undefined`. Trigger-driven transitions
    * are applied optimistically: `open` is updated first, then `onOpenChange` reports
    * the change. When passing `open` without `bind:`, mirror every `onOpenChange`
    * back into your state — an ignored change leaves the component and your source
@@ -53,7 +54,7 @@ export interface CollapsibleProps
    * provided `toggle`.
    */
   open?: boolean;
-  /** Initial open state for uncontrolled usage @default false */
+  /** Whether the content is visible while `open` is unset @default false */
   defaultOpen?: boolean;
   /**
    * Callback fired once per trigger-driven open transition, after the state is

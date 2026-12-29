@@ -1,4 +1,6 @@
-import { untrack } from 'svelte';
+import { settled, tick, untrack } from 'svelte';
+import type { Attachment } from 'svelte/attachments';
+import { on } from 'svelte/events';
 
 /** One validation issue of a remote form field: the part a component shows. */
 export interface RemoteFieldIssue {
@@ -15,17 +17,29 @@ export interface RemoteFieldIssue {
  *   id and the coercion prefix in it (`n:` number, `b:` boolean, `[]` array);
  *   a remote form rejects every name it did not produce.
  * - `issues()`: the first message becomes the component's `error`.
- * - `set(value)`: called with the value the component posts, each time it
- *   changes after mount, and after a FileUpload pick or a reset whose list the
- *   form's `onreset` set, whether that changed it or not. The client form
- *   learns a value only from an `input` event of a named element or from
- *   `set()`, and a hidden input fires no events, so without the call
- *   `value()`, `dirty()` and `validate()` would not see the change. Reading
- *   back is not wired: a `set()` from app code does not reach the component.
+ * - `allIssues()`: read instead where there is one, because an issue of one
+ *   array element (`['tags', 1]`) is not among `issues()`. Kit has it on every
+ *   field and types it only on nested ones.
+ * - `value()`: read when the server renders the page and when the browser takes
+ *   that page over, for what a submit that the server refused has sent, and
+ *   compared with the posted value after each change.
+ * - `set(value)`: called with the value the component posts, for a change the
+ *   form has not read itself: one your code made, one that leaves no input to
+ *   post (an emptied multiple choice), or one in an input outside the form's
+ *   element. Reading back is not wired: a `set()` from app code does not reach
+ *   the component.
+ *
+ * What the user changes reaches the form as it does from a native control,
+ * through events on the posted input: `input`, then `change`, and `focusout`
+ * once focus leaves the component. A change that comes without focus, such as a
+ * file dropped on it, is followed by all three. An empty multiple choice has no
+ * input, so no `focusout` tells the form that the user has left it.
  */
 export interface RemoteField<Value, Type extends string> {
   as(type: Type): { readonly name: string };
+  value(): unknown;
   issues(): readonly RemoteFieldIssue[] | undefined;
+  allIssues?(): readonly RemoteFieldIssue[] | undefined;
   set(value: Value): unknown;
 }
 
@@ -53,6 +67,28 @@ export interface RemoteFieldBinding {
   readonly name: string | undefined;
   /** The field's first issue message, `undefined` without a field or an issue. */
   readonly issue: string | undefined;
+  /** For every hidden input the component posts through. */
+  readonly control: Attachment<HTMLInputElement>;
+  /**
+   * For each element that holds what the user operates: the component's root,
+   * and a panel rendered outside it. Focus leaving all of them leaves the field.
+   * Not for a component whose posted input takes the focus itself.
+   */
+  readonly block: Attachment<HTMLElement>;
+  /** Whether a binding fired this event, as opposed to the browser. */
+  announced(event: Event): boolean;
+  /**
+   * Call right after writing a value the user chose, so the form hears of it by
+   * events.
+   */
+  edited(): void;
+  /**
+   * What the browser submitted, when the server refused it and rendered the
+   * page again. `hydrating`: whether this instance takes over server markup.
+   * On any other mount the field still holds what an earlier use of the form
+   * left in it, and the component's own value is the one to show.
+   */
+  sent(hydrating: boolean): unknown;
   /**
    * Hands the posted value to `field.set()` now, changed or not: for a named
    * control whose `input` event or reset reached the form with a value the
@@ -68,12 +104,23 @@ export interface RemoteFieldBinding {
   adopt(): void;
 }
 
+interface RemoteFieldOptions {
+  /**
+   * When `change` follows `input`: with every choice, or, for a value that is
+   * typed or dragged into place, once focus leaves.
+   */
+  change?: 'each' | 'leave';
+}
+
 interface RemoteFieldInputs<Value, Type extends string> {
   field: RemoteField<Value, Type> | undefined;
   /** The `as()` type the field's name is asked for. */
   type: Type;
   name: string | undefined;
 }
+
+// Shared by all bindings: a range has two on one root, each hearing the other's.
+const announced = new WeakSet<Event>();
 
 /** Arrays element by element, everything else (a `File` included) by identity. */
 function samePosted(a: unknown, b: unknown): boolean {
@@ -90,15 +137,16 @@ function samePosted(a: unknown, b: unknown): boolean {
  * @param owner - Prefixes the DEV warning when both `name` and a field are given.
  * @param inputs - Reads the component's field and `name` props.
  * @param posted - Reads the value the component posts, in the field's type.
- *   A change reaches `field.set()`; the value at mount and a value equal to the
- *   last one do not, because Kit's `set()` marks the field touched and dirty
- *   and compares by identity, so an equal array posted afresh (a Select's
- *   `options` replaced by an equal copy) would count as an edit.
+ *   A change reaches the form; the value at mount and a value equal to the last
+ *   one do not, because Kit marks the field dirty and compares by identity, so
+ *   an equal array posted afresh (a Select's `options` replaced by an equal
+ *   copy) would count as an edit.
  */
 export function useRemoteField<Value, Type extends string>(
   owner: string,
   inputs: () => RemoteFieldInputs<Value, Type>,
-  posted: () => Value
+  posted: () => Value,
+  { change = 'each' }: RemoteFieldOptions = {}
 ): RemoteFieldBinding {
   if (import.meta.env?.DEV) {
     const { field, name } = inputs();
@@ -113,19 +161,86 @@ export function useRemoteField<Value, Type extends string>(
     const { field, type, name } = inputs();
     return field ? field.as(type).name : name;
   });
-  const issue = $derived(inputs().field?.issues()?.[0]?.message);
+  const issue = $derived.by(() => {
+    const { field } = inputs();
+    return (field?.allIssues?.() ?? field?.issues())?.[0]?.message;
+  });
 
-  // Untracked: Kit's `set()` reads the form's input state, which `set()`
-  // itself writes, so a tracked call would re-run the effect on its own write.
+  const controls = new Set<HTMLInputElement>();
+  const parts = new Set<HTMLElement>();
+  // An `input` event is out whose `change` is still to come.
+  let changePending = false;
+  let leaving = false;
+
+  const hasFocus = () =>
+    [...parts, ...controls].some((part) => part.contains(document.activeElement));
+
+  function announce(type: 'input' | 'change') {
+    const event = new Event(type, { bubbles: true });
+    announced.add(event);
+    ([...controls][0] ?? [...parts][0])?.dispatchEvent(event);
+  }
+
+  // Everything below is untracked: Kit reads the form's input state in `set()`
+  // and in its listeners, which also write it, so a tracked call would re-run
+  // the effect on its own write.
   const write = (value: Value) => untrack(() => inputs().field?.set(value));
+
+  // Kit's listener reads the posted input on `input`, which marks the field
+  // dirty and leaves the checking to `focusout`, as for a native control;
+  // `set()` would do both at once.
+  function report(value: Value) {
+    untrack(() => {
+      const { field } = inputs();
+      if (!field) return;
+      const heard = controls.size > 0;
+      if (heard) announce('input');
+      if (!samePosted(field.value(), value)) field.set(value);
+      // From an unnamed element Kit ignores it, and a form that validates on
+      // `input` still hears that something changed.
+      if (!heard) announce('input');
+      if (change === 'each') announce('change');
+      else changePending = true;
+      // Nothing is left to leave: a stepper button that takes no focus, a drop,
+      // a value that was committed late.
+      if (!hasFocus()) void leave(null);
+    });
+  }
+
+  async function leave(to: EventTarget | null) {
+    if (leaving) return;
+    leaving = true;
+    // The component may settle its value in this very event, or move focus.
+    await tick();
+    leaving = false;
+    if (hasFocus()) return;
+    untrack(() => {
+      if (!inputs().field) return;
+      if (changePending) {
+        changePending = false;
+        announce('change');
+      }
+      // Kit listens in the capture phase, which a bubbling-less event passes
+      // too. Bubbling, it would tell every `onfocusout` around the component
+      // about the same departure twice.
+      [...controls][0]?.dispatchEvent(new FocusEvent('focusout', { relatedTarget: to }));
+    });
+  }
 
   // Unset until the first run, which is the mount.
   let last: { value: Value } | undefined;
+  // The posted values of the user's changes that no run below has seen yet. More
+  // than one where an `await` in the page holds them back, and each has its run.
+  let users: { value: Value }[] = [];
   $effect(() => {
     const value = posted();
     const previous = last;
+    const at = users.findIndex((entry) => samePosted(entry.value, value));
     last = { value };
-    if (previous && !samePosted(previous.value, value)) write(value);
+    users = users.slice(at + 1);
+    if (!previous || samePosted(previous.value, value)) return;
+    if (at === -1) write(value);
+    else report(value);
   });
 
   return {
@@ -134,6 +249,44 @@ export function useRemoteField<Value, Type extends string>(
     },
     get issue() {
       return issue;
+    },
+    announced: (event) => announced.has(event),
+    control(node) {
+      controls.add(node);
+      return () => {
+        controls.delete(node);
+      };
+    },
+    block(node) {
+      parts.add(node);
+      const offFocusOut = on(node, 'focusout', ({ relatedTarget: to }) => {
+        if (to instanceof Node && [...parts].some((part) => part.contains(to))) return;
+        void leave(to);
+      });
+      // The browser has fired it for text typed into the visible input.
+      const offChange = on(node, 'change', (event) => {
+        if (!announced.has(event)) changePending = false;
+      });
+      return () => {
+        parts.delete(node);
+        offFocusOut();
+        offChange();
+      };
+    },
+    edited() {
+      const entry = { value: untrack(posted) };
+      users.push(entry);
+      // It may never get a run: a value equal to the last one, or one that the
+      // app has replaced at once. Kept, it would pass a later change from code
+      // off as the user's.
+      const drop = () => {
+        users = users.filter((other) => other !== entry);
+      };
+      settled().then(drop, drop);
+    },
+    sent(hydrating) {
+      if (!hydrating && typeof document !== 'undefined') return undefined;
+      return untrack(() => inputs().field?.value());
     },
     push() {
       const value = untrack(posted);

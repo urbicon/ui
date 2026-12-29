@@ -14,14 +14,14 @@ import RadioHarness from '#lib/primitives/RadioGroup/__fixtures__/RadioHarness.s
 import Select from '#lib/primitives/Select/Select.svelte';
 import Slider from '#lib/primitives/Slider/Slider.svelte';
 import Toggle from '#lib/primitives/Toggle/Toggle.svelte';
-import { fakeRemoteField, fakeRemoteForm } from './__fixtures__/fake-remote-field.svelte';
+import { compileAsync } from './__fixtures__/compile-async';
+import { remoteField, remoteForm } from './__fixtures__/remote-form.svelte';
 import { createIntakeEntry } from './file-intake';
 
-// Each component bound to a field that names inputs as Kit's runtime does. What
-// a remote form receives is decided by the posted input's name and value at
-// submit (Kit builds the payload from `new FormData(form)`), so that is what
-// these assert; the real round trip through Kit is the scratch-app rig in the
-// PR, not this file.
+// Each component bound to a field of Kit's own client form. What a remote form
+// receives is decided by the posted input's name and value at submit (Kit
+// builds the payload from `new FormData(form)`), so that is what these assert;
+// the submit itself, and pages rendered by a server, are not covered here.
 
 let dispose: (() => void) | undefined;
 
@@ -60,17 +60,10 @@ function bound<T extends Record<string, unknown>>(initial: T): T {
   return props;
 }
 
-/**
- * A form with a fake remote form attached before the component mounts, so its
- * reset listener runs first, as Kit's does.
- */
 function inForm() {
-  const kit = fakeRemoteForm();
   const form = document.createElement('form');
   document.body.append(form);
-  kit.attach(form);
   return {
-    kit,
     form,
     mountIn(component: Component<any>, props: Record<string, unknown>) {
       const instance = mount(component, { target: form, props });
@@ -78,6 +71,33 @@ function inForm() {
       flushSync();
     }
   };
+}
+
+/**
+ * A form with a remote form attached before the component mounts, so its reset
+ * listener runs first, as with `<form {...remote}>`.
+ */
+function inRemoteForm() {
+  const kit = remoteForm();
+  const rig = inForm();
+  const detach = kit.attach(rig.form);
+  return {
+    ...rig,
+    kit,
+    mountIn(component: Component<any>, props: Record<string, unknown>) {
+      rig.mountIn(component, props);
+      const unmountIt = dispose;
+      dispose = () => {
+        unmountIt?.();
+        detach?.();
+      };
+    }
+  };
+}
+
+function withField(path: string) {
+  const { kit, ...rig } = inRemoteForm();
+  return { ...rig, field: kit.field(path) };
 }
 
 const task = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -287,12 +307,12 @@ const CASES: Case[] = [
 describe('field prop', () => {
   describe.each(CASES)('$title', (c) => {
     it('posts under the name the field gives', () => {
-      render(c.component, { ...c.props, field: fakeRemoteField(c.path) });
+      render(c.component, { ...c.props, field: remoteField(c.path) });
       expect(posted(c.name)).toEqual(c.value);
     });
 
     it('shows the first issue as the error, with aria-invalid', () => {
-      const field = fakeRemoteField(c.path);
+      const field = remoteField(c.path);
       render(c.component, { ...c.props, field });
       expect(invalidCount()).toBe(0);
 
@@ -304,7 +324,7 @@ describe('field prop', () => {
     });
 
     it('lets an explicit error win over the issue, an empty one included', () => {
-      const field = fakeRemoteField(c.path);
+      const field = remoteField(c.path);
       field.setIssues([{ message: 'From the server' }]);
       const props = render(c.component, { ...c.props, field, error: 'Explicit' });
       if (c.message !== false) expect(alertText()).toBe('Explicit');
@@ -325,7 +345,7 @@ describe('field prop', () => {
 
     it('posts the field name and warns in development when name is set too', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      render(c.component, { ...c.props, name: 'plain', field: fakeRemoteField(c.path) });
+      render(c.component, { ...c.props, name: 'plain', field: remoteField(c.path) });
       expect(posted(c.name)).toEqual(c.value);
       expect(posted('plain')).toEqual([]);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('`name` is ignored'));
@@ -334,7 +354,7 @@ describe('field prop', () => {
     it.skipIf(Object.keys(c.change).length === 0)(
       'hands a change after mount, not the mount, to field.set()',
       () => {
-        const field = fakeRemoteField(c.path);
+        const field = remoteField(c.path);
         const props = render(c.component, { ...c.props, field });
         expect(field.sets).toEqual([]);
 
@@ -350,7 +370,7 @@ describe('field prop', () => {
     { title: 'Combobox', component: Combobox }
   ])('$title multiple', ({ component }) => {
     it('hands an equal options copy nothing: the posted array is equal', () => {
-      const field = fakeRemoteField('tags');
+      const field = remoteField('tags');
       const props = render(component, { options: OPTIONS, multiple: true, value: ['de'], field });
 
       props.options = OPTIONS.map((option) => ({ ...option }));
@@ -367,8 +387,8 @@ describe('field prop', () => {
     it('posts each half under its own field', () => {
       render(DateRangePicker, {
         value: range,
-        startField: fakeRemoteField('from'),
-        endField: fakeRemoteField('to')
+        startField: remoteField('from'),
+        endField: remoteField('to')
       });
       expect(posted('from/f1')).toEqual(['2026-03-04']);
       expect(posted('to/f1')).toEqual(['2026-03-09']);
@@ -376,8 +396,8 @@ describe('field prop', () => {
     });
 
     it("shows the start field's issue first, the end field's without one", () => {
-      const startField = fakeRemoteField('from');
-      const endField = fakeRemoteField('to');
+      const startField = remoteField('from');
+      const endField = remoteField('to');
       render(DateRangePicker, { value: range, startField, endField });
 
       endField.setIssues([{ message: 'End before start' }]);
@@ -396,8 +416,8 @@ describe('field prop', () => {
     });
 
     it('hands both halves to their fields after a change', () => {
-      const startField = fakeRemoteField('from');
-      const endField = fakeRemoteField('to');
+      const startField = remoteField('from');
+      const endField = remoteField('to');
       const props = render(DateRangePicker, { value: range, startField, endField });
       props.value = undefined;
       flushSync();
@@ -411,8 +431,8 @@ describe('field prop', () => {
       render(Slider, {
         range: true,
         value: [20, 80],
-        minField: fakeRemoteField('lo'),
-        maxField: fakeRemoteField('hi')
+        minField: remoteField('lo'),
+        maxField: remoteField('hi')
       });
       expect(posted('n:lo/f1')).toEqual(['20']);
       expect(posted('n:hi/f1')).toEqual(['80']);
@@ -420,8 +440,8 @@ describe('field prop', () => {
     });
 
     it("shows the min field's issue first, the max field's without one", () => {
-      const minField = fakeRemoteField('lo');
-      const maxField = fakeRemoteField('hi');
+      const minField = remoteField('lo');
+      const maxField = remoteField('hi');
       render(Slider, { range: true, value: [20, 80], minField, maxField });
 
       maxField.setIssues([{ message: 'High end at most 90' }]);
@@ -440,8 +460,8 @@ describe('field prop', () => {
     });
 
     it('hands both thumbs to their fields after a change', () => {
-      const minField = fakeRemoteField('lo');
-      const maxField = fakeRemoteField('hi');
+      const minField = remoteField('lo');
+      const maxField = remoteField('hi');
       const props = render(Slider, { range: true, value: [20, 80], minField, maxField });
       props.value = [30, 70];
       flushSync();
@@ -450,8 +470,8 @@ describe('field prop', () => {
     });
 
     it('posts and shows nothing of a field whose mode is off', () => {
-      const field = fakeRemoteField('volume');
-      const minField = fakeRemoteField('lo');
+      const field = remoteField('volume');
+      const minField = remoteField('lo');
       field.setIssues([{ message: 'Single only' }]);
       minField.setIssues([{ message: 'Range only' }]);
       const props = render(Slider, { range: true, value: [20, 80], field, minField });
@@ -470,14 +490,14 @@ describe('field prop', () => {
 
   describe('RadioGroup', () => {
     it('names every radio for the field, so only the checked one posts', () => {
-      render(RadioHarness, { items: PLANS, value: 'free', field: fakeRemoteField('plan') });
+      render(RadioHarness, { items: PLANS, value: 'free', field: remoteField('plan') });
       const radios = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
       expect(radios.map((radio) => radio.name)).toEqual(['plan/f1', 'plan/f1']);
       expect(posted('plan/f1')).toEqual(['free']);
     });
 
     it('hands nothing checked to the field as undefined', () => {
-      const field = fakeRemoteField('plan');
+      const field = remoteField('plan');
       const props = render(RadioHarness, { items: PLANS, value: 'free', field });
       props.value = undefined;
       flushSync();
@@ -488,7 +508,7 @@ describe('field prop', () => {
     // The form reads a radio off its `input` event, before the parent has said
     // no, and the posted value never changes, so nothing else would correct it.
     it('hands the field the value the parent kept when it refuses a choice', () => {
-      const field = fakeRemoteField('plan');
+      const field = remoteField('plan');
       const props = render(RadioHarness, {
         items: PLANS,
         value: 'free',
@@ -521,7 +541,7 @@ describe('field prop', () => {
 
     it('hands the file list to a File[] field', () => {
       permissiveTransfer();
-      const field = fakeRemoteField('attachments');
+      const field = remoteField('attachments');
       const props = render(FileUpload, { field, files: [] });
       const pdf = new File(['%PDF'], 'a.pdf', { type: 'application/pdf' });
       props.files = [createIntakeEntry(pdf)];
@@ -530,7 +550,7 @@ describe('field prop', () => {
     });
 
     it('lets an explicit aria-invalid win over the issue', () => {
-      const field = fakeRemoteField('attachments');
+      const field = remoteField('attachments');
       field.setIssues([{ message: 'Too large' }]);
       render(FileUpload, { field, 'aria-invalid': 'false' });
       const input = document.querySelector<HTMLInputElement>('input[type="file"]');
@@ -539,7 +559,7 @@ describe('field prop', () => {
 
     it('hands the one file to a File field under maxFiles={1}', () => {
       permissiveTransfer();
-      const field = fakeRemoteField('avatar');
+      const field = remoteField('avatar');
       const props = render(FileUpload, { field, maxFiles: 1, files: [] });
       const png = new File(['png'], 'me.png', { type: 'image/png' });
       props.files = [createIntakeEntry(png)];
@@ -569,6 +589,21 @@ function pickableFiles(input: HTMLInputElement) {
       };
       get files() {
         return [...this.#files];
+      }
+    }
+  );
+  // Nor does its FormData see files that are not in a FileList.
+  vi.stubGlobal(
+    'FormData',
+    class extends FormData {
+      constructor(source?: HTMLFormElement) {
+        super(source);
+        if (source !== input.form || !input.name) return;
+        this.delete(input.name);
+        // An empty file input posts one nameless, empty file.
+        for (const file of files.length > 0 ? files : [new File([], '')]) {
+          this.append(input.name, file);
+        }
       }
     }
   );
@@ -624,7 +659,7 @@ const textInput = (form: HTMLFormElement) =>
 
 describe('a rejected pick', () => {
   it('leaves the input, the list and the field on the files kept', () => {
-    const { kit, form, mountIn } = inForm();
+    const { kit, form, mountIn } = inRemoteForm();
     const field = kit.field('avatar');
     mountIn(FileUpload, bound({ field, maxFiles: 1, files: [] as unknown[] }));
     const picker = pickableFiles(form.querySelector('input[type="file"]') as HTMLInputElement);
@@ -676,7 +711,7 @@ const PICKERS: PickerCase[] = [
 ];
 
 /**
- * Mounts a picker bound to fields of a fake remote form. `beforeMount` adds
+ * Mounts a picker bound to fields of a remote form. `beforeMount` adds
  * listeners where a consumer's `<form onreset>` sits: on the form, ahead of
  * the picker's own.
  */
@@ -684,7 +719,7 @@ function mountPicker(
   c: PickerCase,
   beforeMount?: (form: HTMLFormElement, props: { value: unknown }) => void
 ) {
-  const { kit, form, mountIn } = inForm();
+  const { kit, form, mountIn } = inRemoteForm();
   const fieldProps = Object.fromEntries(
     Object.entries(c.fields).map(([prop, path]) => [prop, kit.field(path)])
   );
@@ -717,10 +752,11 @@ function mountRefused(c: PickerCase) {
   props.maxDate = new Date(2026, 3, 1);
   typeAndLeave(text, c.typed);
   expect(alertText()).toBe('Date is outside the allowed range');
+  for (const path of Object.values(c.fields)) expect(picker.kit.field(path).value()).toBe('');
   return {
     ...picker,
     mountedText,
-    /** What each field's `set()` received, by path. */
+    /** What each field's `set()` received, by path: nothing for the typed text. */
     sets: () =>
       Object.entries(c.fields).map(([prop, path]): [string, unknown[]] => [
         path,
@@ -737,7 +773,7 @@ describe('a refused date', () => {
 
     expect(props.value).toEqual(c.picked);
     for (const [path, seen] of sets()) {
-      expect(seen).toEqual(['', c.posted[path]]);
+      expect(seen).toEqual([c.posted[path]]);
       expect(posted(`${path}/f1`)).toEqual([c.posted[path]]);
     }
   });
@@ -750,12 +786,12 @@ describe('a refused date', () => {
     flushSync();
     expect(props.value).toEqual(c.mounted);
     expect(text.value).toBe(c.typed);
-    for (const [, seen] of sets()) expect(seen).toEqual(['']);
+    for (const [, seen] of sets()) expect(seen).toEqual([]);
 
     props.disabled = false;
     flushSync();
     expect(props.value).toEqual(c.picked);
-    for (const [path, seen] of sets()) expect(seen).toEqual(['', c.posted[path]]);
+    for (const [path, seen] of sets()) expect(seen).toEqual([c.posted[path]]);
   });
 });
 
@@ -867,7 +903,7 @@ describe('a form reset', () => {
   );
 
   it('empties FileUpload: the list, the input and the field', async () => {
-    const { kit, form, mountIn } = inForm();
+    const { kit, form, mountIn } = inRemoteForm();
     const field = kit.field('attachments');
     const props = bound({ field, files: [] as unknown[] });
     mountIn(FileUpload, props);
@@ -919,7 +955,7 @@ describe('a form reset', () => {
       { ...write, flush: false, dispatch: 'flushed after it, as by form.reset()' }
     ])
   )("keeps the FileUpload $title the form's onreset sets, $dispatch", async (c) => {
-    const { kit, form, mountIn } = inForm();
+    const { kit, form, mountIn } = inRemoteForm();
     const field = kit.field(c.path);
     const props = bound({ field, files: [] as unknown[], ...c.props });
     const kept = new File(['kept'], 'kept.pdf', { type: 'application/pdf' });
@@ -1024,7 +1060,7 @@ describe('a form reset that lifts the limit a date was refused for', () => {
       expect(props.value).toEqual(c.picked);
       expect(text.value).toBe(c.typed);
       expect(alertText()).toBeUndefined();
-      for (const [path, seen] of sets()) expect(seen).toEqual(['', c.posted[path]]);
+      for (const [path, seen] of sets()) expect(seen).toEqual([c.posted[path]]);
     }
   );
 });
@@ -1033,7 +1069,7 @@ describe('a FileUpload reset', () => {
   it.each(resets)(
     'empties the list on $dispatch without marking the field dirty again',
     async ({ dispatch, reset }) => {
-      const { kit, form, mountIn } = inForm();
+      const { kit, form, mountIn } = inRemoteForm();
       const field = kit.field('attachments');
       const props = bound({ field, files: [] as unknown[] });
       mountIn(FileUpload, props);
@@ -1050,7 +1086,7 @@ describe('a FileUpload reset', () => {
       // After a reset button outside async mode, Kit reads the form before the
       // browser empties the file input, so `value()` keeps the old list there,
       // as it does for a native file input spread with `as('file multiple')`.
-      // The fake reads after jsdom's reset and cannot show that.
+      // jsdom's reset has emptied it by then, so this cannot show that.
       if (dispatch === 'form.reset()') expect(field.value()).toEqual([]);
     }
   );
@@ -1276,7 +1312,7 @@ const KEEPERS: KeeperCase[] = [
 ];
 
 /**
- * Mounts a control bound to fields of a fake remote form. `beforeMount` adds
+ * Mounts a control bound to fields of a remote form. `beforeMount` adds
  * listeners where a consumer's `<form onreset>` sits: on the form, ahead of
  * the control's own.
  */
@@ -1284,7 +1320,7 @@ function mountKeeper(
   c: KeeperCase,
   beforeMount?: (form: HTMLFormElement, props: Record<string, unknown>) => void
 ) {
-  const { kit, form, mountIn } = inForm();
+  const { kit, form, mountIn } = inRemoteForm();
   const fieldProps = Object.fromEntries(
     Object.entries(c.fields).map(([prop, path]) => [prop, kit.field(path)])
   );
@@ -1295,7 +1331,7 @@ function mountKeeper(
 }
 
 function expectPostedAndHeld(
-  kit: ReturnType<typeof fakeRemoteForm>,
+  kit: ReturnType<typeof remoteForm>,
   expected: { posted: Record<string, string[]>; held: Record<string, unknown> }
 ) {
   for (const [name, values] of Object.entries(expected.posted)) {
@@ -1421,20 +1457,21 @@ const checkResets = CHECKS.flatMap((c) =>
 );
 
 /**
- * Mounts a checkbox in a form with a fake remote form attached, bound to its
- * field or posting under a plain name.
+ * Mounts a checkbox bound to a field of a remote form, or posting under a plain
+ * name in a form without one: Kit refuses a name it did not give out.
  */
 function mountCheck(
   c: (typeof checkResets)[number],
   beforeMount?: (form: HTMLFormElement, props: Record<string, unknown>) => void,
   checked = false
 ) {
-  const { kit, form, mountIn } = inForm();
-  const field = kit.field('subscribe');
+  const { field, form, mountIn } = c.withField
+    ? withField('subscribe')
+    : { ...inForm(), field: undefined };
   const props = bound({
     label: 'Subscribe',
     checked,
-    ...(c.withField ? { field } : { name: 'subscribe' })
+    ...(field ? { field } : { name: 'subscribe' })
   });
   beforeMount?.(form, props);
   mountIn(c.component, props);
@@ -1457,7 +1494,7 @@ describe('a form reset of a checkbox', () => {
       expect(props.checked).toBe(true);
       expect(box.checked).toBe(true);
       expect(posted(name)).toEqual(['on']);
-      if (c.withField) {
+      if (field) {
         expect(field.value()).toBe(true);
         expect(field.dirty()).toBe(false);
       }
@@ -1488,7 +1525,7 @@ describe('a form reset of a checkbox', () => {
       expect(props.checked).toBe(c.to);
       expect(box.checked).toBe(c.to);
       expect(posted(name)).toEqual(c.to ? ['on'] : []);
-      if (c.withField) {
+      if (field) {
         expect(field.value()).toBe(c.to ? true : undefined);
         expect(field.dirty()).toBe(false);
       }
@@ -1504,13 +1541,14 @@ describe('two clicks on a Toggle before a flush', () => {
     { mode: 'bound, with a field', bind: true, withField: true },
     { mode: 'bound, with a name', bind: true, withField: false },
     { mode: 'unbound, with a name', bind: false, withField: false }
-  ])('leave it off, $mode', async ({ bind, withField }) => {
-    const { kit, form, mountIn } = inForm();
-    const field = kit.field('gift');
+  ])('leave it off, $mode', async ({ bind, withField: hasField }) => {
+    const { field, form, mountIn } = hasField
+      ? withField('gift')
+      : { ...inForm(), field: undefined };
     const initial = {
       label: 'Gift',
       checked: false,
-      ...(withField ? { field } : { name: 'gift' })
+      ...(field ? { field } : { name: 'gift' })
     };
     const props = bind ? bound(initial) : initial;
     mountIn(Toggle, props);
@@ -1522,8 +1560,391 @@ describe('two clicks on a Toggle before a flush', () => {
 
     expect(box.checked).toBe(false);
     expect(box.getAttribute('aria-checked')).toBe('false');
-    expect(posted(withField ? 'b:gift/f1' : 'gift')).toEqual([]);
+    expect(posted(field ? 'b:gift/f1' : 'gift')).toEqual([]);
     if (bind) expect(props.checked).toBe(false);
-    if (withField) expect(field.value()).toBe(false);
+    if (field) expect(field.value()).toBe(false);
+  });
+});
+
+const pickOption = (form: HTMLFormElement, index: number) => {
+  form.querySelector<HTMLElement>('[aria-haspopup="listbox"]')?.click();
+  flushSync();
+  document.querySelectorAll<HTMLElement>('[role="option"]')[index].click();
+  flushSync();
+};
+
+const typeAndEnter = (form: HTMLFormElement, text: string) => {
+  typeText(textInput(form), text);
+  textInput(form).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  flushSync();
+};
+
+interface UserCase {
+  title: string;
+  component: Component<any>;
+  fields: Record<string, string>;
+  props: Record<string, unknown>;
+  /** What the user does, with the focus already in the first control. */
+  act: (form: HTMLFormElement) => void;
+  /** Field path → the value Kit holds afterwards. */
+  held: Record<string, unknown>;
+  /** The events the form has heard by then … */
+  heard: string[];
+  /** … and those that follow once the focus has left. */
+  left?: string[];
+}
+
+const keeper = (title: string) => {
+  const { component, fields, props, edit } = KEEPERS.find((c) => c.title === title) as KeeperCase;
+  return { title, component, fields, props, act: (form: HTMLFormElement) => edit(form, {}) };
+};
+
+const USER_CASES: UserCase[] = [
+  {
+    ...keeper('NumberInput'),
+    held: { qty: 12 },
+    heard: ['input n:qty/f1'],
+    left: ['change n:qty/f1']
+  },
+  {
+    ...keeper('CurrencyInput'),
+    act: (form) => typeText(textInput(form), '50'),
+    held: { amount: 5000 },
+    heard: ['input n:amount/f1'],
+    left: ['change n:amount/f1']
+  },
+  {
+    ...keeper('PinInput'),
+    held: { code: '1234' },
+    heard: Array(4).fill('input code/f1'),
+    left: ['change code/f1']
+  },
+  {
+    ...keeper('Slider'),
+    held: { volume: 41 },
+    heard: ['input n:volume/f1'],
+    left: ['change n:volume/f1']
+  },
+  {
+    ...keeper('Combobox'),
+    held: { country: 'fr' },
+    heard: ['input country/f1', 'change country/f1']
+  },
+  {
+    title: 'Select',
+    component: Select,
+    fields: { field: 'country' },
+    props: { options: OPTIONS, value: 'de' },
+    act: (form) => pickOption(form, 1),
+    held: { country: 'fr' },
+    heard: ['input country/f1', 'change country/f1']
+  },
+  {
+    title: 'Select multiple',
+    component: Select,
+    fields: { field: 'tags' },
+    props: { options: OPTIONS, multiple: true, value: ['de'] },
+    act: (form) => pickOption(form, 1),
+    held: { tags: ['de', 'fr'] },
+    heard: ['input tags[]/f1', 'change tags[]/f1']
+  },
+  {
+    title: 'DatePicker',
+    component: DatePicker,
+    fields: { field: 'due' },
+    props: { value: '2026-03-04', locale: 'en-US' },
+    act: (form) => typeAndEnter(form, '05/06/2026'),
+    held: { due: '2026-05-06' },
+    heard: ['input due/f1', 'change due/f1']
+  },
+  {
+    title: 'DateRangePicker',
+    component: DateRangePicker,
+    fields: { startField: 'from', endField: 'to' },
+    props: { value: { start: new Date(2026, 2, 4), end: new Date(2026, 2, 9) }, locale: 'en-US' },
+    act: (form) => typeAndEnter(form, '05/01/2026 – 05/02/2026'),
+    held: { from: '2026-05-01', to: '2026-05-02' },
+    heard: ['input from/f1', 'input to/f1'],
+    left: ['change from/f1', 'change to/f1']
+  },
+  {
+    ...keeper('TimeInput'),
+    held: { start: '09:30' },
+    heard: ['input start/f1'],
+    left: ['change start/f1']
+  }
+];
+
+/** The events a form hears from its named inputs, as `<form oninput onchange>` does. */
+function listen(form: HTMLFormElement) {
+  const heard: string[] = [];
+  for (const type of ['input', 'change']) {
+    form.addEventListener(type, ({ target }) => {
+      const { name } = target as HTMLInputElement;
+      if (name) heard.push(`${type} ${name}`);
+    });
+  }
+  return heard;
+}
+
+function mountForUser(c: Pick<UserCase, 'component' | 'fields' | 'props'>) {
+  const { kit, form, mountIn } = inRemoteForm();
+  const fields = Object.entries(c.fields).map(([prop, path]) => ({ prop, field: kit.field(path) }));
+  const props = bound({
+    ...c.props,
+    ...Object.fromEntries(fields.map(({ prop, field }) => [prop, field]))
+  });
+  const heard = listen(form);
+  mountIn(c.component, props);
+  const elsewhere = document.createElement('button');
+  document.body.append(elsewhere);
+  return {
+    kit,
+    form,
+    props,
+    heard,
+    fields: fields.map(({ field }) => field),
+    enter: () =>
+      form
+        .querySelector<HTMLElement>('input:not([type="hidden"]), button, [role="slider"]')
+        ?.focus(),
+    async leave() {
+      elsewhere.focus();
+      await settle();
+    }
+  };
+}
+
+describe('a change the user makes', () => {
+  it.each(USER_CASES)('reaches the form from $title as events, not through set()', async (c) => {
+    const { kit, form, heard, fields, enter, leave } = mountForUser(c);
+    enter();
+    c.act(form);
+    await settle();
+
+    expect(heard).toEqual(c.heard);
+    for (const [path, value] of Object.entries(c.held)) {
+      expect(kit.field(path).value()).toEqual(value);
+      expect(kit.field(path).dirty()).toBe(true);
+      expect(kit.field(path).touched()).toBe(false);
+    }
+    expect(fields.flatMap((field) => field.sets)).toEqual([]);
+
+    await leave();
+    expect(heard).toEqual([...c.heard, ...(c.left ?? [])]);
+    for (const path of Object.keys(c.held)) expect(kit.field(path).touched()).toBe(true);
+  });
+
+  it.each(USER_CASES)('that focus passes through $title is none', async (c) => {
+    const { kit, heard, enter, leave } = mountForUser(c);
+    enter();
+    await leave();
+
+    expect(heard).toEqual([]);
+    for (const path of Object.values(c.fields)) {
+      expect(kit.field(path).touched()).toBe(true);
+      expect(kit.field(path).dirty()).toBe(false);
+    }
+  });
+
+  it('shows no message before focus leaves the field, and each one after that', async () => {
+    const { kit, form, enter, leave } = mountForUser(keeper('NumberInput'));
+    const tooSmall = { message: 'too small', path: ['qty'] };
+    enter();
+    typeText(textInput(form), '1');
+    await settle();
+    await kit.validate(tooSmall);
+    flushSync();
+    expect(alertText()).toBeUndefined();
+
+    await leave();
+    await kit.validate(tooSmall);
+    flushSync();
+    expect(alertText()).toBe('too small');
+
+    enter();
+    typeText(textInput(form), '12');
+    await settle();
+    await kit.validate();
+    flushSync();
+    expect(alertText()).toBeUndefined();
+  });
+
+  it.each([
+    { title: 'PinInput', path: 'code' },
+    { title: 'TimeInput', path: 'start' }
+  ])('does not leave a $title whose focus moves to its next part', async ({ title, path }) => {
+    const { kit, form } = mountForUser(keeper(title));
+    const [first, second] = visibleInputs(form);
+    first.focus();
+    second.focus();
+    await settle();
+    expect(kit.field(path).touched()).toBe(false);
+  });
+
+  // A pick fires its own events, which Kit reads as the files picked.
+  it('reaches the form from FileUpload as the whole list, with events for a removal', async () => {
+    const { kit, form, heard, fields } = mountForUser({
+      component: FileUpload,
+      fields: { field: 'attachments' },
+      props: { files: [] }
+    });
+    const picker = pickableFiles(form.querySelector('input[type="file"]') as HTMLInputElement);
+    const [a, b] = ['a.txt', 'b.txt'].map((name) => new File(['x'], name));
+    const events = ['input attachments[]/f1', 'change attachments[]/f1'];
+    picker.pick(a);
+    picker.pick(b);
+    await settle();
+    expect(heard).toEqual([...events, ...events]);
+    expect(kit.field('attachments').value()).toEqual([a, b]);
+
+    const sets = fields[0].sets.length;
+    form.querySelector<HTMLElement>('[role="list"] button')?.click();
+    await settle();
+    expect(heard).toEqual([...events, ...events, ...events]);
+    expect(kit.field('attachments').value()).toEqual([b]);
+    expect(fields[0].sets).toHaveLength(sets);
+  });
+
+  // A stepper button leaves the focus where it is, and a drop moves none.
+  it('is over at once where the block has no focus: a step of NumberInput', async () => {
+    const { kit, form, heard } = mountForUser(keeper('NumberInput'));
+    const left: unknown[] = [];
+    form.addEventListener('focusout', (event) => left.push(event.target), true);
+    const step = [...form.querySelectorAll('button')].at(-1) as HTMLElement;
+    const before = kit.field('qty').value();
+    for (const clicks of [1, 2]) {
+      step.click();
+      await settle();
+      const events = ['input n:qty/f1', 'change n:qty/f1'];
+      expect(heard).toEqual(Array(clicks).fill(events).flat());
+      expect(left).toHaveLength(clicks);
+    }
+    expect(kit.field('qty').value()).not.toBe(before);
+    expect(kit.field('qty').touched()).toBe(true);
+  });
+
+  it('is over at once where the block has no focus: a file dropped on FileUpload', async () => {
+    const { kit, form, heard } = mountForUser({
+      component: FileUpload,
+      fields: { field: 'attachments' },
+      props: { files: [] }
+    });
+    pickableFiles(form.querySelector('input[type="file"]') as HTMLInputElement);
+    const dropped = new File(['x'], 'a.txt');
+    const drop = new Event('drop', { bubbles: true, cancelable: true });
+    Object.assign(drop, { dataTransfer: { files: [dropped], types: ['Files'] } });
+    form.querySelector('[data-blocks-dropzone-state]')?.dispatchEvent(drop);
+    await settle();
+    expect(heard).toEqual(['input attachments[]/f1', 'change attachments[]/f1']);
+    expect(kit.field('attachments').value()).toEqual([dropped]);
+    expect(kit.field('attachments').touched()).toBe(true);
+  });
+
+  it('still holds the code when onComplete submits the form', () => {
+    const posts: string[][] = [];
+    const { form } = mountForUser({
+      ...keeper('PinInput'),
+      props: { ...keeper('PinInput').props, onComplete: () => posts.push(posted('code/f1')) }
+    });
+    keeper('PinInput').act(form);
+    expect(posts).toEqual([['1234']]);
+  });
+
+  it('reaches the field where no input is left to post it, and the form still hears of it', async () => {
+    const { kit, form, fields } = mountForUser({
+      component: Select,
+      fields: { field: 'tags' },
+      props: { options: OPTIONS, multiple: true, value: ['de'] }
+    });
+    const inputs = vi.fn();
+    form.addEventListener('input', inputs);
+    pickOption(form, 0);
+    await settle();
+
+    expect(posted('tags[]/f1')).toEqual([]);
+    expect(fields[0].sets).toEqual([[]]);
+    expect(kit.field('tags').value()).toEqual([]);
+    expect(inputs).toHaveBeenCalledOnce();
+  });
+});
+
+// The page has an `await` that depends on the value, so nothing of a change is
+// applied before it has resolved, and the next keystroke comes in between.
+describe.runIf(process.env.SVELTE_ASYNC === '1')('changes that an await holds back', () => {
+  const Page = compileAsync(
+    `<script>
+      let { field, price } = $props();
+      let qty = $state(null);
+    </script>
+    <svelte:boundary>
+      <NumberInput {field} bind:value={qty} />
+      <output>{await price(qty)}</output>
+      {#snippet pending()}…{/snippet}
+    </svelte:boundary>`,
+    { NumberInput }
+  );
+  const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it.each([0, 5, 60])("are the user's, with %i ms between the keys", async (gap) => {
+    const { kit, form, mountIn } = inRemoteForm();
+    const field = kit.field('qty');
+    const heard = listen(form);
+    mountIn(Page, { field, price: (qty: number) => later(20).then(() => qty) });
+    await later(60);
+    const box = textInput(form);
+    box.focus();
+    for (const text of ['1', '12', '123']) {
+      typeText(box, text);
+      await later(gap);
+    }
+    box.blur();
+    await later(120);
+    expect(field.sets).toEqual([]);
+    expect(field.value()).toBe(123);
+    expect(new Set(heard)).toEqual(new Set(['input n:qty/f1', 'change n:qty/f1']));
+    expect(heard.at(-1)).toBe('change n:qty/f1');
+    expect(field.touched()).toBe(true);
+  });
+});
+
+describe('a change your code makes', () => {
+  const changing = CASES.filter((c) => Object.keys(c.change).length > 0);
+  it.each(changing)('is no event: $title', async (c) => {
+    const { kit, form, mountIn } = inRemoteForm();
+    const field = kit.field(c.path);
+    const props = bound({ ...c.props, ...c.change, field });
+    Object.assign(props, c.props);
+    const heard = listen(form);
+    mountIn(c.component, props);
+    Object.assign(props, c.change);
+    await settle();
+
+    expect(field.sets).toEqual([c.set]);
+    expect(heard).toEqual([]);
+  });
+});
+
+describe('an issue of one array element', () => {
+  it('is shown where the field reports it among allIssues() alone', () => {
+    const tags = { ...remoteField('tags'), issues: () => undefined };
+    render(Select, {
+      options: OPTIONS,
+      multiple: true,
+      value: ['de'],
+      field: { ...tags, allIssues: () => [{ message: 'tag not allowed' }] }
+    });
+    expect(alertText()).toBe('tag not allowed');
+  });
+
+  it('needs no allIssues(): a field without it is read through issues()', () => {
+    const { allIssues: _, ...own } = remoteField('tags');
+    render(Select, {
+      options: OPTIONS,
+      multiple: true,
+      value: ['de'],
+      field: { ...own, issues: () => [{ message: 'pick two' }] }
+    });
+    expect(alertText()).toBe('pick two');
   });
 });

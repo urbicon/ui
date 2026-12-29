@@ -43,10 +43,10 @@
   // budget. A plain record spread carries the attributes through cleanly.
   const rootProps = $derived(restProps as Record<string, unknown>);
 
-  // Uncontrolled seed: expanded by default only for an already-failed call.
+  // Expanded by default only for an already-failed call.
   // svelte-ignore state_referenced_locally
-  let internalOpen = $state(defaultOpen ?? toolCall.state === 'error');
-  const isOpen = $derived(open !== undefined ? open : internalOpen);
+  const seed = defaultOpen ?? toolCall.state === 'error';
+  const isOpen = $derived(open ?? seed);
 
   // Both the disclosure state and the call state are tv() axes, not classes
   // passed in from here: an axis resolves in the config, where a consumer's
@@ -83,11 +83,7 @@
   function toggle() {
     userToggled = true;
     const next = !isOpen;
-    if (open !== undefined) {
-      open = next;
-    } else {
-      internalOpen = next;
-    }
+    open = next;
     onOpenChange?.(next);
   }
 
@@ -105,8 +101,7 @@
     if (state !== 'error' || wasError) return;
     untrack(() => {
       if (userToggled || isOpen) return;
-      if (open !== undefined) open = true;
-      else internalOpen = true;
+      open = true;
       onOpenChange?.(true);
     });
   });

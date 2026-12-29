@@ -1711,6 +1711,13 @@ describe('A2UIView — Tabs', () => {
     expect(screen.getAllByRole('tab')).toHaveLength(1);
     expect(screen.getByRole('tab', { name: 'A' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('tabpanel').textContent).toContain('PANEL-A');
+
+    // Clicking the tab that shows chooses it, so C does not take over once it is back.
+    await user.click(screen.getByRole('tab', { name: 'A' }));
+    flushSync(() => {
+      props.payload = [...(props.payload as unknown[]), comps([tabsOf(['A', 'B', 'C'])])];
+    });
+    expect(screen.getByRole('tab', { name: 'A' }).getAttribute('aria-selected')).toBe('true');
   });
 });
 

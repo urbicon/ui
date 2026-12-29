@@ -100,7 +100,8 @@
   const remote = useRemoteField(
     'NumberInput',
     () => ({ field, type: 'number', name: nameProp }),
-    () => posted
+    () => posted,
+    { change: 'leave' }
   );
   const name = $derived(remote.name);
 
@@ -168,6 +169,7 @@
     if (next !== value) {
       value = next;
       onValueChange?.(next);
+      remote.edited();
     }
     display = next == null ? '' : formatNumber(next);
     typed = undefined;
@@ -219,6 +221,7 @@
     if (parsed !== value) {
       value = parsed;
       onValueChange?.(parsed);
+      remote.edited();
     }
     display = raw; // keep the raw text; clamp/format happens on blur
   }
@@ -314,6 +317,7 @@
   defaultValue={formatted}
   {@attach holdTextEl}
   {@attach reportUnreadable}
+  {@attach remote.block}
   onfocus={composeHandlers(handleFocus, onfocusProp)}
   onblur={composeHandlers(handleBlur, onblurProp)}
   onkeydown={composeHandlers(handleKeydown, onkeydownProp)}
@@ -322,5 +326,5 @@
 />
 
 {#if name}
-  <input type="hidden" {name} {form} {disabled} value={posted ?? ''} />
+  <input type="hidden" {@attach remote.control} {name} {form} {disabled} value={posted ?? ''} />
 {/if}

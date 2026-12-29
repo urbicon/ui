@@ -137,9 +137,11 @@ leftover:
   app's.
 
 `@urbicon-ui/blocks` stays only a peer of `table`, `auth` and `docs`, and their install lines name
-it: an app imports blocks itself. i18n it may never import.
+it: an app imports blocks itself. i18n it may never import. That peer is `workspace:~`, the same minor and no older patch:
+a minor may break, and a new table on an older blocks installed without a word and failed in the build,
+on an export that blocks did not have yet. As it is no dependency, a mismatch installs no second copy.
 
-**The range spans the major.** Measured with npm 11, Bun, pnpm 9 to 12, Yarn 1 and Yarn 4 on an app
+**The range of i18n spans the major.** Measured with npm 11, Bun, pnpm 9 to 12, Yarn 1 and Yarn 4 on an app
 that declares i18n and upgrades blocks alone by one release:
 
 | Range in `blocks`               | Copies of i18n                                                       |
@@ -147,8 +149,8 @@ that declares i18n and upgrades blocks alone by one release:
 | `^8.0.0`                        | one, at the version the app declares                                 |
 | `^8.49.0`, `~8.49.0` (or a pin) | two with npm, Bun and Yarn 1; one and a warning with pnpm and Yarn 4 |
 
-So it is written like every sibling range of `scripts/bump.sh`, and not as `workspace:^`,
-`workspace:~` or `workspace:*`, which `bun pm pack` turns into the second row.
+So it is written out, and `scripts/bump.sh` keeps it at the major; `workspace:^`, `workspace:~` and
+`workspace:*` are what `bun pm pack` turns into the second row.
 
 **Known consequence:** npm refused an i18n of another major while it was only a peer. Now npm, Bun
 and Yarn 1 install it as a second copy; pnpm and Yarn 4 keep one and warn. Yarn 1 also reports an

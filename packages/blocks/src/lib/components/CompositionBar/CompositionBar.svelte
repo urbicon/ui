@@ -37,6 +37,10 @@
     slotClasses: slotClassesProp = {},
     legendItem: legendItemSnippet,
     tooltip: tooltipSnippet,
+    // Onto the group inside, which has the role that a name needs.
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
+    'aria-describedby': ariaDescribedby,
     ...restProps
   }: CompositionBarProps = $props();
 
@@ -238,7 +242,9 @@
     <div
       bind:this={barRef}
       role="group"
-      aria-label={ariaSummary}
+      aria-label={ariaLabel ?? ariaSummary}
+      aria-labelledby={ariaLabelledby}
+      aria-describedby={ariaDescribedby}
       class={unstyled ? (slotClasses?.bar ?? '') : styles.bar({ class: slotClasses?.bar })}
     >
       {#each items as item, index (itemKeys[index])}

@@ -76,6 +76,7 @@
     id: idProp,
     'aria-describedby': ariaDescribedby,
     'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
     ...restProps
   }: ComboboxProps<T> = $props();
 
@@ -84,7 +85,10 @@
   // narrow correctly. Internally we dispatch through a loose alias so the
   // component can hand either shape into `onValueChange` without per-branch
   // casts at every call site (mirrors Select).
-  const dispatchValueChange = $derived(onValueChange as ((v: unknown) => void) | undefined);
+  function reportValue(next: unknown) {
+    (onValueChange as ((v: unknown) => void) | undefined)?.(next);
+    remote.edited();
+  }
 
   const tierCtx = getTierContext();
   const effectiveTier = $derived(tier ?? tierCtx?.tier ?? theme.tier ?? 'modify');
@@ -269,7 +273,7 @@
     // independent of the tags.
     if (!multiple && value != null && next !== selectedOption?.label) {
       value = null;
-      dispatchValueChange?.(null);
+      reportValue(null);
     }
     // Text can arrive without focus: typed before hydration in a field left
     // since, or written by a browser extension. No `focusout` follows then.
@@ -573,7 +577,7 @@
     // Dispatch through the loose alias — the union's `onValueChange` param type
     // is the contravariant intersection `(T | null) & T[]`, which nothing is
     // assignable to; the alias erases the mode split (mirrors Select).
-    dispatchValueChange?.(picked.value);
+    reportValue(picked.value);
     inputEl?.focus();
   }
 
@@ -585,7 +589,7 @@
       value = [] as T[];
       query = '';
       activeIndex = -1;
-      dispatchValueChange?.([]);
+      reportValue([]);
       inputEl?.focus();
       return;
     }
@@ -593,7 +597,7 @@
     writeQuery('');
     typing = null;
     setOpen(false);
-    dispatchValueChange?.(null);
+    reportValue(null);
     inputEl?.focus();
   }
 
@@ -611,12 +615,12 @@
       values.push(picked.value);
       seenOptions.set(picked.value, picked);
       value = values;
-      dispatchValueChange?.(values);
+      reportValue(values);
     } else {
       values.splice(idx, 1);
       value = values;
       onRemoveTag?.(picked.value);
-      dispatchValueChange?.(values);
+      reportValue(values);
     }
     query = '';
     activeIndex = -1;
@@ -629,7 +633,7 @@
     const values = selectedValues.filter((x) => x !== v);
     value = values;
     onRemoveTag?.(v);
-    dispatchValueChange?.(values);
+    reportValue(values);
     inputEl?.focus();
   }
 
@@ -875,6 +879,7 @@
 
   <div
     bind:this={wrapperEl}
+    {@attach remote.block}
     onfocusout={handleFocusOut}
     class={unstyled
       ? (slotClasses?.inputWrapper ?? '')
@@ -983,10 +988,10 @@
         <!-- One hidden input per selected value, so the form payload shape is
              consistent (zero-or-more) regardless of how many tags are picked. -->
         {#each posted as v, i (`${v}-${i}`)}
-          <input type="hidden" {name} {disabled} value={v} />
+          <input type="hidden" {@attach remote.control} {name} {disabled} value={v} />
         {/each}
       {:else}
-        <input type="hidden" {name} {disabled} value={posted} />
+        <input type="hidden" {@attach remote.control} {name} {disabled} value={posted} />
       {/if}
     {/if}
 
@@ -1185,9 +1190,9 @@
   is transient search text (cleared after each pick), so a native `required` on
   it would wrongly block submit even with tags selected.
 
-  A consumer `aria-label` is forwarded onto the input (destructured out of
-  restProps so it never lands on the role-less wrapper `<div>` — axe
-  aria-prohibited-attr), but ONLY when no visible `label` renders. Unlike Select —
+  A consumer `aria-label` or `aria-labelledby` is forwarded onto the input
+  (destructured out of restProps so it never lands on the role-less wrapper `<div>` —
+  axe aria-prohibited-attr), the first ONLY when no visible `label` renders. Unlike Select —
   which names its trigger via `aria-labelledby` (HIGHER ARIA precedence than
   aria-label) — Combobox names the input via a native `<label for>` (LOWER
   precedence than aria-label), so an unconditional aria-label would override a
@@ -1210,6 +1215,7 @@
     aria-invalid={ff.invalid ? 'true' : undefined}
     aria-describedby={describedBy}
     aria-label={label ? undefined : ariaLabel}
+    aria-labelledby={ariaLabelledby}
     autocomplete="off"
     class={cls}
     placeholder={effectivePlaceholder}
