@@ -139,7 +139,7 @@ const SURFACES = [
     run: () =>
       sweep(badgeVariants as never, 'base', {
         intent: INTENTS,
-        variant: ['filled', 'outlined', 'soft', 'dot'],
+        variant: ['filled', 'outlined', 'soft', 'text', 'dot'],
         interactive: BOOL
       })
   }

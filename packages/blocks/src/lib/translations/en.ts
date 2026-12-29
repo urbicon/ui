@@ -267,6 +267,13 @@ export default {
     stackedAreaSummary: 'Stacked area chart, points: {{points}}, series: {{series}}',
     donutSummary: 'Donut chart, segments: {{segments}}, total: {{total}}'
   },
+  sidenote: {
+    label: 'Note',
+    numbered: 'Note {{index}}'
+  },
+  tableOfContents: {
+    label: 'Page contents'
+  },
   stepper: {
     optional: 'Optional'
   }

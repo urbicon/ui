@@ -183,6 +183,7 @@ describe.skipIf(!catalogAvailable)('names from other libraries', () => {
     ['modal window', 'Dialog'],
     ['divider line', 'Separator'],
     ['otp input', 'PinInput'],
+    ['scrollspy', 'TableOfContents'],
     ['one time password', 'PinInput'],
     ['radio group toggle', 'RadioGroup'],
     ['chart grid data', 'LineChart'],
@@ -192,7 +193,7 @@ describe.skipIf(!catalogAvailable)('names from other libraries', () => {
   });
 
   it('still reports none for a component the library does not have', () => {
-    for (const query of ['rating', 'masonry', 'scrollspy']) {
+    for (const query of ['rating', 'masonry', 'colorpicker']) {
       expect(names(query), query).toEqual([]);
     }
   });

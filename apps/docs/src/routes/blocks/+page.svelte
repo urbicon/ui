@@ -80,11 +80,13 @@
     ReasoningDisclosure,
     Sankey,
     Scroller,
+    ScrollSpy,
     SearchIcon,
     SegmentGroup,
     SegmentItem,
     Select,
     Separator,
+    Sidenote,
     Skeleton,
     Slider,
     Sparkline,
@@ -95,6 +97,7 @@
     StreamingMarkdown,
     Tab,
     TabItem,
+    TableOfContents,
     TabPanel,
     Textarea,
     ThemeSwitcher,
@@ -105,7 +108,6 @@
     URBICON_A2UI_CATALOG_ID,
     urbiconA2uiCatalog
   } from '@urbicon-ui/blocks';
-  import { ScrollSpy } from '@urbicon-ui/docs';
   import { BLOCKS_COMPONENT_COUNT, navigationItems } from '#lib/navigation.js';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
@@ -134,10 +136,8 @@
   }));
 
   // ── Scrollspy for the chapter register ────────────────────────────
-  // The shared ScrollSpy from @urbicon-ui/docs (same instance class DocsLayout
-  // and TableOfContents use) — no third listener implementation. Before the
-  // first section crosses the trigger line, `active` is '' → fall back to the
-  // first chapter so the register never renders without a current mark.
+  // Before the first section crosses the trigger line, `active` is '' → fall back to
+  // the first chapter so the register never renders without a current mark.
   const spy = new ScrollSpy(() => chapters.map((chapter) => chapter.slug));
   const activeChapter = $derived(spy.active || (chapters[0]?.slug ?? ''));
 
@@ -1568,6 +1568,30 @@ Tokens switch light and dark automatically:
         </div>
       </div>
 
+      <!-- TableOfContents ── 2×2 · a chapter and the sections of the current one -->
+      <div class={cellLg} data-specimen="TableOfContents">
+        <a
+          href={resolve('/blocks/components/table-of-contents')}
+          class={cellLink}
+          aria-label="TableOfContents docs"
+        ></a>
+        <div class={inner} inert>
+          {@render heading('TableOfContents')}
+          <div class={demo}>
+            <TableOfContents
+              activeId="height"
+              headings={[
+                { id: 'tower', level: 2, text: 'The tower does the work' },
+                { id: 'height', level: 3, text: 'Height and pressure' },
+                { id: 'reserve', level: 3, text: 'The reserve for a fire' },
+                { id: 'pump', level: 2, text: 'What the pump is for' },
+                { id: 'night', level: 3, text: 'Filling at night' }
+              ]}
+            />
+          </div>
+        </div>
+      </div>
+
       <!-- JourneyTimeline ── 2×1 -->
       <div class={cellWd} data-specimen="JourneyTimeline">
         <a
@@ -1892,6 +1916,21 @@ Tokens switch light and dark automatically:
               ><path fill="currentColor" d="M6 8 0 0h12z" /></svg
             >
             <Button variant="outlined" size="xs">Copy</Button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidenote ── 2×1 · the note beside its line -->
+      <div class={cellWd} data-specimen="Sidenote">
+        <a href={resolve('/blocks/components/sidenote')} class={cellLink} aria-label="Sidenote docs"
+        ></a>
+        <div class={inner} inert>
+          {@render heading('Sidenote')}
+          <div class={demo}>
+            <p class="text-text-secondary max-w-xs text-sm">
+              The pump runs at night<Sidenote index={1}>Power is cheaper then.</Sidenote>, and with
+              too little <Sidenote term="head">The height it lifts to.</Sidenote> it runs hot.
+            </p>
           </div>
         </div>
       </div>

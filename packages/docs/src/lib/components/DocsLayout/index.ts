@@ -1,8 +1,11 @@
 import type { Snippet } from 'svelte';
-import type { RelatedLink, TocNavigationItem } from '../TableOfContents/index.js';
 import type { DocsLayoutSlots, DocsLayoutVariantProps } from './docslayout.variants';
 
-export type { RelatedLink, TocNavigationItem };
+/** A link to another page in the side column. */
+export interface RelatedLink {
+  label: string;
+  href: string;
+}
 
 export interface BreadcrumbItem {
   label: string;
@@ -78,9 +81,8 @@ export interface DocsLayoutProps extends DocsLayoutVariantProps {
    */
   sourceHref?: string;
   /**
-   * Optional related-links list — passed through to the TableOfContents
-   * as a `// RELATED` block below the page sections. Each entry needs a
-   * pre-resolved `href`; the layout does not call `resolve()` on it.
+   * Links to other pages, listed in the side column below the page's sections.
+   * Each entry needs a pre-resolved `href`; the layout does not call `resolve()` on it.
    */
   related?: RelatedLink[];
   /** Page body content. */

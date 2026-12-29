@@ -3,14 +3,6 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScrollSpy } from './scroll-spy.svelte';
 
-// Covers the 2026-08 move from `observe()` + `$effect` to `createSubscriber`.
-//
-// The contract that changed is *when the listener exists*: it used to be
-// whenever a call site remembered to write `$effect(() => spy.observe())`, and
-// is now "for as long as somebody reads `active`". That is the property worth
-// testing — plus the sticky latch and the SSR guard, both of which are easy to
-// lose in a rewrite.
-
 let addSpy: ReturnType<typeof vi.spyOn>;
 let removeSpy: ReturnType<typeof vi.spyOn>;
 
@@ -137,6 +129,39 @@ describe('ScrollSpy — which section is active', () => {
 
     a.getBoundingClientRect = () => ({ top: 900 }) as DOMRect;
     expect(spy.active).toBe('a'); // latched, not reset to ''
+  });
+
+  it('gives the last, short section its turn at the end of the page', () => {
+    // 1000 of 1500 px visible, so the page scrolls by 500 and `b` never gets above 700.
+    const page = document.documentElement;
+    const scroll = vi.spyOn(page, 'scrollTop', 'get').mockReturnValue(0);
+    vi.spyOn(page, 'scrollHeight', 'get').mockReturnValue(1500);
+    const a = section('a', 100);
+    const b = section('b', 1200);
+    const spy = new ScrollSpy(() => ['a', 'b']);
+    expect(spy.active).toBe('a');
+
+    scroll.mockReturnValue(250); // half the way: the line is at 650
+    a.getBoundingClientRect = () => ({ top: -150 }) as DOMRect;
+    b.getBoundingClientRect = () => ({ top: 950 }) as DOMRect;
+    expect(spy.active).toBe('a');
+
+    scroll.mockReturnValue(500);
+    a.getBoundingClientRect = () => ({ top: -400 }) as DOMRect;
+    b.getBoundingClientRect = () => ({ top: 700 }) as DOMRect;
+    expect(spy.active).toBe('b');
+  });
+
+  it('measures against the box that scrolls the text', () => {
+    // A box of 200 px at 500: its line is at 560, where the page's would be at 300.
+    const box = document.createElement('div');
+    box.style.overflowY = 'auto';
+    vi.spyOn(box, 'clientHeight', 'get').mockReturnValue(200);
+    vi.spyOn(box, 'scrollHeight', 'get').mockReturnValue(2000);
+    box.getBoundingClientRect = () => ({ top: 500 }) as DOMRect;
+    document.body.append(box);
+    box.append(section('a', 550), section('b', 570));
+    expect(new ScrollSpy(() => ['a', 'b']).active).toBe('a');
   });
 
   it('is empty before any section crosses the line', () => {

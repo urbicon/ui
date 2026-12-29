@@ -93,6 +93,7 @@ export const badgeVariants = tv({
         // so an axis-level bg-transparent could never win the fold.
         base: 'border-transparent'
       },
+      text: { base: 'bg-transparent border-none' },
       dot: {
         base: '!p-0 rounded-commit border-none'
       }
@@ -336,6 +337,60 @@ export const badgeVariants = tv({
       class: {
         base: 'text-neutral-emphasis bg-neutral-subtle'
       }
+    },
+    // Text per intent
+    {
+      intent: 'primary',
+      variant: 'text',
+      class: {
+        base: 'text-primary-text'
+      }
+    },
+    {
+      intent: 'secondary',
+      variant: 'text',
+      class: {
+        base: 'text-secondary-text'
+      }
+    },
+    {
+      intent: 'success',
+      variant: 'text',
+      class: {
+        base: 'text-success-text'
+      }
+    },
+    {
+      intent: 'warning',
+      variant: 'text',
+      class: {
+        base: 'text-warning-text'
+      }
+    },
+    {
+      intent: 'danger',
+      variant: 'text',
+      class: {
+        base: 'text-danger-text'
+      }
+    },
+    {
+      intent: 'neutral',
+      variant: 'text',
+      class: {
+        base: 'text-text-secondary'
+      }
+    },
+    // A compound, because the size axis comes after `variant` and brings its own
+    // padding: without a surface the label starts where the text around it does.
+    {
+      variant: 'text',
+      class: { base: 'px-0' }
+    },
+    {
+      interactive: true,
+      variant: 'text',
+      class: { base: 'hover:underline' }
     },
     // Filled variants per intent
     {

@@ -1,7 +1,13 @@
 import { createOptionalContext } from '@urbicon-ui/blocks';
 import { type Snippet, untrack } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
-import type { TocNavigationItem } from '../TableOfContents/index.js';
+
+/** A section with a heading, and the ones with a heading in it. */
+interface TocEntry {
+  id: string;
+  title: Snippet;
+  children: Omit<TocEntry, 'children'>[];
+}
 
 /**
  * The sections a page renders, as the page renders them.
@@ -165,7 +171,7 @@ export class SectionRegistry {
    * one, and for as long as an outro plays: an `{#if}` swap or a page
    * transition keeps the leaving section rendered beside the one replacing it.
    */
-  get toc(): TocNavigationItem[] {
+  get toc(): TocEntry[] {
     const listed = new Set<string>();
     return this.sections.flatMap((section) => {
       if (!section.heading || listed.has(section.id)) return [];

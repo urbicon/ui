@@ -11,7 +11,6 @@ import Note from './NoteList/Note.svelte';
 import NoteList from './NoteList/NoteList.svelte';
 import PlaygroundConfigurator from './PlaygroundConfigurator/PlaygroundConfigurator.svelte';
 import Section from './Section/Section.svelte';
-import TableOfContents from './TableOfContents/TableOfContents.svelte';
 import TypesReference from './TypesReference/TypesReference.svelte';
 
 /**
@@ -119,15 +118,6 @@ const CASES: ReadonlyArray<{
     select: '[class*="px-"]'
   },
   {
-    name: 'TableOfContents.title',
-    mount: (slotClasses) =>
-      render(TableOfContents, { navigation: [{ id: 'a', title: 'A' }], slotClasses }),
-    slot: 'title',
-    strips: 'mb-3',
-    override: 'mb-1',
-    select: 'aside > p'
-  },
-  {
     name: 'TypesReference.toolbar',
     mount: (slotClasses) =>
       render(TypesReference, {
@@ -215,7 +205,6 @@ describe('every slot() helper folds', () => {
     'NoteList/NoteList.svelte',
     'PlaygroundConfigurator/PlaygroundConfigurator.svelte',
     'Section/Section.svelte',
-    'TableOfContents/TableOfContents.svelte',
     'TypesReference/TypesReference.svelte'
   ];
 

@@ -89,7 +89,7 @@ describe('provider theme props', () => {
     // (`purpose="dot"`, `variant="dot"`); the open arm is the label badge's.
     const badge: Eq<
       NonNullable<ThemePropsOf<'Badge'>['variant']>,
-      'filled' | 'outlined' | 'soft'
+      'filled' | 'outlined' | 'soft' | 'text'
     > = true;
     const typeCheckedOnly = () => {
       BlocksProvider(internal, {

@@ -42,6 +42,37 @@ rg -n 'InlineNode|renderers=' --glob '*.{svelte,ts}' src
 - A line in CodeBlock took its height from the font size around the block, 24 px in most places. It is
   20 px everywhere now.
 
+### TableOfContents and ScrollSpy move from `@urbicon-ui/docs` to blocks
+
+`@urbicon-ui/docs` exports neither of them any more, nor `tableOfContentsVariants`, `TocNavigationItem`
+and the `TableOfContents*` types. `DocsLayout` renders its side column as before.
+
+`ScrollSpy` only changes its import. `TableOfContents` takes a flat list with ranks instead of a nested
+one:
+
+```svelte
+<!-- before -->
+<TableOfContents
+  navigation={[{ id: 'api', title: 'API', children: [{ id: 'props', title: 'Props' }] }]}
+/>
+
+<!-- after -->
+<TableOfContents
+  headings={[
+    { id: 'api', level: 2, text: 'API' },
+    { id: 'props', level: 3, text: 'Props' }
+  ]}
+  subheadings="current"
+/>
+```
+
+`activeSection` is `activeId`. The component is a `<nav>` without a title, a width or a position of its
+own; `class="sticky top-8 w-52"` gives it the last two.
+
+```sh
+rg -n 'TableOfContents|ScrollSpy|TocNavigationItem' --glob '*.{svelte,ts}' src
+```
+
 ## 8.58.0
 
 ### CommandPalette draws one frame
