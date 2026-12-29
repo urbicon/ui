@@ -56,7 +56,7 @@
       title="With Marks"
       description="Labelled tick marks for key values along the track. `step` snaps the thumb to whole increments."
       isolate
-      previewClass="flex flex-col gap-3 max-w-sm w-full pb-6"
+      previewClass="flex flex-col gap-3 max-w-sm w-full"
     >
       <Slider
         label="Temperature"

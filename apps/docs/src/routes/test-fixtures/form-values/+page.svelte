@@ -5,11 +5,13 @@
     DatePicker,
     type DateRange,
     DateRangePicker,
+    Input,
     NumberInput,
     RadioGroup,
     RadioItem,
     Select,
     Slider,
+    Textarea,
     TimeInput
   } from '@urbicon-ui/blocks';
   import { onMount } from 'svelte';
@@ -46,6 +48,45 @@
   let plan = $state('free');
   let country = $state<string | null>(null);
   let locked = $state(false);
+
+  // In place of a field of a Kit remote form, which reads its controls off
+  // `input` as `readFields` below does.
+  function remoteField(name: string) {
+    let held = $state<string>();
+    let sets = $state(0);
+    return {
+      as: () => ({ name }),
+      issues: () => undefined,
+      value: () => held,
+      set(value: string | undefined) {
+        held = value;
+        sets += 1;
+      },
+      read(value: string) {
+        held = value;
+      },
+      get report() {
+        return `${name}=${held} after ${sets} set()`;
+      }
+    };
+  }
+  const remote = {
+    city: remoteField('city'),
+    code: remoteField('code'),
+    note: remoteField('note')
+  };
+  let city = $state('Berlin');
+  let code = $state('');
+  let note = $state('');
+
+  function readFields(form: HTMLFormElement) {
+    const read = ({ target }: Event) => {
+      const { name, value } = target as HTMLInputElement;
+      remote[name as keyof typeof remote]?.read(value);
+    };
+    form.addEventListener('input', read);
+    return () => form.removeEventListener('input', read);
+  }
 
   let hydrated = $state(false);
   let changes = $state(0);
@@ -196,7 +237,19 @@
       <Select label="Size" name="size" options={fruit} value="apple" disabled={locked} />
       <!-- No name, so it posts nothing. The parent wants a number and never null. -->
       <NumberInput label="Count" value={amount} onValueChange={(next) => (amount = next ?? 0)} />
-      <Slider label="Level" name="level" min={100} max={200} disabled={locked} />
+      <Slider
+        label="Level"
+        name="level"
+        min={100}
+        max={200}
+        disabled={locked}
+        marks={[
+          { value: 100, label: '100' },
+          { value: 150, label: '150' },
+          { value: 200, label: '200 at most' }
+        ]}
+        helper="Around 150 is common, and nobody has needed more than that."
+      />
       <Combobox
         label="Country"
         name="country"
@@ -218,6 +271,26 @@
       </RadioGroup>
     </div>
     <button type="submit">Send</button>
+  </form>
+
+  <form class="mt-6 flex items-start gap-8" {onsubmit} {@attach readFields}>
+    <div class="w-xs space-y-6">
+      <Input label="City" field={remote.city} bind:value={city} clearable />
+      <Input
+        label="Code"
+        field={remote.code}
+        bind:value={() => code, (next) => (code = next.toUpperCase())}
+      />
+      <Textarea label="Note" field={remote.note} bind:value={note} />
+    </div>
+    <button type="submit">Save</button>
+    <button type="reset">Reset address</button>
+    <button type="button" onclick={() => (city = 'Kiel')}>Move to Kiel</button>
+    <ul data-testid="fv-fields">
+      {#each Object.entries(remote) as [name, field] (name)}
+        <li>{field.report}</li>
+      {/each}
+    </ul>
   </form>
 
   <output data-testid="fv-changes">{changes}</output>

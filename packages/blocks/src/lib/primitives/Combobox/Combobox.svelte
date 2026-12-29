@@ -40,7 +40,7 @@
     maxItems,
     onRemoveTag,
     customTag,
-    placeholder = 'Search…',
+    placeholder: placeholderProp,
     label,
     helper,
     error: errorProp,
@@ -49,7 +49,7 @@
     allowCustom,
     queryFn,
     debounceMs = 250,
-    loadingText = 'Loading…',
+    loadingText: loadingTextProp,
     onError,
     seedOptions = [],
     tier,
@@ -60,7 +60,7 @@
     autofocus = false,
     name: nameProp,
     field,
-    noResultsText = 'No results found',
+    noResultsText: noResultsTextProp,
     onValueChange,
     open = $bindable(false),
     onOpenChange,
@@ -79,6 +79,10 @@
     'aria-labelledby': ariaLabelledby,
     ...restProps
   }: ComboboxProps<T> = $props();
+
+  const placeholder = $derived(placeholderProp ?? bt('combobox.placeholder'));
+  const loadingText = $derived(loadingTextProp ?? bt('combobox.loading'));
+  const noResultsText = $derived(noResultsTextProp ?? bt('combobox.noResults'));
 
   // The exported `ComboboxProps<T>` is a discriminated union over `multiple`, so
   // externally `<Combobox multiple bind:value={x: T[]}>` and the single form
@@ -705,6 +709,18 @@
     if (event.key === 'Escape') dismissByEscape(event);
   }
 
+  // What Enter takes under `allowCustom` with no row highlighted: the text's own
+  // row, or the option it names. Not a selected one, which it would take away.
+  function typedRow() {
+    const named = text.trim().toLowerCase();
+    if (!allowCustom || !named) return undefined;
+    return rows.find(
+      (opt) =>
+        isCustomRow(opt) ||
+        (opt.label.toLowerCase() === named && !isOptionDisabled(opt) && !isSelected(opt))
+    );
+  }
+
   function handleKeydown(event: KeyboardEvent) {
     if (disabled || isComposing(event)) return;
 
@@ -742,7 +758,7 @@
       }
       case 'Enter': {
         event.preventDefault();
-        const opt = rows[activeIndex];
+        const opt = rows[activeIndex] ?? typedRow();
         if (opt && !isOptionDisabled(opt)) {
           if (multiple) toggleValue(opt);
           else select(opt);

@@ -26,7 +26,7 @@ export interface SpinnerProps
   /** Optional content rendered beside the spinner (e.g. loading text). */
   children?: Snippet;
 
-  /** Accessible label announced by screen readers. Defaults to "Loading...". */
+  /** Accessible label announced by screen readers. Without one: "Loading...", in the active locale. */
   label?: string;
 
   /** Animation style. `default` is an SVG arc, `dots` bounces three dots,

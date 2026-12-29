@@ -294,6 +294,7 @@
     disabled: disabled,
     error: !!error,
     messageType: error ? 'error' : 'helper',
+    markLabels: marks?.some((mark) => mark.label) || undefined,
     rangeStatus: currentZoneStatus
   });
 

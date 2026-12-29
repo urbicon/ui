@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useBlocksI18n } from '#lib/i18n/index.js';
   // internal core, not the public component — keeps the public-to-public import graph clean (see internal/core/)
   import { SPINNER_ARC_PATH } from '#lib/internal/core/spinner-geometry.js';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
@@ -6,6 +7,7 @@
   import type { SpinnerProps } from './index';
   import { type SpinnerVariants, spinnerVariants } from './spinner.variants';
 
+  const bt = useBlocksI18n();
   const theme = useThemeProps('Spinner', () => preset);
 
   let {
@@ -15,13 +17,15 @@
     intent = theme.intent ?? 'primary',
     speed = theme.speed ?? 'normal',
     visible = true,
-    label = 'Loading...',
+    label: labelProp,
     children,
     class: className = '',
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
     ...restProps
   }: SpinnerProps = $props();
+
+  const label = $derived(labelProp ?? bt('common.loading'));
 
   const blocksConfig = getBlocksConfig();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);

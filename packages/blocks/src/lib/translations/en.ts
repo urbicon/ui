@@ -145,7 +145,10 @@ export default {
     // The `allowCustom` row: the label is a prompt, not the value's label —
     // selecting it stores the raw query.
     useQuery: 'Use “{{query}}”',
-    pickOption: 'Pick an option from the list'
+    pickOption: 'Pick an option from the list',
+    placeholder: 'Search…',
+    loading: 'Loading…',
+    noResults: 'No results found'
   },
   commandPalette: {
     label: 'Command palette',
@@ -220,6 +223,7 @@ export default {
     invalidNumber: 'Invalid number'
   },
   fileUpload: {
+    title: 'Drop files here or click to browse',
     exists: 'File already added',
     invalidType: 'File type {{type}} is not allowed',
     tooLarge: 'File exceeds {{size}} limit',
@@ -231,6 +235,12 @@ export default {
     source: 'Source',
     target: 'Target',
     value: 'Value'
+  },
+  select: {
+    placeholder: 'Select...'
+  },
+  splitPane: {
+    handle: 'Resize panes'
   },
   slider: {
     rangeStatus: {

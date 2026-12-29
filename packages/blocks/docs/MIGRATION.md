@@ -13,6 +13,30 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.58.0
+
+### Default texts follow the locale
+
+Spinner's `label`, the placeholders of Select and Combobox, Combobox's `loadingText` and
+`noResultsText`, SplitPane's `handleLabel` and FileUpload's `title` were English in every locale. A
+text you pass still wins.
+
+A bundle of your own shows English until it has the new keys, and a type that asks for every key
+stops compiling: `select.placeholder`, `combobox.placeholder`, `combobox.loading`,
+`combobox.noResults`, `splitPane.handle` and `fileUpload.title`.
+
+### Slider keeps a line free for the labels of its marks
+
+They lay over the helper, the error or whatever came next. A slider whose `marks` have a `label` is
+24 px taller now, so remove a padding or margin of your own that made room for them. A label stays on
+one line: one of several words at the right end broke at every space before, and now reaches past the
+track by half its width.
+
+### Combobox: Enter takes what was typed under `allowCustom`
+
+It did nothing until the arrow keys had highlighted the row. Remove a `keydown` handler that picks
+the text for the user, or it is added twice.
+
 ## 8.57.0
 
 ### A block with a remote `field` tells the form what the user does

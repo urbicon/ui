@@ -178,8 +178,7 @@ interface SelectBaseProps<T extends SelectValue = string>
    * Text shown when no value is selected. Never shown in single mode alongside
    * `nullOption`: `value` defaults to `null`, which is that option's own value,
    * so the trigger names the null option from the start and the placeholder has
-   * no state left to describe.
-   * @default 'Select...'
+   * no state left to describe. Without one: "Select...", in the active locale.
    * @summary Text shown when nothing is selected — superseded by nullOption in single mode.
    */
   placeholder?: string;

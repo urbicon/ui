@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import PinInput from '#lib/components/PinInput/PinInput.svelte';
 import TimeInput from '#lib/components/TimeInput/TimeInput.svelte';
 import Checkbox from '#lib/primitives/Checkbox/Checkbox.svelte';
+import Input from '#lib/primitives/Input/Input.svelte';
 import RadioHarness from '#lib/primitives/RadioGroup/__fixtures__/RadioHarness.svelte';
+import Textarea from '#lib/primitives/Textarea/Textarea.svelte';
 import Toggle from '#lib/primitives/Toggle/Toggle.svelte';
 
 // A form submitted without the page's JavaScript is answered with the page
@@ -43,6 +45,23 @@ describe('the page answering a refused submit', () => {
     expect(shown('large')).toEqual(['large']);
     expect(shown(undefined)).toEqual(['small']);
   });
+
+  const texts: { title: string; component: Component<any>; shown: RegExp }[] = [
+    { title: 'Input', component: Input, shown: /\svalue="([^"]*)"/ },
+    { title: 'Textarea', component: Textarea, shown: /<textarea[^>]*>([^<]*)</ }
+  ];
+  it.each(texts)(
+    'shows the text sent in $title, over the one the page starts with',
+    ({ component, shown }) => {
+      const text = (sent: unknown) =>
+        render(component, { props: { value: 'Berlin', field: field(sent) } }).body.match(
+          shown
+        )?.[1];
+      expect(text('Bonn')).toBe('Bonn');
+      expect(text('')).toBe('');
+      expect(text(undefined)).toBe('Berlin');
+    }
+  );
 });
 
 describe('PinInput on the server', () => {

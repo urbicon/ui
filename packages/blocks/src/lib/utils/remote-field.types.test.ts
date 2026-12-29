@@ -8,9 +8,11 @@ import type { PinInputProps } from '#lib/components/PinInput/index.js';
 import type { TimeInputProps } from '#lib/components/TimeInput/index.js';
 import type { CheckboxProps } from '#lib/primitives/Checkbox/index.js';
 import type { ComboboxMultipleProps, ComboboxSingleProps } from '#lib/primitives/Combobox/index.js';
+import type { InputProps } from '#lib/primitives/Input/index.js';
 import type { RadioGroupProps } from '#lib/primitives/RadioGroup/index.js';
 import type { SelectMultipleProps, SelectSingleProps } from '#lib/primitives/Select/index.js';
 import type { SliderProps } from '#lib/primitives/Slider/index.js';
+import type { TextareaProps } from '#lib/primitives/Textarea/index.js';
 import type { ToggleProps } from '#lib/primitives/Toggle/index.js';
 import type { RemoteForm } from '$app/server';
 
@@ -65,7 +67,13 @@ describe('remote field prop types', () => {
       const high: SliderProps['maxField'] = fields.amount;
       const plan: RadioGroupProps['field'] = fields.country;
       const planText: RadioGroupProps['field'] = fields.label;
+      const input: InputProps['field'] = fields.label;
+      const literal: InputProps['field'] = fields.country;
+      const textarea: TextareaProps['field'] = fields.label;
       return [
+        input,
+        literal,
+        textarea,
         currency,
         date,
         start,
@@ -121,7 +129,13 @@ describe('remote field prop types', () => {
       const plan: RadioGroupProps['field'] = fields.tags;
       // @ts-expect-error a number field cannot take a radio's string
       const planNumber: RadioGroupProps['field'] = fields.amount;
+      // @ts-expect-error a number field cannot take the input's text: NumberInput posts a number
+      const input: InputProps['field'] = fields.amount;
+      // @ts-expect-error a multiple choice is not one text
+      const textarea: TextareaProps['field'] = fields.tags;
       return [
+        input,
+        textarea,
         currency,
         select,
         single,

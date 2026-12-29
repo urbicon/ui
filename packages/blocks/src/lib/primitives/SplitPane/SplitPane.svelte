@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { mintAttachment } from '#lib';
+  import { mintAttachment, useBlocksI18n } from '#lib';
   import { getBlocksConfig, resolveSlotClasses } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { SplitPaneProps } from './index';
@@ -21,7 +21,7 @@
     disabled = false,
     onRatioChange,
     onCollapsedChange,
-    handleLabel = 'Resize panes',
+    handleLabel: handleLabelProp,
     mint = 'none',
     class: className = '',
     unstyled: unstyledProp = false,
@@ -29,6 +29,9 @@
     preset,
     ...restProps
   }: SplitPaneProps = $props();
+
+  const bt = useBlocksI18n();
+  const handleLabel = $derived(handleLabelProp ?? bt('splitPane.handle'));
 
   const blocksConfig = getBlocksConfig();
   const unstyled = $derived(unstyledProp || blocksConfig?.unstyled || false);

@@ -1,6 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { HTMLInputAttributes } from 'svelte/elements';
 import type { MintProp } from '#lib/mint/index.js';
+import type { RemoteTextField } from '#lib/utils/remote-field.svelte.js';
 import type { InputSlots, InputVariants } from './input.variants';
 
 /**
@@ -44,6 +45,21 @@ export interface InputProps
   error?: string;
   /** Helper text below the input — hidden when `error` is present. */
   helper?: string;
+
+  /**
+   * A SvelteKit remote form field to post the text to (`form.fields.name`), for
+   * a schema that types it as a string; NumberInput posts a number. The input
+   * takes the field's name and shows its own `value`, not what the form still
+   * holds from an earlier use. `error` defaults to the field's first issue
+   * message; an explicit `error` wins, `""` included. The form hears what the
+   * user types and clears as events of the input, so `value()`, `dirty()` and
+   * `touched()` follow. A change from your code goes to the field's `set()`
+   * without an event; a `set()` from your code does not reach the input, so
+   * write `value` instead. A form reset keeps the text, so Kit's reset after a
+   * successful submit reads it back into `value()`; `type="password"` is emptied.
+   * With `field` set, `name` is ignored, with a warning in development.
+   */
+  field?: RemoteTextField;
 
   /** Icon snippet rendered on the left side of the input field. */
   leftIcon?: Snippet;

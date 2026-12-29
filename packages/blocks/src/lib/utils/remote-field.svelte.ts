@@ -75,6 +75,11 @@ export interface RemoteFieldBinding {
    * Not for a component whose posted input takes the focus itself.
    */
   readonly block: Attachment<HTMLElement>;
+  /**
+   * For a posted control the user types into, in place of `control` and
+   * `block`: the browser's own events tell the form of each change.
+   */
+  readonly native: Attachment<HTMLElement>;
   /** Whether a binding fired this event, as opposed to the browser. */
   announced(event: Event): boolean;
   /**
@@ -227,6 +232,20 @@ export function useRemoteField<Value, Type extends string>(
     });
   }
 
+  // The latest `input` event of a `native` control.
+  let typing: Event | undefined;
+
+  // The browser runs effects between two listeners of one event, so while that
+  // event is under way the form may be about to read the control itself.
+  function handOver(value: Value) {
+    if (typing?.eventPhase) {
+      setTimeout(() => handOver(untrack(posted)));
+      return;
+    }
+    const held = untrack(() => inputs().field?.value());
+    if (!typing || !samePosted(held, value)) write(value);
+  }
+
   // Unset until the first run, which is the mount.
   let last: { value: Value } | undefined;
   // The posted values of the user's changes that no run below has seen yet. More
@@ -239,7 +258,7 @@ export function useRemoteField<Value, Type extends string>(
     last = { value };
     users = users.slice(at + 1);
     if (!previous || samePosted(previous.value, value)) return;
-    if (at === -1) write(value);
+    if (at === -1) handOver(value);
     else report(value);
   });
 
@@ -273,6 +292,15 @@ export function useRemoteField<Value, Type extends string>(
         offChange();
       };
     },
+    native: (node) =>
+      on(
+        node,
+        'input',
+        (event) => {
+          typing = event;
+        },
+        { capture: true }
+      ),
     edited() {
       const entry = { value: untrack(posted) };
       users.push(entry);

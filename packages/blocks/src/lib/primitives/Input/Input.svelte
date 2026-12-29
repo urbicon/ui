@@ -1,11 +1,15 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { createPersistentState, mintAttachment, useBlocksI18n } from '#lib';
   import CloseIconDefault from '#lib/icons/CloseIcon.svelte';
   import { resolveIcon } from '#lib/icons/index.js';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { consumeWrapperCascade } from '#lib/provider/wrapper-cascade.js';
+  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
+  import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
+  import { markMounted, servedElement } from '#lib/utils/served-element.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { InputProps } from '.';
   import { type InputVariants, inputVariants } from './input.variants';
@@ -20,7 +24,7 @@
     preset,
     children,
     label,
-    error,
+    error: errorProp,
     helper,
     leftIcon,
     rightIcon,
@@ -39,6 +43,8 @@
     required = false,
     readonly = false,
     value = $bindable(),
+    name: nameProp,
+    field,
     class: className = '',
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
@@ -99,11 +105,13 @@
   // reads freezes the effects it owns.
   let reconciled: typeof persisted = null;
 
+  const toText = (held: unknown) => (held == null ? '' : String(held));
+
   // What Svelte's own `bind:value` hands the binding of a number-like input —
   // a number, `null` for an empty field — decided off the element's `type`, as
   // Svelte decides it. A string here would reach `bind:value={age}` as "7".
-  function fromStored(text: string): unknown {
-    const type = inputRef?.type;
+  function fromText(text: string): unknown {
+    const type = inputRef?.type ?? restProps.type;
     if (type !== 'number' && type !== 'range') return text;
     return text === '' ? null : +text;
   }
@@ -113,13 +121,13 @@
     // `value` is read past the guard only, so a field without `persistKey` does not depend on it.
     if (!store) return;
     // `type="number"` binds a number; the entry holds its text, and
-    // `fromStored` turns it back.
-    const text = typeof value === 'string' ? value : value == null ? '' : String(value);
+    // `fromText` turns it back.
+    const text = toText(value);
     if (store !== reconciled) {
       const first = reconciled === null;
       reconciled = store;
       if (store.hasStoredValue) {
-        value = fromStored(store.value);
+        value = fromText(store.value);
         return;
       }
       // An entry for '' would read as a cleared field and beat the consumer's
@@ -128,6 +136,42 @@
     }
     store.value = text;
   });
+
+  // After the entry above has been restored: what a field mounts with is not
+  // handed to its form.
+  const remote = useRemoteField(
+    'Input',
+    () => ({ field, type: 'text', name: nameProp ?? undefined }),
+    () => {
+      const text = toText(value);
+      // The text of a number-like input can spell its number another way: "007".
+      const shown = typeof value === 'number' ? inputRef?.value : undefined;
+      return shown && Number(shown) === value ? shown : text;
+    }
+  );
+  const error = $derived(errorProp ?? remote.issue);
+
+  // A consumer-supplied `id` wins over the generated one: pairing an Input
+  // with an external `<label for>` is only possible if the id we are handed
+  // actually reaches the `<input>`. `$props.id()` may only appear as a
+  // top-level initializer, hence the two-step derive.
+  const propsId = $props.id();
+  const fieldId = $derived(idProp ?? `input-${propsId}`);
+
+  // A page rendered again after a refused submit shows the text that was sent.
+  const sent = remote.sent(untrack(() => servedElement(fieldId)) !== undefined);
+  if (sent !== undefined) value = fromText(String(sent));
+
+  // With a `field` the text is the input's default as well, so a form reset
+  // (Kit's after a successful submit) keeps it, as every block with a field
+  // does. Not a password, which would stand in an attribute for any script that
+  // records the page: that one goes with the reset.
+  const heldText = $derived(field && restProps.type !== 'password' ? toText(value) : undefined);
+  const formReset = useFormReset(() => (heldText === undefined ? undefined : inputRef));
+  function acceptValue(next: unknown) {
+    if (heldText !== undefined && formReset.resetting()) return;
+    value = next;
+  }
 
   const shouldShowClear = $derived(clearable && !!value && !disabled && !readonly);
   const effectiveRightIcon = $derived(shouldShowClear ? undefined : rightIcon);
@@ -182,12 +226,6 @@
   );
 
   // ARIA wiring is shared with every form primitive — see `useFormField`.
-  // A consumer-supplied `id` wins over the generated one: pairing an Input
-  // with an external `<label for>` is only possible if the id we are handed
-  // actually reaches the `<input>`. `$props.id()` may only appear as a
-  // top-level initializer, hence the two-step derive.
-  const propsId = $props.id();
-  const fieldId = $derived(idProp ?? `input-${propsId}`);
   const ff = useFormField(() => ({
     fieldId,
     helper,
@@ -206,7 +244,15 @@
 
   function handleClear() {
     if (disabled || readonly) return;
-    value = '';
+    if (field && inputRef) {
+      // As an edit of the input itself, which is what the form listens to.
+      inputRef.value = '';
+      for (const type of ['input', 'change']) {
+        inputRef.dispatchEvent(new Event(type, { bubbles: true }));
+      }
+    } else {
+      value = '';
+    }
     onClear?.();
     inputRef?.focus();
   }
@@ -286,9 +332,13 @@
 
     <input
       {...restProps}
+      {...heldText === undefined ? undefined : { defaultValue: heldText }}
       bind:this={inputRef}
       {@attach mintAttachment(mint, { enabled: !disabled })}
-      bind:value
+      {@attach markMounted}
+      {@attach field && remote.native}
+      bind:value={() => value, acceptValue}
+      name={remote.name}
       id={ff.fieldId}
       class={unstyled ? (slotClasses?.base ?? '') : styles.base({ class: slotClasses?.base })}
       {disabled}

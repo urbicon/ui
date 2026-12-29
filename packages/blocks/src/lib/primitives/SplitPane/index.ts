@@ -79,7 +79,7 @@ export interface SplitPaneProps
   onCollapsedChange?: (collapsed: boolean) => void;
 
   // === Accessibility ===
-  /** Accessible name for the divider (its `aria-label`). @default 'Resize panes' */
+  /** Accessible name for the divider (its `aria-label`). Without one: "Resize panes", in the active locale. */
   handleLabel?: string;
 
   // === Mint ===

@@ -46,7 +46,10 @@ export interface NumberInputProps
   // internal string value, drifting the numeric model out of sync. The handlers it
   // attaches itself (input/focus/blur/keydown/wheel) stay in: a consumer's runs after
   // NumberInput's own.
-  extends Omit<InputProps, 'value' | 'type' | 'inputmode' | 'clearable' | 'onClear' | 'children'> {
+  extends Omit<
+    InputProps,
+    'value' | 'type' | 'inputmode' | 'clearable' | 'onClear' | 'children' | 'field'
+  > {
   /**
    * Current numeric value. `null` when the field is empty or its text spells no
    * number. Supports `bind:value`.

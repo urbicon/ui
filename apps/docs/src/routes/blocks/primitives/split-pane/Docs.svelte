@@ -233,7 +233,8 @@
         reflects the divider bar itself, across the drag axis:
         <code class="text-text-primary">vertical</code> for a horizontal layout,
         <code class="text-text-primary">horizontal</code> for a vertical one. Give it a meaningful
-        name via <code class="text-text-primary">handleLabel</code> (default "Resize panes"). When
+        name via <code class="text-text-primary">handleLabel</code> (“Resize panes” without it, in
+        the active locale). When
         <code class="text-text-primary">disabled</code>, the divider drops out of the tab order and
         reports <code class="text-text-primary">aria-disabled</code>.
       </p>
