@@ -6,7 +6,7 @@
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { consumeWrapperCascade } from '#lib/provider/wrapper-cascade.js';
-  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
+  import { useTextReset } from '#lib/utils/form-reset.svelte.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { markMounted, servedElement } from '#lib/utils/served-element.js';
@@ -126,8 +126,7 @@
     if (store !== reconciled) {
       const first = reconciled === null;
       reconciled = store;
-      // The text of a refused submit is newer than the entry.
-      if (store.hasStoredValue && !(first && sent !== undefined)) {
+      if (store.hasStoredValue) {
         value = fromText(store.value);
         return;
       }
@@ -173,11 +172,9 @@
   $effect(() => {
     if (restProps.type === 'password') secret = true;
   });
-  const formReset = useFormReset(
+  const formReset = useTextReset(
     () => (field ? inputRef : undefined),
-    () => {
-      if (inputRef && !secret) inputRef.defaultValue = postedText();
-    }
+    () => (secret ? undefined : postedText())
   );
   function acceptValue(next: unknown) {
     const resetting = !!field && formReset.resetting();

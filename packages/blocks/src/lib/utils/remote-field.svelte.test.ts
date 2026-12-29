@@ -1000,18 +1000,18 @@ describe('a form reset', () => {
 });
 
 /**
- * A reset as a reset button dispatches it. A browser runs microtasks after
- * each listener of an event it dispatches itself, while the event is still in
- * dispatch, so work that waits for the dispatch to end (`eventPhase` back at
- * NONE) waits a task, behind what the listeners queued as microtasks: Kit's
- * read-back outside async mode. jsdom runs no microtask before the dispatch is
- * over, so here the event reports a phase until the microtasks it queued have
- * run.
+ * An event as the browser dispatches it, a reset button's `reset` for one. A
+ * browser runs microtasks after each listener of an event it dispatches itself,
+ * while the event is still in dispatch, so work that waits for the dispatch to
+ * end (`eventPhase` back at NONE) waits a task, behind what the listeners queued
+ * as microtasks: Kit's read-back outside async mode. jsdom runs no microtask
+ * before the dispatch is over, so here the event reports a phase until the
+ * microtasks it queued have run.
  */
-function resetAsByButton(form: HTMLFormElement) {
+function asByBrowser(type: string, dispatch: () => void) {
   let dispatching = true;
   window.addEventListener(
-    'reset',
+    type,
     (event) => {
       Object.defineProperty(event, 'eventPhase', {
         get: () => (dispatching ? Event.AT_TARGET : Event.NONE)
@@ -1019,11 +1019,13 @@ function resetAsByButton(form: HTMLFormElement) {
     },
     { capture: true, once: true }
   );
-  form.reset();
+  dispatch();
   queueMicrotask(() => {
     dispatching = false;
   });
 }
+
+const resetAsByButton = (form: HTMLFormElement) => asByBrowser('reset', () => form.reset());
 
 const resets = [
   { dispatch: 'form.reset()', reset: (form: HTMLFormElement) => form.reset() },
@@ -2062,26 +2064,44 @@ describe.each([
     expect(textInput(form).defaultValue).toBe(before);
   });
 
-  // Before the reset has reached the control, as by a reset button, or after it.
-  it.each([true, false])(
-    "keeps what the form's onreset writes (flushed there: %s)",
-    async (flush) => {
+  // `flush`: the write is in the control before the reset empties it, as the
+  // microtasks between a reset button's listeners do it.
+  it.each(resets.flatMap((c) => [true, false].map((flush) => ({ ...c, flush }))))(
+    "keeps what the form's onreset writes, on $dispatch (flush: $flush)",
+    async ({ reset, flush }) => {
       const { kit, form, mountIn } = inRemoteForm();
       const field = kit.field('city');
-      const props = bound({ field, value: '' });
+      const props = bound({ field, value: 'Berlin' });
       mountIn(component, props);
       typeText(textInput(form), 'Bonn');
+      await settle();
       form.addEventListener('reset', () => {
         props.value = 'Kiel';
         if (flush) flushSync();
       });
-      form.reset();
+      reset(form);
       await settle();
       expect(textInput(form).value).toBe('Kiel');
       expect(props.value).toBe('Kiel');
       expect(field.value()).toBe('Kiel');
     }
   );
+
+  it("keeps what the form's onreset writes when its oninput resets", async () => {
+    const { kit, form, mountIn } = inRemoteForm();
+    const field = kit.field('city');
+    const props = bound({ field, value: 'Berlin' });
+    mountIn(component, props);
+    form.addEventListener('input', () => form.reset());
+    form.addEventListener('reset', () => {
+      props.value = 'Kiel';
+    });
+    asByBrowser('input', () => typeText(textInput(form), 'Bonn'));
+    await settle();
+    expect(textInput(form).value).toBe('Kiel');
+    expect(props.value).toBe('Kiel');
+    expect(field.value()).toBe('Kiel');
+  });
 
   it.each(resets)('takes what is typed right after $dispatch', async ({ reset }) => {
     const { kit, form, mountIn } = inRemoteForm();
@@ -2184,11 +2204,18 @@ describe.runIf(process.env.SVELTE_ASYNC === '1')('changes that an await holds ba
     expect(field.touched()).toBe(false);
   });
 
-  const kept = [Input, Textarea].flatMap((Control) => resets.map((c) => ({ ...c, Control })));
-  it.each(kept)("keep what the form's onreset writes into a text, on $dispatch", async (c) => {
-    const { form } = inRemoteForm();
-    const Page = compileAsync(
-      `<script>
+  // `flush`: before the browser empties the control, as the microtasks between a
+  // reset button's listeners do it.
+  const kept = [Input, Textarea].flatMap((Control) =>
+    resets.flatMap((c) => [true, false].map((flush) => ({ ...c, Control, flush })))
+  );
+  it.each(kept)(
+    "keep what the form's onreset writes into a text, on $dispatch ($flush)",
+    async (c) => {
+      const { kit, form } = inRemoteForm();
+      const field = kit.field('city');
+      const Page = compileAsync(
+        `<script>
         let { price } = $props();
         let city = $state('Berlin');
         export const clear = () => (city = '');
@@ -2199,23 +2226,28 @@ describe.runIf(process.env.SVELTE_ASYNC === '1')('changes that an await holds ba
         <output>{await price(city)}</output>
         {#snippet pending()}…{/snippet}
       </svelte:boundary>`,
-      { Control: c.Control, field: remoteField('city') }
-    );
-    const page = mount(Page, {
-      target: form,
-      props: { price: (city: string) => later(20).then(() => city) }
-    }) as { clear: () => void; held: () => string };
-    dispose = () => unmount(page);
-    form.addEventListener('reset', () => page.clear());
-    await later(60);
-    typeText(textInput(form), 'Bonn');
-    await later(60);
+        { Control: c.Control, field }
+      );
+      const page = mount(Page, {
+        target: form,
+        props: { price: (city: string) => later(20).then(() => city) }
+      }) as { clear: () => void; held: () => string };
+      dispose = () => unmount(page);
+      form.addEventListener('reset', () => {
+        page.clear();
+        if (c.flush) flushSync();
+      });
+      await later(60);
+      typeText(textInput(form), 'Bonn');
+      await later(60);
 
-    c.reset(form);
-    await later(120);
-    expect(page.held()).toBe('');
-    expect(textInput(form).value).toBe('');
-  });
+      c.reset(form);
+      await later(120);
+      expect(page.held()).toBe('');
+      expect(textInput(form).value).toBe('');
+      expect(field.value()).toBe('');
+    }
+  );
 });
 
 describe('a change your code makes', () => {

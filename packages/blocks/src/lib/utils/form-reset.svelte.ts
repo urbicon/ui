@@ -66,7 +66,10 @@ export function useFormReset(
     };
 
     const openEarly = (event: Event) => {
-      if (event.target === form) resetting = true;
+      if (event.target !== form) return;
+      resetting = true;
+      // A reset from within an edit's own event is not overtaken by that edit.
+      edit = undefined;
     };
     // No state write in here: Chromium fires `change` on an edited field as it is
     // removed, inside the block that removes it, where Svelte refuses one.
@@ -89,4 +92,31 @@ export function useFormReset(
   });
 
   return { resetting: () => resetting && !edit?.eventPhase };
+}
+
+/**
+ * {@link useFormReset} for a text control that keeps its text through a reset:
+ * the text becomes the control's default as the reset begins, and follows what
+ * the form's `onreset` writes, because Kit can read the control before Svelte
+ * has put the bound value back. It stays alone at other times: a default that
+ * followed each key would cut a textarea's undo into single letters. Without a
+ * `text` the reset takes the control's own default.
+ */
+export function useTextReset(
+  element: () => HTMLInputElement | HTMLTextAreaElement | undefined,
+  text: () => string | undefined
+): FormReset {
+  function keep() {
+    const control = element();
+    const kept = text();
+    if (control && kept !== undefined) control.defaultValue = kept;
+  }
+  const reset = useFormReset(element, () => {
+    keep();
+    return undefined;
+  });
+  $effect(() => {
+    if (reset.resetting()) keep();
+  });
+  return reset;
 }

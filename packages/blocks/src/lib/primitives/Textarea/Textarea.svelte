@@ -3,7 +3,7 @@
   import { mintAttachment } from '#lib';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
-  import { useFormReset } from '#lib/utils/form-reset.svelte.js';
+  import { useTextReset } from '#lib/utils/form-reset.svelte.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
   import { markMounted, servedElement } from '#lib/utils/served-element.js';
@@ -72,14 +72,10 @@
   if (sent !== undefined) value = String(sent);
 
   // A form reset (Kit's after a successful submit) keeps the text of a textarea
-  // with a `field`, as every block with a field does: it is the default from the
-  // moment the reset begins. One that followed each key would cut the undo into
-  // single letters.
-  const formReset = useFormReset(
+  // with a `field`, as every block with a field does.
+  const formReset = useTextReset(
     () => (field ? textareaRef : undefined),
-    () => {
-      if (textareaRef) textareaRef.defaultValue = text;
-    }
+    () => text
   );
   function acceptValue(next: typeof value) {
     if (field && formReset.resetting()) return;

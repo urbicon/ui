@@ -278,17 +278,17 @@ describe('Input (persistence)', () => {
     expect(writes).toHaveLength(1);
   });
 
-  it('gives way to the text of a refused submit that the page came back with', () => {
+  it('wins over what the form holds as the page loads', () => {
     const { storage } = recordingStorage({ urbicon_note_v1: '"Draft"' });
     const served = document.createElement('input');
     served.id = 'note';
     document.body.append(served);
     const field = { as: () => ({ name: 'note' }), issues: () => undefined, set: () => undefined };
-    renderInput({ id: 'note', persistKey: 'note', field: { ...field, value: () => 'Sent' } });
+    renderInput({ id: 'note', persistKey: 'note', field: { ...field, value: () => 'Saved' } });
     vi.advanceTimersByTime(1000);
 
-    expect((screen.getAllByRole('textbox') as HTMLInputElement[]).at(-1)?.value).toBe('Sent');
-    expect(storage.getItem('urbicon_note_v1')).toBe('"Sent"');
+    expect((screen.getAllByRole('textbox') as HTMLInputElement[]).at(-1)?.value).toBe('Draft');
+    expect(storage.getItem('urbicon_note_v1')).toBe('"Draft"');
   });
 
   it('creates no entry for a field nobody typed into', () => {
