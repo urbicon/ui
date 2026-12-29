@@ -21,6 +21,12 @@ the cells now, so a column no wider than its title grows by 8, 16 or 24 px, and 
 fitted can scroll sideways. Drop a `slotClasses.headerCell` of your own that closed the gap. To go back
 to the old padding, pass it there: `px-0.5`, `px-1` or `px-2`.
 
+A `virtualized` table never grows a column. If yours has a `width` that just held the title and its
+menu button, add those 8, 16 or 24 px, or the next head covers part of the button.
+
+`TableColumns.status()` is `8.5rem` wide by default and `TableColumns.copy()` `8rem`, both were
+`100px`. Pass a `width` for another one.
+
 The heads of the group, selection and expand columns are as they were. If you render the `header`
 snippet with `tableHeaderVariants()`, take the new slot `controlCell` for them and `cell` for the
 titles.

@@ -75,6 +75,8 @@
     columns: Column<Row>[];
     dir?: 'rtl';
     virtualized?: boolean;
+    size?: 'sm' | 'md' | 'lg';
+    sort?: string;
     groupBy?: string;
     search?: string;
     /** Padding other than the table's own, through `slotClasses.cell`. */
@@ -184,6 +186,16 @@
       ]
     },
     { id: 'cells-virtualized', box: 1200, virtualized: true, columns: builtInCells },
+    // No column of a virtualized table grows for its title. The columns that
+    // stand there with the width of their factory, the sortable one sorted.
+    ...(['sm', 'md', 'lg'] as const).map((size) => ({
+      id: `factory-${size}`,
+      box: 1000,
+      virtualized: true,
+      size,
+      sort: 'fits',
+      columns: [TableColumns.status<Row>('fits'), TableColumns.copy<Row>('note'), amount]
+    })),
     ...WIDTHS.map((width, i) => ({
       id: `width-${i}`,
       box: 1000,
@@ -228,9 +240,14 @@
         columns={c.columns}
         cardsBelow="24rem"
         virtualized={c.virtualized}
+        size={c.size}
         virtualHeight="200px"
         enableSmartFilter={c.id === 'hit'}
-        viewDefaults={{ groupBy: c.groupBy, search: c.search }}
+        viewDefaults={{
+          groupBy: c.groupBy,
+          search: c.search,
+          sort: c.sort ? { column: c.sort, direction: 'asc' } : undefined
+        }}
         slotClasses={c.cellClass ? { cell: c.cellClass } : undefined}
         ariaLabel="{c.id} table"
       />
