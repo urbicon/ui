@@ -43,8 +43,15 @@
 
   let {
     size = 'md',
-    selectionMode = 'none'
-  }: { size?: 'sm' | 'md' | 'lg'; selectionMode?: 'none' | 'single' | 'multi' } = $props();
+    selectionMode = 'none',
+    grouped = false,
+    expandable = false
+  }: {
+    size?: 'sm' | 'md' | 'lg';
+    selectionMode?: 'none' | 'single' | 'multi';
+    grouped?: boolean;
+    expandable?: boolean;
+  } = $props();
 
   const items: Row[] = [
     {
@@ -67,6 +74,8 @@
 {#snippet noteCell(_item: Row, value: unknown)}
   <span data-testid="snippet-content">{String(value)}</span>
 {/snippet}
+
+{#snippet details(item: Row)}{item.note}{/snippet}
 
 {#snippet probeCell(_item: Row, value: unknown)}
   <div class="px-2">
@@ -116,6 +125,8 @@
   prefs={{ defaults: { summaries: [{ column: 'amount', type: 'sum' }] } }}
   {size}
   {selectionMode}
+  viewDefaults={grouped ? { groupBy: 'status' } : undefined}
+  expandedRowContent={expandable ? details : undefined}
   mobileCardDetails="expanded"
   ariaLabel="Cell inset table"
 />

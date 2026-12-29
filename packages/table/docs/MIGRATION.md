@@ -12,6 +12,25 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.58.0
+
+### A column title starts where its content starts
+
+The title sat 4 px left of the content at `sm`, 8 px at `md` and 12 px at `lg`. It has the padding of
+the cells now, so a column no wider than its title grows by 8, 16 or 24 px, and a table that just
+fitted can scroll sideways. Drop a `slotClasses.headerCell` of your own that closed the gap. To go back
+to the old padding, pass it there: `px-0.5`, `px-1` or `px-2`.
+
+A `virtualized` table never grows a column. If yours has a `width` that just held the title and its
+menu button, add those 8, 16 or 24 px, or the next head covers part of the button.
+
+`TableColumns.status()` is `8.5rem` wide by default and `TableColumns.copy()` `8rem`, both were
+`100px`. Pass a `width` for another one.
+
+The heads of the group, selection and expand columns are as they were. If you render the `header`
+snippet with `tableHeaderVariants()`, take the new slot `controlCell` for them and `cell` for the
+titles.
+
 ## 8.57.0
 
 ### The table asks for a `blocks` of the same minor

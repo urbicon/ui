@@ -260,3 +260,31 @@ test('a link stays inside its column in a virtualized table', async ({ page }) =
   expect(cells[1].cut).toBe(true);
   expect(cells[1].spills).toBe(false);
 });
+
+test("a virtualized factory column's width holds its default title and the menu", async ({
+  page
+}) => {
+  for (const size of ['sm', 'md', 'lg']) {
+    const heads = await page
+      .locator(`[data-testid="case-factory-${size}"] thead th`)
+      .evaluateAll((ths) =>
+        ths.slice(0, 2).map((th) => {
+          const menu = th.querySelector('[data-testid^="header-menu-trigger-"]');
+          if (!menu) throw new Error('No menu in the head');
+          return {
+            title: th.textContent?.trim(),
+            sorted: th.ariaSort === 'ascending',
+            // What reaches over the edge lies under the next head and takes no click.
+            over: menu.getBoundingClientRect().right - th.getBoundingClientRect().right
+          };
+        })
+      );
+    expect(heads.map((head) => [head.title, head.sorted])).toEqual([
+      ['Status', true],
+      ['Copy', false]
+    ]);
+    for (const { title, over } of heads) {
+      expect(over, `${title} at size=${size}`).toBeLessThanOrEqual(2);
+    }
+  }
+});
