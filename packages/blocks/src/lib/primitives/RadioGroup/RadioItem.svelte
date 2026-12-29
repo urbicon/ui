@@ -1,6 +1,7 @@
 <script lang="ts">
   import { mintAttachment } from '#lib';
   import { getBlocksConfig, resolveSlotClasses } from '#lib/provider/index.js';
+  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { RadioItemProps } from './index';
   import { getRadioGroupContext } from './radioGroup.context';
@@ -16,6 +17,7 @@
     slotClasses: slotClassesProp = {},
     preset,
     id: idProp,
+    onchange: onchangeProp,
     ...restProps
   }: RadioItemProps = $props();
 
@@ -117,7 +119,7 @@
     required={ctx.required}
     class="peer sr-only"
     tabindex={rovingTabindex}
-    onchange={handleChange}
+    onchange={composeHandlers(handleChange, onchangeProp)}
   />
 
   <span

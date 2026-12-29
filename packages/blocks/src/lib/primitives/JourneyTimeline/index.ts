@@ -125,13 +125,14 @@ export interface JourneyTimelineProps
    */
   detail?: 'inline' | 'panel';
   /**
-   * The focused node id. Supports `bind:focusId`. When omitted the component is
-   * uncontrolled and falls back to `defaultFocusId`, then the first `active`
-   * node, then the first focusable node. An id that several nodes share stands for
+   * The focused node id. Supports `bind:focusId`; the variable may start as
+   * `undefined`. While it is unset, or once the node the user opened is gone,
+   * `defaultFocusId` is focused, then the first `active` node, then the first
+   * focusable node. An id that several nodes share stands for
    * the one last opened by hand, else for the first of them.
    */
   focusId?: string;
-  /** Initial focused node id in uncontrolled mode. Ignored once `focusId` is bound. */
+  /** The node focused while `focusId` is unset. */
   defaultFocusId?: string;
   /** Fires when the focused node changes (click or keyboard). */
   onFocusChange?: (id: string) => void;

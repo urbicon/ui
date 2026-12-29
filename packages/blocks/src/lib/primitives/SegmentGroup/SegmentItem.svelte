@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { mintAttachment } from '#lib';
   import { getBlocksConfig, resolveSlotClasses } from '#lib/provider/index.js';
+  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { SegmentItemProps } from './index';
   import { getSegmentGroupContext } from './segmentGroup.context';
@@ -15,6 +16,7 @@
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
     preset,
+    onclick: onclickProp,
     ...restProps
   }: SegmentItemProps = $props();
 
@@ -74,6 +76,7 @@
 
 <!-- biome-ignore lint/a11y/useSemanticElements: a segment button in a radiogroup (APG); an input type=radio cannot hold its content -->
 <button
+  {...restProps}
   bind:this={itemElement}
   {@attach mintAttachment(ctx.mint, { enabled: !isDisabled })}
   type="button"
@@ -85,8 +88,7 @@
   tabindex={isTabStop ? 0 : -1}
   data-state={isActive ? 'active' : 'inactive'}
   disabled={isDisabled}
-  onclick={handleClick}
-  {...restProps}
+  onclick={composeHandlers(handleClick, onclickProp)}
 >
   {@render children?.()}
 </button>

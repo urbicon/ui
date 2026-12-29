@@ -3,6 +3,7 @@
   import { mintAttachment, useBlocksI18n } from '#lib';
   import CoreFieldMessage from '#lib/internal/core/CoreFieldMessage.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { useFormReset } from '#lib/utils/form-reset.svelte.js';
   import { getTierContext, useFormField } from '#lib/utils/index.js';
   import { useRemoteField } from '#lib/utils/remote-field.svelte.js';
@@ -39,6 +40,7 @@
     withBorder = theme.withBorder ?? false,
     'aria-describedby': ariaDescribedby,
     'aria-label': ariaLabel,
+    onchange: onchangeProp,
     ...restProps
   }: ToggleProps = $props();
 
@@ -189,7 +191,7 @@
       aria-label={label ? undefined : (ariaLabel ?? (bt('accessibility.toggle') || 'Toggle'))}
       aria-describedby={describedBy}
       aria-invalid={ff.invalid ? 'true' : undefined}
-      onchange={handleChange}
+      onchange={composeHandlers(handleChange, onchangeProp)}
     />
 
     <span

@@ -83,6 +83,7 @@
     onkeydown: onkeydownProp,
     onfocusout: onfocusoutProp,
     // The text field is what takes focus; restProps land on the role-less root.
+    'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledby,
     'aria-describedby': ariaDescribedby,
     ...restProps
@@ -444,6 +445,7 @@
       : undefined}
     oninputcapture={handleInput}
     {@attach reportRefusal}
+    aria-label={label ? undefined : ariaLabel}
     aria-labelledby={ariaLabelledby}
     aria-describedby={ariaDescribedby}
     aria-haspopup="dialog"

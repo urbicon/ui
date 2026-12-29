@@ -123,7 +123,7 @@
     },
 
     selectItem(itemValue: string) {
-      if (disabled) return;
+      if (disabled || itemValue === value) return;
       value = itemValue;
       onValueChange?.(itemValue);
       requestAnimationFrame(updateIndicator);

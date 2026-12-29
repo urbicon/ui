@@ -10,6 +10,7 @@
   import { isComposing } from '#lib/internal/composition.js';
   import CoreIconButton from '#lib/internal/core/CoreIconButton.svelte';
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
+  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import {
     type FileIntakeConstraints,
     type FileIntakeEntry,
@@ -58,6 +59,13 @@
     class: className,
     unstyled: unstyledProp = false,
     slotClasses: slotClassesProp = {},
+    ondragover: ondragoverProp,
+    ondragleave: ondragleaveProp,
+    ondrop: ondropProp,
+    // Onto the text field; `label` is its name otherwise.
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
+    'aria-describedby': ariaDescribedby,
     ...restProps
   }: PromptInputProps = $props();
 
@@ -130,10 +138,11 @@
   });
 
   // ── Value ──────────────────────────────────────────────────────────────────
-  function handleInput(event: Event & { currentTarget: HTMLTextAreaElement }) {
-    value = event.currentTarget.value;
+  /** What the text field writes. A text the app replaces is read back from `value`. */
+  function acceptText(text: string) {
+    value = text;
+    // As a function binding has taken it over, which may be shorter.
     onValueChange?.(value);
-    adjustHeight();
   }
 
   const canSubmit = $derived((value.trim().length > 0 || attachments.length > 0) && !disabled);
@@ -328,9 +337,11 @@
   {...restProps}
   class={cls('root', className)}
   data-dragging={allowAttachments && dragging ? 'true' : undefined}
-  ondragover={allowAttachments ? handleDragOver : undefined}
-  ondragleave={allowAttachments ? handleDragLeave : undefined}
-  ondrop={allowAttachments ? handleDrop : undefined}
+  ondragover={allowAttachments ? composeHandlers(handleDragOver, ondragoverProp) : ondragoverProp}
+  ondragleave={allowAttachments
+    ? composeHandlers(handleDragLeave, ondragleaveProp)
+    : ondragleaveProp}
+  ondrop={allowAttachments ? composeHandlers(handleDrop, ondropProp) : ondropProp}
 >
   {#if allowAttachments}
     <input
@@ -378,14 +389,15 @@
     bind:this={textareaRef}
     id={fieldId}
     class={cls('textarea')}
-    {value}
+    bind:value={() => value, acceptText}
     {placeholder}
     {disabled}
     rows={minRows}
-    aria-label={label}
+    aria-label={ariaLabel ?? label}
+    aria-labelledby={ariaLabelledby}
     aria-keyshortcuts={keyshortcuts}
-    aria-describedby={error ? errorId : undefined}
-    oninput={handleInput}
+    aria-describedby={[error && errorId, ariaDescribedby].filter(Boolean).join(' ') || undefined}
+    oninput={adjustHeight}
     onkeydown={handleKeydown}
     onpaste={handlePaste}></textarea>
 

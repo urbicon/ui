@@ -9,6 +9,7 @@
   const CloseIcon = resolveIcon('close', CloseIconDefault);
 
   import { type BadgeVariants, badgeVariants } from '#lib/primitives/index.js';
+  import { composeHandlers } from '#lib/utils/compose-handlers.js';
   import { getTierContext } from '#lib/utils/tier-context.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { BadgeProps } from './index';
@@ -46,6 +47,9 @@
     onclick,
     onHover,
     role,
+    onmouseenter: onmouseenterProp,
+    onmouseleave: onmouseleaveProp,
+    onkeydown: onkeydownProp,
     ...restProps
   }: BadgeProps = $props();
 
@@ -194,10 +198,10 @@
   role={effRole}
   data-purpose={purpose}
   tabindex={isActivatable ? 0 : undefined}
-  onmouseenter={handleMouseEnter}
-  onmouseleave={handleMouseLeave}
+  onmouseenter={composeHandlers(handleMouseEnter, onmouseenterProp)}
+  onmouseleave={composeHandlers(handleMouseLeave, onmouseleaveProp)}
   onclick={handleClick}
-  onkeydown={handleKeydown}
+  onkeydown={composeHandlers(handleKeydown, onkeydownProp)}
   aria-disabled={disabled && onclick ? true : undefined}
   {...restProps}
 >

@@ -44,6 +44,7 @@
     slotClasses: slotClassesProp = {},
     id: idProp,
     'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
     'aria-describedby': ariaDescribedby,
     ...restProps
   }: PinInputProps = $props();
@@ -345,7 +346,7 @@
   <!-- biome-ignore lint/a11y/useSemanticElements: a fieldset would add its UA border, padding and min-inline-size for the same group role and name -->
   <div
     role="group"
-    aria-labelledby={label ? labelId : undefined}
+    aria-labelledby={ariaLabelledby ?? (label ? labelId : undefined)}
     aria-label={label ? undefined : ariaLabel}
     aria-disabled={disabled ? 'true' : undefined}
     class={unstyled ? (slotClasses?.group ?? '') : styles.group({ class: slotClasses?.group })}
