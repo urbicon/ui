@@ -2010,6 +2010,25 @@ describe('a password with a field', () => {
     expect(field.value()).toBe('');
     expect(field.dirty()).toBe(false);
   });
+
+  it('stays out of the attributes while and after a button shows it', async () => {
+    const { kit, form, mountIn } = inRemoteForm();
+    const props = bound({ field: kit.field('_password'), type: 'password', value: '' });
+    mountIn(Input, props);
+    typeText(textInput(form), 'hunter2');
+    for (const type of ['text', 'password']) {
+      props.type = type;
+      await settle();
+      typeText(textInput(form), `hunter3 ${type}`);
+      await settle();
+      expect(textInput(form).type).toBe(type);
+      expect(form.outerHTML).not.toContain('hunter');
+    }
+
+    form.reset();
+    await settle();
+    expect(props.value).toBe('');
+  });
 });
 
 // The page has an `await` that depends on the value, so nothing of a change is

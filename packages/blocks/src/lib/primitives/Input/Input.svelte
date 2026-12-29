@@ -165,8 +165,13 @@
   // With a `field` the text is the input's default as well, so a form reset
   // (Kit's after a successful submit) keeps it, as every block with a field
   // does. Not a password, which would stand in an attribute for any script that
-  // records the page: that one goes with the reset.
-  const heldText = $derived(field && restProps.type !== 'password' ? toText(value) : undefined);
+  // records the page: that one goes with the reset. One that a button shows by
+  // switching `type` to "text" stays a password here.
+  let secret = false;
+  const heldText = $derived.by(() => {
+    secret ||= restProps.type === 'password';
+    return field && !secret ? toText(value) : undefined;
+  });
   const formReset = useFormReset(() => (heldText === undefined ? undefined : inputRef));
   function acceptValue(next: unknown) {
     if (heldText !== undefined && formReset.resetting()) return;
