@@ -13,6 +13,27 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.58.0
+
+### CommandPalette draws one frame
+
+The palette sat in a box of its own, with border and shadow, 24 px inside the Dialog's. The inner box
+is gone: `wrapper` and `class` now style the Dialog's panel, and the results reach its border.
+
+- Remove classes that hid one of the two frames, such as `wrapper: '-m-6 border-0 shadow-none'`. They
+  take the border and the shadow off the only one there is.
+- `size` is the palette's width now: 384, 448 or 672 px. It was 448 px at every size, so `sm` is
+  narrower and `lg` wider than before. A width of your own needs the `sm:` prefix to replace it, as
+  in `class="sm:max-w-xl"`.
+- A `BlocksProvider` preset or override that puts padding on Dialog's `content` slot no longer reaches
+  the palette.
+- Under `unstyled` the panel no longer stands off the top. `class="mt-[15vh]"` puts it back.
+
+```sh
+rg -nU '<CommandPalette\b(?:=>|[^>])*?(\bclass=|slotClasses|unstyled|size=)' --glob '*.svelte' src
+rg -n 'CommandPalette:' --glob '*.{svelte,ts}' src
+```
+
 ## 8.57.0
 
 ### A block with a remote `field` tells the form what the user does

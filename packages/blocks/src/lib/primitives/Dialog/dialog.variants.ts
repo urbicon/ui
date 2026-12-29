@@ -119,7 +119,11 @@ export const dialogVariants = tv({
        */
       center: { dialog: 'items-end p-0 sm:items-center sm:p-6 lg:p-8' },
       // pt-12 keeps a comfortable top breathing room on mobile; sm:pt-16 covered desktop.
-      top: { dialog: 'items-start justify-center pt-12 sm:pt-16 px-4 sm:px-6 lg:px-8' }
+      // Off the bottom edge there is no sheet, so all four corners round on mobile too.
+      top: {
+        dialog: 'items-start justify-center pt-12 sm:pt-16 px-4 sm:px-6 lg:px-8',
+        panel: 'rounded-contain'
+      }
     },
     // Intent colours the MARKERS (header title + optional header icon), never
     // the panel surface — the same split the Toast makes (toast.variants.ts:7:
@@ -151,7 +155,7 @@ export const dialogVariants = tv({
     {
       size: 'fullscreen',
       placement: 'top',
-      class: { dialog: 'pt-0 sm:pt-0 px-0 sm:px-0 lg:px-0' }
+      class: { dialog: 'pt-0 sm:pt-0 px-0 sm:px-0 lg:px-0', panel: 'rounded-none' }
     }
   ],
   defaultVariants: {

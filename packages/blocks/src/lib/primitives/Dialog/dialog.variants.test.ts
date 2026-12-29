@@ -63,6 +63,13 @@ describe('dialogVariants', () => {
 
     const center = dialogVariants({ placement: 'center' });
     expect(center.dialog()).toContain('items-center');
+
+    // A sheet rounds its top corners only; a panel off the bottom edge rounds all four.
+    expect(center.panel().split(' ')).toContain('rounded-t-contain');
+    expect(top.panel().split(' ')).toContain('rounded-contain');
+    const fullscreen = dialogVariants({ placement: 'top', size: 'fullscreen' }).panel().split(' ');
+    expect(fullscreen).toContain('rounded-none');
+    expect(fullscreen).not.toContain('rounded-contain');
   });
 
   it('no intent adds a colored accent top-border (intent is signaled via icon + heading color in consumers)', () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dialogVariants } from '#lib/primitives/Dialog/dialog.variants.js';
 import { commandPaletteVariants } from './commandPalette.variants';
 
 describe('commandPaletteVariants', () => {
@@ -33,17 +34,22 @@ describe('commandPaletteVariants', () => {
 
   it('uses semantic design tokens', () => {
     const styles = commandPaletteVariants();
-    expect(styles.wrapper()).toContain('bg-surface-overlay');
-    expect(styles.wrapper()).toContain('border-border-hairline');
     expect(styles.input()).toContain('text-text-primary');
     expect(styles.groupLabel()).toContain('text-text-quaternary');
     expect(styles.empty()).toContain('text-text-tertiary');
   });
 
-  it('applies size-specific max-width classes', () => {
-    expect(commandPaletteVariants({ size: 'sm' }).wrapper()).toContain('max-w-sm');
-    expect(commandPaletteVariants({ size: 'md' }).wrapper()).toContain('max-w-lg');
-    expect(commandPaletteVariants({ size: 'lg' }).wrapper()).toContain('max-w-2xl');
+  it('leaves the frame to the Dialog and sizes its panel', () => {
+    for (const [size, width] of [
+      ['sm', 'sm:max-w-sm'],
+      ['md', 'sm:max-w-md'],
+      ['lg', 'sm:max-w-2xl']
+    ] as const) {
+      const wrapper = commandPaletteVariants({ size }).wrapper();
+      expect(wrapper).not.toMatch(/\b(border|bg|shadow|rounded)-/);
+      const panel = dialogVariants({ size: 'md', placement: 'top' }).panel({ class: wrapper });
+      expect(panel.split(' ').filter((c) => c.startsWith('sm:max-w-'))).toEqual([width]);
+    }
   });
 
   it('defaults to md size', () => {

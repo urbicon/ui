@@ -227,13 +227,14 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
   function handleNativeClose() {
     // The event arrives a task after the `.close()` that caused it, and by then
     // it may not be about this surface any more. After its own outro-end
-    // `.close()`, `onClosed` may have reopened it — on a new element, or on the
+    // `.close()` the surface may be open again — on a new element, or on the
     // same one after a zero-duration outro (measured, Chromium and WebKit;
-    // without this check the reopened surface closes again). And a surface
-    // around this one that has closed takes its `<dialog>` along
-    // (`closeDialogModal`) and is gone with it: nobody dismissed this one.
+    // without this check the reopened surface closes again). Its `<dialog>` is
+    // shown by then, or still waits for `showModal()`, which holds no `release`
+    // yet. And a surface around this one that has closed takes its `<dialog>`
+    // along (`closeDialogModal`) and is gone with it: nobody dismissed this one.
     const dialog = options.dialog();
-    if (!dialog || dialog.open) return;
+    if (!release || !dialog || dialog.open) return;
     if (!options.open()) return;
     requestClose();
     if (!options.open()) return;

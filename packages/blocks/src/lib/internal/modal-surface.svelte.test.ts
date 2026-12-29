@@ -1327,6 +1327,31 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(harness.getOpen()).toBe(true);
       expect(first.getAttribute('data-state')).toBe('open');
     });
+
+    it('ignores that close event between a reopen and its showModal(), too', async () => {
+      const onClose = vi.fn();
+      const harness = renderHarness({ transitionDuration: 0, onClose });
+      await settleFocus();
+      const first = surface();
+
+      harness.setOpen(false);
+      flushSync();
+      expect(first.isConnected).toBe(false);
+
+      harness.setOpen(true);
+      flushSync();
+      const second = surface();
+      expect(second).not.toBe(first);
+      expect(second.open).toBe(false);
+      first.dispatchEvent(new Event('close'));
+      flushSync();
+      await settleFocus();
+
+      expect(onClose).not.toHaveBeenCalled();
+      expect(harness.getOpen()).toBe(true);
+      expect(second.getAttribute('data-state')).toBe('open');
+      expect(second.open).toBe(true);
+    });
   });
 
   // A layer above the surface that never takes Escape: a GuideController
