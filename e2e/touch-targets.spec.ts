@@ -1,0 +1,91 @@
+import { type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
+
+/**
+ * The height a control has under a finger. `--blocks-touch-target-min` is 44px
+ * on a coarse pointer, and Button, CopyButton and SegmentItem are at least as
+ * high there at every size. On a fine pointer nothing about them changes.
+ */
+
+test.use({ channel: 'chromium', viewport: { width: 390, height: 844 } });
+
+const FLOOR = 44;
+
+type Size = { width: number; height: number };
+
+/** Every control in each of the fixture's sections, in document order. */
+async function measure(page: Page): Promise<Record<string, Size[]>> {
+  await page.goto('/test-fixtures/touch-targets');
+  await expect(page.getByTestId('touch-targets')).toBeVisible();
+  return page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll('[data-group]')].map((group) => [
+        group.getAttribute('data-group') ?? '',
+        [...group.querySelectorAll('button, a')].map((el) => {
+          const { width, height } = el.getBoundingClientRect();
+          return { width, height };
+        })
+      ])
+    )
+  );
+}
+
+const heights = (sizes: Size[]) => sizes.map(({ height }) => Math.round(height));
+const smallest = (values: number[]) => Math.min(...values);
+
+test.describe('on a coarse pointer', () => {
+  const touch: BrowserContextOptions = { hasTouch: true, isMobile: true };
+  test.use(touch);
+
+  test('every size of every control is at least as high as the token', async ({ page }) => {
+    const groups = await measure(page);
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+
+    const floored = Object.entries(groups).filter(([name]) => name !== 'own-height');
+    expect(floored.length).toBeGreaterThan(10);
+    for (const [name, sizes] of floored) {
+      expect(sizes.length, name).toBeGreaterThan(0);
+      expect(smallest(heights(sizes)), name).toBeGreaterThanOrEqual(FLOOR);
+    }
+  });
+
+  test('an icon-only copy button and a page number are as wide as they are high', async ({
+    page
+  }) => {
+    const groups = await measure(page);
+    for (const name of ['copy-button', 'pagination-sm']) {
+      expect(smallest(groups[name].map(({ width }) => width)), name).toBeGreaterThanOrEqual(FLOOR);
+    }
+  });
+
+  test('a height of the consumer wins, above the floor and below it', async ({ page }) => {
+    const [taller, none, token] = heights((await measure(page))['own-height']);
+    expect({ taller, none, token }).toEqual({ taller: 56, none: 24, token: 24 });
+  });
+
+  test('a row too narrow for the button squeezes the text, not the label', async ({ page }) => {
+    await measure(page);
+    const button = page.getByRole('button', { name: 'Book these nights' });
+    const [outer, label] = await button.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el.lastElementChild ?? el);
+      return [el.getBoundingClientRect().width, range.getBoundingClientRect().width];
+    });
+    expect(outer).toBeGreaterThan(label);
+  });
+});
+
+test.describe('on a fine pointer', () => {
+  test('the sizes are the ones the variants name', async ({ page }) => {
+    const groups = await measure(page);
+    expect(heights(groups.button)).toEqual([16, 24, 32, 40, 48, 56]);
+    expect(heights(groups['copy-button'])).toEqual([16, 24, 32, 40, 48, 56]);
+    expect(heights(groups['segment-sm-default'])).toEqual([28, 28]);
+  });
+
+  // `min-height: 0px`, which the token would be here, is not `auto`.
+  test('a flex column shorter than its buttons leaves each the height of its label', async ({
+    page
+  }) => {
+    expect(smallest(heights((await measure(page))['short-column']))).toBeGreaterThanOrEqual(24);
+  });
+});

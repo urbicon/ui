@@ -13,6 +13,46 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.59.0
+
+### Buttons and segments are at least 44 px high on a touch screen
+
+Button, CopyButton and SegmentItem, and what is built from them (ButtonGroup, Pagination), were 16 to
+40 px high there below `size="lg"`. On a coarse pointer they are at least `--blocks-touch-target-min`
+high now, so a row with a small button in it grows. An icon-only CopyButton and a page number are as
+wide as well. With a mouse nothing changes.
+
+- A `min-h-*` of your own wins over the floor, `min-h-0` included. For a whole area set the token on
+  its element: `style="--blocks-touch-target-min: 0px"`.
+- `min-h-[var(--blocks-touch-target-min)]` on a Button does nothing more, so remove it.
+- `buttonVariants()` on a link brings the floor too.
+- An icon-only Button keeps its width. One narrower than 44 px, such as `w-8 px-0`, is higher than wide
+  now: give it `pointer-coarse:min-w-[var(--blocks-touch-target-min)]`.
+- Input, Select and the other fields keep their heights, so a `md` field is 4 px lower than the
+  Button beside it.
+
+```sh
+rg -nU '<(Button|CopyButton|SegmentItem)\b(?:=>|[^>])*?(min-h-|\bh-|\bw-|size-|touch-target)' --glob '*.svelte' src
+```
+
+### A Dialog keeps its distance to the edges of the window
+
+The padding of the `<dialog>` element never applied, neither the one of `placement` nor one in
+`slotClasses.dialog`.
+
+- `placement="top"` sits 48 px below the top edge on a phone and 64 px from 640 px up, where it touched
+  the edge. On a phone it is also 16 px from either side. A long one ends inside the window.
+- CommandPalette stays where it was, except for those 16 px on a phone.
+- `size="fullscreen"` fills the window from 640 px up too. It left 24 to 32 px free above and below.
+- `size="xl"` and `size="full"` keep 24 px to either side on a tablet.
+- Padding of your own in `slotClasses.dialog`, on a Dialog or a Drawer, starts to apply. So does a
+  margin or a border.
+
+```sh
+rg -n 'placement="top"|fullscreen' --glob '*.svelte' src
+rg -nU 'slotClasses[^}]*\bdialog:' --glob '*.{svelte,ts}' src
+```
+
 ## 8.58.0
 
 ### CommandPalette draws one frame

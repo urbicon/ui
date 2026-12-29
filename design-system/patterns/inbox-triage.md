@@ -209,15 +209,14 @@ Do NOT use when:
 
           <!-- The verb of this place stands at rest, in ink. Letting go appears
                beside it — on hover, on focus, and permanently where there is no
-               pointer — never in its place. `--blocks-touch-target-min` is 44 px
-               on a coarse pointer and 0 on a fine one, so the floor costs the
-               desktop layout nothing. -->
+               pointer — never in its place. A Button is 44 px high on a coarse
+               pointer by itself; the token makes these short words as wide. -->
           <div class="ml-4 flex shrink-0 items-center gap-3">
             <Button
               variant="text"
               intent="neutral"
               size="2xs"
-              class="hidden min-h-[var(--blocks-touch-target-min)] min-w-[var(--blocks-touch-target-min)] group-focus-within:inline-flex group-hover:inline-flex pointer-coarse:inline-flex"
+              class="hidden min-w-[var(--blocks-touch-target-min)] group-focus-within:inline-flex group-hover:inline-flex pointer-coarse:inline-flex"
               onclick={() => drop(entry.id)}
             >
               Let go
@@ -229,7 +228,7 @@ Do NOT use when:
               variant="text"
               intent="primary"
               size="2xs"
-              class="min-h-[var(--blocks-touch-target-min)] min-w-[var(--blocks-touch-target-min)]"
+              class="min-w-[var(--blocks-touch-target-min)]"
               data-file={entry.id}
               aria-expanded={filing === entry.id}
               aria-controls="{uid}-step-{entry.id}"

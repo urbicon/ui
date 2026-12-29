@@ -44,8 +44,8 @@ export const smartFilterBarVariants = tv({
       '@md:[--blocks-table-tools:capsule]'
     ],
     searchSection: ['w-full min-w-0'],
-    // Touch targets: enlarge the menu *trigger* buttons to the 44px
-    // docs/ResponsiveGuidelines.md asks for. Triggers carry `aria-haspopup`; the
+    // Touch targets: the menu *triggers* are Buttons, which are 44px high on a
+    // coarse pointer, and this makes them as wide. Triggers carry `aria-haspopup`; the
     // `:not([popover] *)` guard excludes the panels they open — those are DOM
     // descendants of this toolbar (native top-layer popover, not portalled) and
     // carry their own haspopup controls (e.g. the filter operator selects), so a
@@ -64,7 +64,6 @@ export const smartFilterBarVariants = tv({
     // renders its single tool button inside this same capsule.
     actionsSection: [
       'flex items-center',
-      'pointer-coarse:[&_button[aria-haspopup]:not(:where([popover]_*))]:min-h-11',
       'pointer-coarse:[&_button[aria-haspopup]:not(:where([popover]_*))]:min-w-11'
     ],
     chipsSection: ['w-full'],
@@ -615,7 +614,9 @@ export const headerMenuVariants = tv({
     // `px-0`: an icon-only square on a `size="sm"` Button, whose own `px-3`
     // would leave a 16px icon a 6px content box — the step is the width, and
     // the icon centres in it only without the size axis's padding.
-    trigger: ['h-8 w-8 px-0', 'opacity-0 transition-opacity group-hover:opacity-100'],
+    // `min-h-0`: not the Button's touch floor. Without hover the trigger of an
+    // idle column is not drawn, and the floor would only grow the header.
+    trigger: ['h-8 min-h-0 w-8 px-0', 'opacity-0 transition-opacity group-hover:opacity-100'],
     // Handed to the Menu primitive as `slotClasses.content`: only the width
     // floor is ours (Menu's own `syncWidth:false` floor is min-w-48, this menu
     // keeps the 200px it always had). Everything else the old Popover build

@@ -12,6 +12,15 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.59.0
+
+### Rows with action buttons are taller on a touch screen
+
+The buttons in a row, from `TableColumns.actions()` or `TableColumns.copy()`, are 44 px high on a coarse
+pointer, as every Button of `blocks` is now, so the row grows by 12 to 16 px. With a mouse nothing
+changes. To keep the old height for one table, set `style="--blocks-touch-target-min: 0px"` on an
+element around it.
+
 ## 8.58.0
 
 ### A column title starts where its content starts
