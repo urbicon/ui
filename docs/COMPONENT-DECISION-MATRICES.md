@@ -63,6 +63,7 @@ The axis count is the fastest way to tell them apart: Calendar and Planner lay o
 - If you are about to cram a meal/task/shift into `CalendarEvent.meta` and cast it back out per cell, you want **Planner** — it carries your real type end to end.
 - If you are disabling Planner's single-date model to fake a multi-day bar, you want **Calendar** — spanning is its event-layout job.
 - If you are drawing one row per room, vehicle or person and asking "who is where on which day", you want **ResourceTimeline** — the other two have one grid of dates and no lane axis to hang a resource on.
+- If the reader wants the order of a few long periods and the gaps between them (contracts, projects over a year), that is still **ResourceTimeline**, with `view="month"`, `"quarter"` or `"year"`: no day columns, and dates to watch as `referenceLines`.
 - ResourceTimeline's `getRange` is **inclusive** on both ends, the same convention as the `end` of an all-day `CalendarEvent`: a hotel stay's last night is `checkOut − 1`.
 - All three share the headless `DateGridController` under the hood (navigation, bounds, ISO weeks, today) and the packer in `internal/date-grid/pack-spans` lays out both Calendar's month bars and ResourceTimeline's lane bars, so none of them is "lighter" — pick on the data model, not on weight.
 

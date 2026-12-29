@@ -48,7 +48,7 @@
   ];
 </script>
 
-<div class="space-y-6">
+<div class="w-full min-w-0 space-y-6">
   <ResourceTimeline
     view="days"
     days={10}

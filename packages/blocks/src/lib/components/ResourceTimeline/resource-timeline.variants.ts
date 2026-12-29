@@ -109,6 +109,42 @@ export const resourceTimelineVariants = tv({
       'bg-surface-elevated text-text-secondary tabular-nums select-none'
     ],
 
+    // Month, quarter and year. They fit the width they get and never scroll, so the
+    // lane label moves above its lane in a narrow container: beside it, a year would
+    // have about 16px a month on a phone. The rows read `--rt-cols` like those of the
+    // day views, and `laneTrack` has bars tall enough to be tapped (24px at `md`).
+    scale: '@container w-full',
+    axis: 'grid min-w-0',
+    segment: [
+      'min-w-0 overflow-hidden whitespace-nowrap',
+      'border-l border-border-hairline first:border-l-0',
+      'text-text-tertiary tabular-nums select-none'
+    ],
+    laneTrack: [
+      'relative isolate min-w-0',
+      'min-h-[calc(2*var(--rt-bar-top)_+_var(--rt-rows)*(var(--rt-bar-h)_+_var(--rt-bar-gap)))]'
+    ],
+    gridLine: 'absolute inset-y-0 border-l border-border-hairline pointer-events-none',
+    // A mark with its label beside it, for an item too short to hold one.
+    marker: [
+      'absolute z-30 flex items-center rounded-sm h-[var(--rt-bar-h)]',
+      'top-[calc(var(--rt-bar-top)_+_var(--rt-row)*(var(--rt-bar-h)_+_var(--rt-bar-gap)))]',
+      'text-text-primary whitespace-nowrap select-none cursor-pointer'
+    ],
+    markerDot: 'shrink-0 rounded-full',
+    markerLabel: 'min-w-0 truncate',
+    referenceLabels: 'relative',
+    referenceLabel: [
+      'absolute border-current whitespace-nowrap',
+      'text-text-secondary font-medium select-none'
+    ],
+    // Above the bars, or a line inside a period could not be seen, and below the marks.
+    // The ring in the surface colour separates it from a bar of its own colour.
+    referenceLine: [
+      'absolute inset-y-0 z-20 w-0.5 -translate-x-1/2 bg-current text-text-secondary',
+      'ring-1 ring-surface-base pointer-events-none'
+    ],
+
     // Legend + empty state
     legend: 'flex flex-wrap items-center',
     legendItem: 'flex items-center',
@@ -149,6 +185,10 @@ export const resourceTimelineVariants = tv({
         laneDescription: 'text-3xs',
         span: 'rounded-sm px-1 text-3xs',
         overflow: 'text-3xs',
+        segment: 'px-0.5 @lg:px-1 py-1 text-3xs',
+        laneTrack: '[--rt-bar-h:1.25rem] [--rt-bar-gap:4px]',
+        marker: 'text-3xs',
+        referenceLabels: 'text-3xs leading-4',
         legend: 'gap-3 py-2',
         legendDot: 'size-2',
         legendItem: 'gap-1.5',
@@ -175,6 +215,10 @@ export const resourceTimelineVariants = tv({
         laneDescription: 'text-2xs',
         span: 'rounded-md px-1.5 text-2xs',
         overflow: 'text-2xs',
+        segment: 'px-0.5 @lg:px-1.5 py-1.5 text-2xs @lg:text-xs',
+        laneTrack: '[--rt-bar-h:1.5rem]',
+        marker: 'text-2xs',
+        referenceLabels: 'text-2xs leading-4',
         legend: 'gap-4 py-2.5',
         legendDot: 'size-2.5',
         legendItem: 'gap-2',
@@ -201,6 +245,10 @@ export const resourceTimelineVariants = tv({
         laneDescription: 'text-xs',
         span: 'rounded-md px-2 text-xs',
         overflow: 'text-xs',
+        segment: 'px-0.5 @lg:px-2 py-2 text-xs @lg:text-sm',
+        laneTrack: '[--rt-bar-h:1.75rem]',
+        marker: 'text-xs',
+        referenceLabels: 'text-xs leading-5',
         legend: 'gap-5 py-3',
         legendDot: 'size-3',
         legendItem: 'gap-2',

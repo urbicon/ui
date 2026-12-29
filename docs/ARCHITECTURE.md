@@ -840,6 +840,11 @@ merged. What it does share is `pack-spans.ts`, the greedy first-fit row packer l
 of `calendar.engine.ts`: one packer now stacks both Calendar's month bars and the
 timeline's lane bars.
 
+Its `month`, `quarter` and `year` views have no cells and are not a grid. The internal
+`ResourceTimelineScale` draws them as lists of buttons, placed in percent, from the same
+lanes. Which row a label beside its mark takes depends on pixels, so it measures them and
+hands the packer pixels instead of days.
+
 **The facades share a vocabulary, not just an engine** (#191, 2026-08-12). Two public
 types live in `date-grid.types.ts` and are re-exported by every surface that speaks them:
 `DateRange` (the inclusive start/end pair) and `DateCategory` (the colour bucket behind

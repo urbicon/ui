@@ -16,12 +16,17 @@
   const bt = useBlocksI18n();
   const ctx = getResourceTimelineContext();
 
+  const KEYS = {
+    week: ['resourceTimeline.previousWeek', 'resourceTimeline.nextWeek'],
+    days: ['resourceTimeline.previousRange', 'resourceTimeline.nextRange'],
+    month: ['resourceTimeline.previousMonth', 'resourceTimeline.nextMonth'],
+    quarter: ['resourceTimeline.previousQuarter', 'resourceTimeline.nextQuarter'],
+    year: ['resourceTimeline.previousYear', 'resourceTimeline.nextYear']
+  } as const;
+
   const labels = $derived({
-    previous:
-      ctx.view === 'week'
-        ? bt('resourceTimeline.previousWeek')
-        : bt('resourceTimeline.previousRange'),
-    next: ctx.view === 'week' ? bt('resourceTimeline.nextWeek') : bt('resourceTimeline.nextRange'),
+    previous: bt(KEYS[ctx.view][0]),
+    next: bt(KEYS[ctx.view][1]),
     today: bt('resourceTimeline.today')
   });
 </script>

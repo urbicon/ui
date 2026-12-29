@@ -11,6 +11,7 @@ import type {
   TimelineHeaderContext,
   TimelineLegendContext,
   TimelineRange,
+  TimelineReferenceLine,
   TimelineResource,
   TimelineResourceContext,
   TimelineSpanContext
@@ -18,10 +19,12 @@ import type {
 import type { ResourceTimelineSlots, ResourceTimelineVariants } from './resource-timeline.variants';
 
 /**
- * @summary Resources as lanes, days as columns; each item a bar.
+ * @summary Resources as lanes over a week, a month or a year; each item a bar.
  * @description Resource timeline: every row is a resource (a room, a chair, a
  * vehicle, a person), every column a day of a navigable window, and each item
  * a bar spanning the days it occupies, stacked when two overlap in one lane.
+ * `view="month"`, `"quarter"` and `"year"` drop the day columns and show the
+ * order of a few long periods and the gaps between them.
  * The occupancy view neither `Calendar` (timed events on a date grid) nor
  * `Planner` (one item, one day bucket) expresses.
  *
@@ -37,7 +40,16 @@ import type { ResourceTimelineSlots, ResourceTimelineVariants } from './resource
  *   converted to its local day.
  * - **The window is `value` + `view`.** `view="week"` snaps to the week
  *   containing `value`; `view="days"` runs `days` columns **starting at**
- *   `value`, so "the next 14 nights" needs no second anchor.
+ *   `value`, so "the next 14 nights" needs no second anchor. `month`, `quarter`
+ *   and `year` are the calendar period containing `value`.
+ *
+ * **Without day columns** (`month`, `quarter`, `year`) the lanes fit the width
+ * they get and never scroll. A one-day item, or one too short for its label, is
+ * a mark with the label beside it. Today and your `referenceLines` are lines
+ * across the lanes. There are no cells: `onCellClick`, `isDateDisabled`, `cell`,
+ * `dayHeader`, `highlightWeekend` and `stickyResourceColumn` have no effect. The
+ * lanes are lists and every item is a button with a tab stop of its own, or
+ * plain text without `onItemClick`; its dates are added to its accessible name.
  *
  * Two departures from `Calendar`/`Planner`, both forced by the sticky resource
  * column: **navigation does not slide-animate** (a `transform` ancestor breaks
@@ -49,7 +61,7 @@ import type { ResourceTimelineSlots, ResourceTimelineVariants } from './resource
  *
  * Scale is honest rather than engineered: roughly 20 lanes × 30 days is
  * comfortable, and there is no virtualization in this version. Sort a longer
- * list into `groups` and page the window instead.
+ * list into `groups`, page the window, or show a longer time with `view="year"`.
  *
  * @tag display
  * @tag data
@@ -93,6 +105,20 @@ import type { ResourceTimelineSlots, ResourceTimelineVariants } from './resource
  *     <span class="truncate font-medium">{item.client}</span>
  *   {/snippet}
  * </ResourceTimeline>
+ * ```
+ *
+ * @example A year of rental contracts, with a deadline
+ * ```svelte
+ * <ResourceTimeline
+ *   view="year"
+ *   resources={units}
+ *   items={contracts}
+ *   getResourceId={(c) => c.unitId}
+ *   getRange={(c) => ({ start: c.from, end: c.to })}
+ *   getLabel={(c) => c.tenant}
+ *   referenceLines={[{ date: '2026-09-30', label: 'Notice by', color: 'var(--color-danger)' }]}
+ *   onItemClick={(contract) => openContract(contract)}
+ * />
  * ```
  *
  * @example Closed days — a list becomes a `Set` of `toIso` keys
@@ -145,11 +171,23 @@ export interface ResourceTimelineProps<T = unknown>
   getCategoryId?: (item: T) => string | undefined;
   /** Colour buckets for the bars, and the legend below the grid. */
   categories?: DateCategory[];
+  /**
+   * Dates drawn as a line across every lane, each with its label on top: a deadline, the end of a
+   * season. Only `month`, `quarter` and `year` draw them. Today has a line of its own there, see
+   * `highlightToday`.
+   * @summary Dates drawn as a line across the lanes of a month, quarter or year.
+   */
+  referenceLines?: TimelineReferenceLine[];
 
   // ── Window ───────────────────────────────────────────
-  /** `week` snaps to the week containing `value`; `days` starts at `value`. @default 'week' */
+  /**
+   * `week` snaps to the week containing `value`; `days` starts at `value`. `month`, `quarter` and
+   * `year` show the calendar period containing `value` on one scale, without day columns.
+   * @default 'week'
+   * @summary The time on screen. `week` and `days` have a column per day, the others show longer periods.
+   */
   view?: ResourceTimelineView;
-  /** Column count for `view="days"`. Ignored in `week`. @default 14 */
+  /** Column count for `view="days"`. Ignored in the other views. @default 14 */
   days?: number;
   /**
    * Reference date the window is anchored on. Supports `bind:value`; the variable
@@ -157,7 +195,7 @@ export interface ResourceTimelineProps<T = unknown>
    * @default today
    */
   value?: Date;
-  /** First day of the week for `view="week"` (0=Sun … 6=Sat). @default 1 */
+  /** First day of the week for `view="week"` and the weeks of `view="month"` (0=Sun … 6=Sat). @default 1 */
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   /**
    * BCP 47 locale tag for the weekday names and the header title. Defaults to
@@ -183,6 +221,7 @@ export interface ResourceTimelineProps<T = unknown>
    * reads changes. Compare calendar days, not `Date` objects (`list.includes(d)` matches
    * nothing): keep a list as a `Set` of `toIso` keys from `@urbicon-ui/blocks/date` and
    * pass `(d) => blocked.has(toIso(d))`. It must not throw; the grid does not catch it.
+   * Only `week` and `days` have cells to disable.
    */
   isDateDisabled?: (date: Date) => boolean;
 
@@ -196,16 +235,18 @@ export interface ResourceTimelineProps<T = unknown>
   /**
    * Tint today's column. Visual only — `aria-current="date"` is set on today's
    * header and cells either way, so switching the highlight off never costs the
-   * semantic pointer.
+   * semantic pointer. In `month`, `quarter` and `year` it is a line labelled "Today", and `false`
+   * leaves it out.
    * @default true
-   * @summary Tint today's column. The `aria-current` pointer stays either way.
+   * @summary Tint today's column, or draw today's line in a month, quarter or year.
    */
   highlightToday?: boolean;
-  /** Tint Saturday/Sunday columns. @default false */
+  /** Tint the Saturday/Sunday columns of `week` and `days`. @default false */
   highlightWeekend?: boolean;
   /**
    * Keep the resource column pinned while the day track scrolls sideways. Turn
-   * it off inside a shell that already provides its own horizontal scrolling.
+   * it off inside a shell that already provides its own horizontal scrolling. `month`, `quarter`
+   * and `year` never scroll, and put the label above its lane in a narrow container.
    * @default true
    * @summary Pin the resource column while the day track scrolls sideways.
    */
@@ -224,14 +265,15 @@ export interface ResourceTimelineProps<T = unknown>
    * Fires when a bar is activated: a click on it, or Enter/Space on **any**
    * cell it covers (the bar overhangs those cells, so the keyboard reaches what
    * the pointer hits). Where several bars stack on one day, activating again
-   * steps through them, top row first, then wraps.
+   * steps through them, top row first, then wraps. Without it, the items of `month`, `quarter`
+   * and `year` are plain text, so a `span` snippet can put a link there.
    * @summary Fires when a bar is activated by click or keyboard.
    */
   onItemClick?: (item: T, resource: TimelineResource) => void;
   /**
    * Fires when a cell **no bar covers** is activated: the hook for an "add
    * booking" affordance. Activating a day inside an existing stay fires
-   * `onItemClick` instead, from click or keyboard.
+   * `onItemClick` instead, from click or keyboard. Only `week` and `days` have cells.
    * @summary Fires when a free cell is activated (the "add" hook).
    */
   onCellClick?: (resource: TimelineResource, date: Date) => void;
@@ -239,7 +281,7 @@ export interface ResourceTimelineProps<T = unknown>
   // ── Snippets ─────────────────────────────────────────
   /** Replace the default toolbar (prev/title/today/next). */
   header?: Snippet<[TimelineHeaderContext]>;
-  /** Customise a day column's header. */
+  /** Customise a day column's header, in `week` and `days`. */
   dayHeader?: Snippet<[TimelineDayContext]>;
   /** Customise a lane's label in the resource column. */
   resourceLabel?: Snippet<[TimelineResourceContext]>;
@@ -249,10 +291,11 @@ export interface ResourceTimelineProps<T = unknown>
    * Render a bar's content: receives the clipped geometry and the typed item. The bar's
    * accessible name stays `getLabel` (without it, the localized "Occupied"), so `getLabel`
    * has to contain the text the snippet shows, or speech input cannot reach the bar by
-   * what it says (WCAG 2.5.3).
+   * what it says (WCAG 2.5.3). In `month`, `quarter` and `year` a short item shows the content
+   * beside its mark, on the background of the page, so leave the text colour to the timeline.
    */
   span?: Snippet<[TimelineSpanContext<T>]>;
-  /** Render extra content inside every (resource, day) cell, e.g. an "add" affordance on free days. */
+  /** Render extra content inside every (resource, day) cell of `week` and `days`, e.g. an "add" affordance on free days. */
   cell?: Snippet<[TimelineCellContext]>;
   /** Replace the default category legend. */
   legend?: Snippet<[TimelineLegendContext]>;
@@ -271,7 +314,7 @@ export interface ResourceTimelineProps<T = unknown>
    * @default false
    */
   unstyled?: boolean;
-  /** Per-slot class overrides merged with tv() styles. Slots: base | header | headerTitle | nav | navButton | track | dayHeaderRow | corner | dayHeader | dayHeaderWeekday | dayHeaderDate | body | groupRow | groupLabel | lane | laneHeader | laneLabel | laneDescription | dayCell | span | spanLabel | overflow | legend | legendItem | legendDot | legendLabel | empty */
+  /** Per-slot class overrides merged with tv() styles. Slots: base | header | headerTitle | nav | navButton | track | dayHeaderRow | corner | dayHeader | dayHeaderWeekday | dayHeaderDate | body | groupRow | groupLabel | lane | laneHeader | laneLabel | laneDescription | dayCell | span | spanLabel | overflow | scale | axis | segment | laneTrack | gridLine | marker | markerDot | markerLabel | referenceLabels | referenceLabel | referenceLine | legend | legendItem | legendDot | legendLabel | empty */
   slotClasses?: Partial<Record<ResourceTimelineSlots, string>>;
   /** Apply a named preset registered via `<BlocksProvider presets={{ ResourceTimeline: {...} }}>`. */
   preset?: string;
@@ -312,8 +355,10 @@ export type {
   TimelineLaneContext,
   TimelineLegendContext,
   TimelineRange,
+  TimelineReferenceLine,
   TimelineResource,
   TimelineResourceContext,
+  TimelineScaleView,
   TimelineSpanContext
 } from './resource-timeline.types';
 export {
