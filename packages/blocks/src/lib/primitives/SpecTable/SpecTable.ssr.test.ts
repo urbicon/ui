@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import SpecTableHarness from './__fixtures__/SpecTableHarness.svelte';
 
 const html = (props: Record<string, unknown> = {}) =>
-  render(SpecTableHarness, { props }).body.replace(/<!--[^>]*-->/g, '');
+  // Without the comments Svelte leaves for hydration.
+  render(SpecTableHarness, { props })
+    .body.split('<!--')
+    .map((part, i) => (i === 0 ? part : part.slice(part.indexOf('-->') + 3)))
+    .join('');
 
 describe('SpecTable on the server', () => {
   it('names the table by its caption and keeps your rows as you wrote them', () => {
