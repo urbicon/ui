@@ -552,6 +552,8 @@ describe('onEventMove in the week, day and agenda views', () => {
       touch(block, 'pointermove', 0, 260, pointerType);
       touch(block, 'pointerup', 0, 260, pointerType);
       expect(allows(block, 'touchend')).toBe(false);
+      // A tap on the resize handle, which shows this attachment no press.
+      expect(allows(block, 'touchend')).toBe(true);
       pointer(block, 'click', 0, 260);
       expect(times(onEventMove)).toEqual([[at(12, 15), at(12, 16)]]);
       expect(onEventClick).not.toHaveBeenCalled();
@@ -590,6 +592,13 @@ describe('onEventMove in the week, day and agenda views', () => {
       touch(block, 'pointerup', 100, 200);
       expect(onNavigate).toHaveBeenCalledTimes(1);
       expect(onEventMove).not.toHaveBeenCalled();
+    });
+
+    it('lets the tap after a drag by mouse through', () => {
+      show('week');
+      const block = drawn('Shift')[0];
+      dropOn(block, dayTarget('2026-03-12', HOUR));
+      expect(allows(block, 'touchend')).toBe(true);
     });
 
     it('reports nothing when it lets go where it picked the event up', () => {

@@ -239,12 +239,9 @@ describe('Calendar week view — one scrolling column system (#96)', () => {
   });
 
   it('hands the horizontal axis to the scroller only while the days overflow', () => {
-    // `swipeable` writes `pan-y` by default, which forbids the browser the very
-    // pan this grid needs (Blink intersects touch-action down the tree). So the
-    // week gives the axis up — but only while there IS something to scroll:
-    // measured in Chromium, a horizontal drag under `touch-action: auto` always
-    // ends in `pointercancel`, whether or not anything can scroll, so an
-    // unconditional opt-out would cost the swipe at every width.
+    // A `pan-y` on the grid would keep it from scrolling sideways. Without one
+    // Chromium ends every horizontal drag in `pointercancel`, so giving it up at
+    // every width would cost the swipe.
     stubHorizontalOverflow(true);
     renderCalendar({ view: 'week' });
     expect(weekLayout().style.touchAction).toBe('');

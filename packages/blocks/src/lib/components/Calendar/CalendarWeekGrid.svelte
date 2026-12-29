@@ -148,11 +148,7 @@
       if (ctx.canGoBack) ctx.navigate(-1);
     },
     enabled: ctx.swipeable && !ctx.disabled,
-    // `pan-y` on an ancestor forbids the browser the very pan the hour grid
-    // needs once seven columns no longer fit (Blink intersects the property down
-    // the tree), so the axis is handed over — but only while there is something
-    // to scroll. Giving it up unconditionally would cost the swipe at every
-    // width, not just the narrow ones: see `daysOverflow` above.
+    // The hour grid has its own, and this one goes with it: `swipeable` says why.
     touchAction: daysOverflow ? null : 'pan-y'
   })}
 >

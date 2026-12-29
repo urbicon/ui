@@ -101,7 +101,7 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
     let rest: ReturnType<typeof setTimeout> | undefined;
     // Where the finger is while it rests.
     let resting: PointerEvent | undefined;
-    // Until the next press: the finger's `touchend` follows its `pointerup`.
+    // By a finger, whose `touchend` follows its `pointerup`.
     let pickedUp = false;
 
     const hours = () => ({
@@ -157,7 +157,7 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
     }
 
     function pickUp(e: PointerEvent) {
-      pickedUp = true;
+      pickedUp = scrolls(e);
       ghost = createGhost();
       node.style.opacity = '0.4';
       document.body.style.cursor = 'grabbing';
@@ -184,6 +184,8 @@ export function draggableEvent(opts: DraggableEventOptions): Attachment<HTMLElem
     // The click that opens the event comes after this one, and only if it is let through.
     function handleTouchEnd(e: TouchEvent) {
       if (pickedUp) e.preventDefault();
+      // Once: the resize handle keeps the next press to itself, and a tap there is one.
+      pickedUp = false;
     }
 
     // Android asks for the context menu in a long press, which would cancel it.

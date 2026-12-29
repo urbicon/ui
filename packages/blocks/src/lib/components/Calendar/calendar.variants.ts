@@ -265,11 +265,12 @@ export const calendarVariants = tv({
     // its own: the strip's bottom edge belongs to `timeHeadCell`, and in the
     // day view the grid's own `border-t` separates band and hours (#210). In
     // the day view the declaration is inert, and so is the height: the strip is
-    // pinned, and a tall one would leave no room for the hours under it.
+    // pinned, and a tall one would leave no room for the hours under it. The
+    // `:where()` around the whole selector lets a plain class of the consumer win.
     allDayArea: [
       'grow',
-      'in-data-head-cell:max-h-[var(--blocks-calendar-all-day-max-height,8rem)] in-data-head-cell:overflow-y-auto',
-      'print:in-data-head-cell:max-h-none print:in-data-head-cell:overflow-visible'
+      '[:where([data-head-cell]_&)]:max-h-[var(--blocks-calendar-all-day-max-height,8rem)] [:where([data-head-cell]_&)]:overflow-y-auto',
+      'print:[:where([data-head-cell]_&)]:max-h-none print:[:where([data-head-cell]_&)]:overflow-visible'
     ],
     // `live` is the dedicated "now" accent (red by convention, themes via
     // --color-live) — deliberately not `danger`, which signals errors. z-10 puts

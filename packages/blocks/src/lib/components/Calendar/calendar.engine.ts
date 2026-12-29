@@ -160,7 +160,9 @@ export function moveDroppedEvent(
     if (isSameDay(event.start, day)) {
       const start = minutesInto(event.start, hours);
       const earliest = Math.min(-start, 0);
-      const latest = Math.max(shown - SNAP_MINUTES - start, 0);
+      const last = shown - SNAP_MINUTES - start;
+      // One from after the hours comes into them; it is not drawn in a column.
+      const latest = start < shown ? Math.max(last, 0) : last;
       minutes = Math.min(Math.max(minutes, earliest), latest);
     }
   }

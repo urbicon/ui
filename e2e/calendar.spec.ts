@@ -702,6 +702,12 @@ test.describe('Calendar: dragging an event', () => {
     // The last one can still be reached.
     await event(page, 'Fair').nth(25).focus();
     await expect(event(page, 'Fair').nth(25)).toBeInViewport();
+    // A class from `slotClasses` beats the library's own height.
+    await page.addStyleTag({ content: '@layer utilities { .own { max-height: 40px } }' });
+    const strip = cal(page).locator('[data-head-cell] > div').first();
+    await expect(strip).toHaveCSS('max-height', '128px');
+    await strip.evaluate((el) => el.classList.add('own'));
+    await expect(strip).toHaveCSS('max-height', '40px');
   });
 });
 

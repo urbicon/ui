@@ -426,7 +426,8 @@ export interface CalendarProps
    * the one you drop it on. The event keeps its clock times and the number of days
    * between them, so a 22:00–06:00 shift dropped on the night of a clock change still
    * ends at 06:00. Dropped higher or lower in the hour grid, both times move along; an
-   * event from above the grid, outside its hours, starts where it is dropped.
+   * event from above the grid, outside its hours, starts where it is dropped. What
+   * is drawn there on a later day of an event keeps its times.
    * `newEnd` equals `newStart` for an event without an `end`.
    * @summary Fires when an event is moved via drag & drop, with its new start and end.
    */
