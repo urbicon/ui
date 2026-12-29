@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { parseDeclarations } from '../apps/docs/src/lib/css-declarations';
+import { parseDeclarations } from '../packages/design-engine/src/theme/css-declarations';
 
 /**
  * Structural token smoke test. The VR suite compares pixels against committed baselines
