@@ -23,16 +23,23 @@ is gone: `wrapper` and `class` now style the Dialog's panel, and the results rea
 - Remove classes that hid one of the two frames, such as `wrapper: '-m-6 border-0 shadow-none'`. They
   take the border and the shadow off the only one there is.
 - `size` is the palette's width now: 384, 448 or 672 px. It was 448 px at every size, so `sm` is
-  narrower and `lg` wider than before. A width of your own needs the `sm:` prefix to replace it, as
-  in `class="sm:max-w-xl"`.
-- A `BlocksProvider` preset or override that puts padding on Dialog's `content` slot no longer reaches
-  the palette.
-- Under `unstyled` the panel no longer stands off the top. `class="mt-[15vh]"` puts it back.
+  narrower and `lg` wider than before.
+- A width of your own needs the `sm:` prefix to replace it, as in `class="sm:max-w-xl"`, and a height
+  both of the Dialog's: `max-h-60 sm:max-h-60 lg:max-h-60`.
+- A margin of your own replaces the distance to the top of the page, which is `mt-[15vh]` on the same
+  element. Under `unstyled` it is gone too, and `class="mt-[15vh]"` puts it back.
+- Padding for Dialog's `content` slot in the `defaults` of a `BlocksProvider` no longer reaches the
+  palette, unless it has a prefix such as `sm:`.
 
 ```sh
-rg -nU '<CommandPalette\b(?:=>|[^>])*?(\bclass=|slotClasses|unstyled|size=)' --glob '*.svelte' src
-rg -n 'CommandPalette:' --glob '*.{svelte,ts}' src
+rg -nU '<CommandPalette\b(?:=>|[^>])*?(\bclass\b|slotClasses|unstyled|\bsize\b|\{\.\.\.)' --glob '*.svelte' src
+rg -n '(CommandPalette|Dialog):' --glob '*.{svelte,ts}' src
 ```
+
+### Popover puts no space after its trigger
+
+There was a word space between the trigger and whatever came next. Popovers in an `{#each}` that stand
+side by side in running text or a plain `<div>` touch now, unless their parent sets a `gap`.
 
 ## 8.57.0
 

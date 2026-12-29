@@ -319,10 +319,13 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     }
   });
 
-  // For a reopen that interrupts the exit: the panel is inert while it plays,
-  // which has dropped focus to `<body>`.
-  function refocus() {
-    if (options.dialog()?.contains(document.activeElement)) return;
+  // For a reopen that interrupts the exit. A `<dialog>` that the browser closed
+  // (see `handleNativeClose`) has left the top layer; the lock is still held.
+  // The panel is inert while the exit plays, which has dropped focus to `<body>`.
+  function resume() {
+    const dialog = options.dialog();
+    if (dialog && !dialog.open) dialog.showModal();
+    else if (dialog?.contains(document.activeElement)) return;
     focusFirstControl(options.panel());
   }
 
@@ -355,7 +358,7 @@ export function createModalSurface(options: ModalSurfaceOptions): ModalSurface {
     holdStackEntry();
     if (hostEntry) {
       hostEntry.setClosing(false);
-      untrack(refocus);
+      untrack(resume);
     }
     return () => {
       releaseStackEntry();

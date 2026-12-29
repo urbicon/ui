@@ -301,7 +301,8 @@ export interface CommandPaletteProps
   /**
    * Per-slot class overrides. `wrapper` is the palette's panel, which the
    * Dialog draws: `border-0` or `shadow-none` there takes the Dialog's border or
-   * shadow away. A row is built from four sources in order — the
+   * shadow away. The Dialog sets a width from `sm:` on, and a height at `sm:` and
+   * `lg:` as well, so a `max-w-*` or `max-h-*` of yours needs those prefixes. A row is built from four sources in order — the
    * library's `item` classes, the library's classes for the row's state
    * (`itemInfo` for an `info` row, `itemDisabled` when the item is disabled,
    * `itemHighlighted` when selected, `itemDefault` otherwise), then your

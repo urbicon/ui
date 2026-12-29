@@ -1121,6 +1121,31 @@ describe.each(SURFACES)('$name (modal surface contract)', ({ name, component, no
       expect(document.activeElement).toBe(opener);
     });
 
+    it('is modal again when a reopen follows a close by the browser', async () => {
+      const animations = manualAnimations();
+      disposers.push(animations.restore);
+      const harness = renderHarness({ transitionDuration: 100 });
+      await animations.finish();
+      await settleFocus();
+
+      // As a form with method="dialog" does it.
+      surface().close();
+      flushSync();
+      expect(surface().getAttribute('data-state')).toBe('closed');
+      (document.activeElement as HTMLElement).blur();
+      harness.setOpen(true);
+      flushSync();
+      expect(surface().open).toBe(true);
+      expect(document.activeElement).toBe(closeButton());
+      expect(document.body.style.overflow).toBe('hidden');
+
+      // One lock, not two.
+      harness.setOpen(false);
+      flushSync();
+      await animations.finish();
+      expect(document.body.style.overflow).toBe('');
+    });
+
     it('leaves focus that has stayed in the surface through such a reopen', async () => {
       const animations = manualAnimations();
       disposers.push(animations.restore);
