@@ -57,6 +57,26 @@ describe('urbicon validate', () => {
     expect(await runValidate([dir], {})).toBe(0);
   });
 
+  it('lists the habits of a project after its files, without failing or marking them down', async () => {
+    const pills = '<div>{#each t as topic}<Badge>{topic}</Badge>{/each}</div>\n<h2>x</h2>\n';
+    await writeFile(join(dir, 'A.svelte'), pills);
+    await writeFile(join(dir, 'B.svelte'), pills);
+    const printed = () => log.mock.calls.map((call: unknown[]) => call[0]).join('\n');
+
+    expect(await runValidate([dir], { strict: true, 'craft-floor': '100' })).toBe(0);
+    expect(printed()).toMatch(/craft 100\/100[\s\S]*Across the project[\s\S]*\[pill-run\]/);
+
+    log.mockClear();
+    await runValidate([dir], { json: true });
+    const { project } = JSON.parse(printed()) as { project: { notes: { sites: unknown[] }[] } };
+    expect(project.notes[0]?.sites).toHaveLength(2);
+
+    log.mockClear();
+    await runValidate([join(dir, 'A.svelte')], {});
+    await runValidate([dir], { 'skip-heuristics': true });
+    expect(printed()).not.toContain('Across the project');
+  });
+
   it('treats warnings as passing by default but failing under --strict', async () => {
     // An icon-only button with no accessible name → warning severity.
     //

@@ -237,6 +237,19 @@ because they are FP-prone). `--craft-floor <n>` opts the craft axis into the gat
 any file scoring below `n` fails, checked per file so one generic page cannot hide
 behind clean ones. Leave it off and craft stays informational.
 
+**Habits of a project.** With two files or more, `validate` also counts what no file shows on its
+own, and lists it after the files with the places it was seen (`--json`: `project.notes`). It is
+advice: no file loses points for it, and no flag turns it into a failure.
+
+| Rule                 | What it counts                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tracked-caps-label` | Small labels in tracked capitals (`text-xs tracking-wide uppercase`), from 8 on                                                                   |
+| `pill-run`           | A heading with three or more `Badge`, or a loop of them, in the row above it                                                                      |
+| `nested-surface`     | A framed or filled box inside a `Card` or another box, from 3 on                                                                                  |
+| `prose-measure`      | Serif paragraphs in lines of more than about 80 characters, from 3 on. Estimated from `max-w-*` and `text-*` of the page and its `+layout.svelte` |
+
+A pragma or an `## Exempt` bullet takes a file out of the count.
+
 Exit codes — designed for hooks and CI:
 
 | Code | Meaning                                                                                                                         |

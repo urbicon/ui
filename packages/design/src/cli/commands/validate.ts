@@ -14,7 +14,7 @@ import type { Dirent, Stats } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import type { LintReport } from '@urbicon-ui/design-engine/linter';
-import { lintDesign, modeOfFile } from '@urbicon-ui/design-engine/linter';
+import { lintDesign, lintProject, modeOfFile } from '@urbicon-ui/design-engine/linter';
 import type { ValidationHistoryEntry } from '@urbicon-ui/design-engine/manifest';
 import { serializeHistoryEntry } from '@urbicon-ui/design-engine/manifest';
 import { boolFlag, type Flags, stringFlag } from '../args.js';
@@ -27,7 +27,7 @@ import {
   resolveHistoryPath,
   resolveManifestPath
 } from '../manifest-io.js';
-import { EXIT, formatReport, printError } from '../output.js';
+import { EXIT, formatProject, formatReport, printError } from '../output.js';
 import { findShapeDecisionForRun, MAX_DEPTH, SKIP_DIRS } from '../shape-decision.js';
 
 interface Unit {
@@ -195,15 +195,19 @@ export async function runValidate(positionals: string[], flags: Flags): Promise<
     : await findShapeDecisionForRun(positionals, manifestPath);
   const shapeDecided = shapeDecisionAt !== null;
 
-  const reports: LintReport[] = units.map((unit) =>
-    lintDesign(unit.code, {
-      filename: unit.label,
-      skipHeuristics,
-      extraTokens,
-      shapeDecided,
-      suppressRules: unit.abs ? exemptRulesFor(unit.abs, manifestPath, exempts) : undefined
-    })
+  const files = units.map((unit) => ({
+    filename: unit.label,
+    code: unit.code,
+    suppressRules: unit.abs ? exemptRulesFor(unit.abs, manifestPath, exempts) : undefined
+  }));
+  const reports: LintReport[] = files.map(({ code, filename, suppressRules }) =>
+    lintDesign(code, { filename, skipHeuristics, extraTokens, shapeDecided, suppressRules })
   );
+  // One file is no project: its habits show in its own notes, if anywhere.
+  const project =
+    skipHeuristics || files.length < 2
+      ? null
+      : lintProject(files.filter((f) => modeOfFile(f.filename) === 'markup'));
 
   const gate = evaluateGate(reports, { strict, craftFloor });
   const { totals, failed } = gate;
@@ -231,7 +235,8 @@ export async function runValidate(positionals: string[], flags: Flags): Promise<
           craftFloor,
           extraTokens,
           shapeDecisionAt: shapeDecisionAt && label(shapeDecisionAt),
-          results: reports
+          results: reports,
+          project
         },
         null,
         2
@@ -247,6 +252,8 @@ export async function runValidate(positionals: string[], flags: Flags): Promise<
         `${totals.warning} warning(s), ${totals.info} note(s)`
     );
   }
+  const across = project && formatProject(project);
+  if (across) console.log(`\n${across}`);
   if (extraTokens.length > 0) {
     console.log(
       `\n${extraTokens.length} project token override(s) applied from ${relative(process.cwd(), manifestPath).split(sep).join('/')}.`
