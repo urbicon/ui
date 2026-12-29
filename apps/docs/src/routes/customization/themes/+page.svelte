@@ -19,14 +19,10 @@
   import oceanTheme from '@urbicon-ui/blocks/style/themes/ocean.css?raw';
   import roseTheme from '@urbicon-ui/blocks/style/themes/rose.css?raw';
   import sunsetTheme from '@urbicon-ui/blocks/style/themes/sunset.css?raw';
+  import { FOUNDATION_RAMPS, rampStops } from '@urbicon-ui/design-engine/theme';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
-  import {
-    generatePalette,
-    parseTheme,
-    previewVars,
-    rampDeclarations
-  } from '#lib/theme-preview.js';
+  import { parseTheme, previewVars } from '#lib/theme-preview.js';
   import { resolve } from '$app/paths';
 
   const description =
@@ -37,31 +33,31 @@
       name: 'Ocean',
       file: 'ocean.css',
       desc: 'Cool blue-teal palette with deeper saturation. Chassis tuned cool to match.',
-      parsed: parseTheme(oceanTheme)
+      declarations: parseTheme(oceanTheme)
     },
     {
       name: 'Forest',
       file: 'forest.css',
       desc: 'Earthy green palette inspired by natural environments. Stone-grey chassis.',
-      parsed: parseTheme(forestThemeSource)
+      declarations: parseTheme(forestThemeSource)
     },
     {
       name: 'Sunset',
       file: 'sunset.css',
       desc: 'Warm orange-amber palette for energetic interfaces. Chassis warmed to match.',
-      parsed: parseTheme(sunsetTheme)
+      declarations: parseTheme(sunsetTheme)
     },
     {
       name: 'Rose',
       file: 'rose.css',
       desc: 'Soft pink-rose palette for elegant, modern interfaces. Warm rosé chassis.',
-      parsed: parseTheme(roseTheme)
+      declarations: parseTheme(roseTheme)
     },
     {
       name: 'Neutral',
       file: 'neutral.css',
       desc: 'Desaturated grayscale for content-focused UIs. True temperature-free chassis.',
-      parsed: parseTheme(neutralTheme)
+      declarations: parseTheme(neutralTheme)
     }
   ];
 
@@ -74,9 +70,11 @@
   // #lib/theme-preview.ts. "All of them" matters: forest.css re-tunes success
   // and warning away from its green primary, and a preview that kept only the
   // accent ramps would exhibit the collision the file exists to avoid.
-  const previewStyle = $derived(
-    previewVars(active.parsed.declarations.map((d) => [d.name, d.value]))
-  );
+  const previewStyle = $derived(previewVars(active.declarations));
+
+  const accentOf = (theme: (typeof themes)[number]) =>
+    theme.declarations.find(([name]) => name === '--color-primary-500')?.[1];
+  const primaryStops = rampStops('primary', FOUNDATION_RAMPS.primary.seed).map(({ stop }) => stop);
 
   const usageCode = $derived(
     `/* app.css */\n@import '@urbicon-ui/blocks/style/index.css';\n@import '@urbicon-ui/blocks/style/themes/${active.file}';`
@@ -84,8 +82,8 @@
 
   // ink.css plus a red signal ramp, the way an app would stack the two.
   const signalStyle = previewVars([
-    ...rampDeclarations('secondary', generatePalette(25, 0.17)),
-    ...parseTheme(inkTheme).declarations.map((d): [string, string] => [d.name, d.value])
+    ['--color-secondary-500', 'oklch(0.55 0.17 25)'],
+    ...parseTheme(inkTheme)
   ]);
 
   const signalCode = `/* app.css */
@@ -94,10 +92,7 @@
 
 @theme {
   /* The signal. Nothing uses this ramp until you write it. */
-  --color-secondary-50: oklch(0.95 0.034 25);
-  --color-secondary-500: oklch(0.58 0.17 25);
-  --color-secondary-600: oklch(0.52 0.17 25);
-  /* … all stops 50–950 … */
+  --color-secondary-500: oklch(0.55 0.17 25);
 }`;
 
   const ownThemeImport = `/* app.css — your own file goes exactly where a shipped
@@ -107,27 +102,18 @@
 
   const customThemeCode = `/* my-theme.css */
 @theme {
-  /* Primary: your brand. Keep each stop's lightness + chroma
-     profile (the WCAG-tuned contrast survives); change only the hue. */
-  --color-primary-50: oklch(0.95 0.03 280);
+  /* Primary: your brand. The 500 stop carries the hue and the
+     chroma; the other ten follow it and keep their lightness. */
   --color-primary-500: oklch(0.58 0.15 280);
-  --color-primary-600: oklch(0.52 0.15 280);
-  /* … all stops 50–950 … */
 
   /* Secondary: the supporting accent, same rule. */
   --color-secondary-500: oklch(0.55 0.12 320);
-  /* … all stops 50–950 … */
 
   /* The chassis, NOT optional: surface-*, text-* and border-*
      derive from neutral, so a purple brand on the default cool
-     240 chassis reads broken. Same lightness/chroma per stop,
-     only the hue moves (chroma 0 for a temperature-free grey).
-     Leave --color-neutral-0 (pure white) alone: tinting it
-     tints your white. */
-  --color-neutral-25: oklch(0.985 0.003 290);
-  --color-neutral-50: oklch(0.965 0.006 290);
-  /* … all 15 stops (25–950) … */
-  --color-neutral-950: oklch(0.08 0.008 290);
+     240 chassis reads broken. Only the hue moves (chroma 0 for a
+     temperature-free grey). --color-neutral-0 stays pure white. */
+  --color-neutral-500: oklch(0.55 0.016 290);
 }
 
 /* Raw partial values: :root, never @theme. Both are spliced into
@@ -224,7 +210,7 @@ html.add('dark');             // force dark; add('light') forces light`;
           : 'border-border-subtle text-text-tertiary hover:border-border-default hover:text-text-secondary'}"
         onclick={() => (activeTheme = i)}
       >
-        <div class="h-4 w-4 rounded-full" style="background: {theme.parsed.primary[600]}"></div>
+        <div class="h-4 w-4 rounded-full" style="background: {accentOf(theme)}"></div>
         {theme.name}
       </button>
     {/each}
@@ -233,10 +219,15 @@ html.add('dark');             // force dark; add('light') forces light`;
   <!-- Palette strip -->
   <div class="mb-4">
     <div class="flex gap-1">
-      {#each Object.entries(active.parsed.primary) as [shade, color] (shade)}
+      {#each primaryStops as stop (stop)}
         <div class="flex-1">
-          <div class="mb-1 aspect-square w-full rounded-md" style="background: {color}"></div>
-          <div class="text-text-quaternary text-center font-mono text-[9px]">{shade}</div>
+          <div style={previewStyle}>
+            <div
+              class="mb-1 aspect-square w-full rounded-md"
+              style="background: var(--color-primary-{stop})"
+            ></div>
+          </div>
+          <div class="text-text-quaternary text-center font-mono text-[9px]">{stop}</div>
         </div>
       {/each}
     </div>
@@ -331,21 +322,23 @@ html.add('dark');             // force dark; add('light') forces light`;
       <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">@theme</code> block that
       re-tints three ramps: primary and secondary (the accents) plus
       <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">--color-neutral-*</code>
-      (the chassis). Keep each stop's lightness and chroma; change only the hue. The full file is 37 ramp
-      stops long and the
-      <a href={resolve('/customization/theme-builder')}>Theme Builder</a>
-      writes it for you; the template shows every decision in it:
+      (the chassis). You set the 500 stop of each; the others follow it. The
+      <a href={resolve('/customization/theme-builder')}>Theme Builder</a> and
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm"
+        >bunx urbicon theme &lt;hue&gt;</code
+      >
+      write the file for you; the template shows every decision in it:
     </p>
     <div
       class="border-warning/40 bg-warning-subtle text-text-secondary rounded-contain mb-6 border p-4 text-sm leading-relaxed"
     >
       <strong class="text-warning-emphasis">A brand color alone is not a theme.</strong>
-      Recolor <code class="text-xs">--color-primary-*</code> and nothing else, and your warm brand
+      Recolor <code class="text-xs">--color-primary-500</code> and nothing else, and your warm brand
       button ends up sitting on cool blue-grey cards:
       <code class="text-xs">surface-*</code>, <code class="text-xs">text-*</code> and
       <code class="text-xs">border-*</code>
       derive from the neutral ramp, not from primary. A real theme also re-tints
-      <code class="text-xs">--color-neutral-*</code> to the accent's temperature, and moves any
+      <code class="text-xs">--color-neutral-500</code> to the accent's temperature, and moves any
       intent ramp your accent collides with (a green brand vs. <code class="text-xs">success</code>,
       an amber one vs. <code class="text-xs">warning</code>).
     </div>

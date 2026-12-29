@@ -1,19 +1,12 @@
 /**
  * Reading custom properties out of a stylesheet, and following what they read:
- * one parser plus one dependency walk, shared by every docs module that treats
- * the shipped CSS as data — the Token Reference tables
- * (#lib/interaction-tokens.ts) and the theme previews (#lib/theme-preview.ts).
- *
- * They had a parser each, with the same shape and different bugs: one scanned
- * to EOF when a declaration was missing its `;` and swallowed the rest of the
- * file as a value, the other took the LAST declaration of a name where its own
- * docstring promised the first. Both read `@media` blocks as if they were base
- * values, which publishes `--blocks-touch-target-min` — a token that exists
- * only under `(pointer: coarse)` — as a library default.
+ * one parser plus one dependency walk, for everything that treats CSS as data —
+ * the `partial-ramp` check on a project's theme, and on the docs site the Token
+ * Reference tables and the theme previews.
  *
  * The contract, in one place:
  *
- *   - comments are stripped first, so prose naming a token (`… --color-primary-200
+ *   - comments are blanked first, so prose naming a token (`… --color-primary-200
  *     to --color-primary-800 …`) cannot be read as a declaration;
  *   - a value scans to the `;` at paren-depth zero, so relative-color syntax
  *     (`oklch(from var(--x) l c h)`), `color-mix()` and multi-layer shadows
@@ -26,6 +19,8 @@
  *     can ask for base values only (depth 1: an `@theme` block or a top-level
  *     `:root`) and leave the at-rule overrides alone.
  */
+
+import { maskBlockComments } from '../linter/mask.js';
 
 export interface Declaration {
   name: string;
@@ -48,10 +43,8 @@ export interface Declaration {
   selector: string;
   /** Ordinal in document order, so callers can emit a stable, source-shaped list. */
   index: number;
-}
-
-function stripComments(css: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//g, '');
+  /** 1-based line of the declaration in its source. */
+  line: number;
 }
 
 /** True when position `i` begins a statement — i.e. the last non-whitespace
@@ -70,12 +63,14 @@ function startsStatement(source: string, i: number): boolean {
  * See the module header for the scan contract.
  */
 export function parseDeclarations(css: string): Declaration[] {
-  const source = stripComments(css);
+  const source = maskBlockComments(css);
   const head = /(--[a-z0-9-]+)\s*:/y;
   const out: Declaration[] = [];
   const open: string[] = [];
   let preludeStart = 0;
   let depth = 0;
+  let line = 1;
+  let counted = 0;
 
   for (let i = 0; i < source.length; i++) {
     const ch = source[i];
@@ -131,12 +126,14 @@ export function parseDeclarations(css: string): Declaration[] {
     // declaration to lose: the value would be "everything left in the file".
     if (!terminated) break;
 
+    for (; counted < i; counted++) if (source[counted] === '\n') line++;
     out.push({
-      name: match[1],
+      name: match[1] ?? '',
       value: source.slice(start, end).trim().replace(/\s+/g, ' '),
       depth,
       selector: open[open.length - 1] ?? '',
-      index: out.length
+      index: out.length,
+      line
     });
     // Resume ON the terminator, so a closing `}` still decrements the depth.
     i = end - 1;
@@ -179,7 +176,7 @@ export function baseDeclarations(sources: string[]): Declaration[] {
 
 /** Every custom property a value reads through `var()`. */
 export function references(value: string): string[] {
-  return [...value.matchAll(/var\(\s*(--[a-z0-9-]+)/g)].map((m) => m[1]);
+  return [...value.matchAll(/var\(\s*(--[a-z0-9-]+)/g)].map((m) => m[1] ?? '');
 }
 
 /**

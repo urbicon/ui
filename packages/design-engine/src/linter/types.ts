@@ -69,8 +69,9 @@ export interface LintContext {
  * - `'modules'` — the module specifiers of static and dynamic imports.
  * - `'markup'` — the raw source of a Svelte/HTML document, for rules that read whole
  *   elements. Skipped for a script or a stylesheet, which has none.
+ * - `'styles'` — the source of a stylesheet, for rules that read its declarations.
  */
-export type RuleScope = 'code' | 'modules' | 'markup';
+export type RuleScope = 'code' | 'modules' | 'markup' | 'styles';
 
 /** A deterministic rule: scans the source and emits findings. */
 export interface Rule {

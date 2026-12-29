@@ -1,21 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
 import {
   buildTokenGraph,
+  createTheme,
   derivedDeclarations,
+  FOUNDATION_RAMPS,
   parseDeclarations,
   references
-} from './css-declarations';
-import {
-  generateChassis,
-  neutralRamp,
-  oklch,
-  parseTheme,
-  previewVars,
-  UNTINTED_NEUTRAL_STOP
-} from './theme-preview';
+} from '@urbicon-ui/design-engine/theme';
+import { describe, expect, it } from 'vitest';
+import { parseTheme, previewVars } from './theme-preview';
 
 /**
  * theme-preview.ts derives the preview scope's re-declarations from the shipped
@@ -97,13 +92,11 @@ function duplicateDefaults(sources: readonly (readonly [string, string])[]): str
   return collisions;
 }
 
-/** What a themes-gallery preview overrides: the three ramps plus both knobs. */
+/** What a preview overrides: the 500 stop of the three ramps plus both knobs. */
 const RAMP_SEEDS = [
-  ...neutralRamp.map((s) => `--color-neutral-${s.shade}`),
-  ...[50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].flatMap((stop) => [
-    `--color-primary-${stop}`,
-    `--color-secondary-${stop}`
-  ]),
+  '--color-neutral-500',
+  '--color-primary-500',
+  '--color-secondary-500',
   '--blocks-shadow-tint',
   '--neutral-chrome-hue'
 ];
@@ -153,6 +146,15 @@ describe('the token graph the closure walks', () => {
 });
 
 describe('the closure covers what reads the ramps', () => {
+  it('reaches every other stop of a ramp whose 500 is set', () => {
+    for (const ramp of ['neutral', 'primary', 'secondary'] as const) {
+      for (const stop of Object.keys(FOUNDATION_RAMPS[ramp].stops)) {
+        expect(closureNames.has(`--color-${ramp}-${stop}`), `${ramp}-${stop}`).toBe(true);
+      }
+    }
+    expect(closureNames.has('--color-neutral-0'), 'white is nobody’s shade').toBe(false);
+  });
+
   it('reaches every neutral-derived role semantic.css declares', () => {
     const declared = neutralDerivedRoles();
     expect(declared.length).toBeGreaterThan(20);
@@ -300,87 +302,45 @@ describe('positive controls on the closure oracle', () => {
   });
 });
 
-describe('neutralRamp mirrors foundation.css', () => {
-  it('matches lightness and chroma of every shipped neutral stop', () => {
-    for (const { shade, l, c } of neutralRamp) {
-      const match = foundation.match(
-        new RegExp(`--color-neutral-${shade}:\\s*oklch\\(([\\d.]+) ([\\d.]+) 240\\)`)
-      );
-      expect(match, `--color-neutral-${shade} missing from foundation.css`).toBeTruthy();
-      expect(
-        { shade, l: Number(match?.[1]), c: Number(match?.[2]) },
-        `--color-neutral-${shade} profile diverged`
-      ).toEqual({ shade, l, c });
-    }
-  });
-
-  it('covers every foundation stop except the untinted neutral-0', () => {
-    // Set equality, deliberately order-insensitive: re-ordering the
-    // declarations in foundation.css (or re-declaring one in a media block)
-    // changes no shipped colour and must not turn this gate red.
-    const shipped = new Set(
-      [...foundation.matchAll(/--color-neutral-(\d+):/g)].map((m) => Number(m[1]))
-    );
-    shipped.delete(UNTINTED_NEUTRAL_STOP);
-    expect(new Set(neutralRamp.map((s) => s.shade))).toEqual(shipped);
-  });
-});
-
 describe('parseTheme against the shipped themes', () => {
   const themesDir = resolve(styleDir, 'themes');
   // ink.css is no palette: it maps the primary roles onto whatever chassis is there.
   const themeFiles = readdirSync(themesDir).filter(
     (f) => f.endsWith('.css') && f !== 'index.css' && f !== 'ink.css'
   );
-  const usable = (value: string | undefined) =>
-    typeof value === 'string' &&
-    value.length > 0 &&
-    // balanced parentheses: a truncated value is the failure mode a `[^)]+`
-    // scan produces on relative-color syntax
-    value.split('(').length === value.split(')').length;
+  const parsed = (file: string) => parseTheme(readFileSync(join(themesDir, file), 'utf8'));
 
   it('finds the shipped themes', () => {
     expect(themeFiles.length).toBeGreaterThanOrEqual(5);
   });
 
   for (const file of themeFiles) {
-    it(`${file}: every stop a re-declared role reads is present and usable`, () => {
-      const ramps = parseTheme(readFileSync(join(themesDir, file), 'utf8'));
-      const byShade = new Map(ramps.neutral.map((s) => [s.shade, s.value]));
-      const available = (ref: string) => {
-        const stop = /^--color-(primary|secondary|neutral)-(\d+)$/.exec(ref);
-        if (!stop) return true; // not a re-tinted ramp: resolves at :root
-        const shade = Number(stop[2]);
-        // neutral-0 is pure white and deliberately never re-tinted.
-        if (stop[1] === 'neutral') {
-          return shade === UNTINTED_NEUTRAL_STOP || usable(byShade.get(shade));
-        }
-        return usable((stop[1] === 'primary' ? ramps.primary : ramps.secondary)[shade]);
-      };
-
-      const missing = closure.flatMap(({ name, value }) =>
-        references(value)
-          .filter((ref) => !available(ref))
-          .map((ref) => `${name} → ${ref}`)
-      );
-      expect(missing).toEqual([]);
+    it(`${file}: sets the 500 stop of all three ramps, and nothing in its scope dangles`, () => {
+      const names = new Map(parsed(file));
+      for (const ramp of ['primary', 'secondary', 'neutral']) {
+        expect(names.get(`--color-${ramp}-500`), ramp).toMatch(/^oklch\([\d. ]+\)$/);
+      }
+      const known = new Set([...names.keys(), ...graph.declarations.map((d) => d.name)]);
+      const values = [
+        ...names.values(),
+        ...derivedDeclarations(graph, names.keys()).map((d) => d.value)
+      ];
+      expect(values.flatMap(references).filter((ref) => !known.has(ref))).toEqual([]);
     });
   }
 
   it('carries the two :root knobs the four coloured themes set', () => {
-    const sunset = parseTheme(readFileSync(join(themesDir, 'sunset.css'), 'utf8'));
-    const byName = new Map(sunset.declarations.map((d) => [d.name, d.value]));
-    expect(byName.get('--blocks-shadow-tint')).toBe('0.22 0.03 55');
-    expect(byName.get('--neutral-chrome-hue')).toBe('50');
+    const sunset = new Map(parsed('sunset.css'));
+    expect(sunset.get('--blocks-shadow-tint')).toBe('0.22 0.03 55');
+    expect(sunset.get('--neutral-chrome-hue')).toBe('50');
   });
 
   it('carries no knobs for the theme that deliberately ships none', () => {
     // neutral.css is grayscale: it has no temperature to match, so the library
     // defaults are correct and the preview must not pin anything.
-    const neutral = parseTheme(readFileSync(join(themesDir, 'neutral.css'), 'utf8'));
-    const names = neutral.declarations.map((d) => d.name);
-    expect(names).not.toContain('--blocks-shadow-tint');
-    expect(names).not.toContain('--neutral-chrome-hue');
+    const neutral = new Map(parsed('neutral.css'));
+    expect(neutral.has('--blocks-shadow-tint')).toBe(false);
+    expect(neutral.has('--neutral-chrome-hue')).toBe(false);
   });
 
   it('carries the intent ramps a theme re-tunes, not just the accents', () => {
@@ -388,22 +348,13 @@ describe('parseTheme against the shipped themes', () => {
     // primary collides with the default success. Dropping those would make the
     // preview exhibit the very collision the file exists to avoid — beside the
     // prose telling the reader to fix it.
-    const forest = parseTheme(readFileSync(join(themesDir, 'forest.css'), 'utf8'));
-    const names = new Set(forest.declarations.map((d) => d.name));
+    const names = new Set(parsed('forest.css').map(([name]) => name));
     expect(names.has('--color-success-500'), 'forest re-tunes success').toBe(true);
     expect(names.has('--color-warning-500'), 'forest re-tunes warning').toBe(true);
     // …and the closure then reaches the roles that read them.
     const derived = derivedDeclarations(graph, names).map((d) => d.name);
     expect(derived).toContain('--color-success');
     expect(derived).toContain('--color-feedback-warning');
-  });
-
-  it('does not mistake the warm-neutral ramp for the chassis', () => {
-    const parsed = parseTheme(`@theme {
-      --color-warm-neutral-500: oklch(0.5 0.008 45);
-      --color-neutral-500: oklch(0.55 0.016 200);
-    }`);
-    expect(parsed.neutral).toEqual([{ shade: 500, value: 'oklch(0.55 0.016 200)' }]);
   });
 });
 
@@ -451,16 +402,13 @@ describe('previewVars', () => {
   });
 });
 
-describe('oklch output hygiene', () => {
-  it('rounds float artifacts out of generated values', () => {
-    // 0.12 × 0.87 = 0.10439999999999999 in IEEE 754; the copy-paste CSS
-    // output must never contain that tail.
-    expect(oklch(0.66, 0.12 * 0.87, 280)).toBe('oklch(0.66 0.1044 280)');
-  });
-
-  it('keeps a grayscale chassis chroma-free at every stop', () => {
-    for (const { value } of generateChassis(200, 0)) {
-      expect(value).toMatch(/oklch\([\d.]+ 0 200\)/);
-    }
+describe('a generated theme in a preview scope', () => {
+  it('re-declares the ramps and the roles from the few lines the file has', () => {
+    const { tokens, root } = createTheme({ hue: 320 });
+    const vars = previewVars([...tokens, ...root], graph);
+    expect(vars).toContain('--color-primary-50: oklch(from var(--color-primary-500)');
+    expect(vars).toContain('--color-neutral-950: oklch(from var(--color-neutral-500)');
+    expect(vars).toContain('--color-primary-active: light-dark(');
+    expect(vars).toContain('--neutral-chrome-hue: 320');
   });
 });

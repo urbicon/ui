@@ -10,7 +10,7 @@
  * table. The parser itself is shared with it — see `./css-declarations`.
  */
 
-import { baseDeclarations } from './css-declarations';
+import { baseDeclarations } from '@urbicon-ui/design-engine/theme';
 
 export interface TokenRow {
   name: string;

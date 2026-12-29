@@ -6,7 +6,7 @@
  * arrives as JSON on stdin, not as a path argument.
  *
  * It reads that event, pulls the edited file out of `tool_input.file_path`, and —
- * when the edit touched a `.svelte` file — lints it with the same engine `validate`
+ * when the edit touched a `.svelte` file or a stylesheet — lints it with the same engine `validate`
  * uses (so hook and CI verdicts agree). Accepts the same gate flags as `validate`
  * (`--strict`, `--craft-floor`, `--skip-heuristics`, `--manifest`).
  *
@@ -14,7 +14,7 @@
  * exits **2**, the one code that makes Claude Code feed this process's stderr back
  * to the agent as feedback — so the findings reach the model and it self-corrects
  * (PostToolUse runs after the write, so this prompts a forward fix, it does not
- * undo the edit). Every other path — clean lint, a non-svelte edit, or an event we
+ * undo the edit). Every other path — clean lint, an edit to another file, or an event we
  * can't parse — exits 0: a hook must never break the edit flow on a surprise.
  *
  * Why exit-2-plus-stderr over the structured `{"decision":"block"}` JSON output:
@@ -27,7 +27,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { LintReport } from '@urbicon-ui/design-engine/linter';
-import { lintDesign } from '@urbicon-ui/design-engine/linter';
+import { lintDesign, modeOfFile } from '@urbicon-ui/design-engine/linter';
 import { boolFlag, type Flags, stringFlag } from '../args.js';
 import { evaluateGate, parseCraftFloor } from '../gate.js';
 import {
@@ -78,8 +78,8 @@ export async function runHook(_positionals: string[], flags: Flags): Promise<num
     return EXIT.OK; // not a hook event we understand — never block the edit flow
   }
 
-  const paths = editedPaths(event).filter((p) => p.endsWith('.svelte'));
-  if (paths.length === 0) return EXIT.OK; // nothing svelte was edited
+  const paths = editedPaths(event).filter((p) => p.endsWith('.svelte') || modeOfFile(p) === 'css');
+  if (paths.length === 0) return EXIT.OK; // nothing the gate reads was edited
 
   const manifestPath = resolveManifestPath(stringFlag(flags, 'manifest'));
   const extraTokens = await readTokenOverrides(manifestPath);

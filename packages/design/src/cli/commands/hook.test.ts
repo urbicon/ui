@@ -89,7 +89,15 @@ describe('urbicon hook (PostToolUse adapter)', () => {
     expect(err.mock.calls.join('\n')).toContain('svelte-4-syntax');
   });
 
-  it('ignores a non-svelte edit (exit 0)', async () => {
+  it('blocks a stylesheet edit that leaves a ramp half re-tinted', async () => {
+    const file = join(dir, 'theme.css');
+    await writeFile(file, '@theme { --color-primary-600: oklch(0.51 0.18 27); }\n');
+    feedStdin(event(file));
+    expect(await runHook([], {})).toBe(2);
+    expect(stderr()).toContain('ramp-without-seed');
+  });
+
+  it('ignores an edit to any other file (exit 0)', async () => {
     const file = join(dir, 'script.ts');
     await writeFile(file, 'export const x = "bg-red-500";\n');
     feedStdin(event(file));

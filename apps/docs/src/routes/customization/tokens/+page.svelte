@@ -219,10 +219,11 @@
       <h3 class="text-primary-emphasis mb-3 font-semibold">Override at the right layer</h3>
       <ul class="text-text-secondary space-y-3 text-sm">
         <li>
-          <strong class="text-text-primary">Re-tint a hue → foundation ramp.</strong> Override every stop
-          of the ramp, keeping each stop's lightness/chroma profile: the WCAG-tuned contrast survives,
-          and the semantic layer picks the new hue up in both modes automatically. This is exactly what
-          the shipped themes do.
+          <strong class="text-text-primary">Re-tint a hue → foundation ramp.</strong> Override its
+          500 stop, for example
+          <code class="bg-surface-base rounded-modify px-1.5 py-0.5">--color-primary-500</code>. The
+          other stops take the hue and keep their lightness, and the semantic layer picks both up in
+          either mode. A stop you set as well wins over the one it would have derived.
         </li>
         <li>
           <strong class="text-text-primary">Change a role → semantic token.</strong> To alter what

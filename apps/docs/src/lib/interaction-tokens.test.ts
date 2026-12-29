@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { baseDeclarations } from '@urbicon-ui/design-engine/theme';
 import { describe, expect, it } from 'vitest';
-import { baseDeclarations } from './css-declarations';
 import { parseInteractionTokens } from './interaction-tokens';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

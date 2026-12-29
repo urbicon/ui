@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseDeclarations, parseDeclarations, references } from './css-declarations';
+import { baseDeclarations, parseDeclarations, references } from './css-declarations.js';
 
 /**
  * The parser contract from the module header, one test per clause. Both
@@ -14,8 +14,8 @@ describe('value scanning', () => {
       --a: oklch(from var(--color-primary-600) calc(l + 0.08) c h);
       --b: color-mix(in oklab, #fff 20%, #000);
     }`);
-    expect(primary.value).toBe('oklch(from var(--color-primary-600) calc(l + 0.08) c h)');
-    expect(mixed.value).toBe('color-mix(in oklab, #fff 20%, #000)');
+    expect(primary?.value).toBe('oklch(from var(--color-primary-600) calc(l + 0.08) c h)');
+    expect(mixed?.value).toBe('color-mix(in oklab, #fff 20%, #000)');
   });
 
   it('keeps a multi-layer value whole across its line breaks', () => {
@@ -24,7 +24,7 @@ describe('value scanning', () => {
         0 1px 3px 0 light-dark(oklch(0 0 0 / 0.1), oklch(0 0 0 / 0.3)),
         0 1px 2px -1px light-dark(oklch(0 0 0 / 0.1), oklch(0 0 0 / 0.3));
     }`);
-    expect(shadow.value).toBe(
+    expect(shadow?.value).toBe(
       '0 1px 3px 0 light-dark(oklch(0 0 0 / 0.1), oklch(0 0 0 / 0.3)), ' +
         '0 1px 2px -1px light-dark(oklch(0 0 0 / 0.1), oklch(0 0 0 / 0.3))'
     );
@@ -86,6 +86,17 @@ describe('value scanning', () => {
     const css = `.card--wide { color: red; }
       @media (pointer: coarse) { :root { --touch: 44px; } }`;
     expect(baseDeclarations([css]).map((d) => d.name)).toEqual([]);
+  });
+});
+
+describe('lines', () => {
+  it('names the line of the source, comments counted', () => {
+    const css = '/* two\n   lines */\n@theme {\n  --a: 1;\n\n  --b:\n    2; --c: 3;\n}';
+    expect(parseDeclarations(css).map((d) => [d.name, d.line])).toEqual([
+      ['--a', 4],
+      ['--b', 6],
+      ['--c', 7]
+    ]);
   });
 });
 

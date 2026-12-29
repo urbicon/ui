@@ -3,8 +3,8 @@
  * point a `PostToolUse` hook or CI step calls. Lints `.svelte` markup with the
  * `@urbicon-ui/design-engine` linter.
  *
- * Paths may be files, directories (recursively scanned for `.svelte`), or `-`
- * (stdin). A stylesheet or a script is linted when it is named; a file the linter
+ * Paths may be files, directories (recursively scanned for `.svelte` and stylesheets),
+ * or `-` (stdin). A script is linted when it is named; a file the linter
  * has no reading of is refused, because "no issues" would claim a check that never
  * ran. Exit: 0 = clean / notes only, 1 = errors (or warnings under `--strict`),
  * 2 = unreadable input or nothing to lint.
@@ -42,7 +42,11 @@ function label(abs: string): string {
   return relative(process.cwd(), abs).split(sep).join('/') || abs;
 }
 
-async function collectSvelte(dir: string, depth = 0): Promise<string[]> {
+/** What a directory contributes: components, and stylesheets for the theme they set. */
+const isLintable = (name: string): boolean =>
+  name.endsWith('.svelte') || modeOfFile(name) === 'css';
+
+async function collect(dir: string, depth = 0): Promise<string[]> {
   if (depth > MAX_DEPTH) return [];
   let entries: Dirent[];
   try {
@@ -54,8 +58,8 @@ async function collectSvelte(dir: string, depth = 0): Promise<string[]> {
   for (const entry of entries) {
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name) || entry.name.startsWith('.')) continue;
-      files.push(...(await collectSvelte(join(dir, entry.name), depth + 1)));
-    } else if (entry.isFile() && entry.name.endsWith('.svelte')) {
+      files.push(...(await collect(join(dir, entry.name), depth + 1)));
+    } else if (entry.isFile() && isLintable(entry.name)) {
       files.push(join(dir, entry.name));
     }
   }
@@ -118,7 +122,7 @@ async function gather(positionals: string[]): Promise<Unit[] | null> {
       return null;
     }
     if (info.isDirectory()) {
-      for (const file of await collectSvelte(abs)) {
+      for (const file of await collect(abs)) {
         units.push({ label: label(file), code: await readFile(file, 'utf-8'), abs: file });
       }
     } else if (modeOfFile(abs) === null) {
@@ -181,7 +185,7 @@ export async function runValidate(positionals: string[], flags: Flags): Promise<
   const units = await gather(positionals);
   if (units === null) return EXIT.USAGE;
   if (units.length === 0) {
-    printError('no .svelte files found to validate');
+    printError('no .svelte files or stylesheets found to validate');
     return EXIT.USAGE;
   }
 

@@ -61,7 +61,8 @@ describe('another library version installed', () => {
       'pattern',
       'primer',
       'principles',
-      'recipe'
+      'recipe',
+      'theme'
     ]);
   }, 30_000);
 
