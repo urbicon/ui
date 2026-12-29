@@ -200,7 +200,7 @@
         <th
           scope="col"
           aria-colindex={structural.colIndex}
-          class="{headerStyles.cell()} {structural.widthClass} text-center"
+          class="{headerStyles.controlCell()} {structural.widthClass} text-center"
         >
           <button
             type="button"
@@ -222,7 +222,7 @@
         <th
           scope="col"
           aria-colindex={structural.colIndex}
-          class="{headerStyles.cell()} {structural.widthClass}"
+          class="{headerStyles.controlCell()} {structural.widthClass}"
           data-testid="selection-header"
         >
           {#if multiSelect}
@@ -259,7 +259,7 @@
              data cells skip its index rather than closing the gap. -->
         <th
           scope="col"
-          class="{headerStyles.cell()} {structural.widthClass} text-center"
+          class="{headerStyles.controlCell()} {structural.widthClass} text-center"
           aria-hidden="true"
         ></th>
       {/if}
@@ -277,15 +277,8 @@
         isActiveSorted ? (tableView.sort?.direction ?? 'none') : 'none'
       )}
       {const isSortable = $derived(isColumnSortable(column))}
-      <!-- No `align` here, deliberately: a header does NOT yet follow its
-           column's alignment, and `tableHeaderVariants` has no `align` axis. Two
-           things stand in the way, and only one of them is still a hunt: the
-           header's inset is `TABLE_DIMENSIONS.padding.headerCell` while the
-           body's is `padding.cellX` (one number apart per size since #256,
-           neighbours in the same file), and the header carries chrome the cell
-           does not — menu button, sort chevron, indicator dots — each of which
-           shifts the title. The second is why this is a layout change and not
-           a variant value. See the note on `tableHeaderVariants`. -->
+      <!-- No `align` here, deliberately: a title does not follow its column's
+           alignment. See the note on `tableHeaderVariants`. -->
       {const columnStyles = $derived(
         tableHeaderVariants({
           size,

@@ -509,23 +509,27 @@ describe.each(SIZES)('one cell inset at size=%s', (size) => {
     expect(contentInsetPx(cellAt(root, 'cell-1-name'))).toBeGreaterThan(0);
   });
 
-  // Not a fix — the header is out of scope for #256 — but the number the
-  // align-revert note now quotes, so it is checked rather than asserted in
-  // prose. Before the unification the gap depended on how the column was
-  // filled (8px for a default cell, 4px for a typed one, 0 for a snippet);
-  // now it is one number per size, which is what makes the header half a
-  // value change instead of a hunt.
-  it('leaves the header title exactly one step inside its column', () => {
+  it('starts a column title where the content below it starts', () => {
     const root = mountTable({ size });
-    const th = root.querySelector('thead th');
-    if (!th) throw new Error('No header cell rendered.');
+    const title = root.querySelector('[data-testid="column-header-name"]');
+    if (!title) throw new Error('No header cell rendered.');
 
-    expect(DATA_CELL_INSET_PX[size] - ownOffsetLeftPx(th)).toBe(
-      { sm: 4, md: 8, lg: 12 }[size as 'sm' | 'md' | 'lg']
-    );
+    expect(contentInsetPx(title)).toBe(DATA_CELL_INSET_PX[size]);
   });
 
-  it('leaves the structural columns on the control step', () => {
+  // The group toggle, the select-all box and the head over the chevrons.
+  it('leaves the head of a structural column on the control step', () => {
+    const root = mountTable({
+      size,
+      selectionMode: 'multi',
+      grouped: true,
+      expandable: true
+    });
+    const heads = [...root.querySelectorAll('thead th:not([data-testid^="column-header-"])')];
+    expect(heads.map(ownOffsetLeftPx)).toEqual(Array(3).fill(CONTROL_CELL_INSET_PX[size]));
+  });
+
+  it('leaves the cell of a structural column on the control step', () => {
     const root = mountTable({ size, selectionMode: 'multi' });
     const checkboxCell = root.querySelector('tbody tr td:first-child');
     if (!checkboxCell) throw new Error('No selection cell rendered.');
