@@ -100,7 +100,7 @@
             Yes. Urbicon UI is free and open-source under the MIT license.
           </AccordionItem>
           <AccordionItem value="support" title="Where do I get help?">
-            Check the documentation, open a GitHub issue, or join the community Discord.
+            Check the documentation, or open an issue on GitHub.
           </AccordionItem>
         </Accordion>
       </div>

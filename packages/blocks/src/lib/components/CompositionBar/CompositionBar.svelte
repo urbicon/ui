@@ -395,7 +395,8 @@
         {const k = $derived(itemKeys[index])}
         {const rawPct = $derived(rawPercents[index])}
         {const isHovered = $derived(hoveredKey === k)}
-        <li>
+        <!-- So that a label with too little room is cut off, not the page widened. -->
+        <li class={unstyled ? undefined : 'min-w-0'}>
           <button
             type="button"
             class={unstyled

@@ -154,7 +154,7 @@
       thing this section warns against. The danger/success tints are meaning,
       not chrome: they are what tells the two halves apart at a glance.
     -->
-    <div class="grid gap-4 sm:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div class="border-danger/30 bg-danger-subtle rounded-contain border p-4">
         <p class="text-danger-emphasis mb-2 text-xs font-semibold tracking-wide uppercase">Don't</p>
         <pre class="text-text-primary mb-3 text-xs whitespace-pre-wrap"><code

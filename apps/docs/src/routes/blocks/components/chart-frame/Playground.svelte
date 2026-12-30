@@ -79,6 +79,7 @@
           {const max = $derived(Math.max(...demo))}
           {const pts = $derived(
             demo.map((v, i) => ({
+              id: i,
               x: (i / (demo.length - 1)) * innerWidth,
               y: innerHeight - (v / max) * innerHeight
             }))
@@ -100,7 +101,7 @@
             stroke-linecap="round"
             stroke-linejoin="round"
           />
-          {#each pts as p (p.x)}
+          {#each pts as p (p.id)}
             <circle cx={p.x} cy={p.y} r="3.5" class="fill-primary" />
           {/each}
         {/snippet}

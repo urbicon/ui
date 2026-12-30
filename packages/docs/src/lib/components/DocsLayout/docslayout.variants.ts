@@ -56,7 +56,8 @@ export const docsLayoutVariants = tv({
     // TOC kicker lines up with the playground stage instead of hanging higher.
     wrapper: ['flex w-full max-w-screen-2xl mx-auto pt-8'],
     main: ['flex-1 px-6 pb-12'],
-    content: ['flex flex-col'],
+    // A long name in inline code would widen the page on a phone.
+    content: ['flex flex-col [&_:not(pre)>code]:wrap-break-word'],
 
     // The header is a full-width band (direct child of `container`, spanning
     // everything right of the app sidebar). Its background paints edge-to-edge;
@@ -86,13 +87,14 @@ export const docsLayoutVariants = tv({
     // is the one place both the server and the browser know whether the page
     // has anything to list.
     stickyToc: [
-      'ml-2 hidden min-w-0 items-center max-lg:group-has-[>div>[data-docs-toc]]/docs:flex'
+      // `*:min-w-0` reaches the Popover's own box, so that a long section title is cut off.
+      'ml-2 hidden min-w-0 items-center *:min-w-0 max-lg:group-has-[>div>[data-docs-toc]]/docs:flex'
     ],
     // The button shows the active section's label and the links list them;
     // labels are heading markup, so inline `code` takes the surrounding colour
     // here as in the rail.
     stickyTocButton: [
-      'flex items-center gap-1.5 rounded-modify px-2 py-0.5 [&_code]:text-inherit',
+      'flex min-w-0 items-center gap-1.5 rounded-modify px-2 py-0.5 [&_code]:text-inherit',
       'text-primary-text bg-primary-subtle hover:bg-primary-subtle/80',
       'text-xs font-medium whitespace-nowrap',
       'transition-colors duration-(--blocks-duration-fast)',

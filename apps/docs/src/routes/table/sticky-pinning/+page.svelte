@@ -55,7 +55,7 @@
       <div
         class="bg-surface-base border-border-default rounded-contain flex flex-wrap items-end gap-6 border p-4"
       >
-        <div class="min-w-70 flex-1">
+        <div class="min-w-60 flex-1">
           <div class="text-text-secondary mb-2 block text-xs font-medium tracking-wide uppercase">
             sticky
           </div>

@@ -51,10 +51,14 @@ export const load = ({ request }) => ({ locale: resolveLocale(request) });`;
   createPackageI18n, // (name, { en }, { base?, loaders? }?) -> { useTranslate, t, exists, getLocales, source, … }
 
   // Deep-key utilities
-  getDeepValue, hasDeepKey, collectDeepKeys
+  getDeepValue, hasDeepKey, collectDeepKeys,
+
+  // Audits
+  auditTranslations,         // (package, { en, de }) -> missing, extra and suspicious keys
+  createMissingKeyCollector  // records the keys a test run asked for and did not find
 } from '@urbicon-ui/i18n';
 
-// Test-time audit of a package's bundles against its base
+// The same audit for a createPackageI18n package, which brings its own base
 import { auditPackage } from '@urbicon-ui/i18n/audit';`;
 </script>
 
@@ -191,11 +195,17 @@ import { auditPackage } from '@urbicon-ui/i18n/audit';`;
         provider's
         <code>onLocaleChange</code>, with <code>hreflang</code>.
       </InfoCard>
+      <InfoCard title="Auditing" href={resolve('/i18n/auditing')}>
+        Find missing translations, keys nobody uses and text that was never translated, in a test or
+        with <code>urbicon i18n</code>.
+      </InfoCard>
     </div>
   </Section>
 
   <Section id="api" title="API Surface">
-    <p class="text-text-secondary mb-4">Everything is a named export from the package root.</p>
+    <p class="text-text-secondary mb-4">
+      Everything but <code>auditPackage</code> is a named export from the package root.
+    </p>
     <CodeExample code={apiCode} language="typescript" preview={false} />
   </Section>
 

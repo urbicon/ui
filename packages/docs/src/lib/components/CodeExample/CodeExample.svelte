@@ -32,7 +32,7 @@
     ...restProps
   }: CodeExampleProps = $props();
 
-  const DEFAULT_PREVIEW_CLASS = 'flex flex-wrap items-center gap-4';
+  const DEFAULT_PREVIEW_CLASS = 'flex flex-wrap items-center gap-4 *:min-w-0';
   const effectivePreviewClass = $derived(
     previewClassProp ?? (isolate ? DEFAULT_PREVIEW_CLASS : '')
   );
@@ -135,6 +135,9 @@
       {size}
       label={title}
       expanded={codeExpanded}
+      closedOnPhone={localOverride === null &&
+        defaultExpanded === undefined &&
+        visibilityStore?.followsWidth}
       onToggle={toggleCode}
       {unstyled}
       slotClasses={{

@@ -3,7 +3,7 @@
  *
  * The static docs site has no auth backend, so components that fetch on mount
  * (PasskeyManager, InvitationManager, VerifyEmailPage) would permanently render
- * their error state. These factories return stateful `fetch`-compatible mocks
+ * their error state, and a form would end in one on submit. These factories return stateful `fetch`-compatible mocks
  * that are wired into the previews via the components' `fetcher` prop.
  *
  * The displayed code snippets (`Basic.svelte?raw`) intentionally keep showing
@@ -166,6 +166,23 @@ export function createInvitationDemoFetcher(): typeof globalThis.fetch {
       return json({ success: true });
     }
     return json({ error: 'Not found' }, 404);
+  };
+}
+
+/**
+ * Lets the sign-in, registration and password forms succeed with whatever is typed. A passkey is
+ * answered with a notice instead of WebAuthn options, because none can be registered here.
+ */
+export function createAuthFormDemoFetcher(): typeof globalThis.fetch {
+  return async (input) => {
+    await latency();
+    if (requestUrl(input).endsWith('/authentication-options')) {
+      return json(
+        { error: 'This preview has no passkeys. Sign in with any email and password.' },
+        503
+      );
+    }
+    return json({ success: true, user: demoAuthUser });
   };
 }
 

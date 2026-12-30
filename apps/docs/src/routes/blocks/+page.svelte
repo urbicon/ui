@@ -299,9 +299,9 @@
   ];
 
   const journeyItems = [
-    { id: 'brief', title: 'Brief', status: 'complete' as const },
-    { id: 'design', title: 'Design', status: 'active' as const },
-    { id: 'build', title: 'Build', status: 'pending' as const }
+    { id: 'brief', title: 'Brief', status: 'complete' as const, focusable: false },
+    { id: 'design', title: 'Design', status: 'active' as const, focusable: false },
+    { id: 'build', title: 'Build', status: 'pending' as const, focusable: false }
   ];
 
   // ── AI chapter specimens — one tiny conversation universe ──────────

@@ -65,7 +65,7 @@
 
 {#if prev || next}
   <nav
-    class="border-border-subtle mt-12 flex items-center justify-between border-t pt-6"
+    class="border-border-subtle mt-12 flex flex-wrap items-center justify-between gap-4 border-t pt-6"
     aria-label={ta('chrome.pageNavigation' as Parameters<typeof ta>[0])}
     lang={i18n.locale}
   >
@@ -88,7 +88,7 @@
     {#if next}
       <a
         href={r(next.href)}
-        class="group text-text-secondary hover:text-primary flex items-center gap-2 text-sm transition-colors"
+        class="group text-text-secondary hover:text-primary ms-auto flex items-center gap-2 text-sm transition-colors"
       >
         <span class="flex flex-col items-end">
           {#if next.group}<span class={kicker}>{next.group}</span>{/if}

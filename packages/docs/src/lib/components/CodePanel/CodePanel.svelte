@@ -13,6 +13,7 @@
     label,
     lineNumbers = 'auto',
     expanded: expandedProp,
+    closedOnPhone = false,
     onToggle,
     size = 'md',
     class: className,
@@ -20,7 +21,7 @@
     slotClasses = {}
   }: CodePanelProps = $props();
 
-  const styles = $derived(codePanelVariants({ size }));
+  const styles = $derived(codePanelVariants({ size, closedOnPhone }));
 
   // Trailing blank lines would otherwise be numbered; they are not code.
   const lineCount = $derived(
@@ -107,8 +108,11 @@
     <span class="sr-only" role="status">{copied ? dt('copied') : ''}</span>
   </div>
 
-  <div class={slot('codeCollapse')} style="grid-template-rows: {isExpanded ? '1fr' : '0fr'}">
-    <div class="overflow-hidden">
+  <div
+    class={slot('codeCollapse')}
+    style:grid-template-rows={closedOnPhone && !unstyled ? undefined : isExpanded ? '1fr' : '0fr'}
+  >
+    <div class="overflow-hidden" inert={!isExpanded}>
       <div class={slot('codeDisplay')}>
         <!-- biome-ignore lint/a11y/useSemanticElements: read-only highlighted code; a textarea cannot hold the highlighted markup -->
         <div

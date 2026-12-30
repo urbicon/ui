@@ -179,7 +179,7 @@
         around track and text, and HTML has no meaning for a second one wrapped around that. Give the
         switch its text through the <code class="text-text-primary">label</code> prop instead.
       </p>
-      <div class="mt-3 grid gap-2 sm:grid-cols-2">
+      <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div class="border-danger/30 bg-danger-subtle rounded-lg border p-3">
           <p class="text-danger-emphasis mb-1 text-xs font-semibold tracking-wide uppercase">
             Don't

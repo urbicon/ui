@@ -1,13 +1,13 @@
 <script lang="ts">
   import { NotificationCenter } from '@urbicon-ui/auth';
+  import type { NotificationRecord } from '@urbicon-ui/auth/server';
 
-  const demoNotifications = [
+  const demoNotifications: NotificationRecord[] = [
     {
       id: '1',
       userId: 'demo',
       title: 'Welcome!',
       body: 'Your account has been created.',
-      type: 'system',
       typeKey: 'welcome',
       url: null,
       icon: null,
@@ -19,7 +19,6 @@
       userId: 'demo',
       title: 'New feature available',
       body: 'Passkey login is now supported.',
-      type: 'system',
       typeKey: 'feature',
       url: null,
       icon: null,

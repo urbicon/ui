@@ -71,13 +71,13 @@
     },
     {
       name: 'defaults',
-      type: 'Record<string, ComponentDefaults>',
+      type: 'BlocksDefaults',
       default: '{}',
       desc: 'Per-component defaults. props set the style props (variant, size, intent, tier…) of every instance that sets none; slotClasses apply to every instance; overrides are prop-conditional rules (e.g. only variant="outlined"). Keys are component names (e.g. "Button", "Card").'
     },
     {
       name: 'presets',
-      type: 'PresetMap',
+      type: 'BlocksPresets',
       default: '{}',
       desc: 'Named looks per component, opt-in via the preset="name" prop. Each preset carries the same keys as a defaults entry — props, slotClasses, overrides — and ranks above it.'
     },
@@ -89,7 +89,8 @@
     }
   ];
 
-  const presetsTypeExample = `// packages/blocks/src/lib/provider/blocks-context.ts
+  const presetsTypeExample = `// Simplified: the real types check each entry against the slots and style props
+// of the component its key names.
 
 export interface ConditionalOverride {
   class: Record<string, string>;            // slot → classes
@@ -315,7 +316,7 @@ slotClasses?: {
       </BlocksProvider>
     </CodeExample>
 
-    <p class="text-text-secondary mt-6 mb-3 leading-relaxed">The full type definitions:</p>
+    <p class="text-text-secondary mt-6 mb-3 leading-relaxed">The types, in short:</p>
     <CodeExample
       title="ComponentDefaults and PresetMap"
       code={presetsTypeExample}

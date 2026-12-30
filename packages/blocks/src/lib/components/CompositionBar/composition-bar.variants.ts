@@ -41,14 +41,16 @@ export const compositionBarVariants = tv({
       'min-w-max rounded-contain px-2.5 py-1.5',
       'bg-surface-elevated text-text-primary text-xs',
       'shadow-[var(--blocks-shadow-md)] border border-border-hairline',
+      // `hidden` until it shows: an invisible box at the end of the bar still widens the page.
       // `translate` is in the list because `variants:lint` demands it once the
       // centring offset sits in the orientation axis below: `-translate-x-1/2`
       // writes the discrete `translate` property, and the lint reads only what
       // the config declares. Measured — without it: "incomplete transition
       // list 'transition-[opacity]' … the state change jumps instead of
       // animating".
-      'opacity-0 transition-[opacity,translate] duration-[var(--blocks-duration-fast)]',
-      'group-hover/segment:opacity-100 group-has-focus-visible/segment:opacity-100'
+      'hidden opacity-0 transition-[opacity,translate,display] transition-discrete duration-[var(--blocks-duration-fast)]',
+      'group-hover/segment:block group-hover/segment:opacity-100 starting:group-hover/segment:opacity-0',
+      'group-has-focus-visible/segment:block group-has-focus-visible/segment:opacity-100 starting:group-has-focus-visible/segment:opacity-0'
     ],
     tooltipLabel: ['font-medium'],
     tooltipDetail: ['block text-text-tertiary tabular-nums'],

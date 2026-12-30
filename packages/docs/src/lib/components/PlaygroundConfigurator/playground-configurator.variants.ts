@@ -17,7 +17,7 @@ export const playgroundConfiguratorVariants = tv({
     // the held height, or than the `min-h-*` floor, would otherwise be centred
     // and slide by half the difference whenever the held height changes or is
     // released, moving content out from under a pressed pointer.
-    previewContent: ['flex items-center justify-center', 'data-[latched]:items-start'],
+    previewContent: ['flex items-center justify-center *:min-w-0', 'data-[latched]:items-start'],
     controlsPanel: ['pb-8 bg-surface-elevated'],
     // Header row above the controls grid. Width-matched to the grid so a
     // right-aligned affordance (`? Hints`) lines up with the controls'

@@ -2,8 +2,9 @@ import { createOptionalContext } from '@urbicon-ui/blocks';
 import { MediaQuery } from 'svelte/reactivity';
 
 const STORAGE_KEY = 'urbicon-docs-code-visibility';
-// Without the parentheses: `MediaQuery` wraps the query itself.
-const MOBILE_QUERY = 'max-width: 639px';
+// Without the parentheses: `MediaQuery` wraps the query itself. The width at which CodePanel's
+// `max-sm:` closes the panel before this runs.
+const MOBILE_QUERY = 'width < 40rem';
 
 export type CodeVisibilityMode = 'auto' | 'visible' | 'hidden';
 
@@ -23,6 +24,11 @@ export class CodeVisibilityStore {
     if (typeof window !== 'undefined') {
       this.#hydrate();
     }
+  }
+
+  /** Whether `expanded` follows the width of the screen, which the server does not know. */
+  get followsWidth(): boolean {
+    return this.mode === 'auto';
   }
 
   get expanded(): boolean {

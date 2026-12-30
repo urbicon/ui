@@ -755,6 +755,9 @@
         language="svelte"
         {size}
         expanded={codeExpanded}
+        closedOnPhone={codeOverride === null &&
+          defaultCodeExpanded === undefined &&
+          visibilityStore?.followsWidth}
         onToggle={() => (codeOverride = codeOverride === null ? !codeExpanded : !codeOverride)}
         {unstyled}
         slotClasses={{

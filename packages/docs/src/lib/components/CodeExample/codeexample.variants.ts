@@ -3,7 +3,7 @@ import { type SlotNames, tv, type VariantProps } from '@urbicon-ui/blocks';
 export const codeExampleVariants = tv({
   slots: {
     container: ['border-y border-border-hairline bg-surface-quiet'],
-    title: ['text-text-primary px-4 pt-3 text-base font-medium'],
+    title: ['text-text-primary px-4 pt-3 text-base font-medium wrap-break-word'],
     description: ['text-text-secondary px-4 pb-2 text-sm leading-relaxed'],
     preview: ['border-border-hairline bg-surface-base border-b'],
     /**
@@ -19,7 +19,9 @@ export const codeExampleVariants = tv({
      * A component handed to the preview directly needs nothing — `<Table>`'s own
      * root already says `w-full`.
      */
-    previewContent: ['flex min-h-20 items-center justify-center']
+    // Without `min-w-0` an example is as wide as its longest line, and centred, so that both of
+    // its ends leave the page.
+    previewContent: ['flex min-h-20 items-center justify-center *:min-w-0']
   },
   variants: {
     size: {

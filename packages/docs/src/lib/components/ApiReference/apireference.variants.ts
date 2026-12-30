@@ -22,7 +22,7 @@ export const apiReferenceVariants = tv({
     // A deprecated prop's name, struck through — the convention every editor and
     // API reference already uses, so it reads before the badge next to it does.
     deprecatedCode: ['font-mono text-xs font-semibold text-text-tertiary line-through'],
-    spreadCode: ['font-mono text-xs text-text-tertiary'],
+    spreadCode: ['min-w-0 wrap-break-word font-mono text-xs text-text-tertiary'],
     typeCode: ['font-mono text-xs text-text-secondary'],
     // `typeCode` inside a `link`: the same face without a colour of its own, so
     // the type takes the link ink.

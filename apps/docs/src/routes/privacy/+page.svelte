@@ -11,7 +11,7 @@
 <div class="mx-auto w-full max-w-2xl px-6 py-16" data-docs-content>
   <p class="text-text-tertiary font-mono text-xs tracking-[0.2em] uppercase">// Legal</p>
   <h1 class="text-text-primary mt-5 text-4xl font-bold tracking-tight">
-    Datenschutzerklärung<span class="text-primary">|</span>
+    Datenschutz&shy;erklärung<span class="text-primary">|</span>
   </h1>
   <p class="text-text-tertiary mt-4 text-sm leading-relaxed">
     This privacy policy is provided in German. In short: this site sets no cookies, runs no tracking

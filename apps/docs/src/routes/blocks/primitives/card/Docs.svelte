@@ -169,10 +169,10 @@
       title="Glass pricing card"
       description="One `class` tints the card into a glass look. It keeps the container radius tier, spacing and behaviour. Only the fill, border and blur change, using raw colours because glass has no token equivalent."
       isolate
-      previewClass="flex justify-center rounded-xl bg-linear-to-br from-rose-500 via-fuchsia-500 to-indigo-500 px-8 py-10"
+      previewClass="flex justify-center rounded-xl bg-linear-to-br from-rose-500 via-fuchsia-500 to-indigo-500 px-4 py-10 sm:px-8"
     >
       <Card
-        class="w-72 border border-white/20 bg-white/10 text-white shadow-[var(--blocks-shadow-lg)] backdrop-blur-xl"
+        class="w-full max-w-72 border border-white/20 bg-white/10 text-white shadow-[var(--blocks-shadow-lg)] backdrop-blur-xl"
       >
         <p class="text-sm font-medium tracking-wider text-white/70 uppercase">Premium</p>
         <p class="mt-2 text-4xl font-bold">
