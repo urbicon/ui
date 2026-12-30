@@ -19,6 +19,9 @@
   // does not try to resolve paths that only exist in the reader's project.
   const columnsPath = `'./columns'`;
   const viewPath = `'./view-defaults'`;
+  const remotePath = `'./users.remote'`;
+  const serverPath = `'$app/server'`;
+  const zodPath = `'zod'`;
 
   const codeShape = `<Table {columns} source={{ processing: 'server', items, total }} />`;
 
@@ -90,6 +93,56 @@ ${scriptClose}
 ${scriptClose}
 
 <Table {columns} {view} source={{ processing: 'server', items, total, loading, error }} />`;
+
+  const codeRemote = `// users.remote.ts
+import { query } from ${serverPath};
+import { z } from ${zodPath};
+
+// Add \`filters\` and \`groupBy\` when your endpoint reads them.
+const viewSchema = z.object({
+  search: z.string(),
+  sort: z
+    .object({ column: z.string(), direction: z.enum(['asc', 'desc']) })
+    .nullable(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive().max(100)
+});
+
+// Resolves to { items, total }
+export const listUsers = query(viewSchema, (view) => fetchUsers(view));
+
+// +page.svelte
+${scriptOpenTs}
+  import { Button } from '@urbicon-ui/blocks';
+  import { Table, createTableView, observeView } from '@urbicon-ui/table';
+  import { bindViewToUrl } from '@urbicon-ui/sveltekit-utils/url.svelte';
+  import { listUsers } from ${remotePath};
+  import { userView } from ${viewPath};
+  import { columns } from ${columnsPath};
+
+  const view = createTableView({ defaults: userView });
+  bindViewToUrl(view);
+
+  let snapshot = $state.raw(view.snapshot());
+  observeView(view, (next) => {
+    snapshot = next;
+  });
+
+  const { items, total } = $derived(await listUsers(snapshot));
+${scriptClose}
+
+<Button onclick={() => listUsers(snapshot).refresh()}>Refresh</Button>
+
+<Table
+  {columns}
+  {view}
+  source={{
+    processing: 'server',
+    items,
+    total,
+    loading: $effect.pending() > 0
+  }}
+/>`;
 </script>
 
 <SeoMeta
@@ -233,6 +286,53 @@ ${scriptClose}
       <p class="text-text-secondary text-sm">
         This fetches in the browser, so the first rows arrive after mount rather than in the HTML
         the reader receives.
+      </p>
+    </div>
+  </Section>
+
+  <Section id="data-layer" title="Rows from a remote function">
+    <div class="space-y-4">
+      <p class="text-text-secondary text-sm">
+        SvelteKit's
+        <a href="https://svelte.dev/docs/kit/remote-functions">remote functions</a> bring a cache and
+        a refresh with them. Give your query the snapshot, and hand the table the rows and the total it
+        returns. They are experimental, so you switch them on in your Vite config first.
+      </p>
+
+      <CodeExample
+        title="The snapshot is the argument"
+        description="The first page arrives in the HTML, and the button asks for the same page again."
+        code={codeRemote}
+        preview={false}
+      />
+
+      <p class="text-text-secondary text-sm">
+        <code class="text-text-primary">observeView</code> waits until the reader stops typing. With
+        <code class="text-text-primary">view.snapshot()</code> in the query itself, every letter in the
+        search field is a request.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        To change a row, call your command with
+        <code class="text-text-primary">.updates(listUsers(snapshot))</code>. The new rows come back
+        in the same request, once the command
+        <a
+          href="https://svelte.dev/docs/kit/remote-functions#Single-flight-mutations-Client-requested-refreshes"
+          >accepts the update</a
+        >.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        A query that throws shows your error page instead of the table. Catch what the reader can
+        act on, return it next to the rows, and pass it on as
+        <code class="text-text-primary">error</code>. And anyone can call the query with an argument
+        of their own: the schema checks its shape, but look a column up in a list before it goes
+        into a SQL statement.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        TanStack Query or a cache of your own goes in the same place. The snapshot is the key, and
+        the table takes the rows and the total.
       </p>
     </div>
   </Section>
