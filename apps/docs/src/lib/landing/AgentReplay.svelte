@@ -152,7 +152,7 @@
     >
       <div class="stage min-h-0 flex-1 overflow-y-auto">
         {#if view === 'result'}
-          <div class="p-4">
+          <div class="p-2 sm:p-4">
             <BookingCard />
           </div>
         {:else}
@@ -186,7 +186,9 @@
             </button>
           {/each}
         </div>
-        <span class="text-3xs text-text-tertiary ml-auto font-mono tracking-[0.08em]"
+        <!-- The transcript above names the same file; on a phone this would be
+             a second row taken from the card. -->
+        <span class="text-3xs text-text-tertiary ml-auto font-mono tracking-[0.08em] max-sm:hidden"
           >src/lib/hotel/BookingCard.svelte</span
         >
       </div>
@@ -240,6 +242,21 @@
        nicht mit jeder gedruckten Zeile wandert. */
     min-height: 16em;
     scrollbar-width: thin;
+  }
+  /* Auf dem Handy bricht jede Zeile um, und das Transkript nähme der Karte
+     darunter die Höhe. */
+  @media (max-width: 40rem) {
+    .term {
+      position: relative;
+      font-size: 11px;
+      line-height: 1.6;
+      padding: 0.75rem;
+      min-height: 0;
+    }
+    .again {
+      position: absolute;
+      inset: auto 0.75rem 0.75rem auto;
+    }
   }
   .dim {
     opacity: 0.55;

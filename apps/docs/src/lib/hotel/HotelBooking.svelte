@@ -12,9 +12,11 @@
     routeMessageParts,
     urbiconA2uiCatalog
   } from '@urbicon-ui/blocks';
+  import { I18nProvider } from '@urbicon-ui/i18n';
   import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { BOOKING_SCHEMA } from '#lib/booking-schema.js';
+  import { GROUP_NAME } from '#lib/hotel-tools.js';
   import { replayTurn, TURN_BY_ACTION, TURNS } from '#lib/replay/player.js';
 
   /**
@@ -204,36 +206,47 @@
   $effect(() => () => controller?.abort());
 </script>
 
-<div class="flex min-h-0 flex-1 flex-col" bind:this={root}>
-  <ChatMessageList
-    {messages}
-    emptyTitle="Ask for a stay"
-    emptyDescription="The front desk builds the form it needs — in this house's own hand."
-  >
-    {#snippet message({ message: m })}
-      {#snippet a2uiPart(part: Extract<ChatMessagePart, { type: 'a2ui' }>)}
-        <A2UIView
-          payload={part.payload}
-          streaming={m.status === 'streaming' || patchTargets.has(m.id)}
-          catalogs={[urbiconA2uiCatalog]}
-          dataSchema={BOOKING_SCHEMA}
-          onAction={handleAction}
+<!-- The hotel speaks English, so its components do too: without this a German
+     browser gets German dates and button names in English copy. -->
+<I18nProvider locale="en">
+  <div class="flex min-h-0 flex-1 flex-col" bind:this={root}>
+    <ChatMessageList
+      {messages}
+      emptyTitle="Ask for a stay"
+      emptyDescription="The front desk builds the form it needs — in this house's own hand."
+    >
+      {#snippet message({ message: m })}
+        {#snippet a2uiPart(part: Extract<ChatMessagePart, { type: 'a2ui' }>)}
+          <A2UIView
+            payload={part.payload}
+            streaming={m.status === 'streaming' || patchTargets.has(m.id)}
+            catalogs={[urbiconA2uiCatalog]}
+            dataSchema={BOOKING_SCHEMA}
+            onAction={handleAction}
+          />
+        {/snippet}
+        <!-- The answer carries a form, so it gets the full width: the avatar column
+           and the bubble's cap and padding take a third of a phone. -->
+        <ChatMessage
+          message={m}
+          layout={m.role === 'user' ? 'bubble' : 'plain'}
+          roleLabels={{ assistant: GROUP_NAME }}
+          partRenderers={{ a2ui: a2uiPart }}
         />
       {/snippet}
-      <ChatMessage message={m} partRenderers={{ a2ui: a2uiPart }} />
-    {/snippet}
-  </ChatMessageList>
+    </ChatMessageList>
 
-  {#if composer}
-    <div class="p-3">
-      <PromptInput
-        {busy}
-        placeholder={cursor >= TURNS.length
-          ? 'That is the end of the recording — reset to replay'
-          : 'Ask for a stay…'}
-        onSubmit={handleSubmit}
-        onStop={() => controller?.abort()}
-      />
-    </div>
-  {/if}
-</div>
+    {#if composer}
+      <div class="p-3">
+        <PromptInput
+          {busy}
+          placeholder={cursor >= TURNS.length
+            ? 'That is the end of the recording — reset to replay'
+            : 'Ask for a stay…'}
+          onSubmit={handleSubmit}
+          onStop={() => controller?.abort()}
+        />
+      </div>
+    {/if}
+  </div>
+</I18nProvider>

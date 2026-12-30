@@ -101,7 +101,7 @@
        landing. Subtle fill, but the same opening words, so the two read as one
        system rather than two unrelated warnings. -->
   <div
-    class="border-warning/25 bg-warning-subtle text-warning-emphasis border-b px-4 py-2 text-center text-xs"
+    class="border-warning/25 bg-warning-subtle text-warning-emphasis border-b px-4 py-2 text-center text-xs text-balance"
   >
     Demo only — a fictional hotel. Nothing here can be booked.
   </div>
