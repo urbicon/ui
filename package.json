@@ -66,7 +66,6 @@
     "dev": "bun --filter='*' run dev",
     "dev:blocks": "bun --filter='@urbicon-ui/blocks' run dev",
     "dev:docs": "bun --filter='@urbicon-ui/docs' run dev",
-    "dev:docs-gen": "bun --filter='@urbicon-ui/docs-gen' run dev",
     "dev:table": "bun --filter='@urbicon-ui/table' run dev",
     "dev:i18n": "bun --filter='@urbicon-ui/i18n' run dev",
     "dev:app-docs": "bun --filter='@urbicon-ui/docs-app' run dev",

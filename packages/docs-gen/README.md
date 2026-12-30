@@ -1,7 +1,7 @@
 # @urbicon-ui/docs-gen
 
-The documentation generator of this repository. It runs on Node, from the workspace, and reads the
-packages next to it; it has no command to install in another project. Node, because it asks
+The documentation generator of this repository. It is private: it runs on Node, from its sources in
+the workspace, and reads the packages next to it. Node, because it asks
 TypeScript 7 for the types, and that API does not start on Bun. Extracts props, variants, and inheritance from TypeScript/Svelte components and generates API data files and LLM-friendly documentation.
 
 ## Usage
@@ -107,5 +107,4 @@ Configuration is built via `DocsConfigurationBuilder` and `ConfigurationFactory`
 | `bun run docs:gen`   | Generate documentation |
 | `bun run test`       | Run Vitest             |
 | `bun run test:watch` | Watch mode tests       |
-| `bun run build`      | Build TypeScript       |
 | `bun run check`      | Type check only        |
