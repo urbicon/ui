@@ -84,14 +84,16 @@ export interface StreamingMarkdownProps
    * Gives each heading an `id`: this prefix, then the anchor GitHub makes of its
    * text, a repeat numbered. `''` gives GitHub's own anchors, for the one text of a
    * page; a chat message needs a prefix of its own, because an id occurs once per
-   * page. A link to `#anchor` in the text finds its heading under any prefix.
+   * page. So does any text you did not write: without one, its heading `config` is
+   * `window.config`. A link to `#anchor` in the text finds its heading under any prefix.
    * `markdownHeadings` lists the same ids for a table of contents.
    * @summary Gives each heading an anchor, made of this prefix and its text.
    */
   headingIdPrefix?: string;
   /**
    * Target for rendered links; `rel="noopener noreferrer"` is added for `_blank`. A
-   * link to `#anchor` stays in the tab.
+   * link to `#anchor` stays in the tab. For `_self` the link gets no `target`, so a
+   * router treats it as one of its own.
    * @default '_blank'
    */
   linkTarget?: '_blank' | '_self';

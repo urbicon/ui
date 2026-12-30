@@ -23,8 +23,8 @@ function slug(text: string): string {
 
 /**
  * The id of every heading, by its node: `prefix`, then the anchor GitHub gives the
- * text. A repeat is numbered in document order, so an id never changes once the
- * heading has settled.
+ * text. A repeat is numbered in document order, so what follows a heading never
+ * changes its id, except the definition of a reference link in it.
  */
 export function headingIds(
   blocks: readonly BlockNode[],
@@ -51,7 +51,8 @@ export function headingIds(
 /**
  * The headings of a markdown text in order, for a table of contents. With the same
  * `idPrefix` as `StreamingMarkdown`'s `headingIdPrefix`, each `id` is the one the
- * rendered heading carries.
+ * rendered heading carries. A text rendered with `sources` needs their ids here as
+ * `citationIds`: a citation in a heading is no part of its id.
  *
  * @example
  * ```ts

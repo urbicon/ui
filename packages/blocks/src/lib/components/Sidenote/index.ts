@@ -6,7 +6,9 @@ import type { SidenoteSlots } from './sidenote.variants';
  * @summary A note beside the line it belongs to, or behind its marker where there is no margin.
  * @description Footnote or glossary term in running text. The note stands in the margin next to its line where the page has one, and opens from its marker where it has not.
  *
- * The margin is yours to provide: put `@container/sidenotes` on an element around the text. From 56rem of its width on, a note stands beside the text at its end side and needs 16rem there: 14rem for the note, 2rem for the gap. `@4xl/sidenotes:me-64` on the text column keeps them free. The container takes no width from its content, so give it `w-full` inside a flex row. Without the container every note is a popover.
+ * The margin is yours to provide: put `@container/sidenotes` on an element around the text. From 56rem of its width on, a note stands beside the text at its end side and needs 16rem there: 14rem for the note, 2rem for the gap. `@4xl/sidenotes:me-64` on the text column keeps them free. The container takes no width from its content, so give it `w-full` inside a flex row. Without the container every note is a popover. In print it follows its marker in brackets.
+ *
+ * Where a note cannot reach the margin, in a table cell or a Dialog, put `@container/sidenotes` on an element inside it as well. That one is narrow, so the note is a popover there.
  *
  * @tag display
  * @synonym footnote
@@ -53,8 +55,9 @@ export interface SidenoteProps extends Omit<HTMLButtonAttributes, 'class' | 'chi
    */
   index?: number;
   /**
-   * A word or phrase of the sentence that the note explains. It becomes the marker, and the
-   * note in the margin opens with it.
+   * A word or two of the sentence that the note explains. It becomes the marker, and the
+   * note in the margin opens with it. The marker is a button, which moves to the next line
+   * as a whole, so a long phrase tears the sentence apart.
    * @summary The word the note explains. It becomes the marker.
    */
   term?: string | Snippet;

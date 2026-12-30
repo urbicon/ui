@@ -26,7 +26,8 @@ export type {
   BreadcrumbItem,
   DocsLayoutProps,
   DocsLayoutSlots,
-  DocsLayoutVariantProps
+  DocsLayoutVariantProps,
+  RelatedLink
 } from './DocsLayout';
 export { default as DocsLayout, docsLayoutVariants, setDocsPageNav } from './DocsLayout';
 export type { InfoCardProps, InfoCardSlots, InfoCardVariantProps } from './InfoCard';

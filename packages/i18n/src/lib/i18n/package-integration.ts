@@ -1,4 +1,4 @@
-import { useI18nState } from './context.svelte';
+import { BASE_LOCALE, useI18nState, warnAboutMissingProvider } from './context.svelte';
 import { getRegistry } from './registry.svelte';
 import type {
   BaseBundle,
@@ -146,6 +146,7 @@ export function createPackageI18n(
   const useTranslate = (): TypedTranslationFunction<T> => {
     ensureRegistered();
     const state = useI18nState();
+    if (!state && baseLocale === BASE_LOCALE) warnAboutMissingProvider();
     const registry = getRegistry();
     return ((key: string, params?: TranslationParams, callOptions?: TranslationOptions) =>
       registry.translate(

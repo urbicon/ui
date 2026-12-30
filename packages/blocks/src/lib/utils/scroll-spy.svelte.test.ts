@@ -6,6 +6,12 @@ import { ScrollSpy } from './scroll-spy.svelte';
 let addSpy: ReturnType<typeof vi.spyOn>;
 let removeSpy: ReturnType<typeof vi.spyOn>;
 
+let frames: FrameRequestCallback[] = [];
+const nextFrame = () => {
+  for (const frame of frames.splice(0)) frame(0);
+  flushSync();
+};
+
 const scrollCalls = (calls: unknown[][]) => calls.filter((call) => call[0] === 'scroll').length;
 
 /** Registered scroll listeners minus removed ones. */
@@ -25,10 +31,8 @@ beforeEach(() => {
   addSpy = vi.spyOn(window, 'addEventListener');
   removeSpy = vi.spyOn(window, 'removeEventListener');
   window.innerHeight = 1000; // trigger line = 300
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    cb(0);
-    return 0;
-  });
+  frames = [];
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
   vi.stubGlobal('cancelAnimationFrame', () => {});
 });
 
@@ -90,17 +94,22 @@ describe('ScrollSpy — the listener follows the readers', () => {
     const seen: string[] = [];
     const cleanup = $effect.root(() => {
       const spy = new ScrollSpy(() => ['a']);
+      // As a component reads it, which renders again only when the value changes.
+      const active = $derived(spy.active);
       $effect(() => {
-        seen.push(spy.active);
+        seen.push(active);
       });
     });
     flushSync();
     expect(seen).toEqual(['']);
 
+    nextFrame();
+    expect(seen).toEqual(['']);
+
     // The reader scrolls; nothing about the spy's inputs changed, only geometry.
     a.getBoundingClientRect = () => ({ top: 100 }) as DOMRect;
     window.dispatchEvent(new Event('scroll'));
-    flushSync();
+    nextFrame();
 
     expect(seen).toEqual(['', 'a']);
     cleanup();
@@ -122,34 +131,71 @@ describe('ScrollSpy — which section is active', () => {
     expect(spy.active).toBe('b');
   });
 
-  it('sticks at the last match when everything moves below the line', () => {
+  it('forgets the section when everything moves below the line', () => {
     const a = section('a', 100);
     const spy = new ScrollSpy(() => ['a']);
     expect(spy.active).toBe('a');
 
     a.getBoundingClientRect = () => ({ top: 900 }) as DOMRect;
-    expect(spy.active).toBe('a'); // latched, not reset to ''
+    expect(spy.active).toBe('');
   });
 
-  it('gives the last, short section its turn at the end of the page', () => {
-    // 1000 of 1500 px visible, so the page scrolls by 500 and `b` never gets above 700.
-    const page = document.documentElement;
-    const scroll = vi.spyOn(page, 'scrollTop', 'get').mockReturnValue(0);
-    vi.spyOn(page, 'scrollHeight', 'get').mockReturnValue(1500);
-    const a = section('a', 100);
-    const b = section('b', 1200);
-    const spy = new ScrollSpy(() => ['a', 'b']);
-    expect(spy.active).toBe('a');
+  describe('at the end of the page', () => {
+    // 1000 of 1500 px visible, so the page scrolls by 500 and nothing below 800 gets up to
+    // the line at 300.
+    const tops = { a: 100, b: 700, c: 1200, d: 1300 };
+    const ids = Object.keys(tops);
 
-    scroll.mockReturnValue(250); // half the way: the line is at 650
-    a.getBoundingClientRect = () => ({ top: -150 }) as DOMRect;
-    b.getBoundingClientRect = () => ({ top: 950 }) as DOMRect;
-    expect(spy.active).toBe('a');
+    beforeEach(() => {
+      const page = document.documentElement;
+      let scrolled = 0;
+      vi.spyOn(page, 'scrollTop', 'get').mockImplementation(() => scrolled);
+      vi.spyOn(page, 'scrollTop', 'set').mockImplementation((to) => {
+        scrolled = to;
+      });
+      vi.spyOn(page, 'scrollHeight', 'get').mockReturnValue(1500);
+      for (const [id, top] of Object.entries(tops)) {
+        section(id, top).getBoundingClientRect = () => ({ top: top - scrolled }) as DOMRect;
+      }
+    });
 
-    scroll.mockReturnValue(500);
-    a.getBoundingClientRect = () => ({ top: -400 }) as DOMRect;
-    b.getBoundingClientRect = () => ({ top: 700 }) as DOMRect;
-    expect(spy.active).toBe('b');
+    afterEach(() => {
+      history.replaceState(null, '', location.pathname);
+    });
+
+    const activeAt = (scrolled: number, hash = '') => {
+      document.documentElement.scrollTop = scrolled;
+      history.replaceState(null, '', location.pathname + hash);
+      return new ScrollSpy(() => ids).active;
+    };
+
+    it('gives each section its turn, the last one at the very end', () => {
+      const seen = Array.from({ length: 501 }, (_, scrolled) => activeAt(scrolled));
+      expect([...new Set(seen)]).toEqual(ids);
+      expect(seen.lastIndexOf('b')).toBeGreaterThan(400);
+      expect(seen.indexOf('d')).toBeGreaterThan(490);
+    });
+
+    it('marks the section a link leads to, though the page cannot scroll to it', () => {
+      // `c` would have to go up to 0 and stops at 700, where the last one is active.
+      expect(activeAt(500)).toBe('d');
+      expect(activeAt(500, '#c')).toBe('c');
+      expect(activeAt(500, '#d')).toBe('d');
+    });
+
+    it('marks the target of a link however short its section, until the reader scrolls', () => {
+      section('a2', 150).getBoundingClientRect = () =>
+        ({ top: 150 - document.documentElement.scrollTop }) as DOMRect;
+      const spy = () => new ScrollSpy(() => ['a', 'a2', 'b']).active;
+      activeAt(100, '#a');
+      expect(spy()).toBe('a');
+      activeAt(110, '#a');
+      expect(spy()).toBe('a2');
+    });
+
+    it('takes an address it cannot decode for none', () => {
+      expect(activeAt(0, '#%')).toBe('a');
+    });
   });
 
   it('measures against the box that scrolls the text', () => {
@@ -170,6 +216,26 @@ describe('ScrollSpy — which section is active', () => {
     expect(spy.active).toBe('');
   });
 
+  it('looks again once a text that is rendered after the list is in the page', () => {
+    const cleanup = $effect.root(() => {
+      const spy = new ScrollSpy(() => ['a']);
+      const seen: string[] = [];
+      const active = $derived(spy.active);
+      $effect(() => {
+        seen.push(active);
+      });
+      flushSync();
+      expect(seen).toEqual(['']);
+
+      section('a', 100);
+      nextFrame();
+      expect(seen).toEqual(['', 'a']);
+      // The same list asks for no further look.
+      expect(frames).toEqual([]);
+    });
+    cleanup();
+  });
+
   it('tracks a reactive id list without the call site voiding it', () => {
     section('a', 100);
     section('b', 200);
@@ -177,8 +243,9 @@ describe('ScrollSpy — which section is active', () => {
       let ids = $state<string[]>(['a']);
       const spy = new ScrollSpy(() => ids);
       const seen: string[] = [];
+      const active = $derived(spy.active);
       $effect(() => {
-        seen.push(spy.active);
+        seen.push(active);
       });
       flushSync();
       expect(seen).toEqual(['a']);

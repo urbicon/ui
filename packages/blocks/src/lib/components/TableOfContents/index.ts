@@ -48,7 +48,7 @@ export interface TableOfContentsHeading {
  * ```
  */
 export interface TableOfContentsProps extends Omit<HTMLAttributes<HTMLElement>, 'children'> {
-  /** The headings in document order. */
+  /** The headings in document order. One without a text is left out. */
   headings: TableOfContentsHeading[];
   /**
    * The current section, when the page tracks it itself: pass `active` of a

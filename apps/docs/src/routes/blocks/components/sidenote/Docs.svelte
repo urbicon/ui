@@ -19,6 +19,11 @@
       <code>@4xl/sidenotes:me-64</code> on the text column keeps that room free. The container takes
       no width from its content, so give it <code>w-full</code> inside a flex row.
     </p>
+    <p>
+      In a table cell or a Dialog a note cannot reach that margin. Put
+      <code>@container/sidenotes</code> on an element in there as well: it is narrow, so the note opens
+      from its marker. In print every note follows its marker in brackets.
+    </p>
   </div>
 </Section>
 

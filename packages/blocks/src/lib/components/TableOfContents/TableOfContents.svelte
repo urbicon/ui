@@ -64,10 +64,12 @@
     return styles?.[name]({ class: overrides }) ?? overrides;
   };
 
-  const entries = $derived(nest(headings));
+  // A heading that is still being streamed has no text yet, and its link would have no name.
+  const named = $derived(headings.filter(({ text }) => typeof text !== 'string' || text.trim()));
+  const entries = $derived(nest(named));
 
   // Read only while nobody passes `activeId`, and a spy nobody reads does not listen.
-  const spy = new ScrollSpy(() => headings.map((heading) => heading.id));
+  const spy = new ScrollSpy(() => named.map((heading) => heading.id));
   const current = $derived(activeId ?? spy.active);
 </script>
 

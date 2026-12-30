@@ -4,6 +4,9 @@ import { createSubscriber } from 'svelte/reactivity';
 /** Where in the visible height a section starts to count as the one being read. */
 const TRIGGER = 0.3;
 
+/** Scroll positions are fractions of a pixel on a zoomed page. */
+const TOLERANCE = 2;
+
 /** The box that scrolls `el`: its nearest scrolling ancestor, or `null` for the page. */
 function scrollBoxOf(el: Element): Element | null {
   for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
@@ -13,22 +16,63 @@ function scrollBoxOf(el: Element): Element | null {
   return null;
 }
 
+interface View {
+  box: Element;
+  /** The upper edge of the visible area, in the window. */
+  top: number;
+  height: number;
+  /** How far it is scrolled, and how far it can still go. */
+  scrolled: number;
+  left: number;
+}
+
+function viewOf(el: Element): View {
+  const inner = scrollBoxOf(el);
+  const box = inner ?? document.scrollingElement ?? document.documentElement;
+  const height = inner ? inner.clientHeight : window.innerHeight;
+  const scrolled = box.scrollTop;
+  return {
+    box,
+    top: inner ? inner.getBoundingClientRect().top : 0,
+    height,
+    scrolled,
+    left: Math.max(0, box.scrollHeight - height - scrolled)
+  };
+}
+
 /**
- * The height a heading has to pass. It stands at 30 % of the visible area and moves
- * to the lower edge over the last stretch of scrolling: a section too short to be
- * scrolled up to 30 % would never be the current one otherwise.
+ * The height a heading has to pass: 30 % of the visible area. When the page ends before
+ * the last heading gets there, the line comes to meet it over the last stretch, so that
+ * the last section has its turn at the very end and none before it loses its own.
  */
-function triggerLine(el: Element): number {
-  const box = scrollBoxOf(el);
-  const page = document.scrollingElement ?? document.documentElement;
-  const top = box ? box.getBoundingClientRect().top : 0;
-  const height = box ? box.clientHeight : window.innerHeight;
-  const { scrollHeight, scrollTop } = box ?? page;
-  const room = scrollHeight - height;
-  const stretch = Math.min(room, height * (1 - TRIGGER));
-  const left = Math.max(0, room - scrollTop);
-  const share = stretch > 0 ? 1 - Math.min(1, left / stretch) : 0;
-  return top + height * (TRIGGER + (1 - TRIGGER) * share);
+function triggerLine({ top, height, scrolled, left }: View, last: Element): number {
+  const line = top + height * TRIGGER;
+  const lastAtTheEnd = last.getBoundingClientRect().top - left;
+  const stretch = Math.min(scrolled + left, height * (1 - TRIGGER));
+  if (lastAtTheEnd <= line || left >= stretch) return line;
+  return line + (lastAtTheEnd - line) * (1 - left / stretch);
+}
+
+/** Whether the page stands where a link to `el` scrolls it. */
+function isWhereJumpEnds(el: Element, { box, top, scrolled, left }: View): boolean {
+  const px = (value: string) => Number.parseFloat(value) || 0;
+  const margin =
+    px(getComputedStyle(el).scrollMarginTop) + px(getComputedStyle(box).scrollPaddingTop);
+  const off = el.getBoundingClientRect().top - top - margin;
+  // It cannot scroll past either end, so a target near one of them stops short.
+  return (
+    Math.abs(off) <= TOLERANCE ||
+    (off > 0 && left <= TOLERANCE) ||
+    (off < 0 && scrolled <= TOLERANCE)
+  );
+}
+
+function addressedId(): string {
+  try {
+    return decodeURIComponent(location.hash.slice(1));
+  } catch {
+    return '';
+  }
 }
 
 /**
@@ -37,10 +81,11 @@ function triggerLine(el: Element): number {
  * the current section, and pass `spy.active` to `TableOfContents` as `activeId`.
  *
  * The last heading that has passed the upper third of the visible area is the active
- * one. It stays active when the reader scrolls back above the first heading.
+ * one, and none is while the first is still below it. After a click on a link to a
+ * section, that section is active until the reader scrolls on, however short it is.
  *
- * Reading `active` in a template or an effect starts the scroll listener, and the
- * listener goes when the last reader does. There is nothing to start or stop.
+ * Reading `active` in a template or an effect starts the listeners, and they go when
+ * the last reader does. There is nothing to start or stop.
  *
  * ```ts
  * const spy = new ScrollSpy(() => headings.map((heading) => heading.id));
@@ -50,11 +95,9 @@ export class ScrollSpy {
   readonly #ids: () => string[];
   readonly #subscribe: () => void;
 
-  /**
-   * Not `$state`: the getter writes it while a template renders, where writing state
-   * is an error.
-   */
-  #last = '';
+  /** Asks the readers to look again in the next frame. Set while there are any. */
+  #recheck: (() => void) | undefined;
+  #seen = '';
 
   /** `ids` is read on every update, in document order, so a reactive source stays live. */
   constructor(ids: () => string[]) {
@@ -62,16 +105,24 @@ export class ScrollSpy {
 
     this.#subscribe = createSubscriber((update) => {
       let frame = 0;
-      const onScroll = () => {
+      const recheck = () => {
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(update);
       };
-      // Capturing, because the scroll event of an inner box does not bubble.
-      const off = on(window, 'scroll', onScroll, { passive: true, capture: true });
+      this.#recheck = recheck;
+      const off = [
+        // Capturing, because the scroll event of an inner box does not bubble.
+        on(window, 'scroll', recheck, { passive: true, capture: true }),
+        on(window, 'resize', recheck, { passive: true }),
+        // A link to a section at the end of the page moves the address and nothing else.
+        on(window, 'hashchange', recheck)
+      ];
 
       return () => {
         cancelAnimationFrame(frame);
-        off();
+        this.#recheck = undefined;
+        this.#seen = '';
+        for (const stop of off) stop();
       };
     });
   }
@@ -80,15 +131,31 @@ export class ScrollSpy {
   get active(): string {
     // Before the DOM guard, so that a read on the server registers as well.
     this.#subscribe();
-    if (typeof document === 'undefined') return this.#last;
+    if (typeof document === 'undefined') return '';
 
-    let line: number | undefined;
-    for (const id of this.#ids()) {
-      const el = document.getElementById(id);
-      if (!el) continue;
-      line ??= triggerLine(el);
-      if (el.getBoundingClientRect().top <= line) this.#last = id;
+    const ids = this.#ids();
+    // A list in front of its text is rendered before the headings are in the page.
+    const seen = ids.join('\n');
+    if (this.#recheck && seen !== this.#seen) {
+      this.#seen = seen;
+      this.#recheck();
     }
-    return this.#last;
+
+    const found = ids.flatMap((id) => {
+      const el = document.getElementById(id);
+      return el ? [{ id, el }] : [];
+    });
+    const last = found.at(-1);
+    if (!last) return '';
+
+    const view = viewOf(last.el);
+    const addressed = addressedId();
+    const target = found.find(({ id }) => id === addressed);
+    if (target && isWhereJumpEnds(target.el, view)) return target.id;
+
+    const line = triggerLine(view, last.el) + TOLERANCE;
+    let active = '';
+    for (const { id, el } of found) if (el.getBoundingClientRect().top <= line) active = id;
+    return active;
   }
 }

@@ -351,7 +351,7 @@
   class={unstyled
     ? resolveClassChain(slotClasses?.wrapper, className)
     : styles.wrapper({ class: [slotClasses?.wrapper, className] })}
-  slotClasses={unstyled ? undefined : { content: 'p-0' }}
+  slotClasses={unstyled ? undefined : { dialog: 'pt-0 sm:pt-0', content: 'p-0' }}
   onClose={() => setOpen(false)}
   onClosed={handleClosed}
 >

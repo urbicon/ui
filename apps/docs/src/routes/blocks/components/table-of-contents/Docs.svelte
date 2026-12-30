@@ -29,9 +29,13 @@
 <Section marker id="current" title="Which section is the current one">
   <div class="text-text-secondary space-y-3 text-sm leading-relaxed">
     <p>
-      The last heading that has passed the upper third of the visible area. Over the last stretch of
-      scrolling that line moves down to the lower edge, so a short section at the end gets its turn
-      as well.
+      The last heading that has passed the upper third of the visible area, and none while the first
+      is still below it. If the page ends before the last heading gets there, that line comes down
+      to meet it, so a short section at the end gets its turn as well.
+    </p>
+    <p>
+      After a click on an entry, that entry is the current one until the reader scrolls on, even
+      where the page is too short to bring its section to the top.
     </p>
     <p>
       If a header covers the top of the page, give the headings a <code>scroll-margin-top</code> of its
