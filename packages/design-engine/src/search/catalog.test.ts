@@ -42,13 +42,12 @@ describe.skipIf(!catalogAvailable)('matchComponents on the shipped catalog', () 
   it('reports no match for a word the catalog only has inside longer words', () => {
     // "rating" occurs once, inside "separating"; there is no Rating component.
     expect(names('rating')).toEqual([]);
-    // "stat" sits inside "State", "states", "status", "static"; "metric" and "kpi"
-    // occur nowhere. There is no Stat component.
-    expect(names('stat metric kpi')).toEqual([]);
+    // "sta" starts "State", "states", "status", "static" and "stat", and is none of them.
+    expect(names('sta')).toEqual([]);
   });
 
   it('names the fragment hits as closest, not as matches', () => {
-    const { matches, closest } = searchComponents(catalog.components, 'stat metric kpi');
+    const { matches, closest } = searchComponents(catalog.components, 'sta');
     expect(matches).toEqual([]);
     expect(closest.map((c) => c.name)).toContain('EmptyState');
     expect(closest.length).toBeLessThanOrEqual(3);
@@ -184,6 +183,9 @@ describe.skipIf(!catalogAvailable)('names from other libraries', () => {
     ['divider line', 'Separator'],
     ['otp input', 'PinInput'],
     ['scrollspy', 'TableOfContents'],
+    ['stat metric kpi', 'StatTile'],
+    ['kpi', 'StatTile'],
+    ['stat card', 'StatTile'],
     ['one time password', 'PinInput'],
     ['radio group toggle', 'RadioGroup'],
     ['chart grid data', 'LineChart'],

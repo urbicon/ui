@@ -42,6 +42,7 @@ export const guidePanelVariants = tv({
     // Filter input above the index (opt-in via GuidePanel `searchable`).
     searchInput: [
       'mb-3 w-full rounded-lg border border-border-hairline bg-surface-base px-3 py-2 text-sm',
+      'blocks-touch-height pointer-coarse:text-base',
       'text-text-primary placeholder:text-text-tertiary',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary/50'
     ],

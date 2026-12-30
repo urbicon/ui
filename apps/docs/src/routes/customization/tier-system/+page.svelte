@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { Badge, Button, Checkbox, SegmentGroup, SegmentItem, Toolbar } from '@urbicon-ui/blocks';
+  import {
+    Badge,
+    Button,
+    Checkbox,
+    SegmentGroup,
+    SegmentItem,
+    SpecTable,
+    Toolbar
+  } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
@@ -128,72 +136,60 @@
       > carries the per-component defaults). The defaults worth knowing:
     </p>
 
-    <div class="border-border-subtle bg-surface-base rounded-contain overflow-hidden border">
-      <table class="text-text-secondary w-full text-left text-sm">
-        <thead
-          class="border-border-subtle text-text-primary border-b text-xs tracking-wider uppercase"
-        >
-          <tr>
-            <th class="px-4 py-3 font-semibold">Component</th>
-            <th class="px-4 py-3 font-semibold">Default tier</th>
-            <th class="px-4 py-3 font-semibold">Family</th>
-            <th class="px-4 py-3 font-semibold">Why</th>
-          </tr>
-        </thead>
-        <tbody class="divide-border-subtle divide-y">
-          <tr>
-            <td class="text-text-primary px-4 py-3 font-medium">Button</td>
-            <td class="px-4 py-3"><code>commit</code></td>
-            <td class="px-4 py-3">Action</td>
-            <td class="px-4 py-3">Identity declaration: buttons read as decisive.</td>
-          </tr>
-          <tr>
-            <td class="text-text-primary px-4 py-3 font-medium">Toggle</td>
-            <td class="px-4 py-3"><code>commit</code></td>
-            <td class="px-4 py-3">Action</td>
-            <td class="px-4 py-3">Track radius mirrors Button visual weight.</td>
-          </tr>
-          <tr>
-            <td class="text-text-primary px-4 py-3 font-medium">SegmentGroup</td>
-            <td class="px-4 py-3"><code>commit</code></td>
-            <td class="px-4 py-3">Navigation</td>
-            <td class="px-4 py-3"
-              >Track + indicator both follow tier for inline action-strip ergonomics.</td
-            >
-          </tr>
-          <tr>
-            <td class="text-text-primary px-4 py-3 font-medium">Stepper</td>
-            <td class="px-4 py-3"><code>commit</code></td>
-            <td class="px-4 py-3">Navigation</td>
-            <td class="px-4 py-3">Indicator + separator are progress-marker affordances.</td>
-          </tr>
-          <tr>
-            <td class="text-text-primary px-4 py-3 font-medium">RadioGroup</td>
-            <td class="px-4 py-3"><code>commit</code></td>
-            <td class="px-4 py-3">Form</td>
-            <td class="px-4 py-3"
-              >Indicator + dot read as commit-tier affordances even inside Form-family.</td
-            >
-          </tr>
-          <tr>
-            <td class="text-text-primary px-4 py-3 font-medium">Checkbox</td>
-            <td class="px-4 py-3"><code>modify</code></td>
-            <td class="px-4 py-3">Form</td>
-            <td class="px-4 py-3"
-              >Box is the canonical input-tap surface: modify is its native tier.</td
-            >
-          </tr>
-          <tr>
-            <td class="text-text-primary px-4 py-3 font-medium">Tab</td>
-            <td class="px-4 py-3"><code>modify</code></td>
-            <td class="px-4 py-3">Navigation</td>
-            <td class="px-4 py-3"
-              >Editorial-leaning navigation surface; commits would feel too loud.</td
-            >
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <SpecTable caption="Default tier of each component" captionHidden>
+      <thead>
+        <tr>
+          <th>Component</th>
+          <th>Default tier</th>
+          <th>Family</th>
+          <th>Why</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th>Button</th>
+          <td><code>commit</code></td>
+          <td>Action</td>
+          <td>Identity declaration: buttons read as decisive.</td>
+        </tr>
+        <tr>
+          <th>Toggle</th>
+          <td><code>commit</code></td>
+          <td>Action</td>
+          <td>Track radius mirrors Button visual weight.</td>
+        </tr>
+        <tr>
+          <th>SegmentGroup</th>
+          <td><code>commit</code></td>
+          <td>Navigation</td>
+          <td>Track + indicator both follow tier for inline action-strip ergonomics.</td>
+        </tr>
+        <tr>
+          <th>Stepper</th>
+          <td><code>commit</code></td>
+          <td>Navigation</td>
+          <td>Indicator + separator are progress-marker affordances.</td>
+        </tr>
+        <tr>
+          <th>RadioGroup</th>
+          <td><code>commit</code></td>
+          <td>Form</td>
+          <td>Indicator + dot read as commit-tier affordances even inside Form-family.</td>
+        </tr>
+        <tr>
+          <th>Checkbox</th>
+          <td><code>modify</code></td>
+          <td>Form</td>
+          <td>Box is the canonical input-tap surface: modify is its native tier.</td>
+        </tr>
+        <tr>
+          <th>Tab</th>
+          <td><code>modify</code></td>
+          <td>Navigation</td>
+          <td>Editorial-leaning navigation surface; commits would feel too loud.</td>
+        </tr>
+      </tbody>
+    </SpecTable>
 
     <CodeExample
       title="Prop and context contract"

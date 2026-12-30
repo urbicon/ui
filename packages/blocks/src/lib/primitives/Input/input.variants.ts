@@ -30,7 +30,7 @@ export const inputVariants = tv({
     wrapper: ['flex flex-col w-full gap-1.5'],
     container: ['relative flex items-center'],
     base: [
-      `w-full box-border ${FIELD_TRANSITION}`,
+      `w-full box-border blocks-touch-height ${FIELD_TRANSITION}`,
       // Radius driven by `tier` axis below.
       'focus-visible:outline-none',
       `${FIELD_SURFACE} placeholder:text-text-quaternary`,

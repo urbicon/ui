@@ -29,7 +29,7 @@ export const sliderVariants = tv({
       // here, so it is the only one listed. The centring `-translate-*` above
       // is static (the thumb travels via `left`), so `translate` stays out.
       'transition-[box-shadow,scale] duration-[var(--blocks-duration-fast)]',
-      'hover:scale-110 hover:shadow-[var(--blocks-shadow-md)]',
+      'hover:scale-110 hover:shadow-[var(--blocks-shadow-hover)]',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base'
     ],
     mark: ['absolute top-full mt-2 -translate-x-1/2 whitespace-nowrap text-xs text-text-tertiary'],

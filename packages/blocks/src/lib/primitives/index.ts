@@ -72,6 +72,8 @@ export type { SkeletonProps } from './Skeleton';
 export * from './Skeleton';
 export type { SliderMark, SliderProps } from './Slider';
 export * from './Slider';
+export type { SpecTableProps } from './SpecTable';
+export * from './SpecTable';
 export type { SpinnerProps } from './Spinner';
 export * from './Spinner';
 export type { SplitPaneProps } from './SplitPane';

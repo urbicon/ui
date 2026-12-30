@@ -9,104 +9,53 @@
     Separator,
     Toggle
   } from '@urbicon-ui/blocks';
+  import {
+    createTheme,
+    oklch,
+    type RampName,
+    rampStops,
+    themeCss
+  } from '@urbicon-ui/design-engine/theme';
   import { DocsLayout as DocsPageLayout } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
-  import {
-    baseRadiusScale,
-    generateChassis,
-    generatePalette,
-    previewVars,
-    rampDeclarations
-  } from '#lib/theme-preview.js';
+  import { baseRadiusScale, previewVars } from '#lib/theme-preview.js';
   import { resolve } from '$app/paths';
 
+  // The theme itself (which stops, how light, which collisions) is worked out by the
+  // engine, the same call `urbicon theme` prints. This page adds controls, a preview
+  // and the radius scale. A value that is undefined follows the accent ("Auto").
   let brandHue = $state(240);
   let brandChroma = $state(0.15);
-  let brandLightness = $state(0.58);
-  let secondaryHue = $state(280);
+  let ownLightness = $state<number>();
+  let ownSecondaryHue = $state<number>();
   let secondaryChroma = $state(0.12);
-  let secondaryAuto = $state(true);
-  // Chassis = the neutral ramp that surfaces/text/borders derive from. Auto
-  // follows the brand hue so the whole UI shares the accent's temperature;
-  // chassisTint scales the (already tiny) per-stop chroma — 0 = pure grayscale.
-  let chassisHue = $state(240);
-  let chassisAuto = $state(true);
+  let ownChassisHue = $state<number>();
   let chassisTint = $state(1);
   let radius = $state('md');
   let copied = $state(false);
 
-  function computeAutoSecondaryHue(h: number): number {
-    return (h + 40) % 360;
-  }
+  const theme = $derived(
+    createTheme({
+      hue: brandHue,
+      chroma: brandChroma,
+      lightness: ownLightness,
+      secondaryHue: ownSecondaryHue,
+      secondaryChroma,
+      chassisHue: ownChassisHue,
+      chassisTint
+    })
+  );
+  const brandLightness = $derived(theme.seeds.primary[0]);
+  const secondaryHue = $derived(theme.seeds.secondary[2]);
+  const chassisHue = $derived(theme.seeds.neutral[2]);
 
-  $effect(() => {
-    if (secondaryAuto) {
-      secondaryHue = computeAutoSecondaryHue(brandHue);
-    }
-  });
-
-  $effect(() => {
-    if (chassisAuto) {
-      chassisHue = brandHue;
-    }
-  });
-
-  // Chassis stops from the shared palette model (#lib/theme-preview.ts) —
-  // the ramp profile mirrors foundation.css and is guarded by its test.
-  const chassisPalette = $derived(generateChassis(chassisHue, chassisTint));
-
-  // The chassis equals the library default when hue is 240 at full tint —
-  // no point emitting a no-op override in that case.
-  const chassisIsDefault = $derived(chassisHue === 240 && chassisTint === 1);
-
-  // Shadow tint + neutral chrome follow the chassis, mirroring the shipped
-  // colored themes (forest.css:101,104). A grayscale or default chassis has no
-  // temperature to match, so it keeps the library defaults — which is exactly
-  // what neutral.css does (it ships no :root block at all).
-  const emitChromaKnobs = $derived(!chassisIsDefault && chassisTint > 0);
-
-  // Written once, used twice: the CSS output below and the live preview beside
-  // it. Two copies of these strings is how a builder ends up previewing warm
-  // shadows the file it hands you does not produce.
-  const chromaKnobs = $derived({
-    shadowTint: `0.2 0.025 ${chassisHue}`,
-    neutralChromeHue: String(chassisHue)
-  });
-
-  // Library intent hues (foundation.css). An accent landing on one of these is
-  // indistinguishable from a status color, so we flag it — and deliberately do
-  // NOT auto-retune: which side moves is a design call the author has to make.
-  const INTENT_HUES = [
-    { name: 'success', hue: 140 },
-    { name: 'warning', hue: 80 },
-    { name: 'danger', hue: 25 },
-    { name: 'info', hue: 220 }
-  ] as const;
-
-  // Exclusive: the library's own default primary (240) sits exactly 20° from info
-  // (220) and ships without re-tuning it, so 20° is demonstrably fine. An
-  // inclusive bound would flag the default palette the moment the page loads.
-  const COLLISION_THRESHOLD = 20;
-
-  /** Shortest angular distance between two hues on the 0–360 wheel. */
-  function hueDistance(a: number, b: number): number {
-    const d = Math.abs(a - b) % 360;
-    return d > 180 ? 360 - d : d;
-  }
-
-  function collisionsFor(hue: number, role: string) {
-    return INTENT_HUES.filter((i) => hueDistance(hue, i.hue) < COLLISION_THRESHOLD).map((i) => ({
-      role,
-      intent: i.name,
-      intentHue: i.hue,
-      distance: Math.round(hueDistance(hue, i.hue))
+  // A stop the theme sets itself wins over the one its 500 would derive.
+  const ownStops = $derived(new Map(theme.tokens));
+  const swatches = (ramp: RampName) =>
+    rampStops(ramp, theme.seeds[ramp as keyof typeof theme.seeds]).map(({ stop, lch }) => ({
+      stop,
+      color: ownStops.get(`--color-${ramp}-${stop}`) ?? oklch(lch)
     }));
-  }
-
-  const collisions = $derived([
-    ...collisionsFor(brandHue, 'Brand'),
-    ...collisionsFor(secondaryHue, 'Secondary')
-  ]);
 
   const radiusOptions = [
     { value: 'none', label: 'None', scale: 0 },
@@ -150,120 +99,44 @@
     return opt.scale === 0 ? '0' : `${((baseRadii.lg ?? 0.5) * opt.scale).toFixed(3)}rem`;
   });
 
-  let palette = $derived(generatePalette(brandHue, brandChroma, brandLightness));
-  let secondaryPalette = $derived(generatePalette(secondaryHue, secondaryChroma, 0.55));
+  const radiusLines = $derived.by(() => {
+    const scale = Object.entries(radiusVars);
+    if (scale.length === 0) return [];
+    return [
+      `/* Border radius: ${activeRadiusOption.label}. The modify, contain and bridge`,
+      `   tiers read this scale, so they follow it. */`,
+      ...scale.map(([name, value]) => `${name}: ${value};`),
+      ``,
+      ...(commitSuggestion === null
+        ? [
+            `/* --radius-commit is a 9999px literal, so the commit tier`,
+            `   (Button, Badge, Checkbox) already matches this preset. */`
+          ]
+        : [
+            `/* --radius-commit is a literal pill and does NOT follow the`,
+            `   scale. Uncomment to bring the commit tier (Button, Badge,`,
+            `   Checkbox) into line with ${activeRadiusOption.label}. */`,
+            `/* --radius-commit: ${commitSuggestion}; */`
+          ]),
+      `/* --radius-control (the radio dot) is deliberately not offered`,
+      `   here: it was split off the pill so squaring your buttons keeps`,
+      `   the radio a circle, which is the only thing telling it from a`,
+      `   checkbox. Override it on purpose or not at all. */`
+    ];
+  });
 
-  // The theme being built, as declarations. The preview scope applies these and
-  // derives the rest (#lib/theme-preview.ts); the copy-paste output below
-  // renders the same values with its prose around them.
-  const themeDeclarations = $derived.by(() => {
-    const out: [string, string][] = [
-      ...rampDeclarations('primary', palette),
-      ...rampDeclarations('secondary', secondaryPalette),
-      // The chassis goes into the PREVIEW unconditionally, including at the
-      // default hue — this exhibit sits inside the docs Rooms skin, whose :root
-      // neutrals are warm cream, so emitting the library profile is what makes
-      // it show the library's chassis instead of the page's. The output block
-      // below omits it when it would be a no-op in the consumer's own file.
-      ...chassisPalette.map(
-        ({ shade, value }) => [`--color-neutral-${shade}`, value] as [string, string]
-      ),
+  const cssOutput = $derived(themeCss(theme, radiusLines));
+
+  // The chassis goes into the preview even where the file leaves it out: the docs'
+  // own neutrals are warm cream, and the exhibit has to show the library's.
+  const previewStyle = $derived(
+    previewVars([
+      ...theme.tokens,
+      ['--color-neutral-500', oklch(theme.seeds.neutral)],
+      ...theme.root,
       ...Object.entries(radiusVars)
-    ];
-    if (emitChromaKnobs) {
-      out.push(['--blocks-shadow-tint', chromaKnobs.shadowTint]);
-      out.push(['--neutral-chrome-hue', chromaKnobs.neutralChromeHue]);
-    }
-    return out;
-  });
-
-  let cssOutput = $derived.by(() => {
-    const chassisLabel = chassisTint === 0 ? 'grayscale' : `hue ${chassisHue}`;
-    const lines = [
-      `@theme {`,
-      `  /* Generated by Urbicon UI Theme Builder */`,
-      `  /* Primary Hue: ${brandHue} | Secondary Hue: ${secondaryHue} | Chassis: ${chassisLabel} */`,
-      ``
-    ];
-    for (const [name, value] of rampDeclarations('primary', palette)) {
-      lines.push(`  ${name}: ${value};`);
-    }
-    lines.push(``);
-    for (const [name, value] of rampDeclarations('secondary', secondaryPalette)) {
-      lines.push(`  ${name}: ${value};`);
-    }
-    if (!chassisIsDefault) {
-      lines.push(``);
-      lines.push(`  /* Chassis — neutral ramp re-tinted (${chassisLabel}) so surfaces, text`);
-      lines.push(`     and borders share the accent's temperature. Only the hue/chroma`);
-      lines.push(`     shift; lightness matches the foundation ramp (WCAG-safe). */`);
-      for (const { shade, value } of chassisPalette) {
-        lines.push(`  --color-neutral-${shade}: ${value};`);
-      }
-    }
-    const rv = Object.entries(radiusVars);
-    if (rv.length > 0) {
-      lines.push(``);
-      lines.push(`  /* Border Radius – ${activeRadiusOption.label}. The modify,`);
-      lines.push(`     contain and bridge tiers read this scale, so they follow it. */`);
-      for (const [name, value] of rv) {
-        lines.push(`  ${name}: ${value};`);
-      }
-      lines.push(``);
-      if (commitSuggestion === null) {
-        lines.push(`  /* --radius-commit is a 9999px literal, so the commit tier`);
-        lines.push(`     (Button, Badge, Checkbox) already matches this preset. */`);
-      } else {
-        lines.push(`  /* --radius-commit is a literal pill and does NOT follow the`);
-        lines.push(`     scale. Uncomment to bring the commit tier (Button, Badge,`);
-        lines.push(`     Checkbox) into line with ${activeRadiusOption.label}. */`);
-        lines.push(`  /* --radius-commit: ${commitSuggestion}; */`);
-      }
-      lines.push(`  /* --radius-control (the radio dot) is deliberately not offered`);
-      lines.push(`     here: it was split off the pill so squaring your buttons keeps`);
-      lines.push(`     the radio a circle, which is the only thing telling it from a`);
-      lines.push(`     checkbox. Override it on purpose or not at all. */`);
-    }
-    lines.push(`}`);
-    if (emitChromaKnobs) {
-      lines.push(``);
-      lines.push(`/* :root, NOT @theme — both are raw partial values spliced into a`);
-      lines.push(`   color function, so @theme would drop them on the floor. */`);
-      lines.push(`:root {`);
-      lines.push(`  /* oklch L C H, no alpha — shadows pick up the chassis temperature`);
-      lines.push(`     instead of reading as cool smudges on tinted surfaces. */`);
-      lines.push(`  --blocks-shadow-tint: ${chromaKnobs.shadowTint};`);
-      lines.push(`  /* Neutral intent chrome (bg-neutral / text-neutral / borders). */`);
-      lines.push(`  --neutral-chrome-hue: ${chromaKnobs.neutralChromeHue};`);
-      lines.push(`}`);
-    }
-    if (collisions.length > 0) {
-      lines.push(``);
-      lines.push(`/* Intent collision — this theme is not finished yet.`);
-      for (const c of collisions) {
-        lines.push(
-          `   ${c.role} hue is only ${c.distance}deg from ${c.intent} (hue ${c.intentHue}) — re-tune`
-        );
-        lines.push(
-          `   the --color-${c.intent}-* ramp 15-25deg away, so a status color still reads`
-        );
-        lines.push(`   as status rather than as your brand.`);
-      }
-      lines.push(`   forest.css ships a worked example of exactly this fix. */`);
-    }
-    return lines.join('\n');
-  });
-
-  // Ramps + every role that reads them, re-declared for the preview scope in
-  // both modes via light-dark() — shared with /customization/themes
-  // (#lib/theme-preview.ts). Passing `radii` pulls the derived tier tokens in
-  // too, without which the picker moved nothing in the preview:
-  // `--radius-modify: var(--radius-sm)` substitutes at :root, so overriding the
-  // base scale in this inline scope left every component on its original
-  // corner. The chroma knobs travel the same way — they are what carries the
-  // chassis temperature into shadows and neutral chrome — and only when the
-  // output file sets them, so the preview shows what the file produces.
-  let previewStyle = $derived(previewVars(themeDeclarations));
+    ])
+  );
 
   async function copyCSS() {
     await navigator.clipboard.writeText(cssOutput);
@@ -271,6 +144,19 @@
     setTimeout(() => (copied = false), 2000);
   }
 </script>
+
+{#snippet auto(on: boolean, set: (on: boolean) => void)}
+  <button
+    type="button"
+    aria-pressed={on}
+    class="rounded-modify text-3xs border px-2 py-0.5 font-medium transition-colors {on
+      ? 'border-primary bg-primary-subtle text-primary'
+      : 'border-border-subtle text-text-tertiary hover:border-border-default'}"
+    onclick={() => set(!on)}
+  >
+    Auto
+  </button>
+{/snippet}
 
 <!-- urbicon-ignore inline-style card-monotony — this page generates OKLCH
      values and has to apply them, which is the whole point of a theme builder;
@@ -348,7 +234,13 @@
               <label for="lightness-slider" class="text-text-primary text-sm font-medium"
                 >Lightness</label
               >
-              <span class="text-text-tertiary font-mono text-xs">{brandLightness.toFixed(2)}</span>
+              <div class="flex items-center gap-2">
+                <span class="text-text-tertiary font-mono text-xs">{brandLightness.toFixed(2)}</span
+                >
+                {@render auto(ownLightness === undefined, (on) => {
+                  ownLightness = on ? undefined : brandLightness;
+                })}
+              </div>
             </div>
             <input
               id="lightness-slider"
@@ -356,8 +248,9 @@
               min="0.3"
               max="0.75"
               step="0.01"
-              bind:value={brandLightness}
-              class="h-3 w-full cursor-pointer appearance-none rounded-full"
+              bind:value={() => brandLightness, (value) => (ownLightness = value)}
+              disabled={ownLightness === undefined}
+              class="h-3 w-full cursor-pointer appearance-none rounded-full disabled:opacity-50"
               style="background: linear-gradient(to right, oklch(0.3 {brandChroma} {brandHue}), oklch(0.5 {brandChroma} {brandHue}), oklch(0.75 {brandChroma} {brandHue}))"
             />
           </div>
@@ -373,18 +266,9 @@
               >
               <div class="flex items-center gap-2">
                 <span class="text-text-tertiary font-mono text-xs">{secondaryHue}°</span>
-                <button
-                  type="button"
-                  class="rounded-modify text-3xs border px-2 py-0.5 font-medium transition-colors {secondaryAuto
-                    ? 'border-primary bg-primary-subtle text-primary'
-                    : 'border-border-subtle text-text-tertiary hover:border-border-default'}"
-                  onclick={() => {
-                    secondaryAuto = !secondaryAuto;
-                    if (secondaryAuto) secondaryHue = computeAutoSecondaryHue(brandHue);
-                  }}
-                >
-                  Auto
-                </button>
+                {@render auto(ownSecondaryHue === undefined, (on) => {
+                  ownSecondaryHue = on ? undefined : secondaryHue;
+                })}
               </div>
             </div>
             <input
@@ -393,8 +277,8 @@
               min="0"
               max="360"
               step="1"
-              bind:value={secondaryHue}
-              disabled={secondaryAuto}
+              bind:value={() => secondaryHue, (value) => (ownSecondaryHue = value)}
+              disabled={ownSecondaryHue === undefined}
               class="h-3 w-full cursor-pointer appearance-none rounded-full disabled:opacity-50"
               style="background: linear-gradient(to right, oklch(0.55 0.12 0), oklch(0.55 0.12 60), oklch(0.55 0.12 120), oklch(0.55 0.12 180), oklch(0.55 0.12 240), oklch(0.55 0.12 300), oklch(0.55 0.12 360))"
             />
@@ -422,14 +306,14 @@
           <div>
             <h3 class="text-text-primary mb-2 text-sm font-medium">Secondary Palette</h3>
             <div class="flex gap-1">
-              {#each Object.entries(secondaryPalette) as [shade, color] (shade)}
+              {#each swatches('secondary') as { stop, color } (stop)}
                 <div class="flex-1">
                   <div
                     class="rounded-modify mb-1 aspect-square w-full"
                     style="background: {color}"
-                    title="{shade}: {color}"
+                    title="{stop}: {color}"
                   ></div>
-                  <div class="text-text-quaternary text-center font-mono text-[9px]">{shade}</div>
+                  <div class="text-text-quaternary text-center font-mono text-[9px]">{stop}</div>
                 </div>
               {/each}
             </div>
@@ -450,18 +334,9 @@
               >
               <div class="flex items-center gap-2">
                 <span class="text-text-tertiary font-mono text-xs">{chassisHue}°</span>
-                <button
-                  type="button"
-                  class="rounded-modify text-3xs border px-2 py-0.5 font-medium transition-colors {chassisAuto
-                    ? 'border-primary bg-primary-subtle text-primary'
-                    : 'border-border-subtle text-text-tertiary hover:border-border-default'}"
-                  onclick={() => {
-                    chassisAuto = !chassisAuto;
-                    if (chassisAuto) chassisHue = brandHue;
-                  }}
-                >
-                  Auto
-                </button>
+                {@render auto(ownChassisHue === undefined, (on) => {
+                  ownChassisHue = on ? undefined : chassisHue;
+                })}
               </div>
             </div>
             <input
@@ -470,8 +345,8 @@
               min="0"
               max="360"
               step="1"
-              bind:value={chassisHue}
-              disabled={chassisAuto}
+              bind:value={() => chassisHue, (value) => (ownChassisHue = value)}
+              disabled={ownChassisHue === undefined}
               class="h-3 w-full cursor-pointer appearance-none rounded-full disabled:opacity-50"
               style="background: linear-gradient(to right, oklch(0.7 0.05 0), oklch(0.7 0.05 60), oklch(0.7 0.05 120), oklch(0.7 0.05 180), oklch(0.7 0.05 240), oklch(0.7 0.05 300), oklch(0.7 0.05 360))"
             />
@@ -501,14 +376,14 @@
           <div>
             <h3 class="text-text-primary mb-2 text-sm font-medium">Chassis Palette</h3>
             <div class="flex gap-1">
-              {#each chassisPalette as { shade, value } (shade)}
+              {#each swatches('neutral') as { stop, color } (stop)}
                 <div class="flex-1">
                   <div
                     class="rounded-modify border-border-subtle mb-1 aspect-square w-full border"
-                    style="background: {value}"
-                    title="{shade}: {value}"
+                    style="background: {color}"
+                    title="{stop}: {color}"
                   ></div>
-                  <div class="text-text-quaternary text-center font-mono text-[8px]">{shade}</div>
+                  <div class="text-text-quaternary text-center font-mono text-[8px]">{stop}</div>
                 </div>
               {/each}
             </div>
@@ -553,14 +428,14 @@
           <div>
             <h3 class="text-text-primary mb-3 text-sm font-medium">Generated Palette</h3>
             <div class="flex gap-1">
-              {#each Object.entries(palette) as [shade, color] (shade)}
+              {#each swatches('primary') as { stop, color } (stop)}
                 <div class="flex-1">
                   <div
                     class="rounded-modify mb-1 aspect-square w-full"
                     style="background: {color}"
-                    title="{shade}: {color}"
+                    title="{stop}: {color}"
                   ></div>
-                  <div class="text-text-quaternary text-center font-mono text-[9px]">{shade}</div>
+                  <div class="text-text-quaternary text-center font-mono text-[9px]">{stop}</div>
                 </div>
               {/each}
             </div>
@@ -572,20 +447,20 @@
           <div>
             <h3 class="text-text-primary mb-3 text-sm font-medium">Presets</h3>
             <div class="grid grid-cols-4 gap-2">
-              {#each [{ name: 'Blue', h: 240, c: 0.15, l: 0.58 }, { name: 'Purple', h: 280, c: 0.15, l: 0.55 }, { name: 'Green', h: 140, c: 0.15, l: 0.55 }, { name: 'Red', h: 25, c: 0.18, l: 0.55 }, { name: 'Orange', h: 50, c: 0.18, l: 0.6 }, { name: 'Teal', h: 180, c: 0.12, l: 0.55 }, { name: 'Pink', h: 340, c: 0.18, l: 0.6 }, { name: 'Indigo', h: 260, c: 0.18, l: 0.5 }] as preset (preset.name)}
+              {#each [{ name: 'Blue', h: 240, c: 0.15 }, { name: 'Purple', h: 280, c: 0.15 }, { name: 'Green', h: 140, c: 0.15 }, { name: 'Red', h: 25, c: 0.18 }, { name: 'Orange', h: 50, c: 0.18 }, { name: 'Teal', h: 180, c: 0.12 }, { name: 'Pink', h: 340, c: 0.18 }, { name: 'Indigo', h: 260, c: 0.18 }] as preset (preset.name)}
                 <button
                   type="button"
                   class="border-border-subtle hover:border-border-default rounded-contain flex flex-col items-center gap-1 border p-2 transition-colors hover:shadow-[var(--blocks-shadow-sm)]"
                   onclick={() => {
                     brandHue = preset.h;
                     brandChroma = preset.c;
-                    brandLightness = preset.l;
-                    secondaryAuto = true;
+                    ownLightness = undefined;
+                    ownSecondaryHue = undefined;
                   }}
                 >
                   <div
                     class="h-6 w-6 rounded-full"
-                    style="background: oklch({preset.l} {preset.c} {preset.h})"
+                    style="background: oklch(0.6 {preset.c} {preset.h})"
                   ></div>
                   <span class="text-text-tertiary text-3xs">{preset.name}</span>
                 </button>
@@ -598,12 +473,12 @@
 
     <!-- Preview + Output -->
     <div class="space-y-8 xl:col-span-3">
-      {#if collisions.length > 0}
+      {#if theme.collisions.length > 0}
         <Alert intent="warning" variant="soft" title="Intent collision">
           <p class="leading-relaxed">
-            {#each collisions as c (c.role + c.intent)}
+            {#each theme.collisions as c (c.role + c.intent)}
               <span class="block">
-                <strong>{c.role}</strong> sits {c.distance}° from
+                <strong class="capitalize">{c.role}</strong> sits {c.distance}° from
                 <strong>{c.intent}</strong>
                 (hue {c.intentHue}). A
                 <code class="text-xs">{c.intent}</code> state will read as your accent, not as a status.
@@ -611,9 +486,8 @@
             {/each}
           </p>
           <p class="mt-2 leading-relaxed">
-            Fix it in your theme file: re-tune the colliding
-            <code class="text-xs">--color-*</code> ramp 15–25° away (keep each stop's lightness and
-            chroma, move only the hue).
+            Fix it in your theme file: set the 500 stop of the colliding ramp 15–25° away and keep
+            its lightness and chroma; the other stops follow.
             <a
               href={`${resolve('/customization/themes')}#create`}
               class="text-warning-emphasis underline">forest.css</a
@@ -728,9 +602,13 @@
               <div>
                 <p class="text-text-primary font-medium">Adjust the sliders</p>
                 <p>
-                  Pick a hue, chroma, and lightness that match your brand identity. Coming from a
-                  hex value? Start from the preset nearest your brand, then nudge the hue until the
-                  500 swatch matches.
+                  Pick the hue and chroma of your brand. Lightness on Auto takes the step at which
+                  the label on a filled button keeps 4.5:1 in both modes; set it yourself and that
+                  check is yours too. Coming from a hex value? Start from the preset nearest your
+                  brand, then nudge the hue until the 500 swatch matches. In a terminal,
+                  <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-xs"
+                    >bunx urbicon theme {brandHue}</code
+                  > prints a theme for this hue.
                 </p>
               </div>
             </li>
@@ -767,7 +645,7 @@
                   >. The
                   <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-xs">@theme</code> block
                   needs Tailwind 4; it merges into the library tokens. If the builder flagged an intent
-                  collision above, re-tune that ramp before shipping.
+                  collision above, move that color before shipping.
                 </p>
               </div>
             </li>

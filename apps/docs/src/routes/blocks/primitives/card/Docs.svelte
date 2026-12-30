@@ -3,7 +3,16 @@
      fill, border and blur are raw — a glass look the token palette has no equivalent for. Every
      other section on this page stays under the rule. -->
 <script lang="ts">
-  import { Avatar, Badge, BookOpenIcon, Button, Card, CheckIcon, Kbd } from '@urbicon-ui/blocks';
+  import {
+    Avatar,
+    Badge,
+    BookOpenIcon,
+    Button,
+    Card,
+    CheckIcon,
+    Kbd,
+    SpecTable
+  } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
 </script>
@@ -16,69 +25,67 @@
     to a lifted, shadowed surface. Pick the lightest one that still reads as a distinct region.
   </p>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-primary border-border-subtle border-b">
-        <tr>
-          <th class="py-2 pr-4 font-semibold"><code class="text-text-primary">variant</code></th>
-          <th class="py-2 pr-4 font-semibold">What it renders</th>
-          <th class="w-44 py-2 pr-6 font-semibold">Example</th>
-        </tr>
-      </thead>
-      <tbody class="text-text-secondary divide-border-subtle divide-y">
-        <tr>
-          <td class="py-4 pr-4 align-top">
-            <code class="text-text-primary">quiet</code>
-            <span class="text-text-tertiary">(default)</span>
-          </td>
-          <td class="py-4 pr-4 align-top">
-            A barely-tinted fill, no border or shadow. The reading-flow default for grouping content
-            in place.
-          </td>
-          <td class="w-44 py-4 pr-6 align-top">
-            <Card variant="quiet" padding="sm">
-              <span class="text-text-tertiary text-xs">Inline section</span>
-            </Card>
-          </td>
-        </tr>
-        <tr>
-          <td class="py-4 pr-4 align-top"><code class="text-text-primary">outlined</code></td>
-          <td class="py-4 pr-4 align-top">
-            A hairline border over a transparent fill. Delineates a region without lifting it off
-            the page.
-          </td>
-          <td class="w-44 py-4 pr-6 align-top">
-            <Card variant="outlined" padding="sm">
-              <span class="text-text-tertiary text-xs">Grouped fields</span>
-            </Card>
-          </td>
-        </tr>
-        <tr>
-          <td class="py-4 pr-4 align-top"><code class="text-text-primary">elevated</code></td>
-          <td class="py-4 pr-4 align-top">
-            A shadow over a raised surface, no border. Lifts the card so it reads above the page.
-          </td>
-          <td class="w-44 py-4 pr-6 align-top">
-            <Card variant="elevated" padding="sm">
-              <span class="text-text-tertiary text-xs">Summary panel</span>
-            </Card>
-          </td>
-        </tr>
-        <tr>
-          <td class="py-4 pr-4 align-top"><code class="text-text-primary">floating</code></td>
-          <td class="py-4 pr-4 align-top">
-            A larger shadow over a raised surface, for popover-family surfaces above arbitrary
-            backgrounds.
-          </td>
-          <td class="w-44 py-4 pr-6 align-top">
-            <Card variant="floating" padding="sm">
-              <span class="text-text-tertiary text-xs">Popover surface</span>
-            </Card>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <SpecTable caption="Values of variant" captionHidden>
+    <thead>
+      <tr>
+        <th><code class="text-text-primary">variant</code></th>
+        <th>What it renders</th>
+        <th class="w-44">Example</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th>
+          <code class="text-text-primary">quiet</code>
+          <span class="text-text-tertiary">(default)</span>
+        </th>
+        <td>
+          A barely-tinted fill, no border or shadow. The reading-flow default for grouping content
+          in place.
+        </td>
+        <td class="w-44">
+          <Card variant="quiet" padding="sm">
+            <span class="text-text-tertiary text-xs">Inline section</span>
+          </Card>
+        </td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">outlined</code></th>
+        <td>
+          A hairline border over a transparent fill. Delineates a region without lifting it off the
+          page.
+        </td>
+        <td class="w-44">
+          <Card variant="outlined" padding="sm">
+            <span class="text-text-tertiary text-xs">Grouped fields</span>
+          </Card>
+        </td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">elevated</code></th>
+        <td>
+          A shadow over a raised surface, no border. Lifts the card so it reads above the page.
+        </td>
+        <td class="w-44">
+          <Card variant="elevated" padding="sm">
+            <span class="text-text-tertiary text-xs">Summary panel</span>
+          </Card>
+        </td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">floating</code></th>
+        <td>
+          A larger shadow over a raised surface, for popover-family surfaces above arbitrary
+          backgrounds.
+        </td>
+        <td class="w-44">
+          <Card variant="floating" padding="sm">
+            <span class="text-text-tertiary text-xs">Popover surface</span>
+          </Card>
+        </td>
+      </tr>
+    </tbody>
+  </SpecTable>
 </Section>
 
 <!-- ─── Examples ─── -->
@@ -92,26 +99,12 @@
     <code class="text-text-primary">href</code> to render the whole card as a link, or
     <code class="text-text-primary">onclick</code> to render it as a button.
   </p>
+  <p class="text-text-secondary mb-6 text-sm leading-relaxed">
+    For one number with its name, use
+    <a href={resolve('/blocks/components/stat-tile')}>StatTile</a>.
+  </p>
 
   <div class="space-y-8">
-    <CodeExample
-      title="Stat tile"
-      description="Pair a metric with a delta and a trend hint. A small tinted tile reads as content rather than architecture, so it takes the `bridge` radius tier for a softer corner."
-      isolate
-      previewClass="flex justify-center max-w-xs w-full mx-auto"
-    >
-      <Card tier="bridge" padding="md">
-        <p class="text-text-tertiary text-xs font-medium tracking-wider uppercase">
-          Monthly Revenue
-        </p>
-        <p class="text-text-primary mt-2 text-3xl font-bold">$48,210</p>
-        <div class="mt-2 flex items-center gap-2">
-          <Badge size="xs" intent="success">+12.4%</Badge>
-          <span class="text-text-tertiary text-xs">vs. last month</span>
-        </div>
-      </Card>
-    </CodeExample>
-
     <CodeExample
       title="Profile card"
       description="Compose a header, body and footer from the library's own components. `dividers` draws a hairline between the three regions for a structured look."

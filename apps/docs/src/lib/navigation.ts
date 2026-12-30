@@ -207,6 +207,7 @@ const allNavigationItems: NavItem[] = [
           { name: 'CompositionBar', href: '/blocks/components/composition-bar' },
           { name: 'DonutChart', href: '/blocks/components/donut-chart' },
           { name: 'Kbd', href: '/blocks/primitives/kbd' },
+          { name: 'SpecTable', href: '/blocks/primitives/spec-table' },
           { name: 'LineChart', href: '/blocks/components/line-chart' },
           { name: 'Planner', href: '/blocks/components/planner' },
           { name: 'QRCode', href: '/blocks/components/qr-code' },
@@ -214,6 +215,7 @@ const allNavigationItems: NavItem[] = [
           { name: 'Sankey', href: '/blocks/components/sankey' },
           { name: 'Sidenote', href: '/blocks/components/sidenote' },
           { name: 'Sparkline', href: '/blocks/components/sparkline' },
+          { name: 'StatTile', href: '/blocks/components/stat-tile' },
           { name: 'Tooltip', href: '/blocks/primitives/tooltip' }
         ]
       },
@@ -421,7 +423,6 @@ const allNavigationItems: NavItem[] = [
       { name: 'Pricing Cards', nameKey: 'nav.pricingCards', href: '/recipes/pricing' },
       { name: 'Range Hint Input', href: '/recipes/range-hint-input' },
       { name: 'Settings Page', nameKey: 'nav.settingsPage', href: '/recipes/settings' },
-      { name: 'Stat Tile', href: '/recipes/stat-tile' },
       { name: 'Table with Detail Panel', href: '/recipes/table-detail' },
       { name: 'Trace Drawer', href: '/recipes/trace-drawer' },
       { name: 'Unsaved Changes Guard', href: '/recipes/unsaved-changes-guard' }

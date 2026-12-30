@@ -7,6 +7,7 @@
     Card,
     Input,
     Separator,
+    SpecTable,
     STYLE_PROPS
   } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
@@ -269,15 +270,16 @@ slotClasses?: {
           <code class="text-xs">slotClasses</code> map, not scattered across instance class strings.
         </li>
         <li>
-          Composes with intent: a card with <code class="text-xs">preset="stat-tile"</code> still
-          honors <code class="text-xs">intent</code>, <code class="text-xs">size</code>, etc.
+          Composes with the other props: a card with <code class="text-xs">preset="soft-tile"</code>
+          still honors <code class="text-xs">variant</code>, <code class="text-xs">padding</code>,
+          etc.
         </li>
       </ul>
     </div>
 
     <CodeExample
       title="Two curated presets"
-      description="Round-Icon-Tile (sub-cards in a dashboard) and Stat-Tile (compact KPI tiles)."
+      description="Round-Icon-Tile (sub-cards in a dashboard) and Soft-Tile (short facts with a light shadow)."
       isolate
       previewClass="flex flex-wrap items-center gap-4"
     >
@@ -290,7 +292,7 @@ slotClasses?: {
                 content: 'flex items-center gap-3 p-4'
               }
             },
-            'stat-tile': {
+            'soft-tile': {
               slotClasses: {
                 base: 'rounded-xl shadow-sm',
                 content: 'p-5'
@@ -306,9 +308,9 @@ slotClasses?: {
           <span class="text-text-primary text-sm font-medium">12 buildings</span>
         </Card>
 
-        <Card preset="stat-tile" padding="none">
-          <p class="text-text-tertiary text-xs">Revenue</p>
-          <p class="text-text-primary text-2xl font-semibold">€42.1k</p>
+        <Card preset="soft-tile" padding="none">
+          <p class="text-text-primary text-sm font-medium">Last backup</p>
+          <p class="text-text-tertiary text-sm">Today, 04:10</p>
         </Card>
       </BlocksProvider>
     </CodeExample>
@@ -409,32 +411,26 @@ slotClasses?: {
   <Separator class="mb-12" />
 
   <Section id="props" title="Props" class="mb-12">
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
-        <thead>
-          <tr class="border-border-subtle border-b">
-            <th class="text-text-primary py-3 pr-4 font-semibold">Prop</th>
-            <th class="text-text-primary py-3 pr-4 font-semibold">Type</th>
-            <th class="text-text-primary py-3 pr-4 font-semibold">Default</th>
-            <th class="text-text-primary py-3 font-semibold">Description</th>
+    <SpecTable caption="Props of BlocksProvider" captionHidden>
+      <thead>
+        <tr>
+          <th>Prop</th>
+          <th>Type</th>
+          <th>Default</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each apiProps as prop (prop.name)}
+          <tr>
+            <th><code class="text-primary text-xs font-medium">{prop.name}</code></th>
+            <td><code class="text-text-tertiary text-xs">{prop.type}</code></td>
+            <td><code class="text-text-tertiary text-xs">{prop.default}</code></td>
+            <td class="text-xs">{prop.desc}</td>
           </tr>
-        </thead>
-        <tbody>
-          {#each apiProps as prop (prop.name)}
-            <tr class="border-border-subtle border-b">
-              <td class="py-3 pr-4"
-                ><code class="text-primary text-xs font-medium">{prop.name}</code></td
-              >
-              <td class="py-3 pr-4"><code class="text-text-tertiary text-xs">{prop.type}</code></td>
-              <td class="py-3 pr-4"
-                ><code class="text-text-tertiary text-xs">{prop.default}</code></td
-              >
-              <td class="text-text-secondary py-3 text-xs">{prop.desc}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+        {/each}
+      </tbody>
+    </SpecTable>
   </Section>
 
   <Separator class="mb-12" />

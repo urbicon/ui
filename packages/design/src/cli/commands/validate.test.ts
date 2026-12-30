@@ -57,6 +57,36 @@ describe('urbicon validate', () => {
     expect(await runValidate([dir], {})).toBe(0);
   });
 
+  it('lists the habits of a project after its files, without failing or marking them down', async () => {
+    const pills = '<div>{#each t as topic}<Badge>{topic}</Badge>{/each}</div>\n<h2>x</h2>\n';
+    await writeFile(join(dir, 'A.svelte'), pills);
+    await writeFile(join(dir, 'B.svelte'), pills);
+    const printed = () => log.mock.calls.map((call: unknown[]) => call[0]).join('\n');
+
+    expect(await runValidate([dir], { strict: true, 'craft-floor': '100' })).toBe(0);
+    expect(printed()).toMatch(/craft 100\/100[\s\S]*Across the project[\s\S]*\[pill-run\]/);
+
+    log.mockClear();
+    await runValidate([dir], { json: true });
+    const { project } = JSON.parse(printed()) as { project: { notes: { sites: unknown[] }[] } };
+    expect(project.notes[0]?.sites).toHaveLength(2);
+
+    // A file named beside its directory counts once.
+    log.mockClear();
+    await runValidate([dir, join(dir, 'A.svelte')], { json: true });
+    const twice = JSON.parse(printed()) as { results: unknown[]; project: unknown };
+    expect(twice.results).toHaveLength(2);
+    expect(twice.project).toEqual(project);
+
+    log.mockClear();
+    await runValidate([join(dir, 'A.svelte')], {});
+    // One component and its stylesheet are no project either.
+    await writeFile(join(dir, 'a.css'), '.a { color: red; }\n');
+    await runValidate([join(dir, 'A.svelte'), join(dir, 'a.css')], {});
+    await runValidate([dir], { 'skip-heuristics': true });
+    expect(printed()).not.toContain('Across the project');
+  });
+
   it('treats warnings as passing by default but failing under --strict', async () => {
     // An icon-only button with no accessible name → warning severity.
     //
@@ -86,15 +116,24 @@ describe('urbicon validate', () => {
     expect(await runValidate([join(dir, 'nope.svelte')], {})).toBe(2);
   });
 
-  it('lints a stylesheet that is named, and leaves it out of a directory', async () => {
+  it('lints a stylesheet, named or in a directory', async () => {
     const file = join(dir, 'app.css');
     await writeFile(file, '.card { @apply bg-white; }\n');
     await writeFile(join(dir, 'Clean.svelte'), '<p class="p-4">x</p>\n');
     expect(await runValidate([file], {})).toBe(1);
-    expect(await runValidate([dir], {})).toBe(0);
+    expect(await runValidate([dir], {})).toBe(1);
 
     await writeFile(file, '/* no @apply bg-white; */\n.card { @apply p-4; background: white; }\n');
     expect(await runValidate([file], {})).toBe(0);
+  });
+
+  it('finds a ramp in the theme that moved without its 500 stop', async () => {
+    await writeFile(join(dir, 'Clean.svelte'), '<p class="p-4">x</p>\n');
+    const theme = join(dir, 'theme.css');
+    await writeFile(theme, '@theme { --color-primary-600: oklch(0.51 0.18 27); }\n');
+    expect(await runValidate([dir], {})).toBe(1);
+    await writeFile(theme, '@theme { --color-primary-500: oklch(0.6 0.18 27); }\n');
+    expect(await runValidate([dir], {})).toBe(0);
   });
 
   it('lints the markup of a Markdown file that is named, not its code or prose', async () => {
@@ -103,6 +142,23 @@ describe('urbicon validate', () => {
     expect(await runValidate([file], {})).toBe(1);
     await writeFile(file, 'Not `bg-white`, nor focus:ring-2.\n\n<div class="p-4">x</div>\n');
     expect(await runValidate([file], {})).toBe(0);
+  });
+
+  it('reads the 500 stop of a ramp from every stylesheet of the project', async () => {
+    const theme = join(dir, 'theme.css');
+    const app = join(dir, 'src', 'app.css');
+    await mkdir(join(dir, 'src'));
+    await writeFile(theme, '@theme { --color-primary-600: oklch(0.51 0.18 27); }\n');
+    await writeFile(app, "@import 'tailwindcss';\n");
+    const manifest = join(dir, 'design.manifest.md');
+    expect(await runValidate([dir], {})).toBe(1);
+
+    await writeFile(app, '@theme { --color-primary-500: oklch(0.6 0.19 27); }\n');
+    expect(await runValidate([dir], {})).toBe(0);
+    expect(await runValidate([theme], { manifest })).toBe(0);
+
+    await writeFile(app, "@import '@urbicon-ui/blocks/style/themes/rose.css';\n");
+    expect(await runValidate([dir], {})).toBe(0);
   });
 
   it.each(['notes.mdx', 'theme.scss', 'data.json', 'Makefile'])(

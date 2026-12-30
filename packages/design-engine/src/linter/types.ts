@@ -52,6 +52,8 @@ export interface LintContext {
    * reads it only to skip a spelling that means nothing outside a class.
    */
   uncertain: boolean;
+  /** The colour ramps whose 500 stop the project sets in any stylesheet ({@link LintOptions.seededRamps}). */
+  seededRamps: readonly string[];
   /** The document is plain HTML, where `<slot>` is the platform's element and no legacy syntax. */
   plainHtml: boolean;
 }
@@ -69,8 +71,9 @@ export interface LintContext {
  * - `'modules'` — the module specifiers of static and dynamic imports.
  * - `'markup'` — the raw source of a Svelte/HTML document, for rules that read whole
  *   elements. Skipped for a script or a stylesheet, which has none.
+ * - `'styles'` — the source of a stylesheet, for rules that read its declarations.
  */
-export type RuleScope = 'code' | 'modules' | 'markup';
+export type RuleScope = 'code' | 'modules' | 'markup' | 'styles';
 
 /** A deterministic rule: scans the source and emits findings. */
 export interface Rule {
@@ -146,6 +149,36 @@ export interface LintReport {
   filename?: string;
 }
 
+/** One file of a project, as `lintProject` reads it. */
+export interface ProjectUnit {
+  filename: string;
+  code: string;
+  /** As {@link LintOptions.suppressRules}: the file's entries in the manifest's `## Exempt`. */
+  suppressRules?: readonly string[];
+}
+
+/** One place a {@link ProjectNote} was counted at. */
+export interface ProjectSite {
+  filename: string;
+  /** 1-based line number. */
+  line: number;
+  match: string;
+}
+
+/** A craft note about all files together. Advisory: it touches no file's score. */
+export interface ProjectNote {
+  ruleId: string;
+  message: string;
+  fix: string;
+  sites: ProjectSite[];
+}
+
+export interface ProjectReport {
+  notes: ProjectNote[];
+  /** Exempted places per rule, as in {@link LintReport.suppressed}. Absent when nothing was declared. */
+  suppressed?: SuppressedRule[];
+}
+
 /**
  * How the source should be read when building the code views for the
  * class-scoped rules (see {@link RuleScope}).
@@ -205,4 +238,10 @@ export interface LintOptions {
    * declares the tokens itself is recognised without this flag.
    */
   shapeDecided?: boolean;
+  /**
+   * The colour ramps whose 500 stop some stylesheet of the project sets, from
+   * `seededRamps` over each of them: a theme may keep the 500 in one file and
+   * further stops in another. Silences `ramp-without-seed` for those ramps.
+   */
+  seededRamps?: readonly string[];
 }

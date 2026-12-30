@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import { type Column, Table } from '@urbicon-ui/table';
   import SeoMeta from '#lib/SeoMeta.svelte';
@@ -159,9 +160,9 @@ const columns: Column<Employee>[] = [
         action buttons. Synthetic columns are structurally excluded from
         <code class="text-text-primary">sortable</code>/<code class="text-text-primary"
           >searchable</code
-        >/<code class="text-text-primary">groupable</code>/<code class="text-text-primary"
+        >/<wbr /><code class="text-text-primary">groupable</code>/<code class="text-text-primary"
           >summable</code
-        >/<code class="text-text-primary">dataType</code>: there is no value to operate on. A
+        >/<wbr /><code class="text-text-primary">dataType</code>: there is no value to operate on. A
         literal typed as <code class="text-text-primary">SyntheticColumn</code> rejects those flags
         at compile time; against the <code class="text-text-primary">Column</code> union they pass unnoticed,
         and the capability predicates answer for an accessor-less column at runtime.
@@ -197,26 +198,24 @@ const columns: Column<Employee>[] = [
         at all.
       </p>
 
-      <div class="border-border-hairline overflow-x-auto border-y">
-        <table class="w-full text-left text-sm">
-          <thead class="text-text-primary border-border-hairline border-b">
+      <SpecTable caption="Column flags" captionHidden>
+        <thead>
+          <tr>
+            <th>Flag</th>
+            <th>Unset means</th>
+            <th>What it governs</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each columnFlags as flag (flag.name)}
             <tr>
-              <th class="py-2 pr-4 font-semibold">Flag</th>
-              <th class="py-2 pr-4 font-semibold">Unset means</th>
-              <th class="py-2 font-semibold">What it governs</th>
+              <th><code class="text-text-primary">{flag.name}</code></th>
+              <td>{flag.unset}</td>
+              <td>{flag.governs}</td>
             </tr>
-          </thead>
-          <tbody class="text-text-secondary divide-border-hairline divide-y">
-            {#each columnFlags as flag (flag.name)}
-              <tr>
-                <td class="py-2 pr-4"><code class="text-text-primary">{flag.name}</code></td>
-                <td class="py-2 pr-4">{flag.unset}</td>
-                <td class="py-2">{flag.governs}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+          {/each}
+        </tbody>
+      </SpecTable>
 
       <p class="text-text-secondary text-sm">
         <code class="text-text-primary">dataType</code> is the one to set first: it picks the filter

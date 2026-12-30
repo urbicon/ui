@@ -74,7 +74,8 @@ Served by `urbicon principles` / `urbicon pattern` out of the `design-content` b
 Serving knowledge is only half of it. The loop is generate → validate → judge → synthesise:
 
 - **`urbicon validate`** lints generated markup: deterministic rules, a token whitelist,
-  heuristics.
+  heuristics. Over several files it also lists habits that only show when counted across the
+  project, as advice.
 - **`data-design-pattern` markers + `design.manifest.md`** persist design intent per
   consumer project, maintained consumer-side through `context` / `record-decision` /
   `sync-manifest`.

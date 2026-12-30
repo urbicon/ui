@@ -81,6 +81,7 @@ export function lintDesign(code: string, opts: LintOptions = {}): LintReport {
     validTokenCores: resolveValidTokenCores([...(opts.extraTokens ?? []), ...declared.tokens]),
     localClasses: declared.classes,
     uncertain: false,
+    seededRamps: opts.seededRamps ?? [],
     plainHtml: /\.html?$/i.test(filename ?? '')
   };
 
@@ -95,6 +96,7 @@ export function lintDesign(code: string, opts: LintOptions = {}): LintReport {
   for (const rule of RULES) {
     if (rule.scope === 'modules') findings.push(...run(rule, views.modules));
     if (rule.scope === 'markup' && mode === 'markup') findings.push(...run(rule, code));
+    if (rule.scope === 'styles' && mode === 'css') findings.push(...run(rule, code));
     if (rule.scope !== 'code') continue;
     findings.push(...run(rule, views.classes));
     for (const f of run(rule, views.candidates, { ...ctx, uncertain: true })) {

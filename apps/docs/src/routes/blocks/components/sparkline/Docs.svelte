@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Sparkline } from '@urbicon-ui/blocks';
+  import { Sparkline, SpecTable, StatTile } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
 
   const up = [4, 6, 5, 8, 7, 10, 9, 12, 14];
@@ -33,17 +33,15 @@
     </CodeExample>
 
     <CodeExample
-      title="In a stat card"
-      description="A KPI number paired with its recent trend."
+      title="In a stat tile"
+      description="The number, and how it got there."
       isolate
       previewClass="flex w-full justify-center p-6"
     >
-      <div class="border-border-subtle bg-surface-elevated w-56 rounded-2xl border p-4">
-        <p class="text-text-tertiary text-xs">Revenue (7d)</p>
-        <div class="mt-1 flex items-end justify-between gap-3">
-          <span class="text-text-primary text-2xl font-semibold tabular-nums">€42k</span>
-          <Sparkline area showEndPoint data={up} width={88} height={32} />
-        </div>
+      <div class="w-56">
+        <StatTile label="Revenue, last 7 days" value="€42k">
+          <Sparkline area showEndPoint data={up} width={192} height={32} />
+        </StatTile>
       </div>
     </CodeExample>
 
@@ -53,24 +51,24 @@
       isolate
       previewClass="w-full p-6"
     >
-      <table class="w-full max-w-md text-sm">
+      <SpecTable caption="Accounts and their trend" captionHidden class="max-w-md">
         <thead>
-          <tr class="text-text-tertiary text-left text-xs">
-            <th class="pb-2 font-medium">Account</th>
-            <th class="pb-2 text-right font-medium">Trend</th>
+          <tr>
+            <th>Account</th>
+            <th class="text-end">Trend</th>
           </tr>
         </thead>
-        <tbody class="divide-border-hairline divide-y">
+        <tbody>
           {#each rows as row (row.name)}
             <tr>
-              <td class="text-text-primary py-2">{row.name}</td>
-              <td class="py-2 text-right">
+              <th>{row.name}</th>
+              <td class="text-end">
                 <Sparkline data={row.trend} color={row.color} width={96} height={22} />
               </td>
             </tr>
           {/each}
         </tbody>
-      </table>
+      </SpecTable>
     </CodeExample>
   </div>
 </Section>

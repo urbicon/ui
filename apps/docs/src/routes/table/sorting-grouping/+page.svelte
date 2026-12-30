@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import { type Column, Table } from '@urbicon-ui/table';
   import SeoMeta from '#lib/SeoMeta.svelte';
@@ -242,24 +243,22 @@
         same column flags decide what each entry offers and what the toolbar's tool of that name offers:
       </p>
 
-      <div class="border-border-hairline overflow-x-auto border-y">
-        <table class="w-full text-left text-sm">
-          <thead class="text-text-primary border-border-hairline border-b">
+      <SpecTable caption="Entries of the header menu" captionHidden>
+        <thead>
+          <tr>
+            <th>Entry</th>
+            <th>Shown when</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each menuActions as item (item.action)}
             <tr>
-              <th class="py-2 pr-4 font-semibold">Entry</th>
-              <th class="py-2 font-semibold">Shown when</th>
+              <th>{item.action}</th>
+              <td>{item.gate}</td>
             </tr>
-          </thead>
-          <tbody class="text-text-secondary divide-border-hairline divide-y">
-            {#each menuActions as item (item.action)}
-              <tr>
-                <td class="py-2 pr-4">{item.action}</td>
-                <td class="py-2">{item.gate}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+          {/each}
+        </tbody>
+      </SpecTable>
 
       <CodeExample
         title="Try It"

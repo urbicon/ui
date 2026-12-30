@@ -54,6 +54,7 @@ These heuristics map common UI needs to the right Urbicon UI component:
 | Contextual content on click                        | `Popover`             | Persistent, interactive                          |
 | Empty data state                                   | `EmptyState`          | Friendly, actionable                             |
 | Tabular data                                       | `Table`               | Sorting, filtering, selection                    |
+| A short table you write yourself                   | `SpecTable`           | Names and what they mean, a few rows, no data    |
 | Proportional breakdown                             | `CompositionBar`      | Visual percentages                               |
 | Flow/relationship visualization                    | `Sankey`              | Multi-level flows                                |
 | File selection                                     | `FileUpload`          | Drag-and-drop + browse                           |
@@ -112,15 +113,15 @@ When asked to modify the design, identify the correct layer:
 
 **"Change the color / mood / brand"** → Layer 1 (Foundation)
 
-- Create a custom theme CSS file overriding `--color-primary-*` and `--color-secondary-*`
-- Use OKLCH: adjust hue (H) for color direction, chroma (C) for vibrancy, lightness (L) curve for contrast
+- `urbicon theme <hue>` prints a theme file: accent, companion, chassis, shadows. By hand, set the 500 stop of `primary`, `secondary` and `neutral`; the other stops follow
+- Use OKLCH: adjust hue (H) for color direction, chroma (C) for vibrancy
 - Everything else adapts automatically — semantic tokens, components, dark mode
-- Optional: override `--blocks-shadow-tint` for cohesive shadows (warm brand → warm shadows)
+- By hand, also override `--blocks-shadow-tint` for cohesive shadows (warm brand → warm shadows)
 
 **"This colour may only mean one thing"** → Layer 1, but not `primary`
 
 - `primary` paints everything you operate: buttons, links, focus, selection, default intents. A colour that means "new" or "a decision waits" loses its meaning there
-- Import `themes/ink.css` (controls in the text colour) and put the signal into `--color-secondary-*`
+- Import `themes/ink.css` (controls in the text colour) and put the signal into `--color-secondary-500`
 - Use it only where the meaning applies: `intent="secondary"`, `text-secondary-text`. Record the meaning in `design.manifest.md`
 
 **"Adjust dark mode appearance"** → Layer 2 (Semantic)
@@ -151,44 +152,28 @@ When asked to modify the design, identify the correct layer:
 
 ### Creating a Custom Theme
 
-A theme file overrides three foundation ramps: the two accents (`--color-primary-*`, `--color-secondary-*`) **and the neutral chassis** (`--color-neutral-*`). All semantic tokens — surfaces, text, borders, intents — inherit automatically. The chassis is the most-missed piece: surfaces/text/borders derive from `--color-neutral-*`, which defaults to a cool Hue 240. Re-tint it to your accent's temperature, or a warm brand color lands on cold grey surfaces (the classic "half-themed" look).
+A theme file sets the 500 stop of three foundation ramps: the two accents (`--color-primary-500`, `--color-secondary-500`) **and the neutral chassis** (`--color-neutral-500`). The other stops of a ramp follow its 500, and all semantic tokens — surfaces, text, borders, intents — inherit automatically. The chassis is the most-missed piece: surfaces/text/borders derive from `--color-neutral-*`, which defaults to a cool Hue 240. Re-tint it to your accent's temperature, or a warm brand color lands on cold grey surfaces (the classic "half-themed" look).
+
+```sh
+bunx urbicon theme 280 > src/app-theme.css
+```
 
 ```css
 /* app-theme.css — import AFTER base styles */
 @theme {
-  /* Primary palette — shift hue, adjust chroma for vibrancy */
-  --color-primary-50: oklch(0.97 0.01 YOUR_HUE);
-  --color-primary-100: oklch(0.93 0.03 YOUR_HUE);
-  --color-primary-200: oklch(0.85 0.06 YOUR_HUE);
-  --color-primary-300: oklch(0.76 0.09 YOUR_HUE);
-  --color-primary-400: oklch(0.66 0.12 YOUR_HUE);
-  --color-primary-500: oklch(0.55 0.14 YOUR_HUE);
-  --color-primary-600: oklch(0.48 0.14 YOUR_HUE);
-  --color-primary-700: oklch(0.40 0.12 YOUR_HUE);
-  --color-primary-800: oklch(0.32 0.10 YOUR_HUE);
-  --color-primary-900: oklch(0.24 0.07 YOUR_HUE);
-  --color-primary-950: oklch(0.16 0.04 YOUR_HUE);
-
-  /* Secondary — complementary or analogous hue */
-  --color-secondary-50: oklch(0.97 0.01 SEC_HUE);
-  /* ... same 50-950 scale ... */
-
-  /* Chassis — re-tint the neutral ramp to CHASSIS_HUE (≈ YOUR_HUE).
-     Keep lightness + chroma at the foundation values; only shift the hue,
-     so WCAG contrast is preserved. Set chroma to 0 for a true grayscale. */
-  --color-neutral-25: oklch(0.99 0.002 CHASSIS_HUE);
-  --color-neutral-50: oklch(0.98 0.005 CHASSIS_HUE);
-  /* ... 100-850 ... */
-  --color-neutral-900: oklch(0.15 0.012 CHASSIS_HUE);
-  --color-neutral-950: oklch(0.08 0.008 CHASSIS_HUE);
+  --color-primary-500: oklch(0.58 0.15 280);
+  /* The companion: a complementary or analogous hue. */
+  --color-secondary-500: oklch(0.55 0.12 320);
+  /* The chassis: the accent's hue, almost no chroma. 0 is a true grayscale. */
+  --color-neutral-500: oklch(0.55 0.016 280);
 }
 ```
 
 **OKLCH parameter guide:**
 
 - **Hue (H):** 0-360 color wheel. 0=red, 30=orange, 60=yellow, 140=green, 220=blue, 280=purple, 340=pink
-- **Chroma (C):** 0=gray, 0.05=muted, 0.10=moderate, 0.15=vibrant, 0.20+=vivid. Stay under 0.18 for foundation accent scales; keep the neutral chassis ≤0.017 so it stays near-grey.
-- **Lightness (L):** 0=black, 1=white. The 50-950 scale should span L=0.97 (lightest) to L=0.16 (darkest). 500/600 are the "base" shades used in semantic intent tokens.
+- **Chroma (C):** 0=gray, 0.05=muted, 0.10=moderate, 0.15=vibrant, 0.20+=vivid. Stay under 0.18 for the accents; keep the neutral chassis ≤0.017 so it stays near-grey.
+- **Lightness (L):** 0=black, 1=white. Every stop but the 500 has a fixed one. The accent's 500 is its fill in dark mode, under a dark label: 0.58 passes AA on blue and fails on red, so `urbicon theme` picks it by the hue.
 
 > If you scope a theme to a class (e.g. a runtime-toggled `.theme-x`) instead of a global `@theme`/`:root` block, you must also re-declare the derived semantic tokens (`--color-primary`, surface/text/border) inside that class — inline/scoped `var()` won't re-substitute against the overridden ramp on its own. Global `@theme` themes don't hit this. See `apps/docs/src/lib/style/rooms-docs.css` for a fully worked scoped example.
 

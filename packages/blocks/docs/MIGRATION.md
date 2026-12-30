@@ -15,6 +15,28 @@ for the v8 view-state rewrite.
 
 ## 8.59.0
 
+### A colour ramp follows its 500 stop
+
+The other stops of `primary`, `secondary`, `neutral`, `success`, `warning`, `danger` and `info` take
+the hue of the 500 and a share of its chroma. One line re-tints a ramp, and the library and its themes
+look as before.
+
+- A theme that sets the 500 and only some other stops gets new colours on the ones it left out. They
+  had kept the hue of the library: a red accent turned blue on a pressed button and on
+  `variant="soft"`. What you wrote to work around that can go.
+- A theme that sets every stop looks as before. In `@theme` or `:root` you can cut it down to the 500
+  stops where its other values follow the library's profile. A theme on a class below them, such as
+  `.campaign`, keeps every stop: there nothing follows by itself.
+- A theme that moves other stops and leaves the 500 keeps the old hue on the rest.
+  `urbicon validate` reports it as the error `ramp-without-seed`, for values in `oklch()` or hex.
+- `getComputedStyle(…).getPropertyValue('--color-primary-600')` returns an `oklab(from …)`
+  expression. Read the `color` of an element that uses the token to get a plain one.
+- Firefox needs version 128, the first with `oklab(from …)`; in an older one most colours are
+  transparent. Tailwind CSS 4 asks for the same version. Chrome 123 and Safari 17.5 stay.
+
+`urbicon validate <directory>` reads the stylesheets in it too, and `urbicon hook` runs on an edit to
+one. Before, a stylesheet was linted only when named.
+
 ### StreamingMarkdown hands a link renderer its rendered content
 
 `children` in `renderers.link` was an array of nodes that nothing exported could render, so a link of
@@ -92,12 +114,30 @@ wide as well. With a mouse nothing changes, nor on a laptop that has a touch scr
 - `buttonVariants()` on a link brings the floor too.
 - An icon-only Button keeps its width. One narrower than 44 px, such as `w-8 px-0`, is higher than wide
   now: give it `pointer-coarse:min-w-[var(--blocks-touch-target-min)]`.
-- Input, Select and the other fields keep their heights, so a `md` field is 4 px lower than the
-  Button beside it.
 
 ```sh
 rg -nU '<(Button|ButtonGroup|CopyButton|Pagination|SegmentItem)\b(?:=>|[^>])*?(min-h-|\bh-|\bw-|size-|touch-target)' --glob '*.svelte' src
-rg -n 'buttonVariants\(.*(min-h-|\bh-|\bw-|size-)' --glob '*.{svelte,ts}' src
+rg -nU 'buttonVariants\([^}]*(min-h-|\bh-|\bw-|size-)' --glob '*.{svelte,ts}' src
+```
+
+### Fields are at least 44 px high on a touch screen
+
+Input, Select, Combobox, TimeInput and PinInput, and what is built from them (NumberInput,
+CurrencyInput, DatePicker, DateRangePicker, LocaleSwitcher, the filter bar of the table), were 28 to 40 px high there below
+`size="lg"`, and the `sm` cells of PinInput 36. On a coarse pointer they are at least
+`--blocks-touch-target-min` high now, like the Button beside them. With a mouse nothing changes.
+
+- An `h-*` below 44 px in `slotClasses` no longer holds on touch. Add `min-h-0` beside it, or set the
+  token on an element around the field: `style="--blocks-touch-target-min: 0px"`. The slot is `base`
+  on Input, `trigger` on Select, `input` or `control` on Combobox, `field` on TimeInput and `cell` on
+  PinInput. A `class` goes to the root and does not change the frame. DatePicker and DateRangePicker
+  have no slot for it, so only the token helps there.
+- `variant="bare"` still takes its height from its text. Textarea and the options of an open list are
+  as before.
+- PinInput cells keep their width, so a square one of 36 px is 36 × 44.
+
+```sh
+rg -nU 'slotClasses[^}]*\b(base|trigger|input|control|field|cell):[^}]*[^-\w](h|size)-' --glob '*.{svelte,ts}' src
 ```
 
 ### A Dialog keeps its distance to the edges of the window
@@ -119,7 +159,31 @@ The padding of the `<dialog>` element never applied, neither the one of `placeme
 ```sh
 rg -nU '<Dialog\b(?:=>|[^>])*?(placement=|\{placement\}|size="(xl|full))' --glob '*.svelte' src
 rg -nU 'slotClasses[^}]*\bdialog:' --glob '*.{svelte,ts}' src
-rg -n '^\s*dialog\b' --glob '*.{css,svelte}' src
+rg -n '(^|[\s,>])dialog\b[^;{}]*\{' --glob '*.{css,svelte}' src
+```
+
+### A button under the pointer has a shadow step of its own
+
+Button, Badge, the Slider's thumb and the close buttons of Dialog and Drawer rise to
+`--blocks-shadow-hover`, no longer to `--blocks-shadow-md`, on which menus and popovers rest. It looks
+the same: `--blocks-shadow-scale-hover` is `--blocks-shadow-scale-md` unless you set it. If you set
+`--blocks-shadow-md` itself, on `:root` or for an area, set `--blocks-shadow-hover` beside it.
+
+A flat theme no longer needs `shadow-none` on its buttons. Set four steps in `@theme`, and menus and
+dialogs keep their shadow:
+
+```css
+@theme {
+  --blocks-shadow-scale-xs: 0 0 #0000;
+  --blocks-shadow-scale-sm: 0 0 #0000;
+  --blocks-shadow-scale-base: 0 0 #0000;
+  --blocks-shadow-scale-hover: 0 0 #0000;
+}
+```
+
+```sh
+rg -n 'shadow-none' --glob '*.{svelte,ts}' src
+rg -n -- '--blocks-shadow-md\s*:' --glob '*.{css,svelte}' src
 ```
 
 ## 8.58.0

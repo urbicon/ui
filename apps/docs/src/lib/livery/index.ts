@@ -99,7 +99,7 @@ const CALA: Livery = {
     // more side room than a rounded rectangle — the theme chose the pill, so the
     // theme pays for it.
     Button: {
-      slotClasses: { base: 'px-6 shadow-none hover:shadow-none active:shadow-none' },
+      slotClasses: { base: 'px-6' },
       overrides: [{ variant: 'outlined', class: { base: 'border border-primary-600' } }]
     },
     // Boxed inputs: the library's own outlined chrome IS the house box — its
@@ -179,9 +179,7 @@ const FIRN: Livery = {
     },
     Card: { props: { variant: 'outlined' } },
     Button: {
-      slotClasses: {
-        base: 'shadow-none hover:shadow-none active:shadow-none text-2xs tracking-[0.12em] uppercase'
-      }
+      slotClasses: { base: 'text-2xs tracking-[0.12em] uppercase' }
     }
   }
 };
@@ -200,7 +198,7 @@ const DUNA: Livery = {
     // `px-6` for the same reason as Cala: this house is the other one that
     // pushes the commit tier to a full pill.
     Button: {
-      slotClasses: { base: 'px-6 shadow-none hover:shadow-none active:shadow-none' },
+      slotClasses: { base: 'px-6' },
       overrides: [{ variant: 'outlined', class: { base: 'border border-primary-500' } }]
     },
     // One house, one field idiom: the shipped underline on every field.

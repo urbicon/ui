@@ -8,10 +8,12 @@
  * The class rules declare `scope: 'code'` and see only strings that are or may be
  * class lists (scope.ts), never prose, so a page that *quotes* an anti-pattern
  * (linter docs, before/after migration guides) is not flagged as committing it. The
- * rules that read whole elements are in markup-rules.ts.
+ * rules that read whole elements are in markup-rules.ts, those that read a stylesheet
+ * in theme-rules.ts.
  */
 
 import { MARKUP_RULES } from './markup-rules.js';
+import { THEME_RULES } from './theme-rules.js';
 import {
   INTENT_NAMES,
   INTENT_PREFIXES,
@@ -477,5 +479,6 @@ export const RULES: Rule[] = [
   deepInternalImport,
   dynamicClassInterpolation,
   tokenHallucination,
-  ...MARKUP_RULES
+  ...MARKUP_RULES,
+  ...THEME_RULES
 ];

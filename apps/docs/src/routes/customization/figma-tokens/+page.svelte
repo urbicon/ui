@@ -196,7 +196,7 @@
 
       <h2 class="text-text-primary mb-4 text-lg font-semibold">Token Categories</h2>
       <div class="space-y-2">
-        {#each [{ name: 'color', desc: `Foundation OKLCH palettes (${stats.colors} scales)` }, { name: 'semantic', desc: 'Surface, text, and border roles (light-mode values)' }, { name: 'spacing', desc: 'Spacing scale (0–64px)' }, { name: 'borderRadius', desc: 'Radius tokens (xs–4xl + semantic tiers)' }, { name: 'shadow', desc: 'Box shadow tokens (xs–lg)' }] as cat (cat.name)}
+        {#each [{ name: 'color', desc: `Foundation OKLCH palettes (${stats.colors} scales)` }, { name: 'semantic', desc: 'Surface, text, and border roles (light-mode values)' }, { name: 'spacing', desc: 'Spacing scale (0–64px)' }, { name: 'borderRadius', desc: 'Radius tokens (xs–4xl + semantic tiers)' }, { name: 'shadow', desc: 'Box shadow tokens (xs–lg, hover)' }] as cat (cat.name)}
           <div class="flex items-center gap-2 text-sm">
             <Badge variant="outlined" intent="neutral" size="sm" class="font-mono">{cat.name}</Badge
             >

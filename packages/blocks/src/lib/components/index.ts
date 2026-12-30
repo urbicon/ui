@@ -124,6 +124,7 @@ export * from './Sankey';
 export * from './SidebarLayout';
 export * from './Sidenote';
 export * from './Sparkline';
+export * from './StatTile';
 export * from './TableOfContents';
 export * from './ThemeSwitcher';
 export type { TimeInputProps } from './TimeInput';

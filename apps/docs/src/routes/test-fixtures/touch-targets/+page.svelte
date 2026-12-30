@@ -6,11 +6,19 @@
     ButtonGroup,
     buttonVariants,
     CloseIcon,
+    Combobox,
     CopyButton,
+    CurrencyInput,
+    DatePicker,
+    DateRangePicker,
     Input,
+    NumberInput,
     Pagination,
+    PinInput,
     SegmentGroup,
-    SegmentItem
+    SegmentItem,
+    Select,
+    TimeInput
   } from '@urbicon-ui/blocks';
   import { type Column, Table, TableColumns } from '@urbicon-ui/table';
 
@@ -30,6 +38,11 @@
 
   const buttonSizes = ['2xs', 'xs', 'sm', 'md', 'lg', 'xl'] as const;
   const segmentSizes = ['sm', 'md', 'lg'] as const;
+  const fieldSizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
+  const options = [
+    { label: 'Hamburg', value: 'hh' },
+    { label: 'Bremen', value: 'hb' }
+  ];
 </script>
 
 <div class="bg-surface-base min-h-screen space-y-6 p-4" data-testid="touch-targets">
@@ -76,6 +89,54 @@
   <section class="flex items-end gap-2" data-group="row">
     <Input label="Name" />
     <Button data-testid="beside-input">Save</Button>
+  </section>
+
+  <!-- Without a label or a message a field's root is as high as its frame. -->
+  {#each fieldSizes as size (size)}
+    <section class="space-y-2" data-group="field-{size}">
+      <div data-field="input"><Input {size} aria-label="Input" /></div>
+      <div data-field="select"><Select {size} {options} aria-label="Select" /></div>
+      <div data-field="combobox"><Combobox {size} {options} aria-label="Combobox" /></div>
+      <div data-field="tags">
+        <Combobox {size} {options} multiple value={['hh']} aria-label="Tags" />
+      </div>
+      <div data-field="number"><NumberInput {size} aria-label="Number" /></div>
+      <div data-field="currency"><CurrencyInput {size} aria-label="Currency" /></div>
+      <div data-field="date"><DatePicker {size} aria-label="Date" /></div>
+      <div data-field="range"><DateRangePicker {size} aria-label="Range" /></div>
+    </section>
+  {/each}
+
+  {#each segmentSizes as size (size)}
+    <section class="space-y-2" data-group="field-{size}-segmented">
+      <div data-field="time"><TimeInput {size} aria-label="Time" /></div>
+      <div data-field="pin"><PinInput {size} length={6} aria-label="Code" /></div>
+    </section>
+  {/each}
+
+  <section data-group="bare-field">
+    <div data-field="input"><Input size="sm" variant="bare" aria-label="Bare input" /></div>
+    <div data-field="select">
+      <Select size="sm" variant="bare" {options} aria-label="Bare select" />
+    </div>
+    <div data-field="combobox">
+      <Combobox size="sm" variant="bare" {options} aria-label="Bare combobox" />
+    </div>
+    <div data-field="tags">
+      <Combobox size="sm" variant="bare" {options} multiple aria-label="Bare tags" />
+    </div>
+  </section>
+
+  <section class="space-y-2" data-group="own-field-height">
+    <div data-field="taller">
+      <Input size="sm" slotClasses={{ base: 'min-h-14' }} aria-label="Taller" />
+    </div>
+    <div data-field="slot">
+      <Input size="sm" slotClasses={{ base: 'min-h-0' }} aria-label="Slot" />
+    </div>
+    <div data-field="token" style="--blocks-touch-target-min: 0px">
+      <Input size="sm" aria-label="Token" />
+    </div>
   </section>
 
   <!-- An action in every second row. The virtualizer takes one row's height for all. -->

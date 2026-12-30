@@ -151,7 +151,7 @@
 [data-guide-highlight] {
   outline: 2px solid var(--blocks-guide-highlight-ring);
   outline-offset: 3px;
-  box-shadow: 0 0 0 6px oklch(from var(--blocks-guide-highlight-ring) l c h / 0.16);
+  box-shadow: 0 0 0 6px oklab(from var(--blocks-guide-highlight-ring) l a b / 0.16);
   transition:
     outline-color var(--blocks-duration-fast, 150ms) var(--blocks-ease-gentle, ease),
     box-shadow var(--blocks-duration-fast, 150ms) var(--blocks-ease-gentle, ease);

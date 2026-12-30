@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { InfoCircleIcon, Input, Slider, Tooltip } from '@urbicon-ui/blocks';
+  import { InfoCircleIcon, Input, Slider, SpecTable, Tooltip } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import RecipeShell from '../RecipeShell.svelte';
   import { glossary } from './glossary';
@@ -17,7 +17,7 @@
   let temperature = $state(60);
 
   const recipeCode = `<script lang="ts">
-  import { InfoCircleIcon, Input, Slider, Tooltip } from '@urbicon-ui/blocks';
+  import { InfoCircleIcon, Input, Slider, SpecTable, Tooltip } from '@urbicon-ui/blocks';
   // Both live beside this page; move them to #lib once more pages need them.
   import HelpTooltip from './HelpTooltip.svelte';
   import { glossary } from './glossary';
@@ -84,35 +84,32 @@
     </Tooltip> and values of 3.0 or higher count as energy-efficient.
   </p>
 
-  <table class="text-text-primary w-full text-left text-sm">
-    <caption class="text-text-primary pb-3 text-left text-sm font-semibold">
-      Meter readings
-    </caption>
-    <thead class="border-border-hairline border-b">
+  <SpecTable caption="Meter readings">
+    <thead>
       <tr>
-        <th class="py-2 pr-4 font-medium">Apartment</th>
-        <th class="py-2 pr-4 font-medium">
+        <th>Apartment</th>
+        <th>
           <span class="inline-flex items-center gap-1">
             Heat meter reading
             <HelpTooltip term={glossary['heat-meter'].term} text={glossary['heat-meter'].text} />
           </span>
         </th>
-        <th class="py-2 font-medium">Consumption</th>
+        <th>Consumption</th>
       </tr>
     </thead>
-    <tbody class="divide-border-hairline divide-y">
+    <tbody>
       <tr>
-        <td class="py-2 pr-4">Unit 1</td>
-        <td class="py-2 pr-4 tabular-nums">12,420 kWh</td>
-        <td class="py-2 tabular-nums">8,150 kWh</td>
+        <th>Unit 1</th>
+        <td class="tabular-nums">12,420 kWh</td>
+        <td class="tabular-nums">8,150 kWh</td>
       </tr>
       <tr>
-        <td class="py-2 pr-4">Unit 2</td>
-        <td class="py-2 pr-4 tabular-nums">9,880 kWh</td>
-        <td class="py-2 tabular-nums">6,230 kWh</td>
+        <th>Unit 2</th>
+        <td class="tabular-nums">9,880 kWh</td>
+        <td class="tabular-nums">6,230 kWh</td>
       </tr>
     </tbody>
-  </table>
+  </SpecTable>
 </div>`;
 </script>
 
@@ -184,14 +181,11 @@
             </Tooltip> and values of 3.0 or higher count as energy-efficient.
           </p>
 
-          <table class="text-text-primary w-full text-left text-sm">
-            <caption class="text-text-primary pb-3 text-left text-sm font-semibold">
-              Meter readings
-            </caption>
-            <thead class="border-border-hairline border-b">
+          <SpecTable caption="Meter readings">
+            <thead>
               <tr>
-                <th class="py-2 pr-4 font-medium">Apartment</th>
-                <th class="py-2 pr-4 font-medium">
+                <th>Apartment</th>
+                <th>
                   <span class="inline-flex items-center gap-1">
                     Heat meter reading
                     <HelpTooltip
@@ -200,22 +194,22 @@
                     />
                   </span>
                 </th>
-                <th class="py-2 font-medium">Consumption</th>
+                <th>Consumption</th>
               </tr>
             </thead>
-            <tbody class="divide-border-hairline divide-y">
+            <tbody>
               <tr>
-                <td class="py-2 pr-4">Unit 1</td>
-                <td class="py-2 pr-4 tabular-nums">12,420 kWh</td>
-                <td class="py-2 tabular-nums">8,150 kWh</td>
+                <th>Unit 1</th>
+                <td class="tabular-nums">12,420 kWh</td>
+                <td class="tabular-nums">8,150 kWh</td>
               </tr>
               <tr>
-                <td class="py-2 pr-4">Unit 2</td>
-                <td class="py-2 pr-4 tabular-nums">9,880 kWh</td>
-                <td class="py-2 tabular-nums">6,230 kWh</td>
+                <th>Unit 2</th>
+                <td class="tabular-nums">9,880 kWh</td>
+                <td class="tabular-nums">6,230 kWh</td>
               </tr>
             </tbody>
-          </table>
+          </SpecTable>
         </div>
       </CodeExample>
 

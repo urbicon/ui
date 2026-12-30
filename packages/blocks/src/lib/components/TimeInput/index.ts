@@ -17,6 +17,8 @@ import type { TimeInputSlots, TimeInputVariants } from './time-input.variants';
  * `onfocusout` you pass lands on the root and runs after the `min`/`max` clamp, on
  * every hop between segments too: the field was left when `relatedTarget` is outside
  * `currentTarget`.
+ * Where the main pointer is a finger, every `size` is at least 44 px high (`--blocks-touch-target-min`),
+ * unless a `min-h-*` in `slotClasses.field` says otherwise.
  *
  * @tag form
  * @related DatePicker

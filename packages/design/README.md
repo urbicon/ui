@@ -118,7 +118,7 @@ the link-as-button recipe — one call),
 | Command                        | What it does                                                                                          |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------- |
 | `urbicon init`                 | Wire a project into the design loop (AGENTS.md block, manifest scaffold, `--hook`/`--ci`).            |
-| `urbicon validate [paths...]`  | Lint `.svelte` markup and named stylesheets against the design rules. The CI gate.                    |
+| `urbicon validate [paths...]`  | Lint `.svelte` markup and stylesheets against the design rules. The CI gate.                          |
 | `urbicon i18n [check]`         | Audit `@urbicon-ui/i18n`: `parity` / `unused` keys / `hardcoded` strings / `audit` (all).             |
 | `urbicon hook`                 | PostToolUse adapter — validate the just-edited file, block on failure.                                |
 | `urbicon primer`               | The always-needed bundle in one call: component selection, token core, override ladder, link recipe.  |
@@ -130,6 +130,7 @@ the link-as-button recipe — one call),
 | `urbicon pattern [name]`       | Composition patterns per page archetype.                                                              |
 | `urbicon principles`           | Design heuristics (`--topic <t>`); `--rubric` for the judge rubric.                                   |
 | `urbicon css-reference [sect]` | The token truth: naming, dark mode, override patterns.                                                |
+| `urbicon theme <hue>`          | A theme from one OKLCH hue, as CSS: accent, companion, chassis, shadows.                              |
 | `urbicon context`              | Print the project's `design.manifest.md` summary.                                                     |
 | `urbicon record-decision …`    | Append an ADR to the manifest.                                                                        |
 | `urbicon sync-manifest`        | Re-index `data-design-pattern` markers into the manifest.                                             |
@@ -146,7 +147,7 @@ side too — this CLI, or the agent's own write tools.
 urbicon validate src/                    # lint a whole tree (CI)
 urbicon validate App.svelte --strict     # fail on warnings too, not just errors
 urbicon validate src/ --craft-floor 40   # also fail files scoring < 40/100 on craft
-urbicon validate src/app.css             # lint the @apply lines of a stylesheet
+urbicon validate src/app.css             # lint the @apply lines and the theme of a stylesheet
 cat Page.svelte | urbicon validate -     # lint stdin
 urbicon validate src/ --json             # machine-readable: { ok, craftFloor, results }
 urbicon validate src/ --record           # also append a drift entry to the history (CI)
@@ -236,6 +237,19 @@ blocking gate) and **craft** (20 "looks generic" heuristics — advisory by defa
 because they are FP-prone). `--craft-floor <n>` opts the craft axis into the gate:
 any file scoring below `n` fails, checked per file so one generic page cannot hide
 behind clean ones. Leave it off and craft stays informational.
+
+**Habits of a project.** With two components or more, `validate` also counts what no file shows on its
+own, and lists it after the files with the places it was seen (`--json`: `project.notes`). It is
+advice: no file loses points for it, and no flag turns it into a failure.
+
+| Rule                 | What it counts                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tracked-caps-label` | Small labels in tracked capitals (`text-xs tracking-wide uppercase`), from 8 on. A `<th>` and a `<dt>` may have them                              |
+| `pill-run`           | A heading with three or more `Badge`, or a loop of them, in the row above it                                                                      |
+| `nested-surface`     | A framed or filled box inside a `Card` or another box, from 3 on                                                                                  |
+| `prose-measure`      | Serif paragraphs in lines of more than about 80 characters, from 3 on. Estimated from `max-w-*` and `text-*` of the page and its `+layout.svelte` |
+
+A pragma or an `## Exempt` bullet takes a file out of the count.
 
 Exit codes — designed for hooks and CI:
 

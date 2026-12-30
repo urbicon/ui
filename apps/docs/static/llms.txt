@@ -72,6 +72,7 @@ prop-conditional `overrides` (e.g. style only `variant="outlined"`).
 - [Sidebar](https://ui.urbicon.de/blocks/primitives/sidebar/llm.txt): A side panel: permanent on desktop, an overlay on a phone.
 - [Skeleton](https://ui.urbicon.de/blocks/primitives/skeleton/llm.txt): The shape of what is loading, so nothing jumps when it arrives.
 - [Slider](https://ui.urbicon.de/blocks/primitives/slider/llm.txt): Drag to a value, or to a range between two.
+- [SpecTable](https://ui.urbicon.de/blocks/primitives/spec-table/llm.txt): A short table to read: a few names and what each one means. (beta)
 - [Spinner](https://ui.urbicon.de/blocks/primitives/spinner/llm.txt): Shows that something is running.
 - [SplitPane](https://ui.urbicon.de/blocks/primitives/split-pane/llm.txt): Two panes and a divider the user can move. (experimental)
 - [Stepper](https://ui.urbicon.de/blocks/primitives/stepper/llm.txt): Where you are in a multi-step flow, and how much is left.
@@ -126,6 +127,7 @@ prop-conditional `overrides` (e.g. style only `variant="outlined"`).
 - [SidebarLayout](https://ui.urbicon.de/blocks/components/sidebar-layout/llm.txt): The app shell — sidebar, content, and the mobile header that opens it.
 - [Sidenote](https://ui.urbicon.de/blocks/components/sidenote/llm.txt): A note beside the line it belongs to, or behind its marker where there is no margin. (beta)
 - [Sparkline](https://ui.urbicon.de/blocks/components/sparkline/llm.txt): A trend small enough to sit inside a table cell.
+- [StatTile](https://ui.urbicon.de/blocks/components/stat-tile/llm.txt): One number with its name, and a line that says what to make of it. (beta)
 - [StreamingMarkdown](https://ui.urbicon.de/blocks/components/streaming-markdown/llm.txt): Renders markdown as it arrives, without redrawing what has already settled. (experimental)
 - [TableOfContents](https://ui.urbicon.de/blocks/components/table-of-contents/llm.txt): The headings of a long page as links, with the section you are in marked. (beta)
 - [ThemeSwitcher](https://ui.urbicon.de/blocks/components/theme-switcher/llm.txt): Light, dark, or whatever the system says.

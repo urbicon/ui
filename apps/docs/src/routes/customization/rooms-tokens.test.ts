@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseDeclarations } from '@urbicon-ui/design-engine/theme';
 import { describe, expect, it } from 'vitest';
-import { parseDeclarations } from '../../lib/css-declarations';
 
 /**
  * The Color Rooms case study prints a catalogue of the private `--docs-*`
@@ -43,10 +43,10 @@ const tokens = [
   ...new Map(roomsLayer.filter((d) => d.name.startsWith('--docs-')).map((d) => [d.name, d.value]))
 ].map(([name, value]) => ({ name, value }));
 
-/** `<code>NAME</code></td> … <code>VALUE</code>` — one row of either table. */
+/** `<code>NAME</code></th> … <code>VALUE</code>` — one row of either table. */
 function tableRows(prefix: string): Map<string, string> {
   const pattern = new RegExp(
-    `<code>(${prefix}[a-z0-9-]+)</code></td>\\s*<td[^>]*><code>([^<]+)</code>`,
+    `<code>(${prefix}[a-z0-9-]+)</code></th>\\s*<td[^>]*><code>([^<]+)</code>`,
     'g'
   );
   return new Map([...page.matchAll(pattern)].map((m) => [m[1], m[2]]));

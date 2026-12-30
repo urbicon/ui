@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Progress } from '@urbicon-ui/blocks';
+  import { Button, Progress, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
 
@@ -41,51 +41,39 @@
     is running but whose duration you cannot predict.
   </p>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-primary border-border-subtle border-b">
-        <tr>
-          <th class="py-2 pr-4 font-semibold">Indicator</th>
-          <th class="py-2 font-semibold">Reach for it when</th>
-        </tr>
-      </thead>
-      <tbody class="text-text-secondary divide-border-subtle divide-y">
-        <tr>
-          <td class="py-3 pr-4 align-top"
-            >Progress <span class="text-text-tertiary">(determinate)</span></td
-          >
-          <td class="py-3 align-top"
-            >You can measure how far along a task is: bytes uploaded, steps done, a percentage.</td
-          >
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"
-            >Progress <span class="text-text-tertiary">(indeterminate)</span></td
-          >
-          <td class="py-3 align-top"
-            >A task is running in place but its duration is unknown, and a labelled bar fits the
-            layout.</td
-          >
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <a href={resolve('/blocks/primitives/spinner')}>Spinner</a>
-          </td>
-          <td class="py-3 align-top"
-            >The wait is short and unmeasured, and a bar would overstate the precision.</td
-          >
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <a href={resolve('/blocks/primitives/skeleton')}>Skeleton</a>
-          </td>
-          <td class="py-3 align-top"
-            >Content itself is loading and you can hint at its shape in place.</td
-          >
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <SpecTable caption="Progress and its alternatives" captionHidden>
+    <thead>
+      <tr>
+        <th>Indicator</th>
+        <th>Reach for it when</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th>Progress <span class="text-text-tertiary">(determinate)</span></th>
+        <td>You can measure how far along a task is: bytes uploaded, steps done, a percentage.</td>
+      </tr>
+      <tr>
+        <th>Progress <span class="text-text-tertiary">(indeterminate)</span></th>
+        <td
+          >A task is running in place but its duration is unknown, and a labelled bar fits the
+          layout.</td
+        >
+      </tr>
+      <tr>
+        <th>
+          <a href={resolve('/blocks/primitives/spinner')}>Spinner</a>
+        </th>
+        <td>The wait is short and unmeasured, and a bar would overstate the precision.</td>
+      </tr>
+      <tr>
+        <th>
+          <a href={resolve('/blocks/primitives/skeleton')}>Skeleton</a>
+        </th>
+        <td>Content itself is loading and you can hint at its shape in place.</td>
+      </tr>
+    </tbody>
+  </SpecTable>
 </Section>
 
 <!-- ─── Examples ─── -->
@@ -159,7 +147,7 @@
       isolate
       previewClass="flex justify-center"
     >
-      <div class="flex gap-8">
+      <div class="flex flex-wrap justify-center gap-8">
         <div class="flex flex-col items-center gap-2">
           <Progress
             value={92}

@@ -289,10 +289,24 @@ const SHADOWS = `# Shadow & Z-Index Tokens
 | \`--blocks-shadow-scale-xs\` | \`shadow-[var(--blocks-shadow-xs)]\` | Minimal shadow |
 | \`--blocks-shadow-scale-sm\` | \`shadow-[var(--blocks-shadow-sm)]\` | Buttons, small elements |
 | \`--blocks-shadow-scale-base\` | \`shadow-[var(--blocks-shadow-base)]\` | Default elevation |
-| \`--blocks-shadow-scale-md\` | \`shadow-[var(--blocks-shadow-md)]\` | Hover states, menus |
-| \`--blocks-shadow-scale-lg\` | \`shadow-[var(--blocks-shadow-lg)]\` | Modals, popovers |
+| \`--blocks-shadow-scale-md\` | \`shadow-[var(--blocks-shadow-md)]\` | Menus, popovers, listboxes |
+| \`--blocks-shadow-scale-lg\` | \`shadow-[var(--blocks-shadow-lg)]\` | Dialogs, drawers, toasts |
+| \`--blocks-shadow-scale-hover\` | \`hover:shadow-[var(--blocks-shadow-hover)]\` | A button or badge under the pointer; \`md\` unless you set it |
 
 Shadows automatically increase opacity in dark mode (0.05 → 0.2 for xs, etc.).
+
+A flat theme switches the steps of the controls off here, once, not \`shadow-none\` on each component:
+\`\`\`css
+@theme {
+  --blocks-shadow-scale-xs: 0 0 #0000;
+  --blocks-shadow-scale-sm: 0 0 #0000;
+  --blocks-shadow-scale-base: 0 0 #0000;
+  --blocks-shadow-scale-hover: 0 0 #0000;
+}
+\`\`\`
+Not \`none\`: that takes the \`ring-*\` of the same element away too. \`md\` and \`lg\` carry what floats
+over the page; without them a menu on a ground of its own colour has only a hairline for an edge.
+For one area of a page, set the names without \`scale-\` on its element.
 
 ## Z-Index Scale
 
@@ -479,54 +493,33 @@ The neutral intent is special: it keeps the \`--color-warm-neutral-*\` ramp's li
 
 ## The neutral ramp IS the chassis — match its temperature to your accent
 
-This is the single most common theming mistake: recolor \`--color-primary-*\` only, ship it, and the warm brand button ends up sitting on cool blue-grey cards. Reason: \`surface-*\`, \`text-*\` and \`border-*\` do NOT derive from primary — they derive from \`--color-neutral-*\`, which defaults to a cool Hue 240. A warm accent on a Hue-240 chassis reads broken.
+This is the single most common theming mistake: recolor \`primary\` only, ship it, and the warm brand button ends up sitting on cool blue-grey cards. Reason: \`surface-*\`, \`text-*\` and \`border-*\` do NOT derive from primary — they derive from \`--color-neutral-*\`, which defaults to a cool Hue 240. A warm accent on a Hue-240 chassis reads broken.
 
-Fix: when you change the accent hue, re-tint the neutral ramp to the same temperature family. Keep each stop's lightness and chroma identical to the foundation ramp (chroma stays tiny, ≤0.017) and shift only the hue — this keeps the chassis near-grey, preserves WCAG contrast, and the warmth/coolness flows automatically to every surface, text and border token via \`semantic.css\`. No per-token surface overrides needed.
+Fix: when you change the accent hue, give \`--color-neutral-500\` the same temperature: \`oklch(0.55 0.016 <hue>)\`. The other stops follow and keep their lightness, so the chassis stays near-grey and WCAG contrast holds, and the warmth flows to every surface, text and border token via \`semantic.css\`. No per-token surface overrides needed.
 
 ## Creating a Custom Theme
 
-Pick an accent hue (0–360) and a chassis hue in the same temperature family (often the accent hue itself, or pulled slightly toward grey). Generate matched OKLCH ramps — the Theme Builder at \`/customization/theme-builder\` does this for you: it emits the accent ramps, the matched chassis, and (for a tinted chassis) the \`:root\` \`--blocks-shadow-tint\` + \`--neutral-chrome-hue\` knobs, and it warns when your accent collides with an intent hue. It does NOT re-tune the colliding intent ramp — that call is yours:
+One hue is enough. \`urbicon theme <hue>\` prints the file (\`--chroma\`, \`--secondary <hue>\` and \`--tint\` adjust it), and the Theme Builder at \`/customization/theme-builder\` is the same with sliders:
 \`\`\`css
-/* my-theme.css — warm brand on a warm chassis */
+/* my-theme.css, imported after the base styles */
 @theme {
-  /* Primary: hue 280 (purple) */
-  --color-primary-50: oklch(0.95 0.03 280);
-  --color-primary-100: oklch(0.9 0.06 280);
-  --color-primary-200: oklch(0.82 0.09 280);
-  --color-primary-300: oklch(0.74 0.12 280);
-  --color-primary-400: oklch(0.66 0.14 280);
-  --color-primary-500: oklch(0.58 0.14 280);
-  --color-primary-600: oklch(0.52 0.14 280);
-  --color-primary-700: oklch(0.44 0.12 280);
-  --color-primary-800: oklch(0.36 0.1 280);
-  --color-primary-900: oklch(0.28 0.07 280);
-  --color-primary-950: oklch(0.18 0.04 280);
+  --color-primary-500: oklch(0.58 0.15 280);
+  --color-secondary-500: oklch(0.55 0.12 320);
+  /* The chassis: surfaces, text and borders read this ramp. */
+  --color-neutral-500: oklch(0.55 0.016 280);
+}
 
-  /* Secondary: hue 320 (magenta) */
-  --color-secondary-50: oklch(0.95 0.03 320);
-  /* ... same pattern with hue 320 ... */
-  --color-secondary-950: oklch(0.18 0.04 320);
-
-  /* Chassis: neutral ramp re-tinted to hue 290 (matches the purple accent).
-     Same L + C as the foundation neutral ramp — only the hue moves. */
-  --color-neutral-25: oklch(0.99 0.002 290);
-  --color-neutral-50: oklch(0.98 0.005 290);
-  --color-neutral-100: oklch(0.95 0.008 290);
-  --color-neutral-200: oklch(0.89 0.012 290);
-  --color-neutral-300: oklch(0.83 0.014 290);
-  --color-neutral-400: oklch(0.7 0.015 290);
-  --color-neutral-500: oklch(0.55 0.016 290);
-  --color-neutral-600: oklch(0.42 0.017 290);
-  --color-neutral-650: oklch(0.38 0.016 290);
-  --color-neutral-700: oklch(0.32 0.016 290);
-  --color-neutral-750: oklch(0.28 0.014 290);
-  --color-neutral-800: oklch(0.23 0.015 290);
-  --color-neutral-850: oklch(0.18 0.014 290);
-  --color-neutral-900: oklch(0.15 0.012 290);
-  --color-neutral-950: oklch(0.08 0.008 290);
+/* :root, not @theme: parts of a colour, which @theme would drop. */
+:root {
+  --blocks-shadow-tint: 0.2 0.025 280;
+  --neutral-chrome-hue: 280;
 }
 \`\`\`
-For a temperature-free, true grayscale chassis (content-focused UIs), set chroma to 0 on every neutral stop instead of shifting the hue.
+**A ramp follows its 500 stop.** The other stops of \`primary\`, \`secondary\`, \`neutral\`, \`success\`, \`warning\`, \`danger\` and \`info\` take its hue and a share of its chroma, and keep a lightness of their own. So set the 500 and leave the rest; a stop you set as well wins over the one it would have derived. Never move other stops and leave the 500: every stop you did not set would keep the old colour, which \`urbicon validate\` reports as \`ramp-without-seed\`. In a scope other than \`:root\` nothing follows by itself, see "SCOPED themes" below.
+
+**Lightness is not contrast.** At 0.58 the dark label on a filled button passes AA on blue and fails on red (4.2:1), so \`urbicon theme\` picks the lightness of the accent by the hue. If you write the value by hand, check that label in dark mode.
+
+For a true grayscale chassis (content-focused UIs) use \`oklch(0.55 0 0)\` for \`--color-neutral-500\`, or \`urbicon theme <hue> --tint 0\`.
 
 ## An accent that is a signal
 
@@ -538,9 +531,7 @@ For that case do not re-tint \`primary\`. Import \`ink.css\`, which paints every
 @import '@urbicon-ui/blocks/style/themes/ink.css';
 
 @theme {
-  --color-secondary-50: oklch(0.95 0.03 25);
-  /* ... all stops to 950, the lightness profile of the foundation ramp ... */
-  --color-secondary-950: oklch(0.18 0.05 25);
+  --color-secondary-500: oklch(0.55 0.17 25);
 }
 \`\`\`
 The file re-points the primary ramp and its roles (\`--color-primary\`, \`--color-primary-hover\`, \`--color-primary-active\`, \`--color-primary-subtle\`, \`--color-primary-text\`, \`--color-primary-emphasis\`) to the neutral chassis, and takes the signal out of the chart palette, where \`--color-chart-4\` reads the secondary ramp by default.
@@ -549,7 +540,7 @@ Then the meaning is the only place that names the colour: \`<Badge intent="secon
 
 ## Intent-hue collisions
 
-If your accent hue lands near an intent hue, the two become hard to tell apart. The library intents sit at: success 140, warning 80, danger 25, info 220, secondary 280. A green brand (~140) collides with success; an amber brand (~80) collides with warning. When that happens, re-tune the colliding intent ramp away from the accent (push the hue ±15–25° and/or drop its lightness so it reads as "status", not "brand"). \`apps/docs/src/lib/style/rooms-docs.css\` is a worked example (green brand → success pushed to 150 + darkened, warning pulled to amber 55).
+If your accent hue lands near an intent hue, the two become hard to tell apart. The library intents sit at: success 140, warning 80, danger 25, info 220, secondary 280. A green brand (~140) collides with success; an amber brand (~80) collides with warning. \`urbicon theme\` says so when it happens. Then set the 500 stop of the colliding intent 15–25° away from the accent (\`--color-success-500: oklch(0.5 0.15 172)\`), so that it reads as "status", not "brand". \`apps/docs/src/lib/style/rooms-docs.css\` is a worked example (green brand → success pushed to 150 + darkened, warning pulled to amber 55).
 
 ## Overriding Semantic Tokens
 
@@ -579,13 +570,13 @@ Custom-property substitution happens per element at computed-value time, and inh
 \`\`\`css
 :root { --color-primary: light-dark(var(--color-primary-600), var(--color-primary-500)); }
 \`\`\`
-That \`var(--color-primary-600)\` resolves against the \`:root\` ramp. If you override \`--color-primary-600\` only inside \`.theme-sunset\`, the element inherits the already-resolved (default) \`--color-primary\` — your new ramp is ignored for every derived token.
+That \`var(--color-primary-600)\` resolves against the \`:root\` ramp. If you override the ramp only inside \`.theme-sunset\`, the element inherits the already-resolved (default) \`--color-primary\` — your new ramp is ignored for every derived token.
 
 Fix: inside the scoped block, re-declare the derived tokens too, so substitution re-runs at that level:
 \`\`\`css
 .theme-sunset {
-  --color-primary-600: oklch(0.55 0.15 55);
-  /* ...rest of the ramp... */
+  --color-primary-500: oklch(0.62 0.16 55);
+  /* ...and the other stops: declared at :root, they followed the 500 there... */
 
   /* re-declare so the derived tokens re-substitute against the new ramp */
   --color-primary: light-dark(var(--color-primary-600), var(--color-primary-500));

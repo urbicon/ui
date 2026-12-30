@@ -128,6 +128,7 @@ export const MOUNT_FIXTURES: Record<string, MountFixture> = {
     }
   },
   Sparkline: { props: { data: [1, 4, 2, 8, 5] } },
+  SpecTable: { props: { caption: 'Table', children: TEXT_SNIPPET } },
   SplitPane: { props: { start: TEXT_SNIPPET, end: TEXT_SNIPPET } },
   StreamingMarkdown: { props: { content: 'hello' } },
   TableOfContents: { props: { headings: [{ id: 'a', level: 2, text: 'A' }] } },

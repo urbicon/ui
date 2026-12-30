@@ -25,18 +25,18 @@ Do NOT use when:
 
 ## Component Selection
 
-| UI Need            | Component                  | Configuration                                                         |
-| ------------------ | -------------------------- | --------------------------------------------------------------------- |
-| Stat/KPI tile      | `Card`                     | Compact padding, prominent number + label + trend indicator           |
-| Trend direction    | `Badge`                    | `intent="success"` for up, `intent="danger"` for down                 |
-| Proportional data  | `CompositionBar`           | Horizontal bar with legend                                            |
-| Flow visualization | `Sankey`                   | Multi-level relationship flows                                        |
-| Data table         | `Table`                    | With sorting, filtering; limit visible rows (5-10), link to full view |
-| Quick actions      | `ButtonGroup` or `Toolbar` | Top-right of page or section                                          |
-| Date range filter  | `DatePicker` or `Select`   | Top of page, controls all widgets below                               |
-| Empty widget       | `EmptyState`               | In Card, with action to configure/populate                            |
-| Loading state      | `Skeleton`                 | Match widget dimensions, not generic spinners                         |
-| Notifications      | `Alert`                    | Persistent, at page top, for system status                            |
+| UI Need            | Component                  | Configuration                                                                                 |
+| ------------------ | -------------------------- | --------------------------------------------------------------------------------------------- |
+| Stat/KPI tile      | `StatTile`                 | `label`, formatted `value`, `sublabel` for context, `href` to the list behind the number      |
+| Trend, if any      | `StatTile`'s `trend`       | A `Badge` with the sign in its text; `success` when the change is good, whichever way it went |
+| Proportional data  | `CompositionBar`           | Horizontal bar with legend                                                                    |
+| Flow visualization | `Sankey`                   | Multi-level relationship flows                                                                |
+| Data table         | `Table`                    | With sorting, filtering; limit visible rows (5-10), link to full view                         |
+| Quick actions      | `ButtonGroup` or `Toolbar` | Top-right of page or section                                                                  |
+| Date range filter  | `DatePicker` or `Select`   | Top of page, controls all widgets below                                                       |
+| Empty widget       | `EmptyState`               | In Card, with action to configure/populate                                                    |
+| Loading state      | `Skeleton`                 | Match widget dimensions, not generic spinners                                                 |
+| Notifications      | `Alert`                    | Persistent, at page top, for system status                                                    |
 
 ## Section Ordering
 
@@ -50,7 +50,7 @@ Do NOT use when:
 
 - All widgets should show `Skeleton` during data loading, matching the widget's final dimensions.
 - Date range filter at the top controls all widgets — changing the range refreshes everything.
-- Stat tiles: show current value, trend (% change), and a subtle trend indicator (Badge with intent).
+- Stat tiles: show the value and what it means. A trend is optional: add one where the reader should judge the change and can act on it, and name what it is compared with. A plain count needs none.
 - Tables: show only 5-10 rows on the dashboard. Provide a "View all" link to the full table view.
 - Auto-refresh: if data is live, use `Table` live-update capabilities (`pushInsert`, `pushUpdate`). Show a subtle timestamp ("Last updated: 2 min ago").
 - Error states: per-widget errors, not a page-level error. Show `Alert` within the `Card` that failed.
@@ -58,10 +58,11 @@ Do NOT use when:
 ## Anti-Patterns
 
 - Do not use full-featured `Table` with all controls (grouping, column reorder, etc.) on the dashboard. Keep it compact.
+- Do not add a target, a year before or an arrow that nobody asked for. It turns a count into a verdict.
 - Do not mix different Card styles within the same section. Stat tiles should look uniform.
 - Do not stack more than 3 vertical sections without scroll anchoring or navigation.
 - Do not use `Dialog` for drill-down. Use `Drawer` or navigate to a detail page.
-- Do not show raw numbers without context. Always pair a number with a label and, where applicable, a trend.
+- Do not show raw numbers without context. Always pair a number with a label, and with a line that says what it is part of or compared with where the label does not.
 
 ## Related
 

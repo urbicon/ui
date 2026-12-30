@@ -22,7 +22,7 @@
  *    visible in every report, never swallowed.
  */
 
-import { HEURISTIC_RULE_IDS } from './heuristics.js';
+import { HEURISTIC_RULE_IDS, PROJECT_RULE_IDS } from './heuristics.js';
 import { HTML_COMMENT_END } from './mask.js';
 import { RULES } from './rules.js';
 import type { Finding, SuppressedRule } from './types.js';
@@ -30,9 +30,9 @@ import type { Finding, SuppressedRule } from './types.js';
 /** The rule id under which suppression misuse itself is reported. */
 export const INVALID_SUPPRESSION_ID = 'invalid-suppression';
 
-/** Every id a suppression may name: deterministic rules + craft heuristics. */
+/** Every id a suppression may name: deterministic rules, craft heuristics, project notes. */
 export function knownRuleIds(): ReadonlySet<string> {
-  return new Set([...RULES.map((r) => r.id), ...HEURISTIC_RULE_IDS]);
+  return new Set([...RULES.map((r) => r.id), ...HEURISTIC_RULE_IDS, ...PROJECT_RULE_IDS]);
 }
 
 /**
@@ -160,7 +160,8 @@ export function collectSuppressions(
 /**
  * Partition findings into kept vs suppressed. Returns the kept findings plus
  * the always-visible per-rule suppression summary (declared-but-unused entries
- * keep a count of 0 so stale exemptions are noticeable).
+ * keep a count of 0 so stale exemptions are noticeable). A project rule is left out:
+ * nothing in one file can match it, so `lintProject` accounts for it.
  */
 export function applySuppressions(
   findings: Finding[],
@@ -175,6 +176,7 @@ export function applySuppressions(
     else kept.push(f);
   }
   const suppressed: SuppressedRule[] = [...set.rules.entries()]
+    .filter(([ruleId]) => !PROJECT_RULE_IDS.some((id) => id === ruleId))
     .map(([ruleId, source]) => ({ ruleId, count: counts.get(ruleId) ?? 0, source }))
     .sort((a, b) => a.ruleId.localeCompare(b.ruleId));
   return { kept, suppressed };

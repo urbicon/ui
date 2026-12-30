@@ -170,7 +170,7 @@ Sentence items (1–8), then page items (9–13).
 9. Every section answers the question the page was opened for. A section answering another
    page's question moves there; one sentence and a link stay behind.
 10. Before the first code block: at most three sentences of prose.
-11. Three parallel cases in prose → a table, if item 9 lets all three stay. On a component
+11. Three parallel cases in prose → a `SpecTable`, if item 9 lets all three stay. On a component
     page, a hand-written prop or type table → `<ApiReference>` / `<TypesReference>`; copies
     drift.
 12. One example demonstrates one thing. Two things, two examples.

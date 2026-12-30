@@ -190,15 +190,23 @@ describe('comboboxVariants', () => {
 
   it('the tokenizer scales across the size ladder (parity with the single input)', () => {
     const xs = comboboxVariants({ size: 'xs' });
-    expect(xs.control()).toContain('min-h-7');
+    expect(xs.control()).toContain('min-h-[max(1.75rem,var(--blocks-touch-target-min))]');
     expect(xs.tag()).toContain('text-xs');
 
     const md = comboboxVariants({ size: 'md' });
-    expect(md.control()).toContain('min-h-10');
+    expect(md.control()).toContain('min-h-[max(2.5rem,var(--blocks-touch-target-min))]');
 
     const xl = comboboxVariants({ size: 'xl' });
     expect(xl.control()).toContain('min-h-14');
     expect(xl.tag()).toContain('text-lg');
+  });
+
+  // The size's own `min-h-*` would win over `blocks-touch-height`, so the floor is part of it.
+  it('a min-height for the tokenizer replaces the one of the size, floor included', () => {
+    const control = comboboxVariants({ size: 'sm' }).control({ class: 'min-h-0' });
+    expect(control).toContain('min-h-0');
+    expect(control).not.toContain('--blocks-touch-target-min');
+    expect(comboboxVariants({ size: 'sm', variant: 'bare' }).control()).not.toContain('min-h-[');
   });
 
   it('applies the visual variant to the control frame at parity with the input', () => {

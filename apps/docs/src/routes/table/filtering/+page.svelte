@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Input, Slider } from '@urbicon-ui/blocks';
+  import { Input, Slider, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import { type Column, createTableView, Table } from '@urbicon-ui/table';
   import SeoMeta from '#lib/SeoMeta.svelte';
@@ -366,26 +366,24 @@ ${scriptClose}
         do not appear in the filter menu at all.
       </p>
 
-      <div class="border-border-hairline overflow-x-auto border-y">
-        <table class="w-full text-left text-sm">
-          <thead class="text-text-primary border-border-hairline border-b">
+      <SpecTable caption="Filter operators" captionHidden>
+        <thead>
+          <tr>
+            <th>Operator</th>
+            <th>Matches</th>
+            <th>Offered for</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each operators as item (item.op)}
             <tr>
-              <th class="py-2 pr-4 font-semibold">Operator</th>
-              <th class="py-2 pr-4 font-semibold">Matches</th>
-              <th class="py-2 font-semibold">Offered for</th>
+              <th><code class="text-text-primary">{item.op}</code></th>
+              <td>{item.matches}</td>
+              <td>{item.offeredFor}</td>
             </tr>
-          </thead>
-          <tbody class="text-text-secondary divide-border-hairline divide-y">
-            {#each operators as item (item.op)}
-              <tr>
-                <td class="py-2 pr-4"><code class="text-text-primary">{item.op}</code></td>
-                <td class="py-2 pr-4">{item.matches}</td>
-                <td class="py-2">{item.offeredFor}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+          {/each}
+        </tbody>
+      </SpecTable>
 
       <p class="text-text-secondary text-sm">
         <strong class="text-text-primary">Comparing operators resolve in two steps.</strong>

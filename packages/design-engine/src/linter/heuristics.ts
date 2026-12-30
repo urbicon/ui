@@ -49,6 +49,14 @@ export const HEURISTIC_RULE_IDS: readonly string[] = [
   'touch-target-small'
 ];
 
+/** The craft notes about a whole project (`project.ts`), in report order. */
+export const PROJECT_RULE_IDS = [
+  'tracked-caps-label',
+  'pill-run',
+  'nested-surface',
+  'prose-measure'
+] as const;
+
 /**
  * Chromatic intents only — `neutral` is structural greyscale, so neutral
  * backgrounds (common and legitimate) must not count toward a decorative

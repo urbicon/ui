@@ -7,6 +7,7 @@
     LogOutIcon,
     Popover,
     SettingsIcon,
+    SpecTable,
     UserIcon
   } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
@@ -25,59 +26,51 @@
     flips when space runs out, and opens and closes on its own.
   </p>
 
-  <div class="mt-6 overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-primary border-border-subtle border-b">
-        <tr>
-          <th class="py-2 pr-4 font-semibold">Reach for</th>
-          <th class="py-2 pr-4 font-semibold">When you need</th>
-          <th class="py-2 font-semibold">Focus</th>
-        </tr>
-      </thead>
-      <tbody class="text-text-secondary divide-border-subtle divide-y">
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <span class="text-text-primary font-medium">Popover</span>
-            <span class="text-text-tertiary">(this)</span>
-          </td>
-          <td class="py-3 pr-4 align-top">
-            A contextual panel by the trigger: a picker, inline help, a profile panel.
-          </td>
-          <td class="py-3 align-top">Non-modal; focus flows past.</td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <a href={resolve('/blocks/primitives/tooltip')}>Tooltip</a>
-          </td>
-          <td class="py-3 pr-4 align-top">
-            A short hover/focus description tied to
-            <code class="text-text-primary">aria-describedby</code>.
-          </td>
-          <td class="py-3 align-top">Non-interactive.</td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <a href={resolve('/blocks/primitives/menu')}>Menu</a>
-          </td>
-          <td class="py-3 pr-4 align-top">
-            A list of selectable actions with arrow-key navigation.
-          </td>
-          <td class="py-3 align-top">Roving focus.</td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <a href={resolve('/blocks/primitives/dialog')}>Dialog</a>
-            /
-            <a href={resolve('/blocks/primitives/drawer')}>Drawer</a>
-          </td>
-          <td class="py-3 pr-4 align-top"
-            >A blocking, modal flow: confirmation, form, edge sheet.</td
-          >
-          <td class="py-3 align-top">The page behind is inert.</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <SpecTable caption="Popover and its alternatives" captionHidden class="mt-6">
+    <thead>
+      <tr>
+        <th>Reach for</th>
+        <th>When you need</th>
+        <th>Focus</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th>
+          <span class="text-text-primary font-medium">Popover</span>
+          <span class="text-text-tertiary">(this)</span>
+        </th>
+        <td> A contextual panel by the trigger: a picker, inline help, a profile panel. </td>
+        <td>Non-modal; focus flows past.</td>
+      </tr>
+      <tr>
+        <th>
+          <a href={resolve('/blocks/primitives/tooltip')}>Tooltip</a>
+        </th>
+        <td>
+          A short hover/focus description tied to
+          <code class="text-text-primary">aria-describedby</code>.
+        </td>
+        <td>Non-interactive.</td>
+      </tr>
+      <tr>
+        <th>
+          <a href={resolve('/blocks/primitives/menu')}>Menu</a>
+        </th>
+        <td> A list of selectable actions with arrow-key navigation. </td>
+        <td>Roving focus.</td>
+      </tr>
+      <tr>
+        <th>
+          <a href={resolve('/blocks/primitives/dialog')}>Dialog</a>
+          /
+          <a href={resolve('/blocks/primitives/drawer')}>Drawer</a>
+        </th>
+        <td>A blocking, modal flow: confirmation, form, edge sheet.</td>
+        <td>The page behind is inert.</td>
+      </tr>
+    </tbody>
+  </SpecTable>
 
   <p class="text-text-tertiary mt-4 text-xs leading-relaxed">
     <strong class="text-text-secondary font-medium">Inside flowing text:</strong> a trigger that

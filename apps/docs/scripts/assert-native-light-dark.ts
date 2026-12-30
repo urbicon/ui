@@ -69,7 +69,7 @@ if (hits.length > 0) {
       '\n\nEvery scoped theme now resolves against the declaring element instead of the\n' +
       'reading one — a dark scope in a light page will render light colours.\n' +
       'Fix: raise `build.cssTarget` in apps/docs/vite.config.ts to versions with native\n' +
-      '`light-dark()` (chrome123, edge123, firefox120, safari17.5).'
+      '`light-dark()` (chrome123, edge123, firefox128, safari17.5).'
   );
   process.exit(1);
 }

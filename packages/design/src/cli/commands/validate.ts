@@ -3,8 +3,8 @@
  * point a `PostToolUse` hook or CI step calls. Lints `.svelte` markup with the
  * `@urbicon-ui/design-engine` linter.
  *
- * Paths may be files, directories (recursively scanned for `.svelte`), or `-`
- * (stdin). A stylesheet or a script is linted when it is named; a file the linter
+ * Paths may be files, directories (recursively scanned for `.svelte` and stylesheets),
+ * or `-` (stdin). A script is linted when it is named; a file the linter
  * has no reading of is refused, because "no issues" would claim a check that never
  * ran. Exit: 0 = clean / notes only, 1 = errors (or warnings under `--strict`),
  * 2 = unreadable input or nothing to lint.
@@ -14,7 +14,7 @@ import type { Dirent, Stats } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import type { LintReport } from '@urbicon-ui/design-engine/linter';
-import { lintDesign, modeOfFile } from '@urbicon-ui/design-engine/linter';
+import { lintDesign, lintProject, modeOfFile } from '@urbicon-ui/design-engine/linter';
 import type { ValidationHistoryEntry } from '@urbicon-ui/design-engine/manifest';
 import { serializeHistoryEntry } from '@urbicon-ui/design-engine/manifest';
 import { boolFlag, type Flags, stringFlag } from '../args.js';
@@ -27,8 +27,9 @@ import {
   resolveHistoryPath,
   resolveManifestPath
 } from '../manifest-io.js';
-import { EXIT, formatReport, printError } from '../output.js';
-import { findShapeDecisionForRun, MAX_DEPTH, SKIP_DIRS } from '../shape-decision.js';
+import { EXIT, formatProject, formatReport, printError } from '../output.js';
+import { MAX_DEPTH, projectRoots, SKIP_DIRS, seededRampsUnder } from '../project-styles.js';
+import { findShapeDecisionForRun } from '../shape-decision.js';
 
 interface Unit {
   label: string;
@@ -42,7 +43,11 @@ function label(abs: string): string {
   return relative(process.cwd(), abs).split(sep).join('/') || abs;
 }
 
-async function collectSvelte(dir: string, depth = 0): Promise<string[]> {
+/** What a directory contributes: components, and stylesheets for the theme they set. */
+const isLintable = (name: string): boolean =>
+  name.endsWith('.svelte') || modeOfFile(name) === 'css';
+
+async function collect(dir: string, depth = 0): Promise<string[]> {
   if (depth > MAX_DEPTH) return [];
   let entries: Dirent[];
   try {
@@ -54,8 +59,8 @@ async function collectSvelte(dir: string, depth = 0): Promise<string[]> {
   for (const entry of entries) {
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name) || entry.name.startsWith('.')) continue;
-      files.push(...(await collectSvelte(join(dir, entry.name), depth + 1)));
-    } else if (entry.isFile() && entry.name.endsWith('.svelte')) {
+      files.push(...(await collect(join(dir, entry.name), depth + 1)));
+    } else if (entry.isFile() && isLintable(entry.name)) {
       files.push(join(dir, entry.name));
     }
   }
@@ -118,7 +123,7 @@ async function gather(positionals: string[]): Promise<Unit[] | null> {
       return null;
     }
     if (info.isDirectory()) {
-      for (const file of await collectSvelte(abs)) {
+      for (const file of await collect(abs)) {
         units.push({ label: label(file), code: await readFile(file, 'utf-8'), abs: file });
       }
     } else if (modeOfFile(abs) === null) {
@@ -130,7 +135,8 @@ async function gather(positionals: string[]): Promise<Unit[] | null> {
       units.push({ label: label(abs), code: await readFile(abs, 'utf-8'), abs });
     }
   }
-  return units;
+  // A file named beside its directory is one file.
+  return [...new Map(units.map((unit) => [unit.abs ?? unit.label, unit])).values()];
 }
 
 /** Reduce a run's reports to one history entry: summed counts, mean scores, now. */
@@ -181,7 +187,7 @@ export async function runValidate(positionals: string[], flags: Flags): Promise<
   const units = await gather(positionals);
   if (units === null) return EXIT.USAGE;
   if (units.length === 0) {
-    printError('no .svelte files found to validate');
+    printError('no .svelte files or stylesheets found to validate');
     return EXIT.USAGE;
   }
 
@@ -195,15 +201,29 @@ export async function runValidate(positionals: string[], flags: Flags): Promise<
     : await findShapeDecisionForRun(positionals, manifestPath);
   const shapeDecided = shapeDecisionAt !== null;
 
-  const reports: LintReport[] = units.map((unit) =>
-    lintDesign(unit.code, {
-      filename: unit.label,
+  // A theme may keep its 500 stops in one file and further ones in another.
+  const seededRamps = units.some(({ label: name }) => modeOfFile(name) === 'css')
+    ? await seededRampsUnder(await projectRoots(positionals, manifestPath))
+    : [];
+
+  const files = units.map((unit) => ({
+    filename: unit.label,
+    code: unit.code,
+    suppressRules: unit.abs ? exemptRulesFor(unit.abs, manifestPath, exempts) : undefined
+  }));
+  const reports: LintReport[] = files.map(({ code, filename, suppressRules }) =>
+    lintDesign(code, {
+      filename,
       skipHeuristics,
       extraTokens,
       shapeDecided,
-      suppressRules: unit.abs ? exemptRulesFor(unit.abs, manifestPath, exempts) : undefined
+      seededRamps,
+      suppressRules
     })
   );
+  // One file is no project: its habits show in its own notes, if anywhere.
+  const markup = files.filter((f) => modeOfFile(f.filename) === 'markup');
+  const project = skipHeuristics || markup.length < 2 ? null : lintProject(markup);
 
   const gate = evaluateGate(reports, { strict, craftFloor });
   const { totals, failed } = gate;
@@ -231,7 +251,8 @@ export async function runValidate(positionals: string[], flags: Flags): Promise<
           craftFloor,
           extraTokens,
           shapeDecisionAt: shapeDecisionAt && label(shapeDecisionAt),
-          results: reports
+          results: reports,
+          project
         },
         null,
         2
@@ -247,6 +268,8 @@ export async function runValidate(positionals: string[], flags: Flags): Promise<
         `${totals.warning} warning(s), ${totals.info} note(s)`
     );
   }
+  const across = project && formatProject(project);
+  if (across) console.log(`\n${across}`);
   if (extraTokens.length > 0) {
     console.log(
       `\n${extraTokens.length} project token override(s) applied from ${relative(process.cwd(), manifestPath).split(sep).join('/')}.`

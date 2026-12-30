@@ -1,44 +1,53 @@
 @theme {
+  /* Every ramp a theme re-tints hangs on its 500 stop: the others take its hue,
+     a share of its chroma, and keep a lightness of their own. A theme sets
+     `--color-<ramp>-500` and the rest follows; a stop it sets as well wins over
+     what it would have derived. Text on the soft grounds stays at 4.5:1 up to a
+     chroma of 0.16 on the 500.
+
+     Hue and chroma go through `a` and `b`, scaled alike. `calc(c * …) h` is the
+     same colour everywhere but in Chromium, where a grey written as hex has the
+     hue `none`: a stop derived from `#71717a` turns pink there. */
   --color-neutral-0: oklch(1 0 0);
-  --color-neutral-25: oklch(0.985 0.003 240);
-  --color-neutral-50: oklch(0.965 0.006 240);
-  --color-neutral-100: oklch(0.95 0.008 240);
-  --color-neutral-200: oklch(0.89 0.012 240);
-  --color-neutral-300: oklch(0.83 0.014 240);
-  --color-neutral-400: oklch(0.7 0.015 240);
+  --color-neutral-25: oklab(from var(--color-neutral-500) 0.985 calc(a * 0.188) calc(b * 0.188));
+  --color-neutral-50: oklab(from var(--color-neutral-500) 0.965 calc(a * 0.375) calc(b * 0.375));
+  --color-neutral-100: oklab(from var(--color-neutral-500) 0.95 calc(a * 0.5) calc(b * 0.5));
+  --color-neutral-200: oklab(from var(--color-neutral-500) 0.89 calc(a * 0.75) calc(b * 0.75));
+  --color-neutral-300: oklab(from var(--color-neutral-500) 0.83 calc(a * 0.875) calc(b * 0.875));
+  --color-neutral-400: oklab(from var(--color-neutral-500) 0.7 calc(a * 0.938) calc(b * 0.938));
   --color-neutral-500: oklch(0.55 0.016 240);
-  --color-neutral-600: oklch(0.42 0.017 240);
-  --color-neutral-650: oklch(0.38 0.016 240);
-  --color-neutral-700: oklch(0.32 0.016 240);
-  --color-neutral-750: oklch(0.28 0.014 240);
-  --color-neutral-800: oklch(0.23 0.015 240);
-  --color-neutral-850: oklch(0.18 0.014 240);
-  --color-neutral-900: oklch(0.15 0.012 240);
-  --color-neutral-950: oklch(0.08 0.008 240);
+  --color-neutral-600: oklab(from var(--color-neutral-500) 0.42 calc(a * 1.062) calc(b * 1.062));
+  --color-neutral-650: oklab(from var(--color-neutral-500) 0.38 a b);
+  --color-neutral-700: oklab(from var(--color-neutral-500) 0.32 a b);
+  --color-neutral-750: oklab(from var(--color-neutral-500) 0.28 calc(a * 0.875) calc(b * 0.875));
+  --color-neutral-800: oklab(from var(--color-neutral-500) 0.23 calc(a * 0.938) calc(b * 0.938));
+  --color-neutral-850: oklab(from var(--color-neutral-500) 0.18 calc(a * 0.875) calc(b * 0.875));
+  --color-neutral-900: oklab(from var(--color-neutral-500) 0.15 calc(a * 0.75) calc(b * 0.75));
+  --color-neutral-950: oklab(from var(--color-neutral-500) 0.08 calc(a * 0.5) calc(b * 0.5));
 
-  --color-primary-50: oklch(0.95 0.03 240);
-  --color-primary-100: oklch(0.9 0.05 240);
-  --color-primary-200: oklch(0.82 0.08 240);
-  --color-primary-300: oklch(0.74 0.11 240);
-  --color-primary-400: oklch(0.66 0.13 240);
+  --color-primary-50: oklab(from var(--color-primary-500) 0.95 calc(a * 0.2) calc(b * 0.2));
+  --color-primary-100: oklab(from var(--color-primary-500) 0.9 calc(a * 0.3333) calc(b * 0.3333));
+  --color-primary-200: oklab(from var(--color-primary-500) 0.82 calc(a * 0.5333) calc(b * 0.5333));
+  --color-primary-300: oklab(from var(--color-primary-500) 0.74 calc(a * 0.7333) calc(b * 0.7333));
+  --color-primary-400: oklab(from var(--color-primary-500) 0.66 calc(a * 0.8667) calc(b * 0.8667));
   --color-primary-500: oklch(0.58 0.15 240);
-  --color-primary-600: oklch(0.52 0.15 240);
-  --color-primary-700: oklch(0.44 0.13 240);
-  --color-primary-800: oklch(0.36 0.11 240);
-  --color-primary-900: oklch(0.28 0.08 240);
-  --color-primary-950: oklch(0.18 0.05 240);
+  --color-primary-600: oklab(from var(--color-primary-500) 0.52 a b);
+  --color-primary-700: oklab(from var(--color-primary-500) 0.44 calc(a * 0.8667) calc(b * 0.8667));
+  --color-primary-800: oklab(from var(--color-primary-500) 0.36 calc(a * 0.7333) calc(b * 0.7333));
+  --color-primary-900: oklab(from var(--color-primary-500) 0.28 calc(a * 0.5333) calc(b * 0.5333));
+  --color-primary-950: oklab(from var(--color-primary-500) 0.18 calc(a * 0.3333) calc(b * 0.3333));
 
-  --color-secondary-50: oklch(0.95 0.03 280);
-  --color-secondary-100: oklch(0.9 0.05 280);
-  --color-secondary-200: oklch(0.82 0.08 280);
-  --color-secondary-300: oklch(0.74 0.11 280);
-  --color-secondary-400: oklch(0.66 0.13 280);
+  --color-secondary-50: oklab(from var(--color-secondary-500) 0.95 calc(a * 0.25) calc(b * 0.25));
+  --color-secondary-100: oklab(from var(--color-secondary-500) 0.9 calc(a * 0.4167) calc(b * 0.4167));
+  --color-secondary-200: oklab(from var(--color-secondary-500) 0.82 calc(a * 0.6667) calc(b * 0.6667));
+  --color-secondary-300: oklab(from var(--color-secondary-500) 0.74 calc(a * 0.9167) calc(b * 0.9167));
+  --color-secondary-400: oklab(from var(--color-secondary-500) 0.66 calc(a * 1.0833) calc(b * 1.0833));
   --color-secondary-500: oklch(0.55 0.12 280);
-  --color-secondary-600: oklch(0.48 0.13 280);
-  --color-secondary-700: oklch(0.4 0.12 280);
-  --color-secondary-800: oklch(0.32 0.1 280);
-  --color-secondary-900: oklch(0.25 0.08 280);
-  --color-secondary-950: oklch(0.18 0.05 280);
+  --color-secondary-600: oklab(from var(--color-secondary-500) 0.48 calc(a * 1.0833) calc(b * 1.0833));
+  --color-secondary-700: oklab(from var(--color-secondary-500) 0.4 a b);
+  --color-secondary-800: oklab(from var(--color-secondary-500) 0.32 calc(a * 0.8333) calc(b * 0.8333));
+  --color-secondary-900: oklab(from var(--color-secondary-500) 0.25 calc(a * 0.6667) calc(b * 0.6667));
+  --color-secondary-950: oklab(from var(--color-secondary-500) 0.18 calc(a * 0.4167) calc(b * 0.4167));
 
   --color-warm-neutral-50: oklch(0.96 0.004 45);
   --color-warm-neutral-100: oklch(0.92 0.006 45);
@@ -66,67 +75,67 @@
      measured across all six themes by style/contrast.test.ts. Do not
      lighten these ramps to "help" dark mode; light mode is the branch
      these stops guarantee. */
-  --color-success-50: oklch(0.95 0.03 140);
-  --color-success-100: oklch(0.9 0.05 140);
-  --color-success-200: oklch(0.82 0.08 140);
-  --color-success-300: oklch(0.74 0.11 140);
-  --color-success-400: oklch(0.62 0.14 140);
+  --color-success-50: oklab(from var(--color-success-500) 0.95 calc(a * 0.2) calc(b * 0.2));
+  --color-success-100: oklab(from var(--color-success-500) 0.9 calc(a * 0.3333) calc(b * 0.3333));
+  --color-success-200: oklab(from var(--color-success-500) 0.82 calc(a * 0.5333) calc(b * 0.5333));
+  --color-success-300: oklab(from var(--color-success-500) 0.74 calc(a * 0.7333) calc(b * 0.7333));
+  --color-success-400: oklab(from var(--color-success-500) 0.62 calc(a * 0.9333) calc(b * 0.9333));
   --color-success-500: oklch(0.5 0.15 140);
-  --color-success-600: oklch(0.44 0.14 140);
-  --color-success-700: oklch(0.38 0.12 140);
-  --color-success-800: oklch(0.3 0.1 140);
-  --color-success-900: oklch(0.22 0.08 140);
-  --color-success-950: oklch(0.14 0.05 140);
+  --color-success-600: oklab(from var(--color-success-500) 0.44 calc(a * 0.9333) calc(b * 0.9333));
+  --color-success-700: oklab(from var(--color-success-500) 0.38 calc(a * 0.8) calc(b * 0.8));
+  --color-success-800: oklab(from var(--color-success-500) 0.3 calc(a * 0.6667) calc(b * 0.6667));
+  --color-success-900: oklab(from var(--color-success-500) 0.22 calc(a * 0.5333) calc(b * 0.5333));
+  --color-success-950: oklab(from var(--color-success-500) 0.14 calc(a * 0.3333) calc(b * 0.3333));
 
-  --color-warning-50: oklch(0.95 0.05 80);
-  --color-warning-100: oklch(0.9 0.08 80);
-  --color-warning-200: oklch(0.82 0.1 80);
-  --color-warning-300: oklch(0.74 0.12 80);
-  --color-warning-400: oklch(0.66 0.14 80);
+  --color-warning-50: oklab(from var(--color-warning-500) 0.95 calc(a * 0.3333) calc(b * 0.3333));
+  --color-warning-100: oklab(from var(--color-warning-500) 0.9 calc(a * 0.5333) calc(b * 0.5333));
+  --color-warning-200: oklab(from var(--color-warning-500) 0.82 calc(a * 0.6667) calc(b * 0.6667));
+  --color-warning-300: oklab(from var(--color-warning-500) 0.74 calc(a * 0.8) calc(b * 0.8));
+  --color-warning-400: oklab(from var(--color-warning-500) 0.66 calc(a * 0.9333) calc(b * 0.9333));
   --color-warning-500: oklch(0.75 0.15 80);
-  --color-warning-600: oklch(0.65 0.15 80);
+  --color-warning-600: oklab(from var(--color-warning-500) 0.65 a b);
   /* L=0.59, not the ramp's usual 0.55: warning-700 is the light-mode press
      fill (--color-warning-active) under the dark `text-on-warning`
      (warning-950). Warning's ramp is inverted — pressing moves TOWARD the
      dark label — and at L=0.55 the press state measured 3.90–4.05:1, under
      AA. 0.59 is the lowest 0.01 step at which every themed hue clears
-     4.5:1 (0.58 still fails forest's hue 60 at 4.46:1). Mirrored by the
-     forest/sunset ramps; guarded by contrast.test.ts. */
-  --color-warning-700: oklch(0.59 0.13 80);
-  --color-warning-800: oklch(0.45 0.11 80);
-  --color-warning-900: oklch(0.25 0.08 80);
-  --color-warning-950: oklch(0.15 0.05 80);
+     4.5:1 (0.58 still fails forest's hue 60 at 4.46:1). Guarded by
+     contrast.test.ts. */
+  --color-warning-700: oklab(from var(--color-warning-500) 0.59 calc(a * 0.8667) calc(b * 0.8667));
+  --color-warning-800: oklab(from var(--color-warning-500) 0.45 calc(a * 0.7333) calc(b * 0.7333));
+  --color-warning-900: oklab(from var(--color-warning-500) 0.25 calc(a * 0.5333) calc(b * 0.5333));
+  --color-warning-950: oklab(from var(--color-warning-500) 0.15 calc(a * 0.3333) calc(b * 0.3333));
 
-  --color-danger-50: oklch(0.95 0.05 25);
-  --color-danger-100: oklch(0.9 0.08 25);
-  --color-danger-200: oklch(0.82 0.1 25);
-  --color-danger-300: oklch(0.74 0.12 25);
-  --color-danger-400: oklch(0.62 0.16 25);
+  --color-danger-50: oklab(from var(--color-danger-500) 0.95 calc(a * 0.294) calc(b * 0.294));
+  --color-danger-100: oklab(from var(--color-danger-500) 0.9 calc(a * 0.4706) calc(b * 0.4706));
+  --color-danger-200: oklab(from var(--color-danger-500) 0.82 calc(a * 0.5882) calc(b * 0.5882));
+  --color-danger-300: oklab(from var(--color-danger-500) 0.74 calc(a * 0.7059) calc(b * 0.7059));
+  --color-danger-400: oklab(from var(--color-danger-500) 0.62 calc(a * 0.9412) calc(b * 0.9412));
   --color-danger-500: oklch(0.5 0.17 25);
-  --color-danger-600: oklch(0.44 0.16 25);
-  --color-danger-700: oklch(0.38 0.14 25);
-  --color-danger-800: oklch(0.3 0.12 25);
-  --color-danger-900: oklch(0.22 0.1 25);
-  --color-danger-950: oklch(0.14 0.07 25);
+  --color-danger-600: oklab(from var(--color-danger-500) 0.44 calc(a * 0.9412) calc(b * 0.9412));
+  --color-danger-700: oklab(from var(--color-danger-500) 0.38 calc(a * 0.8235) calc(b * 0.8235));
+  --color-danger-800: oklab(from var(--color-danger-500) 0.3 calc(a * 0.7059) calc(b * 0.7059));
+  --color-danger-900: oklab(from var(--color-danger-500) 0.22 calc(a * 0.5882) calc(b * 0.5882));
+  --color-danger-950: oklab(from var(--color-danger-500) 0.14 calc(a * 0.4118) calc(b * 0.4118));
 
   /* Info palette — hue 220 sits between cyan and the brand blue (240),
      giving feedback messages a clearly distinct "informational" identity
      without colliding with the primary brand color. */
-  --color-info-50: oklch(0.96 0.025 220);
-  --color-info-100: oklch(0.92 0.045 220);
-  --color-info-200: oklch(0.84 0.075 220);
-  --color-info-300: oklch(0.76 0.105 220);
-  --color-info-400: oklch(0.66 0.13 220);
+  --color-info-50: oklab(from var(--color-info-500) 0.96 calc(a * 0.1786) calc(b * 0.1786));
+  --color-info-100: oklab(from var(--color-info-500) 0.92 calc(a * 0.3214) calc(b * 0.3214));
+  --color-info-200: oklab(from var(--color-info-500) 0.84 calc(a * 0.5357) calc(b * 0.5357));
+  --color-info-300: oklab(from var(--color-info-500) 0.76 calc(a * 0.75) calc(b * 0.75));
+  --color-info-400: oklab(from var(--color-info-500) 0.66 calc(a * 0.9286) calc(b * 0.9286));
   /* L=0.54, not 0.55: hue 220 is luminous enough that 0.55 measures 4.41:1
      against text-on-primary (white) — below AA, despite the promise above.
      0.54 is the smallest step that clears it (4.58:1) and keeps the ramp's
      0.12 step down from info-400. Guarded by contrast.test.ts. */
   --color-info-500: oklch(0.54 0.14 220);
-  --color-info-600: oklch(0.48 0.13 220);
-  --color-info-700: oklch(0.4 0.11 220);
-  --color-info-800: oklch(0.32 0.09 220);
-  --color-info-900: oklch(0.24 0.07 220);
-  --color-info-950: oklch(0.16 0.05 220);
+  --color-info-600: oklab(from var(--color-info-500) 0.48 calc(a * 0.9286) calc(b * 0.9286));
+  --color-info-700: oklab(from var(--color-info-500) 0.4 calc(a * 0.7857) calc(b * 0.7857));
+  --color-info-800: oklab(from var(--color-info-500) 0.32 calc(a * 0.6429) calc(b * 0.6429));
+  --color-info-900: oklab(from var(--color-info-500) 0.24 calc(a * 0.5) calc(b * 0.5));
+  --color-info-950: oklab(from var(--color-info-500) 0.16 calc(a * 0.357) calc(b * 0.357));
 
   /* Sub-xs Type Scale — extends Tailwind's own `--text-*` namespace downwards.
      Tailwind bottoms out at --text-xs (12px), but dense data marks (chart axis

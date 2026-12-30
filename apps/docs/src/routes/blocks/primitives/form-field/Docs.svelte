@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FormField } from '@urbicon-ui/blocks';
+  import { FormField, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
 
@@ -198,26 +198,24 @@ export const checkout = form(
     Each block posts one schema type:
   </p>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-tertiary">
+  <SpecTable caption="Blocks and the schema type each one posts" captionHidden>
+    <thead>
+      <tr>
+        <th>Block</th>
+        <th>Schema type</th>
+        <th>What the server receives</th>
+      </tr>
+    </thead>
+    <tbody>
+      {#each SCHEMA_TYPES as row (row.block)}
         <tr>
-          <th class="py-2 pr-4 font-medium">Block</th>
-          <th class="py-2 pr-4 font-medium">Schema type</th>
-          <th class="py-2 font-medium">What the server receives</th>
+          <th><code class="text-text-primary">{row.block}</code></th>
+          <td><code>{row.type}</code></td>
+          <td>{row.receives}</td>
         </tr>
-      </thead>
-      <tbody class="text-text-secondary">
-        {#each SCHEMA_TYPES as row (row.block)}
-          <tr class="border-border-subtle border-t">
-            <td class="py-2 pr-4"><code class="text-text-primary">{row.block}</code></td>
-            <td class="py-2 pr-4"><code>{row.type}</code></td>
-            <td class="py-2">{row.receives}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
+      {/each}
+    </tbody>
+  </SpecTable>
 
   <p class="text-text-secondary mt-6 text-sm leading-relaxed">
     What the user does in a block reaches the form as from a native control: an
