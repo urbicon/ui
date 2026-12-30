@@ -71,13 +71,13 @@
     },
     {
       name: 'defaults',
-      type: 'Record<string, ComponentDefaults>',
+      type: 'BlocksDefaults',
       default: '{}',
       desc: 'Per-component defaults. props set the style props (variant, size, intent, tier…) of every instance that sets none; slotClasses apply to every instance; overrides are prop-conditional rules (e.g. only variant="outlined"). Keys are component names (e.g. "Button", "Card").'
     },
     {
       name: 'presets',
-      type: 'PresetMap',
+      type: 'BlocksPresets',
       default: '{}',
       desc: 'Named looks per component, opt-in via the preset="name" prop. Each preset carries the same keys as a defaults entry — props, slotClasses, overrides — and ranks above it.'
     },

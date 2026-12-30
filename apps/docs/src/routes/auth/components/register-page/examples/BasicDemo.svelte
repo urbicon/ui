@@ -22,20 +22,22 @@
   let registered = $state(false);
 </script>
 
-<RegisterPage
-  {headingLevel}
-  token=""
-  fetcher={demoFetch}
-  onSuccess={() => (registered = true)}
-  loginUrl={resolve('/auth/components/login-page')}
-  passwordPolicy={{
-    minLength: 10,
-    requireUppercase: true,
-    requireLowercase: true,
-    requireDigit: true,
-    requireSpecial: false
-  }}
-/>
-{#if registered}
-  <Alert intent="success" class="mt-4">Registered. Your app goes on from onSuccess.</Alert>
-{/if}
+<div class="w-full max-w-md">
+  <RegisterPage
+    {headingLevel}
+    token=""
+    fetcher={demoFetch}
+    onSuccess={() => (registered = true)}
+    loginUrl={resolve('/auth/components/login-page')}
+    passwordPolicy={{
+      minLength: 10,
+      requireUppercase: true,
+      requireLowercase: true,
+      requireDigit: true,
+      requireSpecial: false
+    }}
+  />
+  {#if registered}
+    <Alert intent="success" class="mt-4">Registered. Your app goes on from onSuccess.</Alert>
+  {/if}
+</div>

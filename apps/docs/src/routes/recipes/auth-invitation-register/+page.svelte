@@ -84,25 +84,26 @@ export const DELETE = invitations.DELETE;
            stage's; in an app the component centres its own card. The heading
            rank is the page's: here the card sits under the example's h2, where
            an app gives it a route of its own and the h1. -->
-      <RegisterPage
-        class="w-full max-w-md"
-        headingLevel={3}
-        token=""
-        fetcher={demoFetch}
-        onSuccess={() => (registered = true)}
-        passwordPolicy={{
-          minLength: 10,
-          requireUppercase: true,
-          requireLowercase: true,
-          requireDigit: true,
-          requireSpecial: false
-        }}
-        loginUrl={resolve('/auth/components/login-page')}
-      />
+      <div class="w-full max-w-md">
+        <RegisterPage
+          headingLevel={3}
+          token=""
+          fetcher={demoFetch}
+          onSuccess={() => (registered = true)}
+          passwordPolicy={{
+            minLength: 10,
+            requireUppercase: true,
+            requireLowercase: true,
+            requireDigit: true,
+            requireSpecial: false
+          }}
+          loginUrl={resolve('/auth/components/login-page')}
+        />
+        {#if registered}
+          <Alert intent="success" class="mt-4">Registered. Your app goes on from onSuccess.</Alert>
+        {/if}
+      </div>
     </CodeExample>
-    {#if registered}
-      <Alert intent="success" class="mt-4">Registered. Your app goes on from onSuccess.</Alert>
-    {/if}
   </Section>
 
   <Section id="decisions" title="Two decisions">
