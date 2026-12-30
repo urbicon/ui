@@ -10,7 +10,7 @@ import type { PinInputSlots, PinInputVariants } from './pin-input.variants';
  * `autocomplete="one-time-code"` on its own, so iOS offers an incoming SMS code
  * as a keyboard suggestion. The value is the concatenated string; `onComplete`
  * fires each time the row becomes complete.
- * On a touch screen a cell of any `size` is at least 44 px high (`--blocks-touch-target-min`),
+ * Where the main pointer is a finger, a cell of any `size` is at least 44 px high (`--blocks-touch-target-min`),
  * unless a `min-h-*` in `slotClasses.cell` says otherwise; its width stays.
  *
  * The instance (`bind:this`) has one method, `focus()`: it puts the caret on

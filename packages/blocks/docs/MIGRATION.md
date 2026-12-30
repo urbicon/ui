@@ -31,7 +31,7 @@ wide as well. With a mouse nothing changes, nor on a laptop that has a touch scr
 
 ```sh
 rg -nU '<(Button|ButtonGroup|CopyButton|Pagination|SegmentItem)\b(?:=>|[^>])*?(min-h-|\bh-|\bw-|size-|touch-target)' --glob '*.svelte' src
-rg -n 'buttonVariants\(.*(min-h-|\bh-|\bw-|size-)' --glob '*.{svelte,ts}' src
+rg -nU 'buttonVariants\([^}]*(min-h-|\bh-|\bw-|size-)' --glob '*.{svelte,ts}' src
 ```
 
 ### Fields are at least 44 px high on a touch screen
@@ -44,13 +44,14 @@ CurrencyInput, DatePicker, DateRangePicker, LocaleSwitcher, the filter bar of th
 - An `h-*` below 44 px in `slotClasses` no longer holds on touch. Add `min-h-0` beside it, or set the
   token on an element around the field: `style="--blocks-touch-target-min: 0px"`. The slot is `base`
   on Input, `trigger` on Select, `input` or `control` on Combobox, `field` on TimeInput and `cell` on
-  PinInput. A `class` goes to the root and does not change the frame.
+  PinInput. A `class` goes to the root and does not change the frame. DatePicker and DateRangePicker
+  have no slot for it, so only the token helps there.
 - `variant="bare"` still takes its height from its text. Textarea and the options of an open list are
   as before.
-- PinInput cells keep their width.
+- PinInput cells keep their width, so a square one of 36 px is 36 × 44.
 
 ```sh
-rg -nU 'slotClasses[^}]*\b(base|trigger|input|control|field|cell):[^}]*[^-\w]h-' --glob '*.{svelte,ts}' src
+rg -nU 'slotClasses[^}]*\b(base|trigger|input|control|field|cell):[^}]*[^-\w](h|size)-' --glob '*.{svelte,ts}' src
 ```
 
 ### A Dialog keeps its distance to the edges of the window
@@ -72,7 +73,7 @@ The padding of the `<dialog>` element never applied, neither the one of `placeme
 ```sh
 rg -nU '<Dialog\b(?:=>|[^>])*?(placement=|\{placement\}|size="(xl|full))' --glob '*.svelte' src
 rg -nU 'slotClasses[^}]*\bdialog:' --glob '*.{svelte,ts}' src
-rg -n '^\s*dialog\b' --glob '*.{css,svelte}' src
+rg -n '(^|[\s,>])dialog\b[^;{}]*\{' --glob '*.{css,svelte}' src
 ```
 
 ## 8.58.0

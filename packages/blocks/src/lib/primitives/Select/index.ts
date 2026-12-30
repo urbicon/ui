@@ -61,7 +61,7 @@ export interface NullOptionConfig {
  * multi-select. Single-select by default; pass `multiple` for an array-bound multi-select.
  * Custom render hooks (`customTrigger`, `customTriggerContent`, `customItem`) cover advanced
  * UI like icon-only triggers, badge-counter chrome, or complex per-option layouts.
- * On a touch screen the trigger is at least 44 px high (`--blocks-touch-target-min`),
+ * Where the main pointer is a finger, the trigger is at least 44 px high (`--blocks-touch-target-min`),
  * unless a `min-h-*` in `slotClasses.trigger` says otherwise; `bare` keeps no height of
  * its own, and the options keep theirs.
  *
