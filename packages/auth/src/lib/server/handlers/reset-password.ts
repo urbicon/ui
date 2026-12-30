@@ -8,6 +8,35 @@ import { validateResetPasswordInput } from '../validation.js';
 import { notifyHook, parseBody, passwordRefusal, privateEndpoints } from './_shared.js';
 import { authError } from './errors.js';
 
+/**
+ * The address of the account a reset link belongs to, for the `email` prop of
+ * `<ResetPasswordPage>`, or `null` when the token is missing, unknown, used or
+ * expired. The token stays valid.
+ *
+ * Whoever opens a valid link learns the address; they could set the password
+ * with it as well. Look it up like this rather than put it in the link, which
+ * ends up in browser histories and server logs, and answer the page with
+ * `cache-control: no-store`.
+ *
+ * Throws, whatever the token, when the user repository has no
+ * `findByResetToken`. Both shipped adapters have it; an adapter of your own may
+ * not, because the method is optional.
+ */
+export async function findResetTokenEmail<R extends string>(
+  deps: Pick<AuthDeps<R>, 'repos'>,
+  token: string | null | undefined
+): Promise<string | null> {
+  const users = deps.repos.user;
+  if (!users.findByResetToken) {
+    throw new Error(
+      '[auth] findResetTokenEmail() needs `findByResetToken` on the user repository, and this ' +
+        'adapter does not implement it. See docs/AUTH.md, "Adapter Authoring Guide".'
+    );
+  }
+  if (!token) return null;
+  return (await users.findByResetToken(hashToken(token)))?.email ?? null;
+}
+
 export function createResetPasswordHandler<R extends string>(
   deps: AuthDeps<R>
 ): { POST: RequestHandler } {

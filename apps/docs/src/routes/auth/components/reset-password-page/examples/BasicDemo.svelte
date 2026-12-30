@@ -17,5 +17,6 @@
 <ResetPasswordPage
   {headingLevel}
   token="demo-token"
+  email="ada@example.com"
   loginUrl={resolve('/auth/components/login-page')}
 />

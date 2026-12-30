@@ -28,17 +28,29 @@ import { createResetPasswordHandler } from '@urbicon-ui/auth/server';
 import { authDeps } from '#lib/server/auth-setup.js';
 export const { POST } = createResetPasswordHandler(authDeps);
 
-// 2. src/routes/auth/reset-password/+page.svelte — the token arrives as ?token=...
+// 2. src/routes/auth/reset-password/+page.server.ts — whose link is it?
+//    An adapter of your own needs the optional findByResetToken for this.
+import { findResetTokenEmail } from '@urbicon-ui/auth/server';
+import { authDeps } from '#lib/server/auth-setup.js';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ url, setHeaders }) => {
+  setHeaders({ 'cache-control': 'no-store' });
+  return { email: await findResetTokenEmail(authDeps, url.searchParams.get('token')) };
+};
+
+// 3. src/routes/auth/reset-password/+page.svelte — the token arrives as ?token=...
 <script lang="ts">
   import { ResetPasswordPage } from '@urbicon-ui/auth';
   import { en } from '@urbicon-ui/auth/i18n/en';
   import { page } from '$app/state';
 
+  let { data } = $props();
   const token = page.url.searchParams.get('token') ?? '';
 <\/script>
 
 <!-- On success the page shows a confirmation + a link to loginUrl (default /auth/login). -->
-<ResetPasswordPage t={en} {token} />`;
+<ResetPasswordPage t={en} {token} email={data.email} />`;
 </script>
 
 <RecipeShell meta={recipeMeta}>
@@ -72,7 +84,7 @@ export const { POST } = createResetPasswordHandler(authDeps);
     </div>
   </Section>
 
-  <Section id="decisions" title="Three decisions">
+  <Section id="decisions" title="Four decisions">
     <NoteList>
       <Note title="Step two has no demo">
         <p>
@@ -91,6 +103,16 @@ export const { POST } = createResetPasswordHandler(authDeps);
           an account exists. The cost: a broken mail transport cannot surface as an HTTP error,
           which is what the <code class="text-text-primary">onPasswordResetFailed</code> hook in the code
           is for.
+        </p>
+      </Note>
+      <Note title="The page says whose password it is">
+        <p>
+          With <code class="text-text-primary">email</code> the page shows the address read-only
+          above the password fields, and a password manager files the new password under that
+          account instead of asking for a name.
+          <code class="text-text-primary">findResetTokenEmail</code> reads it from the token without spending
+          the link. The address stays out of the link itself, which ends up in browser histories and server
+          logs.
         </p>
       </Note>
       <Note title="A used link is dead, and so are the sessions">

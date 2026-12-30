@@ -463,13 +463,16 @@ describe('passkey auth — ceremony-handle binding (G.1)', () => {
     const deps = makeDeps();
     vi.mocked(deps.repos.user.findByEmail).mockResolvedValue(createMockUser({ id: 'u1' }));
     vi.mocked(deps.repos.passkey.findByUserId).mockResolvedValue([
-      mkPasskey({ credentialId: 'c1' }),
-      mkPasskey({ credentialId: 'c2' })
+      mkPasskey({ credentialId: 'c1', transports: ['usb'] }),
+      mkPasskey({ credentialId: 'c2', transports: [] })
     ]);
     const options = passkeyHandlers(deps).authenticationOptions;
 
     const { options: opts } = await (await options.POST(event({ email: 'u1@test.com' }))).json();
-    expect(opts.allowCredentials.map((c: { id: string }) => c.id)).toEqual(['c1', 'c2']);
+    expect(opts.allowCredentials).toEqual([
+      { type: 'public-key', id: 'c1', transports: ['usb'] },
+      { type: 'public-key', id: 'c2' }
+    ]);
 
     // The discoverable flow. That it differs is the documented price (AUTH.md).
     vi.mocked(deps.repos.user.findByEmail).mockResolvedValue(null);

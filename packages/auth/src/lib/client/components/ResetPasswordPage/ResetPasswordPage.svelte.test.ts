@@ -47,6 +47,32 @@ describe('ResetPasswordPage', () => {
     expect(statusRegion().textContent?.trim()).toBe('');
   });
 
+  it('names the account to a password manager, ahead of the password, when it has the address', async () => {
+    const fetcher = fetcherReturning(jsonResponse(200, {}));
+    render({ fetcher, email: 'ada@example.com' });
+
+    const account = screen.getByLabelText<HTMLInputElement>('Email address');
+    expect(account.value).toBe('ada@example.com');
+    expect(account.readOnly).toBe(true);
+    expect(account.type).toBe('email');
+    expect(account.getAttribute('autocomplete')).toBe('username');
+    expect([...(account.form?.elements ?? [])].indexOf(account)).toBe(0);
+
+    await reset();
+    // The token decides whose password it is, so the address is not sent.
+    const [, init] = vi.mocked(fetcher).mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({
+      token: 'reset-1',
+      password: 'hunter2hunter2'
+    });
+  });
+
+  it.each([undefined, null])('shows no account field for email=%s', (email) => {
+    render({ fetcher: fetcherReturning(), email });
+    expect(screen.queryByLabelText('Email address')).toBeNull();
+    expect(document.querySelector('[autocomplete="username"]')).toBeNull();
+  });
+
   it('sends the token and the new password, then swaps the form for the confirmation', async () => {
     const fetcher = fetcherReturning(jsonResponse(200, {}));
     render({ fetcher, slotClasses: { success: 'qa-success' } });

@@ -18,7 +18,7 @@ Do NOT use when:
 
 ## Layout
 
-- **Structure:** `<main>` with one `<section>` per zone, each labelled by its own eyebrow heading (`aria-labelledby`), each holding one `<ul role="list">`.
+- **Structure:** `<main>` (inside `SidebarLayout` it is already there) with one `<section>` per zone, each labelled by its own eyebrow heading (`aria-labelledby`), each holding one `<ul role="list">`.
 - **The zone order is a decision, not a setting.** It is the dramaturgy of the screen: what I act on, then what waits, then what moved. Zones that can be reordered leave nothing to read in the order.
 - **An empty zone disappears; it never shows "0".** A zone that stays behind as a counter is a scoreboard. Two exceptions earn their place: a zone that carries the way in (the capture row) and a zone that answers in a sentence ("Nothing since yesterday.") — a zero says only that the number is small.
 - **Air goes between zones, not between rows.** Rows sit flush against each other and carry their own height; `gap-8`–`gap-10` between sections, one small step between an eyebrow and its first row. Two vertical rhythms — one between rows, one between zones — read as two lists.
