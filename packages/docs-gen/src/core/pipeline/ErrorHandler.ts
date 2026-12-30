@@ -7,8 +7,9 @@ export class ErrorHandler {
   private errors: PipelineError[] = [];
   private warnings: PipelineWarning[] = [];
   private context: ErrorContext = {};
+  private options: ErrorHandlerOptions;
 
-  constructor(private options: ErrorHandlerOptions = {}) {
+  constructor(options: ErrorHandlerOptions = {}) {
     this.options = {
       failFast: false,
       maxErrors: 100,
@@ -354,11 +355,11 @@ export interface ErrorSummary {
  * Custom exception for pipeline failures
  */
 export class PipelineException extends Error {
-  constructor(
-    message: string,
-    public readonly pipelineError?: PipelineError
-  ) {
+  readonly pipelineError: PipelineError | undefined;
+
+  constructor(message: string, pipelineError?: PipelineError) {
     super(message);
+    this.pipelineError = pipelineError;
     this.name = 'PipelineException';
   }
 }

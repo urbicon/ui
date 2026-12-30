@@ -21,7 +21,7 @@ import type {
   TypeScriptConfig,
   TypeScriptExtractionConfig
 } from '../../types';
-import { type ErrorHandler, withErrorHandling } from '..';
+import { type ErrorHandler, withErrorHandling } from '../index';
 
 /**
  * Coordinates all extraction operations for components
@@ -30,16 +30,18 @@ import { type ErrorHandler, withErrorHandling } from '..';
 export class ExtractionCoordinator {
   private extractorFactory: ExtractorFactory;
   private config: ProcessingConfig;
+  private errorHandler: ErrorHandler;
   private configPath: string | undefined;
   /** What the package exports; null without a tsconfig, where nothing says so. */
   private surface: ComponentSurface | null = null;
 
   constructor(
     config: ProcessingConfig,
-    private errorHandler: ErrorHandler,
+    errorHandler: ErrorHandler,
     inputTypeScript?: TypeScriptConfig
   ) {
     this.config = config;
+    this.errorHandler = errorHandler;
     const tsConfig = ExtractionCoordinator.resolveTsExtractionConfig(config, inputTypeScript);
     this.configPath = tsConfig?.configPath;
     this.extractorFactory = ExtractorFactory.getInstance(tsConfig);

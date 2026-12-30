@@ -12,7 +12,7 @@ import {
   GenerationCoordinator,
   PipelineException,
   withErrorHandling
-} from '..';
+} from '../index';
 
 /**
  * Main orchestrator for the documentation generation pipeline.

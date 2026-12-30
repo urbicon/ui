@@ -1,7 +1,8 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { glob } from 'glob';
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { parseSource } from '../../extractors/typescript/compiler';
 import type {
   ComponentFiles,
   ComponentInfo,
@@ -173,12 +174,7 @@ export class ComponentFinder {
     // Cheap pre-filter before paying for an AST parse.
     if (!content.includes('@standalone')) return [];
 
-    const sourceFile = ts.createSourceFile(
-      indexFilePath,
-      content,
-      ts.ScriptTarget.Latest,
-      /* setParentNodes */ true
-    );
+    const sourceFile = parseSource(indexFilePath, content);
 
     const svelteExports: string[] = [];
     const standaloneProps = new Set<string>();

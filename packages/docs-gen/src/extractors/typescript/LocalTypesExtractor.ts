@@ -1,7 +1,9 @@
+import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
 import type { TypeDefinition } from '../../types';
 import { repoRelativePackagePath } from '../../utils/repo-path';
+import { declarationsOf } from './compiler';
 import { TypeScriptBaseExtractor } from './TypeScriptBaseExtractor';
 
 interface LocalTypesExtractionInput {
@@ -28,7 +30,7 @@ const MAX_TYPES_PER_COMPONENT = 40;
  *
  * When the extractor is program-backed (configPath set), a second pass
  * resolves the file's *type-only imports* (`import type { GuideTour } from
- * '#lib/utils/index.js'`) through the shared ts.Program to their declarations inside
+ * '#lib/utils/index.js'`) through the shared program to their declarations inside
  * the package sources and includes those too (scope: 'imported'), following
  * type references transitively up to a bounded depth — so e.g. GuideTour
  * pulls in GuideStep and its analytics event payloads. Classes are rendered
@@ -103,7 +105,7 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
       for (const element of clause.namedBindings.elements) {
         // Value imports (functions, tv configs, …) are deliberately not
         // documented as types — only `import type` / `{ type X }` bindings.
-        if (!clause.isTypeOnly && !element.isTypeOnly) continue;
+        if (clause.phaseModifier !== ts.SyntaxKind.TypeKeyword && !element.isTypeOnly) continue;
         const decl = this.resolveCrossFileDeclaration(element.name);
         if (!decl) continue;
         const name = element.name.text;
@@ -195,15 +197,16 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
       if (ts.isIndexedAccessTypeNode(node)) {
         const from = this.checker.getTypeFromTypeNode(node.objectType);
         for (const key of this.resolveTypeNodeLiterals(node.indexType)) {
-          const member = this.checker.getPropertyOfType(from, key)?.declarations?.[0];
+          const symbol = this.checker.getPropertyOfType(from, key);
+          const [member] = symbol ? declarationsOf(symbol) : [];
           if (member && this.isInPackageSources(member.getSourceFile())) visit(member);
         }
       }
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
     for (const declaration of propsTypes) {
       const type = this.checker.getTypeAtLocation(declaration.name);
-      for (const arm of type.isUnion() ? type.types : [type]) {
+      for (const arm of type.isUnionType() ? type.getTypes() : [type]) {
         for (const member of this.resolveMembers(arm, declaration)) {
           if (member.declaration && !member.outsidePackage) visit(member.declaration);
         }
@@ -215,8 +218,9 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
   /** The `@urbicon-ui/…` package beside this one that ships the file, if any. */
   private siblingPackageOf(fileName: string): string | null {
     const root = path.resolve(fileName).match(/^(.*\/packages\/[^/]+)\/(?:dist|src)\//)?.[1];
-    const manifest = root ? ts.sys.readFile(path.join(root, 'package.json')) : undefined;
-    return manifest ? ((JSON.parse(manifest) as { name?: string }).name ?? null) : null;
+    const manifest = root && path.join(root, 'package.json');
+    if (!manifest || !existsSync(manifest)) return null;
+    return (JSON.parse(readFileSync(manifest, 'utf-8')) as { name?: string }).name ?? null;
   }
 
   private toTypeDefinition(
@@ -315,7 +319,7 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
     if (!decl.heritageClauses) return { text: '', count: 0 };
 
     for (const member of decl.members) {
-      const name = member.name && ts.isIdentifier(member.name) ? member.name.text : null;
+      const name = this.identifierOf(member);
       if (name) ownNames.add(name);
     }
 
@@ -325,16 +329,16 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
     for (const clause of decl.heritageClauses) {
       if (clause.token !== ts.SyntaxKind.ExtendsKeyword) continue;
       for (const heritageType of clause.types) {
-        const baseName = heritageType.expression.getText();
+        const baseName = this.heritageName(heritageType).getText();
         if (seen.has(baseName)) continue;
         seen.add(baseName);
 
-        const baseDecl = this.resolveCrossFileInterface(heritageType.expression);
+        const baseDecl = this.resolveCrossFileInterface(this.heritageName(heritageType));
         if (!baseDecl?.members.length) continue;
 
         const baseFile = baseDecl.getSourceFile();
         const kept = baseDecl.members.filter((member) => {
-          const name = member.name && ts.isIdentifier(member.name) ? member.name.text : null;
+          const name = this.identifierOf(member);
           return !name || !ownNames.has(name);
         });
         if (kept.length > 0) {
@@ -345,7 +349,7 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
           count += kept.length;
         }
         for (const member of baseDecl.members) {
-          const name = member.name && ts.isIdentifier(member.name) ? member.name.text : null;
+          const name = this.identifierOf(member);
           if (name) ownNames.add(name);
         }
 
@@ -390,19 +394,12 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
   }
 
   private isPublicClassMember(member: ts.ClassElement): boolean {
-    if (member.name && ts.isPrivateIdentifier(member.name)) return false;
-    if (ts.canHaveModifiers(member)) {
-      const modifiers = ts.getModifiers(member) ?? [];
-      if (
-        modifiers.some(
-          (m) =>
-            m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword
-        )
-      ) {
-        return false;
-      }
-    }
-    return true;
+    const name = ts.getNameOfDeclaration(member);
+    if (name && ts.isPrivateIdentifier(name)) return false;
+    return !(
+      this.hasModifier(member, ts.SyntaxKind.PrivateKeyword) ||
+      this.hasModifier(member, ts.SyntaxKind.ProtectedKeyword)
+    );
   }
 
   /**
@@ -437,11 +434,13 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
 
     const found: SupportedTypeDeclaration[] = [];
     const visit = (node: ts.Node): void => {
-      if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) {
+      // Not the base an interface extends: `renderInheritedMembers` prints its members.
+      const isBase = ts.isHeritageClause(node.parent);
+      if (ts.isTypeReferenceNode(node) && !isBase && ts.isIdentifier(node.typeName)) {
         const resolved = this.resolveCrossFileDeclaration(node.typeName);
         if (resolved) found.push(resolved);
       }
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
     for (const root of roots) visit(root);
     return found;
@@ -456,7 +455,7 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
     const sourcePath = this.toRepoRelativePath(sourceFile.fileName);
     sourceFile.forEachChild((node) => {
       // type alias: export type Name = ...
-      if (ts.isTypeAliasDeclaration(node) && this.hasExportModifier(node)) {
+      if (ts.isTypeAliasDeclaration(node) && this.hasModifier(node, ts.SyntaxKind.ExportKeyword)) {
         const name = node.name?.getText() || '';
         if (!name || existing.has(name)) return;
         const rhs = node.type?.getText() || 'unknown';
@@ -474,7 +473,7 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
       }
 
       // interface: export interface Name { ... }
-      if (ts.isInterfaceDeclaration(node) && this.hasExportModifier(node)) {
+      if (ts.isInterfaceDeclaration(node) && this.hasModifier(node, ts.SyntaxKind.ExportKeyword)) {
         const name = node.name?.getText() || '';
         if (!name || existing.has(name)) return;
         // Same rule as for imported types — see `renderInheritedMembers`.
@@ -515,10 +514,13 @@ export class LocalTypesExtractor extends TypeScriptBaseExtractor<
     return path.basename(resolved);
   }
 
-  private hasExportModifier(node: ts.Node): boolean {
-    if (!ts.canHaveModifiers(node)) return false;
-    const modifiers = ts.getModifiers(node);
-    return (modifiers ?? []).some((m: ts.ModifierLike) => m.kind === ts.SyntaxKind.ExportKeyword);
+  private hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
+    return ts.canHaveModifiers(node) && Boolean(node.modifiers?.some((m) => m.kind === kind));
+  }
+
+  private identifierOf(member: ts.Declaration): string | null {
+    const name = ts.getNameOfDeclaration(member);
+    return name && ts.isIdentifier(name) ? name.text : null;
   }
 
   private async findVariantsFile(

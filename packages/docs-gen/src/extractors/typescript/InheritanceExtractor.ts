@@ -1,4 +1,4 @@
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
 import type {
   ExtractionResult,
   InheritanceExtractionConfig,
@@ -127,11 +127,11 @@ export class InheritanceExtractor extends TypeScriptBaseExtractor<
   }
 
   private async processHeritageType(
-    heritageType: ts.ExpressionWithTypeArguments,
+    heritageType: ts.HeritageClauseElement,
     sourceFile: ts.SourceFile,
     depth: number
   ): Promise<InheritanceInfo | null> {
-    const typeName = heritageType.expression.getText();
+    const typeName = this.heritageName(heritageType).getText();
     console.log(`🔍 Processing heritage type: ${typeName} (depth: ${depth})`);
 
     // Handle different inheritance patterns
@@ -160,7 +160,7 @@ export class InheritanceExtractor extends TypeScriptBaseExtractor<
     // Cross-file: resolve an imported base interface through the shared
     // program (package sources only; no-op in single-file mode). Reuses the
     // local-interface path, recursing into the resolved file's own heritage.
-    const resolvedInterface = this.resolveCrossFileInterface(heritageType.expression);
+    const resolvedInterface = this.resolveCrossFileInterface(this.heritageName(heritageType));
     if (resolvedInterface) {
       console.log(
         `🌉 Resolved heritage ${typeName} from ${resolvedInterface.getSourceFile().fileName}`
@@ -197,7 +197,7 @@ export class InheritanceExtractor extends TypeScriptBaseExtractor<
    * members they let through are rows of the component's `props`, resolved
    * there (PropsExtractor) and nowhere else.
    */
-  private handleOmitPattern(heritageType: ts.ExpressionWithTypeArguments): InheritanceInfo {
+  private handleOmitPattern(heritageType: ts.HeritageClauseElement): InheritanceInfo {
     const clause = this.heritageClauseLabel(heritageType);
     console.log(`✂️ Handling Omit pattern: ${clause}`);
     const baseType = this.heritageBaseTypeText(heritageType) ?? '';
@@ -213,7 +213,7 @@ export class InheritanceExtractor extends TypeScriptBaseExtractor<
     };
   }
 
-  private handlePickPattern(heritageType: ts.ExpressionWithTypeArguments): InheritanceInfo {
+  private handlePickPattern(heritageType: ts.HeritageClauseElement): InheritanceInfo {
     const clause = this.heritageClauseLabel(heritageType);
     console.log(`🎯 Handling Pick pattern: ${clause}`);
     return { typeName: clause, source: 'pick-pattern' };
@@ -290,7 +290,7 @@ export class InheritanceExtractor extends TypeScriptBaseExtractor<
 
     // Extract props from local interface
     for (const member of interfaceNode.members) {
-      if (ts.isPropertySignature(member)) {
+      if (ts.isPropertySignatureDeclaration(member)) {
         const prop = this.extractPropFromMember(member);
         if (prop) {
           prop.source = {
@@ -323,7 +323,7 @@ export class InheritanceExtractor extends TypeScriptBaseExtractor<
 
   private handleExternalType(
     typeName: string,
-    heritageType: ts.ExpressionWithTypeArguments
+    heritageType: ts.HeritageClauseElement
   ): InheritanceInfo {
     console.log(`🌍 Handling external type: ${typeName}`);
 
@@ -364,12 +364,14 @@ export class InheritanceExtractor extends TypeScriptBaseExtractor<
   // UTILITY METHODS
   // ==========================================
 
-  private isOmitPattern(heritageType: ts.ExpressionWithTypeArguments): boolean {
-    return heritageType.expression.getText().startsWith('Omit');
+  private isOmitPattern(heritageType: ts.HeritageClauseElement): boolean {
+    return this.heritageName(heritageType).getText().startsWith('Omit');
   }
 
-  private isPickPattern(heritageType: ts.ExpressionWithTypeArguments): boolean {
-    return heritageType.expression.getText() === 'Pick' && !!heritageType.typeArguments?.length;
+  private isPickPattern(heritageType: ts.HeritageClauseElement): boolean {
+    return (
+      this.heritageName(heritageType).getText() === 'Pick' && !!heritageType.typeArguments?.length
+    );
   }
 
   private isHTMLAttributes(typeName: string): boolean {
@@ -415,7 +417,7 @@ export class InheritanceExtractor extends TypeScriptBaseExtractor<
     return urlMap[typeName];
   }
 
-  private extractPropFromMember(member: ts.PropertySignature): PropInfo | null {
+  private extractPropFromMember(member: ts.PropertySignatureDeclaration): PropInfo | null {
     const propName = this.getPropertyName(member);
     if (!propName) return null;
 

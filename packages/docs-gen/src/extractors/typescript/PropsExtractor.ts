@@ -1,7 +1,9 @@
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { type Type, TypeFlags } from 'typescript/sync';
 import type { ExtractionResult, PropInfo, TypeScriptExtractionConfig } from '../../types';
 import { type ArmCondition, describeArms, joinTypes, type UnionArm } from '../../utils/props-union';
 import type { PatternProp } from '../svelte/props-pattern';
+import { declarationsOf } from './compiler';
 import { type ResolvedMember, TypeScriptBaseExtractor } from './TypeScriptBaseExtractor';
 
 interface PropsExtractionInput {
@@ -27,7 +29,7 @@ interface PropsDeclaration {
 
 /** One member of a props union: `SelectMultipleProps<T>` in `SelectProps<T>`. */
 interface PropsArm {
-  type: ts.Type;
+  type: Type;
   rows: Map<string, ArmRow>;
 }
 
@@ -298,12 +300,12 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
   }
 
   /** The members of a props union in the order the source lists them, else the type itself. */
-  private armTypes(node: ts.InterfaceDeclaration | ts.TypeAliasDeclaration): ts.Type[] {
-    const written = (typeNode: ts.TypeNode): ts.Type[] => {
+  private armTypes(node: ts.InterfaceDeclaration | ts.TypeAliasDeclaration): readonly Type[] {
+    const written = (typeNode: ts.TypeNode): readonly Type[] => {
       if (ts.isParenthesizedTypeNode(typeNode)) return written(typeNode.type);
       if (ts.isUnionTypeNode(typeNode)) return typeNode.types.flatMap(written);
       const type = this.checker.getTypeFromTypeNode(typeNode);
-      return type.isUnion() ? type.types : [type];
+      return type.isUnionType() ? type.getTypes() : [type];
     };
     if (ts.isTypeAliasDeclaration(node)) return [...new Set(written(node.type))];
     return [this.checker.getTypeAtLocation(node.name)];
@@ -606,7 +608,7 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
 
       const target = ts.isTypeReferenceNode(node) ? node.typeName : node.expression;
       const name = target.getText();
-      if (this.checker.getTypeAtLocation(node).flags & ts.TypeFlags.Any) {
+      if (this.checker.getTypeAtLocation(node).flags & TypeFlags.Any) {
         throw new Error(
           `${name} in ${node.getSourceFile().fileName} does not resolve to a type, so the props ` +
             'it brings would be missing from the entry. Check its import, and that the package ' +
@@ -635,9 +637,13 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
       // Its members have to be the platform's: `VariantProps<typeof xVariants>` is a
       // foreign name over axes this package declares.
       const members = this.checker.getTypeAtLocation(node).getProperties();
-      const isForeign = members.some((m) =>
-        m.declarations?.every((d) => !this.isInPackageSources(d.getSourceFile()))
-      );
+      const isForeign = members.some((m) => {
+        const declarations = declarationsOf(m);
+        return (
+          declarations.length > 0 &&
+          declarations.every((d) => !this.isInPackageSources(d.getSourceFile()))
+        );
+      });
       if (!isForeign) return;
       const key = node.getText().replace(/\s+/g, ' ');
       const known = bags.get(key);
@@ -667,12 +673,12 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
   }
 
   private extractPropFromMember(
-    member: ts.PropertySignature | ts.MethodSignature,
+    member: ts.PropertySignatureDeclaration | ts.MethodSignatureDeclaration,
     propName: string
   ): PropInfo {
     // A method's `type` node is what it returns, not the member's type; that row
     // takes its type and values from the checker (`propFromMember`).
-    const typeNode = ts.isPropertySignature(member) ? member.type : undefined;
+    const typeNode = ts.isPropertySignatureDeclaration(member) ? member.type : undefined;
     const propType = this.getTypeString(typeNode);
     const isRequired = this.isPropertyRequired(member);
 
@@ -769,7 +775,7 @@ export class PropsExtractor extends TypeScriptBaseExtractor<PropsExtractionInput
   // ==========================================
 
   private extractJSDocExamples(
-    member: ts.PropertySignature | ts.MethodSignature
+    member: ts.PropertySignatureDeclaration | ts.MethodSignatureDeclaration
   ): PropInfo['examples'] {
     const examples: NonNullable<PropInfo['examples']> = [];
 

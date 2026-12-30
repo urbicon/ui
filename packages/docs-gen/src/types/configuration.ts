@@ -164,7 +164,7 @@ export interface TypeScriptExtractionConfig {
    * resolve cross-file types — imported `*Props` bases in heritage clauses,
    * `Omit<ImportedProps, …>` patterns, and type-only imports — from the
    * package **sources**. When omitted, extraction stays single-file
-   * (isolated `ts.createSourceFile`), as before.
+   * (each file parsed on its own), as before.
    *
    * Authored on `input.typescript` (`TypeScriptConfig.configPath`) by the
    * `ConfigurationFactory` presets; the pipeline merges it into this

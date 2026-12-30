@@ -1,8 +1,16 @@
+import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import * as ts from 'typescript';
+import {
+  type Checker,
+  flattenDiagnosticMessage,
+  type ParsedCommandLine,
+  type Program,
+  type Symbol as TypeSymbol
+} from 'typescript/sync';
+import { compiler } from './compiler';
 
 /**
- * Shared, per-tsconfig `ts.Program` cache.
+ * Shared, per-tsconfig `Program` cache.
  *
  * Five extractor classes derive from TypeScriptBaseExtractor and each used to
  * build its own (always empty) program. With a real tsconfig wired in, a
@@ -20,9 +28,8 @@ import * as ts from 'typescript';
  */
 
 export interface ProgramBundle {
-  program: ts.Program;
-  checker: ts.TypeChecker;
-  compilerOptions: ts.CompilerOptions;
+  program: Program;
+  checker: Checker;
   /** Directory of the tsconfig — treated as the package root for source guards. */
   packageRoot: string;
   /**
@@ -34,7 +41,7 @@ export interface ProgramBundle {
    */
   publicExportNames: ReadonlySet<string> | null;
   /** The symbols behind those names. */
-  publicExports: ReadonlyMap<string, ts.Symbol> | null;
+  publicExports: ReadonlyMap<string, TypeSymbol> | null;
   /**
    * Why the surface above is `null` even though the manifest *declared* typed
    * entries — a broken `dist/types/*.d.ts` → `src/lib/*` mapping, or an unreadable
@@ -54,10 +61,10 @@ const bundles = new Map<string, ProgramBundle>();
  * file is missing or has config-level diagnostics. Cheap (~5–15ms) — used
  * both for eager validation at pipeline start and for program construction.
  */
-export function parseTsConfig(configPath: string): ts.ParsedCommandLine {
+export function parseTsConfig(configPath: string): ParsedCommandLine {
   const resolved = path.resolve(configPath);
 
-  if (!ts.sys.fileExists(resolved)) {
+  if (!existsSync(resolved)) {
     throw new Error(
       `docs-gen: tsconfig not found at ${resolved}. ` +
         `The extraction config sets typescript.configPath, so cross-file type resolution is expected — ` +
@@ -65,24 +72,9 @@ export function parseTsConfig(configPath: string): ts.ParsedCommandLine {
     );
   }
 
-  const configFile = ts.readConfigFile(resolved, ts.sys.readFile);
-  if (configFile.error) {
-    throw new Error(
-      `docs-gen: failed to read tsconfig ${resolved}: ${ts.flattenDiagnosticMessageText(configFile.error.messageText, ' ')}`
-    );
-  }
-
-  const parsed = ts.parseJsonConfigFileContent(
-    configFile.config,
-    ts.sys,
-    path.dirname(resolved),
-    undefined,
-    resolved
-  );
+  const parsed = compiler().parseConfigFile(resolved);
   if (parsed.errors.length > 0) {
-    const details = parsed.errors
-      .map((e) => ts.flattenDiagnosticMessageText(e.messageText, ' '))
-      .join('; ');
+    const details = parsed.errors.map((e) => flattenDiagnosticMessage(e, ' ')).join('; ');
     const hint = details.includes('$app/tsconfig')
       ? ' — run `svelte-kit sync` in the package, which writes node_modules/$app/tsconfig.json'
       : '';
@@ -152,20 +144,12 @@ export function getProgramBundle(configPath: string): ProgramBundle {
   if (cached) return cached;
 
   const parsed = parseTsConfig(resolved);
-  const compilerOptions: ts.CompilerOptions = {
-    ...parsed.options,
-    // Documentation extraction never emits and never type-checks libs.
-    noEmit: true,
-    skipLibCheck: true
-  };
-
-  const program = ts.createProgram(parsed.fileNames, compilerOptions);
-  const checker = program.getTypeChecker();
+  const program = compiler().createProgram(parsed.fileNames, parsed.options);
+  const { checker } = program.getProject();
   const packageRoot = path.dirname(resolved);
   const bundle: ProgramBundle = {
     program,
     checker,
-    compilerOptions,
     packageRoot,
     publicExportNames: null,
     publicExports: null,
@@ -196,11 +180,11 @@ function publicEntrySourceCandidates(packageRoot: string): {
   failure: string | null;
 } {
   const manifestPath = path.join(packageRoot, 'package.json');
-  if (!ts.sys.fileExists(manifestPath)) return { paths: [], failure: null };
+  if (!existsSync(manifestPath)) return { paths: [], failure: null };
 
   let manifest: { exports?: unknown };
   try {
-    manifest = JSON.parse(ts.sys.readFile(manifestPath) ?? '{}');
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
   } catch (error) {
     return {
       paths: [],
@@ -243,15 +227,15 @@ function publicEntrySourceCandidates(packageRoot: string): {
  * documented unknown case and yields `null` without a failure.
  */
 function resolvePublicExportNames(
-  program: ts.Program,
-  checker: ts.TypeChecker,
+  program: Program,
+  checker: Checker,
   packageRoot: string
-): { symbols: ReadonlyMap<string, ts.Symbol> | null; failure: string | null } {
+): { symbols: ReadonlyMap<string, TypeSymbol> | null; failure: string | null } {
   const candidates = publicEntrySourceCandidates(packageRoot);
   if (candidates.failure) return { symbols: null, failure: candidates.failure };
   if (candidates.paths.length === 0) return { symbols: null, failure: null };
 
-  const symbols = new Map<string, ts.Symbol>();
+  const symbols = new Map<string, TypeSymbol>();
   let resolved = 0;
   for (const candidate of candidates.paths) {
     const sourceFile = program.getSourceFile(candidate);
@@ -260,7 +244,7 @@ function resolvePublicExportNames(
     if (!moduleSymbol) continue;
     resolved++;
     for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
-      if (!symbols.has(symbol.getName())) symbols.set(symbol.getName(), symbol);
+      if (!symbols.has(symbol.name)) symbols.set(symbol.name, symbol);
     }
   }
 

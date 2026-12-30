@@ -15,20 +15,23 @@
 // `file:line:column`, rather than silently degrading to `{}` — a wrong-but-quiet
 // docsConfig would silently drop a component's documentation settings.
 
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { parseSource } from '../extractors/typescript/compiler';
 
 /**
  * Raised when the `docsConfig` export cannot be folded into a static value.
  * Carries the position in the *original* .svelte file (see `maskToScriptBodies`).
  */
 export class StaticDocsConfigError extends Error {
-  constructor(
-    message: string,
-    readonly file: string,
-    readonly line: number,
-    readonly column: number
-  ) {
+  readonly file: string;
+  readonly line: number;
+  readonly column: number;
+
+  constructor(message: string, file: string, line: number, column: number) {
     super(`${file}:${line}:${column}: ${message}`);
+    this.file = file;
+    this.line = line;
+    this.column = column;
     this.name = 'StaticDocsConfigError';
   }
 }
@@ -111,7 +114,7 @@ export function foldStaticExpression(
   if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) {
     return foldStaticExpression(node.expression, sourceFile, file);
   }
-  if (ts.isTypeAssertionExpression(node)) {
+  if (ts.isTypeAssertion(node)) {
     return foldStaticExpression(node.expression, sourceFile, file);
   }
 
@@ -151,7 +154,7 @@ export function foldStaticExpression(
           property,
           sourceFile,
           file,
-          `shorthand property '${property.name.text}' references a binding and cannot be evaluated statically`
+          `shorthand property '${property.name.getText()}' references a binding and cannot be evaluated statically`
         );
       }
       if (!ts.isPropertyAssignment(property)) {
@@ -228,13 +231,7 @@ export function parseDocsConfigFromSvelte(
   content: string,
   file: string
 ): Record<string, unknown> | null {
-  const sourceFile = ts.createSourceFile(
-    file,
-    maskToScriptBodies(content),
-    ts.ScriptTarget.Latest,
-    /* setParentNodes */ true,
-    ts.ScriptKind.TS
-  );
+  const sourceFile = parseSource(file, maskToScriptBodies(content), ts.ScriptKind.TS);
 
   const initializer = findDocsConfigInitializer(sourceFile);
   if (!initializer) return null;

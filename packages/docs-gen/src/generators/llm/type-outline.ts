@@ -1,7 +1,6 @@
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { compiler, parseSource } from '../../extractors/typescript/compiler';
 import { firstSentence } from '../../utils/first-sentence';
-
-const printer = ts.createPrinter({ removeComments: true });
 
 /** A declaration's first line up to its brace, and one line for each member. */
 export interface TypeOutline {
@@ -19,7 +18,7 @@ export interface TypeOutline {
  * print: counting them names no key.
  */
 export function outlineDeclaration(code: string): TypeOutline | null {
-  const source = ts.createSourceFile('type.d.ts', code, ts.ScriptTarget.Latest, true);
+  const source = parseSource('type.d.ts', code);
   const declaration = source.statements[0];
   if (!declaration) return null;
 
@@ -34,11 +33,11 @@ export function outlineDeclaration(code: string): TypeOutline | null {
   } else return null;
 
   const outlined = members.map((member) => {
-    const signature = signatureOf(member, source);
+    const signature = signatureOf(member);
     const doc = ts.getJSDocCommentsAndTags(member).find(ts.isJSDoc)?.comment;
     const sentence = doc ? firstSentence(ts.getTextOfJSDocComment(doc) ?? '') : '';
     return {
-      name: member.name?.getText(source) ?? signature,
+      name: ts.getNameOfDeclaration(member)?.getText() ?? signature,
       line: `  ${signature}${sentence ? ` // ${sentence}` : ''}`
     };
   });
@@ -76,15 +75,12 @@ export function renderOutline(
 const MAX_NESTED_LENGTH = 120;
 const COUNTED_RE = /\{ \/\* \d+ members \*\/ \};/;
 
-function signatureOf(member: ts.TypeElement | ts.ClassElement, source: ts.SourceFile): string {
-  const text = printer
-    .printNode(ts.EmitHint.Unspecified, member, source)
-    .replace(/\s+/g, ' ')
-    .replace(/;?$/, ';');
-  const nested = ts.isPropertySignature(member) && member.type;
+function signatureOf(member: ts.TypeElement | ts.ClassElement): string {
+  const text = compiler().printer.printNode(member).replace(/\s+/g, ' ').replace(/;?$/, ';');
+  const nested = ts.isPropertySignatureDeclaration(member) && member.type;
   if (!nested || !ts.isTypeLiteralNode(nested) || text.length <= MAX_NESTED_LENGTH) return text;
-  const optional = member.questionToken ? '?' : '';
-  return `${member.name.getText(source)}${optional}: { /* ${nested.members.length} members */ };`;
+  const optional = member.postfixToken ? '?' : '';
+  return `${member.name.getText()}${optional}: { /* ${nested.members.length} members */ };`;
 }
 
 /**

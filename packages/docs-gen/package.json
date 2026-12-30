@@ -44,7 +44,7 @@
     "clean": "rm -rf dist",
     "clean-all": "bun --bun run clean && rm -rf node_modules",
     "dev": "tsc -b --watch",
-    "docs:gen": "bun --bun src/cli/CLI.ts generate",
+    "docs:gen": "node --import ./scripts/resolve-sources.mjs src/cli/index.ts generate",
     "lint": "biome check src",
     "lint:fix": "biome check src --write",
     "test": "vitest run",

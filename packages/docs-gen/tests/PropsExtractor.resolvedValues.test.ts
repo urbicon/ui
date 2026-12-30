@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PropsExtractor } from '../src/extractors/typescript/PropsExtractor';
 import type { PropInfo } from '../src/types';

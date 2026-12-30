@@ -1,8 +1,11 @@
+import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { type Checker, IndexKind, SymbolFlags, type Symbol as TypeSymbol } from 'typescript/sync';
 import type { SubcomponentInfo } from '../../types';
 import { firstSentence } from '../../utils/first-sentence';
 import { type PropsPattern, readPropsPattern } from '../svelte/props-pattern';
+import { declarationsOf } from './compiler';
 import { getProgramBundle } from './ProgramCache';
 import type { PropsExtractor } from './PropsExtractor';
 
@@ -34,13 +37,12 @@ export class ComponentSurface {
   private readonly parts = new Map<string, ComponentExport[]>();
   /** Exported beside a documented component, with props that no type of the package names. */
   readonly undocumented: string[] = [];
-  private readonly symbols: ReadonlyMap<string, ts.Symbol>;
-  private readonly checker: ts.TypeChecker;
+  private readonly symbols: ReadonlyMap<string, TypeSymbol>;
+  private readonly checker: Checker;
+  private readonly documented: readonly DocumentedComponent[];
 
-  constructor(
-    configPath: string,
-    private readonly documented: readonly DocumentedComponent[]
-  ) {
+  constructor(configPath: string, documented: readonly DocumentedComponent[]) {
+    this.documented = documented;
     const bundle = getProgramBundle(configPath);
     this.checker = bundle.checker;
     this.symbols = bundle.publicExports ?? new Map();
@@ -79,9 +81,7 @@ export class ComponentSurface {
   patternOf(file: string): PropsPattern | null {
     const cached = this.patterns.get(file);
     if (cached !== undefined) return cached;
-    const source = ts.sys.readFile(file);
-    if (source === undefined) throw new Error(`Could not read ${file}`);
-    const pattern = readPropsPattern(source, file);
+    const pattern = readPropsPattern(readFileSync(file, 'utf-8'), file);
     this.patterns.set(file, pattern);
     return pattern;
   }
@@ -158,9 +158,9 @@ export class ComponentSurface {
     const symbol = this.symbols.get(`${name}Props`);
     if (!symbol) return null;
     const target =
-      symbol.flags & ts.SymbolFlags.Alias ? this.checker.getAliasedSymbol(symbol) : symbol;
+      symbol.flags & SymbolFlags.Alias ? this.checker.getAliasedSymbol(symbol) : symbol;
     return (
-      target.declarations?.find(
+      declarationsOf(target).find(
         (d): d is ts.InterfaceDeclaration | ts.TypeAliasDeclaration =>
           ts.isInterfaceDeclaration(d) || ts.isTypeAliasDeclaration(d)
       ) ?? null
@@ -179,26 +179,27 @@ export class ComponentSurface {
     const slotClasses = this.checker.getPropertyOfType(props, 'slotClasses');
     if (!slotClasses) return [];
     const type = this.checker.getNonNullableType(this.checker.getTypeOfSymbol(slotClasses));
-    if (this.checker.getIndexInfoOfType(type, ts.IndexKind.String)) return [...configured];
+    if (this.checker.getIndexInfoOfType(type, IndexKind.String)) return [...configured];
     const names = new Set(this.checker.getPropertiesOfType(type).map((slot) => slot.name));
     const known = configured.filter((slot) => names.has(slot));
     return [...new Set([...known, ...names])];
   }
 
   /** The `export { default as X } from './X.svelte'` behind a public name, if it is one. */
-  private componentExport(symbol: ts.Symbol): ComponentExport | null {
-    let current: ts.Symbol | undefined = symbol;
+  private componentExport(symbol: TypeSymbol): ComponentExport | null {
+    let current: TypeSymbol | undefined = symbol;
     while (current) {
-      for (const declaration of current.declarations ?? []) {
+      for (const declaration of declarationsOf(current)) {
         if (!ts.isExportSpecifier(declaration)) continue;
-        const module = declaration.parent.parent.moduleSpecifier;
+        const statement = declaration.parent.parent;
+        const module = ts.isExportDeclaration(statement) ? statement.moduleSpecifier : undefined;
         if (!module || !ts.isStringLiteral(module) || !module.text.endsWith('.svelte')) continue;
         if ((declaration.propertyName ?? declaration.name).text !== 'default') continue;
         const file = path.resolve(path.dirname(declaration.getSourceFile().fileName), module.text);
-        return ts.sys.fileExists(file) ? { name: symbol.name, file } : null;
+        return existsSync(file) ? { name: symbol.name, file } : null;
       }
       current =
-        current.flags & ts.SymbolFlags.Alias
+        current.flags & SymbolFlags.Alias
           ? this.checker.getImmediateAliasedSymbol(current)
           : undefined;
     }
