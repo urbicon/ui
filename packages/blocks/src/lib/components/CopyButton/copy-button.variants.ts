@@ -32,6 +32,12 @@ export const copyButtonVariants = tv({
   }
 });
 
+/**
+ * Icon-only, the button is as wide as the Button's touch floor is high, or a
+ * small one is an upright oval. Not an axis: one would become a documented prop.
+ */
+export const ICON_ONLY_WIDTH = 'blocks-touch-width';
+
 export type CopyButtonVariants = VariantProps<typeof copyButtonVariants>;
 /** The slot names `slotClasses` accepts. */
 export type CopyButtonSlots = SlotNames<typeof copyButtonVariants>;

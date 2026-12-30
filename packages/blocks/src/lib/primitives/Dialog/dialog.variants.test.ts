@@ -64,6 +64,16 @@ describe('dialogVariants', () => {
     const center = dialogVariants({ placement: 'center' });
     expect(center.dialog()).toContain('items-center');
 
+    // From `sm` up, and at the top on a phone too, the panel is as high as the
+    // padding leaves room for: no second number that could disagree with it.
+    const heights = (styles: typeof top) =>
+      styles
+        .panel()
+        .split(' ')
+        .filter((cls) => cls.includes('max-h'));
+    expect(heights(center)).toEqual(['max-h-[85dvh]', 'sm:max-h-full']);
+    expect(heights(top)).toEqual(['sm:max-h-full', 'max-h-full']);
+
     // A sheet rounds its top corners only; a panel off the bottom edge rounds all four.
     const radii = (styles: typeof top, own?: string) =>
       styles

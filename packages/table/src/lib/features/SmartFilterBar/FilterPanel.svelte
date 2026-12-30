@@ -277,7 +277,7 @@
     void tick().then(() => panelElement?.focus());
   }
 
-  const styles = filterPanelVariants();
+  const styles = $derived(filterPanelVariants({ surface }));
 </script>
 
 <!-- `tabindex="-1"`: not a tab stop, but a place focus can be PUT when the row

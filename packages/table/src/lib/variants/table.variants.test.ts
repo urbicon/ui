@@ -453,7 +453,7 @@ describe('smartFilterBarVariants — compact bar', () => {
     // No width-keyed survivor: the old rule fired unconditionally and cancelled
     // itself at `@md`, so either half left behind would resurrect it.
     expect(actions).not.toMatch(/@md:\[&_button/);
-    expect(actions).not.toMatch(/(?<!pointer-coarse:)\[&_button\[aria-haspopup\][^\s]*min-h-11/);
+    expect(actions).not.toMatch(/(?<!pointer-coarse:)\[&_button\[aria-haspopup\][^\s]*min-[hw]-11/);
   });
 
   // #133: the bar knew its capsule/sheet threshold twice — as `@md` in CSS and

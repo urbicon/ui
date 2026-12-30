@@ -68,7 +68,13 @@ export interface DialogProps extends Omit<HTMLDialogAttributes, 'children' | 'op
   /** Controls the maximum width of the dialog panel. @default 'sm' */
   size?: DialogVariants['size'];
 
-  /** Vertical placement within the viewport. Use 'top' for command-palette style positioning. @default 'center' */
+  /**
+   * Vertical placement within the viewport. `'top'` is for command-palette style
+   * positioning: 48 px below the top edge on a phone, 64 px from 640 px up.
+   * `'center'` is a sheet at the bottom edge on a phone.
+   * @default 'center'
+   * @summary Vertical placement within the viewport; `'top'` suits a command palette.
+   */
   placement?: DialogVariants['placement'];
 
   /**

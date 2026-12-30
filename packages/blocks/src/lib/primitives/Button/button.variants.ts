@@ -13,6 +13,8 @@ export const buttonVariants = tv({
       // ripple mint sets its own.
       'relative inline-flex items-center justify-center gap-2',
       'font-medium text-center whitespace-nowrap border cursor-pointer select-none',
+      // Height only: a `min-width` would take the label's floor (above) away.
+      'blocks-touch-height',
       // `scale`, NOT `transform`: Tailwind 4 emits `scale-*` as the discrete
       // CSS `scale:` property, so a list naming only `transform` never animates
       // the press cue (`active:scale-[0.98]` / `pressed`) — it would jump.
