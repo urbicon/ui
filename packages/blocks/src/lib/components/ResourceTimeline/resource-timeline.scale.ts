@@ -6,7 +6,8 @@
  * measures them; everything a browser has to paint before that is in percent, so only the rows and
  * the side of a label can change once it has.
  */
-import { addDays, clampDate, daysBetween, endOfWeek, formatDate } from '#lib/date/index.js';
+import { nextDay } from '#lib/date/compare.js';
+import { clampDate, daysBetween, endOfWeek, formatDate } from '#lib/date/index.js';
 import { packSpans } from '#lib/internal/date-grid/pack-spans.js';
 import { parseTimelineDate, type TimelineWindow } from './resource-timeline.engine';
 import type {
@@ -62,7 +63,7 @@ export function getTimelineSegments(
       days: daysBetween(date, end) + 1,
       left: (daysBetween(win.start, date) / total) * 100
     });
-    date = addDays(end, 1);
+    date = nextDay(end);
   }
   return segments;
 }

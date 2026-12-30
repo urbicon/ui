@@ -116,15 +116,15 @@ export const resourceTimelineVariants = tv({
     scale: '@container w-full',
     axis: 'grid min-w-0',
     segment: [
-      'min-w-0 overflow-hidden whitespace-nowrap',
-      'border-l border-border-hairline first:border-l-0',
+      'min-w-0 whitespace-nowrap',
+      'border-s border-border-hairline first:border-s-0',
       'text-text-tertiary tabular-nums select-none'
     ],
     laneTrack: [
       'relative isolate min-w-0',
       'min-h-[calc(2*var(--rt-bar-top)_+_var(--rt-rows)*(var(--rt-bar-h)_+_var(--rt-bar-gap)))]'
     ],
-    gridLine: 'absolute inset-y-0 border-l border-border-hairline pointer-events-none',
+    gridLine: 'absolute inset-y-0 border-s border-border-hairline pointer-events-none',
     // A mark with its label beside it, for an item too short to hold one.
     marker: [
       'absolute z-30 flex items-center rounded-sm h-[var(--rt-bar-h)]',
@@ -141,7 +141,7 @@ export const resourceTimelineVariants = tv({
     // Above the bars, or a line inside a period could not be seen, and below the marks.
     // The ring in the surface colour separates it from a bar of its own colour.
     referenceLine: [
-      'absolute inset-y-0 z-20 w-0.5 -translate-x-1/2 bg-current text-text-secondary',
+      'absolute inset-y-0 z-20 w-0.5 -ms-px bg-current text-text-secondary',
       'ring-1 ring-surface-base pointer-events-none'
     ],
 

@@ -91,23 +91,29 @@
   const widths = new SvelteMap<string, number>();
   const widthOf = (key: string, text: string) => widths.get(key) ?? text.length * LETTER[size];
 
+  // biome-ignore lint/nursery/useSvelteReactiveClasses: the markup fills it while it renders, and nothing follows from it
+  const measurers = new Map<string, Attachment<HTMLElement>>();
+
   /**
-   * Keeps the width of a label's text under `key`. On an element inside the one that cuts the text
-   * off, so that it reports what the label needs and not what it got.
+   * Keeps the width a label needs under `key`, also where it is cut off. The same function for the
+   * same key, always: the layout follows from the widths, so a new one per layout would be attached,
+   * measure, and with that ask for the next layout, without end.
    */
   function measured(key: string): Attachment<HTMLElement> {
-    return (node) => {
+    const known = measurers.get(key);
+    if (known) return known;
+    const measure: Attachment<HTMLElement> = (node) => {
       if (typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(() => {
-        const width = Math.ceil(node.getBoundingClientRect().width);
+        // `scrollWidth` leaves out the border, and both are rounded.
+        const width = Math.max(node.scrollWidth, node.offsetWidth) + 1;
         if (untrack(() => widths.get(key)) !== width) widths.set(key, width);
       });
       observer.observe(node);
-      return () => {
-        observer.disconnect();
-        widths.delete(key);
-      };
+      return () => observer.disconnect();
     };
+    measurers.set(key, measure);
+    return measure;
   }
 
   // --- Layout ---
@@ -167,7 +173,7 @@
     const ink = span.category ? `color:${getContrastTextColor(span.category.color)};` : '';
     return (
       `--rt-span:${width / 100};--rt-row:${row};` +
-      `left:calc(${left}% + var(--rt-bar-inset, 0px));${color(span)}${ink}`
+      `inset-inline-start:calc(${left}% + var(--rt-bar-inset, 0px));${color(span)}${ink}`
     );
   }
 
@@ -179,17 +185,17 @@
     const centre = left + width / 2;
     const place =
       beside?.side === 'before'
-        ? `right:max(0px, ${100 - centre}% - (${half}));flex-direction:row-reverse;`
-        : `left:max(0px, ${centre}% - (${half}));`;
+        ? `inset-inline-end:max(0px, ${100 - centre}% - (${half}));flex-direction:row-reverse;`
+        : `inset-inline-start:max(0px, ${centre}% - (${half}));`;
     return `--rt-row:${row};gap:${LABEL_GAP}px;padding-inline:${MARK_PAD}px;${place}`;
   }
 
   function lineLabelStyle({ side, row, left, color: ink }: PlacedScaleLine): string {
-    const place =
-      side === 'before'
-        ? `right:calc(${100 - left}% - 1px);border-right-width:2px;padding-right:${LABEL_GAP}px;`
-        : `left:calc(${left}% - 1px);border-left-width:2px;padding-left:${LABEL_GAP}px;`;
-    return `top:${row}lh;${place}${ink ? `border-color:${ink};` : ''}`;
+    const [edge, at] = side === 'before' ? ['end', 100 - left] : ['start', left];
+    return (
+      `top:${row}lh;inset-inline-${edge}:calc(${at}% - 1px);border-inline-${edge}-width:2px;` +
+      `padding-inline-${edge}:${LABEL_GAP}px;${ink ? `border-color:${ink};` : ''}`
+    );
   }
 
   const SCALE_TRACK =
@@ -263,12 +269,12 @@
 
     <div class={slot('laneTrack')} style="container-type:inline-size">
       {#each segments.slice(1) as segment (toIso(segment.date))}
-        <span class={slot('gridLine')} style="left:{segment.left}%"></span>
+        <span class={slot('gridLine')} style="inset-inline-start:{segment.left}%"></span>
       {/each}
       {#each placedLines.lines as line (line.key)}
         <span
           class={slot('referenceLine', line.isToday ? 'text-text-primary' : undefined)}
-          style="left:{line.left}%{line.color ? `;color:${line.color}` : ''}"
+          style="inset-inline-start:{line.left}%{line.color ? `;color:${line.color}` : ''}"
         ></span>
       {/each}
 
@@ -285,11 +291,11 @@
                     style="width:{markWidth(entry.width)};height:{MARK_SIZE}px;{color(span)}"
                   ></span>
                   {#if spanSnippet || getLabel}
-                    <span class={slot('markerLabel')} style="max-width:{beside.room}px">
-                      <span class="inline-block" {@attach measured(itemKey(index, span))}>
-                        {@render content(span)}
-                      </span>
-                    </span>
+                    <span
+                      class={slot('markerLabel')}
+                      style="max-width:{beside.room}px"
+                      {@attach measured(itemKey(index, span))}>{@render content(span)}</span
+                    >
                   {/if}
                 {/snippet}
                 {@render item(
@@ -310,8 +316,8 @@
                     'span',
                     [
                       itemState(lane),
-                      !span.isStart && 'rounded-l-none',
-                      !span.isEnd && 'rounded-r-none',
+                      !span.isStart && 'rounded-s-none',
+                      !span.isEnd && 'rounded-e-none',
                       !span.category && 'bg-primary'
                     ]
                       .filter(Boolean)
@@ -346,7 +352,13 @@
           bind:clientWidth={axisWidth}
         >
           {#each segments as segment (toIso(segment.date))}
-            <span class={slot('segment')}>{segment.label}</span>
+            <!-- A label its stretch has no room for wraps to a second line, which is cut off: of
+                 the 31st alone in its week, a "3" would be left. -->
+            <span class={slot('segment')}>
+              <span class="flex h-[1lh] flex-wrap overflow-hidden before:h-full"
+                >{segment.label}</span
+              >
+            </span>
           {/each}
         </div>
         {#if placedLines.lines.length > 0}

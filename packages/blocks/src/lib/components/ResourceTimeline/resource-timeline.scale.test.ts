@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { inTimeZone, ZONES } from '#lib/date/__fixtures__/time-zones.js';
 import { toIso } from '#lib/date/index.js';
 import {
   formatPeriodTitle,
@@ -75,6 +76,14 @@ describe('getTimelineSegments', () => {
   it('starts the weeks on the day you name', () => {
     const sunday = getTimelineSegments(windowOf('2026-07-10', 'month'), 'month', 0, 'en');
     expect(sunday.map(({ label }) => label)).toEqual(['1', '5', '12', '19', '26']);
+  });
+
+  // In Chile the clock skips midnight on 2 September 2029, and the 30th is a week of its own.
+  it.each(ZONES)('covers the month to its last day in %s', (zone) => {
+    const labels = inTimeZone(zone, () =>
+      getTimelineSegments(windowOf('2029-09-10', 'month'), 'month', 0, 'en').map((s) => s.label)
+    );
+    expect(labels).toEqual(['1', '2', '9', '16', '23', '30']);
   });
 
   it('cuts a year into months as wide as their days', () => {
