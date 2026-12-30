@@ -108,7 +108,8 @@
       <Note title="Row heights are uniform">
         The virtualizer measures one rendered row and strides in that height for all of them, so a
         row that grows (wrapping text, expanded content) lands in the wrong place. Those rows need
-        the unvirtualized table.
+        the unvirtualized table. A cell with a Button in some rows only needs the class
+        <code>blocks-touch-height</code>, because a Button is 44 px high on a touch screen.
       </Note>
     </NoteList>
   </div>

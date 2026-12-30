@@ -20,7 +20,7 @@ for the v8 view-state rewrite.
 Button, CopyButton and SegmentItem, and what is built from them (ButtonGroup, Pagination), were 16 to
 40 px high there below `size="lg"`. On a coarse pointer they are at least `--blocks-touch-target-min`
 high now, so a row with a small button in it grows. An icon-only CopyButton and a page number are as
-wide as well. With a mouse nothing changes.
+wide as well. With a mouse nothing changes, nor on a laptop that has a touch screen beside it.
 
 - A `min-h-*` of your own wins over the floor, `min-h-0` included. For a whole area set the token on
   its element: `style="--blocks-touch-target-min: 0px"`.
@@ -32,7 +32,8 @@ wide as well. With a mouse nothing changes.
   Button beside it.
 
 ```sh
-rg -nU '<(Button|CopyButton|SegmentItem)\b(?:=>|[^>])*?(min-h-|\bh-|\bw-|size-|touch-target)' --glob '*.svelte' src
+rg -nU '<(Button|ButtonGroup|CopyButton|Pagination|SegmentItem)\b(?:=>|[^>])*?(min-h-|\bh-|\bw-|size-|touch-target)' --glob '*.svelte' src
+rg -n 'buttonVariants\(.*(min-h-|\bh-|\bw-|size-)' --glob '*.{svelte,ts}' src
 ```
 
 ### A Dialog keeps its distance to the edges of the window
@@ -41,16 +42,20 @@ The padding of the `<dialog>` element never applied, neither the one of `placeme
 `slotClasses.dialog`.
 
 - `placement="top"` sits 48 px below the top edge on a phone and 64 px from 640 px up, where it touched
-  the edge. On a phone it is also 16 px from either side. A long one ends inside the window.
+  the edge. On a phone it is also 16 px from either side. A long one ends inside the window. Remove a
+  margin of your own that made up for it.
 - CommandPalette stays where it was, except for those 16 px on a phone.
 - `size="fullscreen"` fills the window from 640 px up too. It left 24 to 32 px free above and below.
 - `size="xl"` and `size="full"` keep 24 px to either side on a tablet.
 - Padding of your own in `slotClasses.dialog`, on a Dialog or a Drawer, starts to apply. So does a
   margin or a border.
+- The same goes for an unlayered `dialog { … }` rule in the CSS of the app, for native dialogs of its
+  own: Dialog and Drawer take its padding, margin and border now. Give the rule a class.
 
 ```sh
-rg -n 'placement="top"|fullscreen' --glob '*.svelte' src
+rg -nU '<Dialog\b(?:=>|[^>])*?(placement=|\{placement\}|size="(xl|full))' --glob '*.svelte' src
 rg -nU 'slotClasses[^}]*\bdialog:' --glob '*.{svelte,ts}' src
+rg -n '^\s*dialog\b' --glob '*.{css,svelte}' src
 ```
 
 ## 8.58.0

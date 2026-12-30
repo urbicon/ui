@@ -5,12 +5,28 @@
     Button,
     ButtonGroup,
     buttonVariants,
+    CloseIcon,
     CopyButton,
     Input,
     Pagination,
     SegmentGroup,
     SegmentItem
   } from '@urbicon-ui/blocks';
+  import { type Column, Table, TableColumns } from '@urbicon-ui/table';
+
+  interface Row {
+    id: number;
+    name: string;
+  }
+  const rows: Row[] = [1, 2, 3, 4].map((id) => ({ id, name: `Row ${id}` }));
+  const columns: Column<Row>[] = [
+    { accessor: 'name', title: 'Name' },
+    TableColumns.actions<Row>('Actions', {
+      extraActions: [
+        { label: 'Remove', icon: CloseIcon, onClick: () => {}, show: ({ id }) => id % 2 === 0 }
+      ]
+    })
+  ];
 
   const buttonSizes = ['2xs', 'xs', 'sm', 'md', 'lg', 'xl'] as const;
   const segmentSizes = ['sm', 'md', 'lg'] as const;
@@ -61,6 +77,13 @@
     <Input label="Name" />
     <Button data-testid="beside-input">Save</Button>
   </section>
+
+  <!-- An action in every second row. The virtualizer takes one row's height for all. -->
+  {#each segmentSizes as size (size)}
+    <section data-testid="action-rows-{size}">
+      <Table items={rows} {columns} {size} cardsBelow="24rem" />
+    </section>
+  {/each}
 
   <!-- A height of the consumer's own, above the floor and below it, and the
        token for everything in an area. -->

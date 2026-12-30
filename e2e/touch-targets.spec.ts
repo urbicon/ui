@@ -74,6 +74,31 @@ test.describe('on a coarse pointer', () => {
   });
 });
 
+// The virtualizer strides in the height of one row, so a row whose action is hidden
+// has to be as high as the row that shows it.
+for (const hasTouch of [true, false]) {
+  test.describe(`rows with an action, ${hasTouch ? 'coarse' : 'fine'} pointer`, () => {
+    // Wide enough for the grid; narrower, the rows are cards.
+    test.use({ hasTouch, isMobile: hasTouch, viewport: { width: 820, height: 1180 } });
+
+    for (const size of ['sm', 'md', 'lg']) {
+      test(`a ${size} row without its action is as high as one with it`, async ({ page }) => {
+        await measure(page);
+        // The last row has half its border less in a collapsed table.
+        const rows = page.getByTestId(`action-rows-${size}`).locator('tbody tr:not(:last-child)');
+        const found = await rows.evaluateAll((all) =>
+          all.map((row) => ({
+            buttons: row.querySelectorAll('button').length,
+            height: row.getBoundingClientRect().height
+          }))
+        );
+        expect(found.map(({ buttons }) => buttons)).toEqual([0, 1, 0]);
+        expect(new Set(found.map(({ height }) => height)).size, JSON.stringify(found)).toBe(1);
+      });
+    }
+  });
+}
+
 test.describe('on a fine pointer', () => {
   test('the sizes are the ones the variants name', async ({ page }) => {
     const groups = await measure(page);
