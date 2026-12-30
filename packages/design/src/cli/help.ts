@@ -170,7 +170,7 @@ Commands — judgment (is what you built right):
                         manifest ## Exempt bullet ("path" — "rule-id" — reason).
                         Suppressions are always reported ("n suppressed"), never
                         silent; unknown rule ids warn (invalid-suppression).
-                        With two files or more, patterns that are only a habit
+                        With two components or more, patterns that are only a habit
                         across the project are listed at the end, as advice.
                         --json             Machine-readable: { ok, craftFloor, results, project }.
                         --strict           Fail on warnings too, not just errors.

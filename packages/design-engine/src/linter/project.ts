@@ -48,19 +48,22 @@ interface Page {
   choices: Span[][];
 }
 
+/** `{#if …}`, `{:else …}`, `{/if}`. An expression may start with `/` too: `{/x/.test(y)}`. */
+const BLOCK_TAG = /^\s*(?:(#)(\w+)|(:)(?:else|then|catch)\b|(\/)(?:if|each|await|key|snippet)\s*$)/;
+
 function readPage({ filename, code }: ProjectUnit): Page {
   const { elements, expressions } = scanDocument(code);
   const loops: Span[] = [];
   const choices: Span[][] = [];
   const open: { kind: string; from: number; branches: Span[] }[] = [];
   for (const [start, end] of expressions) {
-    const [, sign, kind = ''] = /^\s*([#:/])(\w+)/.exec(code.slice(start, end)) ?? [];
-    if (sign === '#') open.push({ kind, from: end, branches: [] });
+    const [, opens, kind = '', splits, closes] = BLOCK_TAG.exec(code.slice(start, end)) ?? [];
+    if (opens) open.push({ kind, from: end, branches: [] });
     const block = open.at(-1);
-    if (!block || (sign !== ':' && sign !== '/')) continue;
+    if (!block || !(splits || closes)) continue;
     block.branches.push([block.from, start]);
     block.from = end;
-    if (sign === ':') continue;
+    if (splits) continue;
     open.pop();
     const body = block.branches[0];
     if (block.kind === 'each' && body) loops.push(body);
@@ -167,11 +170,21 @@ function atOnce(elements: Element[], choices: Span[][]): number {
   return atOnce(outside, inner) + Math.max(...fullest);
 }
 
+/** Whether two elements stand in different branches of one block, so that one replaces the other. */
+const isAlternative = (a: Element, b: Element, choices: Span[][]): boolean =>
+  choices.some((block) => {
+    const [inA, inB] = [a, b].map((el) => block.findIndex((branch) => within(el, branch)));
+    return inA !== -1 && inB !== -1 && inA !== inB;
+  });
+
 function pillRuns(page: Page): ProjectSite[] {
   const sites: ProjectSite[] = [];
   for (const heading of page.elements.filter(isHeading)) {
     const before = page.elements.filter(
-      (el) => el.parent === heading.parent && el.openStart < heading.openStart
+      (el) =>
+        el.parent === heading.parent &&
+        el.openStart < heading.openStart &&
+        !isAlternative(el, heading, page.choices)
     );
     // The row above the heading: one element that holds the pills, or the pills themselves.
     const row: Element[] = [];

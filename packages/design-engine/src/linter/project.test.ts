@@ -64,6 +64,10 @@ describe('pill-run', () => {
       'three badges in one branch',
       `<div>{#if a}${pill}{:else}{#if b}${times(3, pill)}{:else}${pill}{/if}{/if}</div>`
     ],
+    [
+      'a loop with a pattern in it',
+      `<div>{#each t as topic}{/a/.test(topic) ? 1 : 2}${pill}{/each}</div>`
+    ],
     ['a loop with a word for none', `<div>{#each t as topic}${pill}{:else}None{/each}</div>`]
   ])('sees %s', (_, row) => {
     const page = `<article>${row}\n<h2>{item.title}</h2></article>`;
@@ -86,6 +90,11 @@ describe('pill-run', () => {
       'one state out of several, nested',
       `<div>{#if a}{#if b}${pill}{:else}${pill}{/if}{:else}${pill}{/if}${pill}</div><h2>x</h2>`
     ],
+    [
+      'one of three states, with a pattern in between',
+      `<div>{#if a}{/if/.test(b)}${pill}{:else if c}${pill}{:else}${pill}{/if}</div><h2>x</h2>`
+    ],
+    ['pills in place of the title', `{#if a}${times(3, pill)}{:else}<h2>x</h2>{/if}`],
     ['pills below the title', `<h2>x</h2><div>${times(3, pill)}</div>`],
     [
       'cards in a loop, each with one pill',
