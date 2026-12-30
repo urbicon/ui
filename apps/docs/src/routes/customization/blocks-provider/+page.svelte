@@ -7,6 +7,7 @@
     Card,
     Input,
     Separator,
+    SpecTable,
     STYLE_PROPS
   } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
@@ -236,7 +237,7 @@ slotClasses?: {
       class="bg-surface-subtle text-text-secondary rounded-contain mt-4 border p-4 text-sm leading-relaxed"
     >
       <strong class="text-text-primary">Priority (lowest to highest):</strong>
-      <ol class="mt-2 list-outside list-decimal space-y-1 pl-5">
+      <ol>
         {#each precedenceChain as step (step)}
           <li><code class="text-xs">{step}</code></li>
         {/each}
@@ -262,7 +263,7 @@ slotClasses?: {
     >
       <strong class="text-text-primary">Why presets over <code class="text-xs">class</code>?</strong
       >
-      <ul class="mt-2 list-outside list-disc space-y-1 pl-5">
+      <ul>
         <li>Reusable: define once, opt-in everywhere with a short name.</li>
         <li>
           Maintains slot-level control: hover/focus/dark-mode logic stays inside the
@@ -409,32 +410,26 @@ slotClasses?: {
   <Separator class="mb-12" />
 
   <Section id="props" title="Props" class="mb-12">
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
-        <thead>
-          <tr class="border-border-subtle border-b">
-            <th class="text-text-primary py-3 pr-4 font-semibold">Prop</th>
-            <th class="text-text-primary py-3 pr-4 font-semibold">Type</th>
-            <th class="text-text-primary py-3 pr-4 font-semibold">Default</th>
-            <th class="text-text-primary py-3 font-semibold">Description</th>
+    <SpecTable caption="Props of BlocksProvider" captionHidden>
+      <thead>
+        <tr>
+          <th>Prop</th>
+          <th>Type</th>
+          <th>Default</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each apiProps as prop (prop.name)}
+          <tr>
+            <th><code class="text-primary text-xs font-medium">{prop.name}</code></th>
+            <td><code class="text-text-tertiary text-xs">{prop.type}</code></td>
+            <td><code class="text-text-tertiary text-xs">{prop.default}</code></td>
+            <td class="text-xs">{prop.desc}</td>
           </tr>
-        </thead>
-        <tbody>
-          {#each apiProps as prop (prop.name)}
-            <tr class="border-border-subtle border-b">
-              <td class="py-3 pr-4"
-                ><code class="text-primary text-xs font-medium">{prop.name}</code></td
-              >
-              <td class="py-3 pr-4"><code class="text-text-tertiary text-xs">{prop.type}</code></td>
-              <td class="py-3 pr-4"
-                ><code class="text-text-tertiary text-xs">{prop.default}</code></td
-              >
-              <td class="text-text-secondary py-3 text-xs">{prop.desc}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+        {/each}
+      </tbody>
+    </SpecTable>
   </Section>
 
   <Separator class="mb-12" />

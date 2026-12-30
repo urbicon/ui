@@ -206,6 +206,7 @@ const allNavigationItems: NavItem[] = [
           { name: 'CompositionBar', href: '/blocks/components/composition-bar' },
           { name: 'DonutChart', href: '/blocks/components/donut-chart' },
           { name: 'Kbd', href: '/blocks/primitives/kbd' },
+          { name: 'SpecTable', href: '/blocks/primitives/spec-table' },
           { name: 'LineChart', href: '/blocks/components/line-chart' },
           { name: 'Planner', href: '/blocks/components/planner' },
           { name: 'QRCode', href: '/blocks/components/qr-code' },

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Card, Input, Separator } from '@urbicon-ui/blocks';
+  import { Card, Input, Separator, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import { classCaveat, precedenceChain } from '#lib/customization-data.js';
   import SeoMeta from '#lib/SeoMeta.svelte';
@@ -99,36 +99,31 @@
 >
   <!-- Task 1: the canonical override ladder as a decision table -->
   <Section id="ladder" title="Which tool do I use?" class="mb-12">
-    <div class="border-border-subtle bg-surface-base rounded-contain overflow-hidden border">
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm">
-          <thead class="border-border-subtle bg-surface-subtle border-b">
-            <tr>
-              <th class="text-text-primary px-4 py-3 font-semibold">I want to…</th>
-              <th class="text-text-primary px-4 py-3 font-semibold">Reach for</th>
-              <th class="text-text-primary px-4 py-3 font-semibold">Example</th>
-            </tr>
-          </thead>
-          <tbody class="divide-border-subtle divide-y">
-            {#each ladder as rung (rung.tool)}
-              <tr>
-                <td class="text-text-secondary px-4 py-3 align-top">
-                  {rung.goal}
-                  <span class="text-text-tertiary mt-1 block text-xs">{rung.note}</span>
-                </td>
-                <td class="px-4 py-3 align-top">
-                  <code class="text-primary text-xs font-medium whitespace-nowrap">{rung.tool}</code
-                  >
-                </td>
-                <td class="px-4 py-3 align-top">
-                  <code class="text-text-tertiary text-xs">{rung.example}</code>
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <SpecTable caption="Which tool for which change" captionHidden>
+      <thead>
+        <tr>
+          <th>I want to…</th>
+          <th>Reach for</th>
+          <th>Example</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each ladder as rung (rung.tool)}
+          <tr>
+            <th>
+              {rung.goal}
+              <span class="text-text-tertiary mt-1 block text-xs">{rung.note}</span>
+            </th>
+            <td>
+              <code class="text-primary text-xs font-medium whitespace-nowrap">{rung.tool}</code>
+            </td>
+            <td>
+              <code class="text-text-tertiary text-xs">{rung.example}</code>
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </SpecTable>
     <div
       class="bg-surface-subtle text-text-secondary rounded-contain mt-4 border p-4 text-sm leading-relaxed"
     >
@@ -143,7 +138,7 @@
       <code class="text-xs">class</code> lands on the root slot only, so an inner element still
       needs
       <code class="text-xs">slotClasses</code>.
-      <ol class="mt-2 list-outside list-decimal space-y-1 pl-5">
+      <ol>
         {#each precedenceChain as step (step)}
           <li><code class="text-xs">{step}</code></li>
         {/each}

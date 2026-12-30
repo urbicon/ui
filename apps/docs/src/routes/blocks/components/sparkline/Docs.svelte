@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Sparkline } from '@urbicon-ui/blocks';
+  import { Sparkline, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
 
   const up = [4, 6, 5, 8, 7, 10, 9, 12, 14];
@@ -53,24 +53,24 @@
       isolate
       previewClass="w-full p-6"
     >
-      <table class="w-full max-w-md text-sm">
+      <SpecTable caption="Accounts and their trend" captionHidden class="max-w-md">
         <thead>
-          <tr class="text-text-tertiary text-left text-xs">
-            <th class="pb-2 font-medium">Account</th>
-            <th class="pb-2 text-right font-medium">Trend</th>
+          <tr>
+            <th>Account</th>
+            <th class="text-end">Trend</th>
           </tr>
         </thead>
-        <tbody class="divide-border-hairline divide-y">
+        <tbody>
           {#each rows as row (row.name)}
             <tr>
-              <td class="text-text-primary py-2">{row.name}</td>
-              <td class="py-2 text-right">
+              <th>{row.name}</th>
+              <td class="text-end">
                 <Sparkline data={row.trend} color={row.color} width={96} height={22} />
               </td>
             </tr>
           {/each}
         </tbody>
-      </table>
+      </SpecTable>
     </CodeExample>
   </div>
 </Section>

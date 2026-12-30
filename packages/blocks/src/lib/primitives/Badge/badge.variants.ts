@@ -46,7 +46,7 @@ export const badgeVariants = tv({
       'relative font-medium text-center whitespace-nowrap border overflow-hidden',
       'duration-[var(--blocks-duration-fast)] ease-out',
       'bg-transparent border-transparent shadow-none',
-      'hover:shadow-[var(--blocks-shadow-md)] active:scale-[var(--blocks-press-scale)] active:shadow-[var(--blocks-shadow-sm)]',
+      'hover:shadow-[var(--blocks-shadow-hover)] active:scale-[var(--blocks-press-scale)] active:shadow-[var(--blocks-shadow-sm)]',
       'h-6 px-2 text-xs gap-1 focus-visible:ring-offset-2',
       // remove-control overrides (won the fold over the ghost base)
       // `scale` is named because of this slot's OWN `active:scale-*` two lines

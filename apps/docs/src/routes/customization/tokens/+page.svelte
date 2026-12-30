@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SpecTable } from '@urbicon-ui/blocks';
   // The shipped stylesheet itself, so the tables below cannot quote a value
   // the library does not have.
   import interactionCss from '@urbicon-ui/blocks/style/interaction.css?raw';
@@ -53,6 +54,13 @@
 
 --blocks-shadow-sm: var(--blocks-shadow-scale-sm);
 --blocks-shadow-md: var(--blocks-shadow-scale-md);`;
+
+  const flatTheme = `@theme {
+  --blocks-shadow-scale-xs: 0 0 #0000;
+  --blocks-shadow-scale-sm: 0 0 #0000;
+  --blocks-shadow-scale-base: 0 0 #0000;
+  --blocks-shadow-scale-hover: 0 0 #0000;
+}`;
 
   // Custom brand tokens get Tailwind utilities for free.
   const brandTokenExample = `@theme {
@@ -350,45 +358,41 @@
       site the docs skin's own primary; the light and dark stops under each token are the library's
       own.
     </p>
-    <div class="border-border-subtle bg-surface-base rounded-contain mb-4 overflow-hidden border">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="border-border-subtle bg-surface-subtle border-b">
-            <tr>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Token</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Utility</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Purpose</th>
-            </tr>
-          </thead>
-          <tbody class="divide-border-subtle divide-y">
-            {#each intentRoles as row (row.suffix)}
-              <tr>
-                <td class="px-4 py-3 font-mono text-xs">
-                  <span class="flex items-center gap-2 whitespace-nowrap">
-                    <span
-                      class="rounded-modify h-4 w-4 shrink-0"
-                      style="background: var(--color-{row.core})"
-                    ></span>
-                    <span class="text-primary-text">--color-{row.core}</span>
-                  </span>
-                  <span class="text-text-tertiary mt-1 block">
-                    <span class="whitespace-nowrap">light {row.light}</span>
-                    ·
-                    <span class="whitespace-nowrap">dark {row.dark}</span>
-                  </span>
-                </td>
-                <td class="text-text-secondary px-4 py-3 font-mono text-xs">
-                  {#each row.utilities as utility (utility)}
-                    <span class="block whitespace-nowrap">{utility}</span>
-                  {/each}
-                </td>
-                <td class="text-text-tertiary px-4 py-3">{row.role}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <SpecTable caption="Intent roles" captionHidden class="mb-4">
+      <thead>
+        <tr>
+          <th>Token</th>
+          <th>Utility</th>
+          <th>Purpose</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each intentRoles as row (row.suffix)}
+          <tr>
+            <th class="font-mono text-xs">
+              <span class="flex items-center gap-2 whitespace-nowrap">
+                <span
+                  class="rounded-modify h-4 w-4 shrink-0"
+                  style="background: var(--color-{row.core})"
+                ></span>
+                <span class="text-primary-text">--color-{row.core}</span>
+              </span>
+              <span class="text-text-tertiary mt-1 block">
+                <span class="whitespace-nowrap">light {row.light}</span>
+                ·
+                <span class="whitespace-nowrap">dark {row.dark}</span>
+              </span>
+            </th>
+            <td class="font-mono text-xs">
+              {#each row.utilities as utility (utility)}
+                <span class="block whitespace-nowrap">{utility}</span>
+              {/each}
+            </td>
+            <td>{row.role}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </SpecTable>
     <ul class="text-text-secondary mb-4 space-y-1 text-sm">
       {#each absent as gap (`${gap.intent}-${gap.suffix}`)}
         <li>
@@ -472,35 +476,28 @@
       <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">--spacing</code> variable.
     </p>
 
-    <div class="border-border-subtle bg-surface-base rounded-contain overflow-hidden border">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="border-border-subtle bg-surface-subtle border-b">
-            <tr>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Utility</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Value</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Pixels</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Visual</th>
-            </tr>
-          </thead>
-          <tbody class="divide-border-subtle divide-y">
-            {#each spacingScale as step (step.utility)}
-              <tr>
-                <td class="text-primary-text px-4 py-3 font-mono">{step.utility}</td>
-                <td class="text-text-secondary px-4 py-3 font-mono">{step.value}</td>
-                <td class="text-text-tertiary px-4 py-3">{step.pixels}</td>
-                <td class="px-4 py-3">
-                  <div
-                    class="bg-primary-subtle rounded-modify h-4"
-                    style="width: {step.value}"
-                  ></div>
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <SpecTable caption="Spacing scale" captionHidden>
+      <thead>
+        <tr>
+          <th>Utility</th>
+          <th>Value</th>
+          <th>Pixels</th>
+          <th>Visual</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each spacingScale as step (step.utility)}
+          <tr>
+            <th class="text-primary-text font-mono">{step.utility}</th>
+            <td class="font-mono">{step.value}</td>
+            <td>{step.pixels}</td>
+            <td>
+              <div class="bg-primary-subtle rounded-modify h-4" style="width: {step.value}"></div>
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </SpecTable>
   </Section>
 
   <!-- Typography Scale -->
@@ -517,68 +514,56 @@
       built-in.
     </p>
 
-    <div class="border-border-subtle bg-surface-base rounded-contain mb-8 overflow-hidden border">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="border-border-subtle bg-surface-subtle border-b">
-            <tr>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Utility</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Override</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Value</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Pixels</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Uses in blocks</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Example</th>
-            </tr>
-          </thead>
-          <tbody class="divide-border-subtle divide-y">
-            {#each typographyScale as step (step.utility)}
-              <tr>
-                <td class="text-primary-text px-4 py-3 font-mono">{step.utility}</td>
-                <td class="text-text-secondary px-4 py-3 font-mono whitespace-nowrap"
-                  >{step.variable}</td
-                >
-                <td class="text-text-secondary px-4 py-3 font-mono">{step.value}</td>
-                <td class="text-text-tertiary px-4 py-3">{step.pixels}</td>
-                <td class="text-text-tertiary px-4 py-3 tabular-nums">
-                  {step.uses === 0 ? '—' : step.uses}
-                </td>
-                <td class="text-text-primary px-4 py-3">
-                  <span class={step.utility}>The quick brown fox</span>
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <SpecTable caption="Typography scale" captionHidden class="mb-8">
+      <thead>
+        <tr>
+          <th>Utility</th>
+          <th>Override</th>
+          <th>Value</th>
+          <th>Pixels</th>
+          <th>Uses in blocks</th>
+          <th>Example</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each typographyScale as step (step.utility)}
+          <tr>
+            <th class="text-primary-text font-mono">{step.utility}</th>
+            <td class="font-mono whitespace-nowrap">{step.variable}</td>
+            <td class="font-mono">{step.value}</td>
+            <td>{step.pixels}</td>
+            <td class="tabular-nums">
+              {step.uses === 0 ? '—' : step.uses}
+            </td>
+            <td>
+              <span class={step.utility}>The quick brown fox</span>
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </SpecTable>
 
     <h3 class="text-text-primary mb-4 text-lg font-semibold">Weights</h3>
-    <div class="border-border-subtle bg-surface-base rounded-contain overflow-hidden border">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="border-border-subtle bg-surface-subtle border-b">
-            <tr>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Utility</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Override</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Value</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Uses in blocks</th>
-            </tr>
-          </thead>
-          <tbody class="divide-border-subtle divide-y">
-            {#each weightScale as step (step.utility)}
-              <tr>
-                <td class="text-primary-text px-4 py-3 font-mono">{step.utility}</td>
-                <td class="text-text-secondary px-4 py-3 font-mono whitespace-nowrap"
-                  >{step.variable}</td
-                >
-                <td class="text-text-secondary px-4 py-3 font-mono">{step.value}</td>
-                <td class="text-text-tertiary px-4 py-3 tabular-nums">{step.uses}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <SpecTable caption="Font weights" captionHidden>
+      <thead>
+        <tr>
+          <th>Utility</th>
+          <th>Override</th>
+          <th>Value</th>
+          <th>Uses in blocks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each weightScale as step (step.utility)}
+          <tr>
+            <th class="text-primary-text font-mono">{step.utility}</th>
+            <td class="font-mono whitespace-nowrap">{step.variable}</td>
+            <td class="font-mono">{step.value}</td>
+            <td class="tabular-nums">{step.uses}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </SpecTable>
   </Section>
 
   <!-- Border Radius -->
@@ -606,31 +591,24 @@
       <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">--radius-bridge</code>,
       is not a tier: it pairs pill triggers with their dropdown panels.
     </p>
-    <div class="border-border-subtle bg-surface-base rounded-contain overflow-hidden border">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="border-border-subtle bg-surface-subtle border-b">
-            <tr>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Token</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Value</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Used by</th>
-            </tr>
-          </thead>
-          <tbody class="divide-border-subtle divide-y">
-            {#each semanticRadiusTokens as token (token.name)}
-              <tr>
-                <td class="text-primary-text px-4 py-3 font-mono whitespace-nowrap">{token.name}</td
-                >
-                <td class="text-text-secondary px-4 py-3 font-mono whitespace-nowrap"
-                  >{token.value}</td
-                >
-                <td class="text-text-tertiary px-4 py-3">{token.usage}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <SpecTable caption="Radius tokens" captionHidden>
+      <thead>
+        <tr>
+          <th>Token</th>
+          <th>Value</th>
+          <th>Used by</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each semanticRadiusTokens as token (token.name)}
+          <tr>
+            <th class="text-primary-text font-mono whitespace-nowrap">{token.name}</th>
+            <td class="font-mono whitespace-nowrap">{token.value}</td>
+            <td>{token.usage}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </SpecTable>
   </Section>
 
   <!-- Motion & Depth -->
@@ -651,87 +629,92 @@
       <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm"
         >prefers-contrast: more</code
       >
-      widens the focus ring to 3px and darkens subtle borders to text colour; in print, shadows drop to
-      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">none</code> and hairlines promote
-      to a real grey rule.
+      widens the focus ring to 3px and darkens subtle borders to text colour; in print, shadows go and
+      hairlines promote to a real grey rule.
     </p>
+    <p class="text-text-secondary mb-6">
+      A flat theme switches these four steps off, and every button and badge follows, with no
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">shadow-none</code>
+      anywhere.
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">md</code> and
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">lg</code> stay for what
+      floats over the page: menus, popovers, dialogs and toasts. Write
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">0 0 #0000</code> and not
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">none</code>, which takes
+      the
+      <code class="bg-surface-subtle rounded-modify px-1.5 py-0.5 text-sm">ring-*</code> of the same element
+      away too.
+    </p>
+    <CodeExample title="A theme without shadows" code={flatTheme} language="css" preview={false} />
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <div class="border-border-subtle bg-surface-base rounded-contain overflow-hidden border">
-        <table class="w-full text-sm">
-          <thead class="border-border-subtle bg-surface-subtle border-b">
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      <SpecTable caption="Duration tokens" captionHidden>
+        <thead>
+          <tr>
+            <th>Duration token</th>
+            <th>Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each durations as token (token.name)}
             <tr>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Duration token</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Value</th>
+              <th class="text-primary-text font-mono text-xs">{token.name}</th>
+              <td class="font-mono">{token.value}</td>
             </tr>
-          </thead>
-          <tbody class="divide-border-subtle divide-y">
-            {#each durations as token (token.name)}
-              <tr>
-                <td class="text-primary-text px-4 py-3 font-mono text-xs">{token.name}</td>
-                <td class="text-text-secondary px-4 py-3 font-mono">{token.value}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+          {/each}
+        </tbody>
+      </SpecTable>
 
-      <div class="border-border-subtle bg-surface-base rounded-contain overflow-hidden border">
-        <table class="w-full text-sm">
-          <thead class="border-border-subtle bg-surface-subtle border-b">
+      <SpecTable caption="Shadow tokens" captionHidden>
+        <thead>
+          <tr>
+            <th>Shadow token</th>
+            <th>Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each shadows as token (token.name)}
             <tr>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Shadow token</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Source</th>
+              <th class="text-primary-text font-mono text-xs">{token.name}</th>
+              <td class="font-mono text-xs">{token.value}</td>
             </tr>
-          </thead>
-          <tbody class="divide-border-subtle divide-y">
-            {#each shadows as token (token.name)}
-              <tr>
-                <td class="text-primary-text px-4 py-3 font-mono text-xs">{token.name}</td>
-                <td class="text-text-tertiary px-4 py-3 font-mono text-xs">{token.value}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+          {/each}
+        </tbody>
+      </SpecTable>
 
-      <div class="border-border-subtle bg-surface-base rounded-contain overflow-hidden border">
-        <table class="w-full text-sm">
-          <thead class="border-border-subtle bg-surface-subtle border-b">
+      <SpecTable caption="Easing tokens" captionHidden>
+        <thead>
+          <tr>
+            <th>Easing token</th>
+            <th>Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each easings as token (token.name)}
             <tr>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Easing token</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Value</th>
+              <th class="text-primary-text font-mono text-xs">{token.name}</th>
+              <td class="font-mono text-xs">{token.value}</td>
             </tr>
-          </thead>
-          <tbody class="divide-border-subtle divide-y">
-            {#each easings as token (token.name)}
-              <tr>
-                <td class="text-primary-text px-4 py-3 font-mono text-xs">{token.name}</td>
-                <td class="text-text-tertiary px-4 py-3 font-mono text-xs">{token.value}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+          {/each}
+        </tbody>
+      </SpecTable>
 
-      <div class="border-border-subtle bg-surface-base rounded-contain overflow-hidden border">
-        <table class="w-full text-sm">
-          <thead class="border-border-subtle bg-surface-subtle border-b">
+      <SpecTable caption="Override points for motion" captionHidden>
+        <thead>
+          <tr>
+            <th>Override point</th>
+            <th>Default</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each overridePoints as token (token.name)}
             <tr>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Override point</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Default</th>
+              <th class="text-primary-text font-mono text-xs">{token.name}</th>
+              <td class="font-mono text-xs">{token.value}</td>
             </tr>
-          </thead>
-          <tbody class="divide-border-subtle divide-y">
-            {#each overridePoints as token (token.name)}
-              <tr>
-                <td class="text-primary-text px-4 py-3 font-mono text-xs">{token.name}</td>
-                <td class="text-text-tertiary px-4 py-3 font-mono text-xs">{token.value}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+          {/each}
+        </tbody>
+      </SpecTable>
     </div>
 
     <h3 class="text-text-primary mt-10 mb-4 text-lg font-semibold">Theme-level chroma knobs</h3>
@@ -743,30 +726,24 @@
       >. The Neutral theme sets neither, by design: it inherits the library-default cool grey chrome
       and leaves the shadow tint untouched.
     </p>
-    <div class="border-border-subtle bg-surface-base rounded-contain overflow-hidden border">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="border-border-subtle bg-surface-subtle border-b">
-            <tr>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Token</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">Default</th>
-              <th class="text-text-primary px-4 py-3 text-left font-semibold">What it does</th>
-            </tr>
-          </thead>
-          <tbody class="divide-border-subtle divide-y">
-            {#each chromaTokens as token (token.name)}
-              <tr>
-                <td class="text-primary-text px-4 py-3 font-mono text-xs whitespace-nowrap"
-                  >{token.name}</td
-                >
-                <td class="text-text-secondary px-4 py-3 font-mono text-xs">{token.value}</td>
-                <td class="text-text-tertiary px-4 py-3">{token.usage}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <SpecTable caption="Chroma knobs" captionHidden>
+      <thead>
+        <tr>
+          <th>Token</th>
+          <th>Default</th>
+          <th>What it does</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each chromaTokens as token (token.name)}
+          <tr>
+            <th class="text-primary-text font-mono text-xs whitespace-nowrap">{token.name}</th>
+            <td class="font-mono text-xs">{token.value}</td>
+            <td>{token.usage}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </SpecTable>
 
     <div
       class="border-warning/40 bg-warning-subtle text-text-secondary rounded-contain mt-4 border p-4 text-sm leading-relaxed"
@@ -791,7 +768,7 @@
       <code class="text-xs">:root</code>, so it is substituted there and every descendant inherits a
       finished shadow — setting
       <code class="text-xs">--blocks-shadow-tint</code> on a scoped element moves nothing. A scope that
-      needs its own tint has to re-declare the five steps beside it.
+      needs its own tint has to re-declare the six steps beside it.
     </div>
   </Section>
 </DocsPageLayout>

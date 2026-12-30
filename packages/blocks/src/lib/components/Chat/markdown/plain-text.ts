@@ -1,7 +1,8 @@
 import { parseMarkdown } from './blocks';
 import type { BlockNode, InlineNode, MarkdownParseOptions } from './types';
 
-function inlineText(nodes: readonly InlineNode[]): string {
+/** The words of inline markup, as a reader sees them. */
+export function inlineText(nodes: readonly InlineNode[]): string {
   return nodes
     .map((node) => {
       switch (node.kind) {

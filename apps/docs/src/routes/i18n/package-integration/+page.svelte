@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
@@ -131,28 +132,24 @@ it('translations pass the audit', async () => {
     </p>
     <CodeExample code={createCode} language="typescript" preview={false} />
 
-    <div class="border-border-subtle mt-4 overflow-x-auto rounded-lg border">
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="bg-surface-subtle border-border-subtle border-b">
-            <th class="text-text-primary px-4 py-2 text-left font-medium">Returns</th>
-            <th class="text-text-primary px-4 py-2 text-left font-medium">Signature</th>
-            <th class="text-text-primary hidden px-4 py-2 text-left font-medium md:table-cell"
-              >Description</th
-            >
+    <SpecTable caption="What createPackageI18n returns" captionHidden class="mt-4">
+      <thead>
+        <tr>
+          <th>Returns</th>
+          <th>Signature</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each returnMembers as [name, sig, desc] (name)}
+          <tr>
+            <th class="font-mono text-xs">{name}</th>
+            <td class="font-mono text-xs">{sig}</td>
+            <td class="text-xs">{desc}</td>
           </tr>
-        </thead>
-        <tbody>
-          {#each returnMembers as [name, sig, desc] (name)}
-            <tr class="border-border-subtle border-b last:border-0">
-              <td class="text-text-primary px-4 py-2 font-mono text-xs">{name}</td>
-              <td class="text-text-secondary px-4 py-2 font-mono text-xs">{sig}</td>
-              <td class="text-text-tertiary hidden px-4 py-2 text-xs md:table-cell">{desc}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+        {/each}
+      </tbody>
+    </SpecTable>
   </Section>
 
   <Section id="hook" title="The hook pattern">
@@ -172,7 +169,7 @@ it('translations pass the audit', async () => {
 
   <Section id="resolution" title="Resolution order">
     <p class="text-text-secondary mb-4">For a package hook, a key resolves in this order:</p>
-    <ol class="text-text-secondary mb-4 list-decimal space-y-1 pl-5 text-sm">
+    <ol>
       <li>the package namespace in the <strong>active</strong> locale,</li>
       <li>the package namespace in the provider's <strong>fallback</strong> locale,</li>
       <li>

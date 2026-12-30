@@ -146,6 +146,36 @@ export interface LintReport {
   filename?: string;
 }
 
+/** One file of a project, as `lintProject` reads it. */
+export interface ProjectUnit {
+  filename: string;
+  code: string;
+  /** As {@link LintOptions.suppressRules}: the file's entries in the manifest's `## Exempt`. */
+  suppressRules?: readonly string[];
+}
+
+/** One place a {@link ProjectNote} was counted at. */
+export interface ProjectSite {
+  filename: string;
+  /** 1-based line number. */
+  line: number;
+  match: string;
+}
+
+/** A craft note about all files together. Advisory: it touches no file's score. */
+export interface ProjectNote {
+  ruleId: string;
+  message: string;
+  fix: string;
+  sites: ProjectSite[];
+}
+
+export interface ProjectReport {
+  notes: ProjectNote[];
+  /** Exempted places per rule, as in {@link LintReport.suppressed}. Absent when nothing was declared. */
+  suppressed?: SuppressedRule[];
+}
+
 /**
  * How the source should be read when building the code views for the
  * class-scoped rules (see {@link RuleScope}).

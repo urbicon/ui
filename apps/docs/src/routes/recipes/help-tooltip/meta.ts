@@ -6,7 +6,7 @@ export const recipeMeta: RecipeMeta = {
   title: 'Help Tooltip',
   description:
     'An info icon beside a label that opens the definition of a domain term in a tooltip, fed from one glossary map; in running text the term itself is the trigger. Built for interfaces with specialist vocabulary: heating-cost billing here, tax or payroll just as well.',
-  components: ['Tooltip', 'Button', 'Slider', 'Input'],
+  components: ['Tooltip', 'Button', 'Slider', 'Input', 'SpecTable'],
   // Nothing on the docs site renders these: the cookbook card shows title,
   // description and components, and this page dropped the feature list in
   // favour of the demo. Their one consumer is `urbicon recipe`, so they are written

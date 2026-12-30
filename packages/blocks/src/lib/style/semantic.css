@@ -542,7 +542,7 @@
      The tint only bites at the root. The steps are substituted where they are
      declared, which is `:root` for both halves, so descendants inherit an
      already-finished value: setting `--blocks-shadow-tint` on a scoped element
-     moves nothing. A scope that wants its own tint has to re-declare the five
+     moves nothing. A scope that wants its own tint has to re-declare the six
      `--blocks-shadow-*` steps beside it. */
   --blocks-shadow-scale-xs: 0 1px 2px 0
     light-dark(
@@ -593,6 +593,10 @@
         oklch(var(--blocks-shadow-tint) / 0.1),
         oklch(var(--blocks-shadow-tint) / 0.5)
       );
+  /* What a button, badge or slider thumb rises to under the pointer. A step of
+     its own because menus and popovers rest on `md`: a flat theme switches this
+     one off and keeps theirs. */
+  --blocks-shadow-scale-hover: var(--blocks-shadow-scale-md);
 }
 
 /* Shadow tint — declared on :root rather than inside @theme because

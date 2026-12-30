@@ -15,6 +15,33 @@ for the v8 view-state rewrite.
 
 ## 8.59.0
 
+### StreamingMarkdown hands a link renderer its rendered content
+
+`children` in `renderers.link` was an array of nodes that nothing exported could render, so a link of
+your own lost the emphasis and the code inside it. It is a snippet now, and `text` is the same as plain
+words.
+
+```svelte
+{#snippet link({ href, children })}
+  <a {href}>{@render children()}</a>
+{/snippet}
+```
+
+A function that flattened the nodes can go. TypeScript reports a snippet whose parameter still says
+`InlineNode[]`.
+
+```sh
+rg -n 'InlineNode|\brenderers\b' --glob '*.{svelte,ts}' src
+```
+
+### Markdown links look like Link, and code lines are 20 px high
+
+- A link in StreamingMarkdown has the look of `<Link>`: its underline sits lower and is quieter, and
+  under the pointer the underline darkens instead of the text. `slotClasses.link` still changes it.
+- A link to `#anchor` opens in the same tab, whatever `linkTarget` says.
+- A line in CodeBlock took its height from the font size around the block, 24 px in most places. It is
+  20 px everywhere now.
+
 ### Buttons and segments are at least 44 px high on a touch screen
 
 Button, CopyButton and SegmentItem, and what is built from them (ButtonGroup, Pagination), were 16 to
@@ -28,12 +55,30 @@ wide as well. With a mouse nothing changes, nor on a laptop that has a touch scr
 - `buttonVariants()` on a link brings the floor too.
 - An icon-only Button keeps its width. One narrower than 44 px, such as `w-8 px-0`, is higher than wide
   now: give it `pointer-coarse:min-w-[var(--blocks-touch-target-min)]`.
-- Input, Select and the other fields keep their heights, so a `md` field is 4 px lower than the
-  Button beside it.
 
 ```sh
 rg -nU '<(Button|ButtonGroup|CopyButton|Pagination|SegmentItem)\b(?:=>|[^>])*?(min-h-|\bh-|\bw-|size-|touch-target)' --glob '*.svelte' src
-rg -n 'buttonVariants\(.*(min-h-|\bh-|\bw-|size-)' --glob '*.{svelte,ts}' src
+rg -nU 'buttonVariants\([^}]*(min-h-|\bh-|\bw-|size-)' --glob '*.{svelte,ts}' src
+```
+
+### Fields are at least 44 px high on a touch screen
+
+Input, Select, Combobox, TimeInput and PinInput, and what is built from them (NumberInput,
+CurrencyInput, DatePicker, DateRangePicker, LocaleSwitcher, the filter bar of the table), were 28 to 40 px high there below
+`size="lg"`, and the `sm` cells of PinInput 36. On a coarse pointer they are at least
+`--blocks-touch-target-min` high now, like the Button beside them. With a mouse nothing changes.
+
+- An `h-*` below 44 px in `slotClasses` no longer holds on touch. Add `min-h-0` beside it, or set the
+  token on an element around the field: `style="--blocks-touch-target-min: 0px"`. The slot is `base`
+  on Input, `trigger` on Select, `input` or `control` on Combobox, `field` on TimeInput and `cell` on
+  PinInput. A `class` goes to the root and does not change the frame. DatePicker and DateRangePicker
+  have no slot for it, so only the token helps there.
+- `variant="bare"` still takes its height from its text. Textarea and the options of an open list are
+  as before.
+- PinInput cells keep their width, so a square one of 36 px is 36 × 44.
+
+```sh
+rg -nU 'slotClasses[^}]*\b(base|trigger|input|control|field|cell):[^}]*[^-\w](h|size)-' --glob '*.{svelte,ts}' src
 ```
 
 ### A Dialog keeps its distance to the edges of the window
@@ -55,7 +100,31 @@ The padding of the `<dialog>` element never applied, neither the one of `placeme
 ```sh
 rg -nU '<Dialog\b(?:=>|[^>])*?(placement=|\{placement\}|size="(xl|full))' --glob '*.svelte' src
 rg -nU 'slotClasses[^}]*\bdialog:' --glob '*.{svelte,ts}' src
-rg -n '^\s*dialog\b' --glob '*.{css,svelte}' src
+rg -n '(^|[\s,>])dialog\b[^;{}]*\{' --glob '*.{css,svelte}' src
+```
+
+### A button under the pointer has a shadow step of its own
+
+Button, Badge, the Slider's thumb and the close buttons of Dialog and Drawer rise to
+`--blocks-shadow-hover`, no longer to `--blocks-shadow-md`, on which menus and popovers rest. It looks
+the same: `--blocks-shadow-scale-hover` is `--blocks-shadow-scale-md` unless you set it. If you set
+`--blocks-shadow-md` itself, on `:root` or for an area, set `--blocks-shadow-hover` beside it.
+
+A flat theme no longer needs `shadow-none` on its buttons. Set four steps in `@theme`, and menus and
+dialogs keep their shadow:
+
+```css
+@theme {
+  --blocks-shadow-scale-xs: 0 0 #0000;
+  --blocks-shadow-scale-sm: 0 0 #0000;
+  --blocks-shadow-scale-base: 0 0 #0000;
+  --blocks-shadow-scale-hover: 0 0 #0000;
+}
+```
+
+```sh
+rg -n 'shadow-none' --glob '*.{svelte,ts}' src
+rg -n -- '--blocks-shadow-md\s*:' --glob '*.{css,svelte}' src
 ```
 
 ## 8.58.0
