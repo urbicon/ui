@@ -107,6 +107,13 @@ lists which package raises which. `shared-types` is `tsc`-checked too and raises
 Raising them centrally would mean migrating the SvelteKit packages, and that effort is not
 yet justified.
 
+## The type check runs on TypeScript 7, which `svelte-check` calls experimental
+
+Its README says so and that results can differ from the default mode. We take that: with TypeScript 7
+as the workspace's `typescript` there is no other mode, and errors planted in `.svelte` and `.ts` files
+of the packages and apps came out at the same positions as with TypeScript 6. A type error that only
+one side reports is a reason to look at `svelte-check` first.
+
 ## `import.meta.env?.DEV` instead of `esm-env`
 
 The library build emits a `@sveltejs/package` advisory: _"Avoid usage of `import.meta.env`"_.
