@@ -4,6 +4,35 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.59.0](https://github.com/urbicon/ui/compare/v8.58.0...v8.59.0) - 2026-12-30
+
+### Breaking Changes
+- **auth**: Tell the password manager whose password it is, and the browser which key to ask for ([#720](https://github.com/urbicon/ui/issues/720))
+> **BREAKING:** `generateRegistrationOptions` and `generateAuthenticationOptions` take the passkeys, no longer their ids.
+- **blocks**: Make buttons 44px high on touch, and keep a dialog off the window's edges ([#718](https://github.com/urbicon/ui/issues/718))
+> **BREAKING:** buttons are 44px high on a coarse pointer, so a row or toolbar with a fixed height can need more room.
+> **BREAKING:** a Dialog at the top keeps a distance to the edge, and padding in `slotClasses.dialog` takes effect.
+- **blocks**: Give StreamingMarkdown heading anchors, a long-form size and rendered link content ([#725](https://github.com/urbicon/ui/issues/725))
+> **BREAKING:** `children` in `renderers.link` of StreamingMarkdown is a snippet, not an array of nodes.
+> **BREAKING:** a link to an `#anchor` in StreamingMarkdown opens in the same tab, whatever `linkTarget` says.
+- **blocks**: Make fields 44px high on touch, like the buttons beside them ([#730](https://github.com/urbicon/ui/issues/730))
+> **BREAKING:** fields are 44px high on a coarse pointer, so a row or toolbar with a fixed height can need more room.
+- **blocks**: Give the hover lift a shadow step of its own, so a flat theme keeps its menus lifted ([#722](https://github.com/urbicon/ui/issues/722))
+> **BREAKING:** a page that sets `--blocks-shadow-md` itself, on `:root` or for an area, sets `--blocks-shadow-hover` beside it to reach the buttons.
+- **blocks**: Derive every colour ramp from its 500 stop, and print a theme from one hue ([#724](https://github.com/urbicon/ui/issues/724))
+> **BREAKING:** a theme that sets `--color-<ramp>-500` moves the stops of that ramp it does not set.
+> **BREAKING:** `urbicon validate <directory>` can fail on a stylesheet it did not read before.
+> **BREAKING:** Firefox needs version 128.
+- **blocks**: Add Sidenote and TableOfContents, and a text variant for Badge ([#726](https://github.com/urbicon/ui/issues/726))
+> **BREAKING:** `@urbicon-ui/docs` no longer exports `TableOfContents`, `ScrollSpy` and their types; both are in `@urbicon-ui/blocks`.
+
+### Features
+- **i18n**: Say in development that a page in another language has no provider ([#719](https://github.com/urbicon/ui/issues/719))
+- **design**: List the design habits of a project that no single file shows ([#723](https://github.com/urbicon/ui/issues/723))
+- **blocks**: Add SpecTable ([#728](https://github.com/urbicon/ui/issues/728))
+- **blocks**: Add StatTile ([#727](https://github.com/urbicon/ui/issues/727))
+- **blocks**: Show a month, a quarter or a year in ResourceTimeline ([#729](https://github.com/urbicon/ui/issues/729))
+
 ## [8.58.0](https://github.com/urbicon/ui/compare/v8.57.0...v8.58.0) - 2026-12-29
 
 ### Breaking Changes
