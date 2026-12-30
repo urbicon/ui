@@ -137,7 +137,7 @@ export { createPasswordPolicyHandler } from './handlers/password-policy.js';
 export { createRefreshHandler } from './handlers/refresh.js';
 export type { RegisterHandlerOptions } from './handlers/register.js';
 export { createRegisterHandler } from './handlers/register.js';
-export { createResetPasswordHandler } from './handlers/reset-password.js';
+export { createResetPasswordHandler, findResetTokenEmail } from './handlers/reset-password.js';
 export type { SessionSummary } from './handlers/sessions.js';
 // Session management route group (requires config.refreshToken; see
 // docs/AUTH.md → Sessions)
@@ -211,6 +211,7 @@ export { WebAuthnError } from './passkey/errors.js';
 export type { PasskeyHandlerOptions } from './passkey/handlers.js';
 export { createPasskeyHandlers } from './passkey/handlers.js';
 export type {
+  KnownCredential,
   VerifiedAssertion,
   VerifiedRegistration,
   WebAuthnConfig

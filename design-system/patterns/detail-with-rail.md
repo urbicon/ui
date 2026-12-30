@@ -136,7 +136,7 @@ Do NOT use when:
         variant="text"
         intent="neutral"
         size="2xs"
-        class="ml-auto min-h-[var(--blocks-touch-target-min)]"
+        class="ml-auto"
         aria-expanded={open}
         onclick={() => setOpen(!open)}
       >

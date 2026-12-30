@@ -125,8 +125,9 @@ function nonZeroLengths(boxShadow: string): string[] {
  * (Combobox) carries `outline-color`, so a computed read taken in the same task
  * returns the START of the interpolation — for an outline that is
  * `currentColor`, i.e. the page's ink, which is exactly the wrong answer read
- * confidently. `reducedMotion` above collapses the duration to 1ms; this polls
- * frame by frame until two consecutive frames agree.
+ * confidently. `reducedMotion` above collapses the duration to 1ms, and
+ * `getAnimations()` settles the styles before it answers, so an empty list on a
+ * focused field means the transition is over and not that it has yet to start.
  */
 async function tabInto(
   page: import('@playwright/test').Page,
@@ -137,14 +138,11 @@ async function tabInto(
   await page.keyboard.press('Tab');
   await page.waitForFunction(
     ({ probe: name, frame: selector }) => {
-      const el = document.querySelector(`[data-probe="${name}"]`)?.querySelector(selector);
-      if (!el) return false;
-      const s = getComputedStyle(el);
-      const now = `${s.outlineColor}|${s.boxShadow}|${s.borderTopWidth}`;
-      const w = window as unknown as { __settled?: string };
-      const previous = w.__settled;
-      w.__settled = now;
-      return previous === now;
+      const host = document.querySelector(`[data-probe="${name}"]`);
+      const el = host?.querySelector(selector);
+      return (
+        !!el && host?.contains(document.activeElement) === true && el.getAnimations().length === 0
+      );
     },
     { probe, frame }
   );

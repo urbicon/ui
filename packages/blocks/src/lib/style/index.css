@@ -97,6 +97,24 @@
   }
 }
 
+/* === TOUCH FLOOR ===
+   What a control is at least as high, or as wide, as on a coarse pointer. Two
+   classes and not `pointer-coarse:min-h-[…]`: Tailwind sorts that after every
+   plain utility, so a consumer's `min-h-14` would shrink to 44px on touch. In
+   `base` any `min-h-*` wins, `min-h-0` included. And a rule under the media
+   query rather than the token alone, which is `0px` on a fine pointer: that is
+   not `auto`, and a full flex column would shrink a button through its label. */
+@layer base {
+  @media (pointer: coarse) {
+    .blocks-touch-height {
+      min-height: var(--blocks-touch-target-min);
+    }
+    .blocks-touch-width {
+      min-width: var(--blocks-touch-target-min);
+    }
+  }
+}
+
 @keyframes blocks-dropzone-pulse {
   0%,
   100% {

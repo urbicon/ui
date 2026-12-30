@@ -485,6 +485,13 @@ export function createPrismaUserRepository<R extends string>(
       return mapUser<R>({ ...row, passwordResetToken: null, passwordResetTokenExpires: null });
     },
 
+    async findByResetToken(tokenHash) {
+      const row = await prisma.user.findUnique({ where: { passwordResetToken: tokenHash } });
+      if (!row) return null;
+      const expires = row.passwordResetTokenExpires;
+      return expires != null && expires <= new Date() ? null : mapUser<R>(row);
+    },
+
     async incrementTokenVersion(id) {
       // Atomic increment (no read-modify-write) so parallel "logout everywhere"
       // invalidations cannot lose an increment. updateMany no-ops on a missing
