@@ -25,42 +25,42 @@
   },
   "private": false,
   "sideEffects": false,
-  "svelte": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "main": "./dist/index.js",
-  "module": "./dist/index.js",
+  "svelte": "./dist/src/index.js",
+  "types": "./dist/types/index.d.ts",
+  "main": "./dist/src/index.js",
+  "module": "./dist/src/index.js",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "svelte": "./dist/index.js",
-      "import": "./dist/index.js",
-      "default": "./dist/index.js"
+      "types": "./dist/types/index.d.ts",
+      "svelte": "./dist/src/index.js",
+      "import": "./dist/src/index.js",
+      "default": "./dist/src/index.js"
     },
     "./url.svelte": {
-      "types": "./dist/url.svelte.d.ts",
-      "svelte": "./dist/url.svelte.js",
-      "import": "./dist/url.svelte.js",
-      "default": "./dist/url.svelte.js"
+      "types": "./dist/types/url.svelte.d.ts",
+      "svelte": "./dist/src/url.svelte.js",
+      "import": "./dist/src/url.svelte.js",
+      "default": "./dist/src/url.svelte.js"
     },
     "./search-params": {
-      "types": "./dist/search-params.d.ts",
-      "import": "./dist/search-params.js",
-      "default": "./dist/search-params.js"
+      "types": "./dist/types/search-params.d.ts",
+      "import": "./dist/src/search-params.js",
+      "default": "./dist/src/search-params.js"
     },
     "./cron": {
-      "types": "./dist/cron.d.ts",
-      "import": "./dist/cron.js",
-      "default": "./dist/cron.js"
+      "types": "./dist/types/cron.d.ts",
+      "import": "./dist/src/cron.js",
+      "default": "./dist/src/cron.js"
     },
     "./sse": {
-      "types": "./dist/sse.d.ts",
-      "import": "./dist/sse.js",
-      "default": "./dist/sse.js"
+      "types": "./dist/types/sse.d.ts",
+      "import": "./dist/src/sse.js",
+      "default": "./dist/src/sse.js"
     },
     "./table-view": {
-      "types": "./dist/table-view.d.ts",
-      "import": "./dist/table-view.js",
-      "default": "./dist/table-view.js"
+      "types": "./dist/types/table-view.d.ts",
+      "import": "./dist/src/table-view.js",
+      "default": "./dist/src/table-view.js"
     }
   },
   "files": [

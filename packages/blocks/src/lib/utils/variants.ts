@@ -6,8 +6,12 @@
  * (dropped). Accepted by `cx()` and every `class` input (component props,
  * slot-function overrides). Config-side values (variants, compound classes)
  * deliberately do NOT take the record form — there an object is a slot map.
+ *
+ * Exported because it is recursive: svelte-package writes an unexported alias
+ * out in every declaration that uses it and puts `any` at the recursion, which
+ * lets any array pass for a class.
  */
-type ClassInput =
+export type ClassInput =
   | string
   | number
   | ClassInput[]

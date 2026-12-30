@@ -129,8 +129,8 @@ export interface ServerManagedSource {
  * same internal shape as `{ items }`, so it bought no capability — it only
  * gave "how do I pass rows?" a third correct answer next to `items` and
  * `source={{ items }}`. The split that remains is a rule you can state:
- * {@link import('#lib/core/table/index.js').TableProps.items | items} for just rows,
- * `source` for rows plus how they arrive and who processes them.
+ * `items` for just rows, `source` for rows plus how they arrive and who
+ * processes them.
  */
 export type TableSource<T = TableItem> =
   ClientItemsSource<T> | ServerManualSource<T> | ServerManagedSource;

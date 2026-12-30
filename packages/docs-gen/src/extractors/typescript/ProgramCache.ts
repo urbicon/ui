@@ -37,7 +37,7 @@ export interface ProgramBundle {
   publicExports: ReadonlyMap<string, ts.Symbol> | null;
   /**
    * Why the surface above is `null` even though the manifest *declared* typed
-   * entries — a broken `dist/*.d.ts` → `src/lib/*` mapping, or an unreadable
+   * entries — a broken `dist/types/*.d.ts` → `src/lib/*` mapping, or an unreadable
    * manifest. `null` when nothing was declared (the documented unknown case).
    *
    * Carried rather than thrown so the bundle still lands in the cache; it is
@@ -182,7 +182,7 @@ export function getProgramBundle(configPath: string): ProgramBundle {
 
 /**
  * Source files a consumer can import from, derived from the package's own
- * `exports` map: every `./dist/<x>.d.ts` target is mapped back to the source
+ * `exports` map: every `./dist/types/<x>.d.ts` target is mapped back to the source
  * that produces it (`src/lib/<x>.ts` or `src/lib/<x>/index.ts`).
  *
  * Reading the manifest rather than hard-coding `src/lib/index.ts` is what
@@ -213,7 +213,7 @@ function publicEntrySourceCandidates(packageRoot: string): {
   const candidates = new Set<string>();
   const visit = (node: unknown): void => {
     if (typeof node === 'string') {
-      const target = node.match(/^\.\/dist\/(.+)\.d\.ts$/)?.[1];
+      const target = node.match(/^\.\/dist\/types\/(.+)\.d\.ts$/)?.[1];
       if (!target) return;
       candidates.add(path.join(packageRoot, 'src', 'lib', `${target}.ts`));
       candidates.add(path.join(packageRoot, 'src', 'lib', target, 'index.ts'));
@@ -236,7 +236,7 @@ function publicEntrySourceCandidates(packageRoot: string): {
  * `ExtractionCoordinator`'s per-extractor `try/catch`.
  *
  * A manifest that *declares* typed entries none of which resolve is a
- * failure, not an unknown: the `dist/*.d.ts` → `src/lib/*` mapping has
+ * failure, not an unknown: the `dist/types/*.d.ts` → `src/lib/*` mapping has
  * broken, and every type in the package would be labelled "not exported" —
  * one uniformly wrong answer that a downstream lint would then enforce. A
  * package with no typed entries at all (test fixtures, ad-hoc roots) is the

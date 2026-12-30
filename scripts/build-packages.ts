@@ -65,7 +65,9 @@ for (const [i, layer] of layers.entries()) {
   // safe and keeps the wall-clock cost of ordering low. Spawned directly rather
   // than through Bun's shell: `$` quotes an interpolated array as one argument,
   // which reaches bun as a single unmatched filter.
-  const args = ['--bun', ...layer.flatMap((p) => [`--filter=./${p.dir}`]), 'run', 'build'];
+  // No `--bun`: it puts Bun in place of `node` for every child, and the content
+  // mapper `svelte-package` starts as `node` does not run there.
+  const args = [...layer.flatMap((p) => [`--filter=./${p.dir}`]), 'run', 'build'];
   const proc = Bun.spawn(['bun', ...args], { cwd: ROOT, stdout: 'inherit', stderr: 'inherit' });
   const code = await proc.exited;
   if (code !== 0) {

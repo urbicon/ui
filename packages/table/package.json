@@ -43,37 +43,37 @@
     "!dist/**/*.typecheck.*",
     "!dist/**/__fixtures__/**"
   ],
-  "types": "./dist/index.d.ts",
+  "types": "./dist/types/index.d.ts",
   "type": "module",
   "imports": {
     "#lib": "./src/lib/index.js",
     "#lib/*": "./src/lib/*"
   },
-  "main": "./dist/index.js",
+  "main": "./dist/src/index.js",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "svelte": "./dist/index.js",
-      "default": "./dist/index.js"
+      "types": "./dist/types/index.d.ts",
+      "svelte": "./dist/src/index.js",
+      "default": "./dist/src/index.js"
     },
-    "./style/index.css": "./dist/style/index.css",
-    "./style/table-theme.css": "./dist/style/table-theme.css",
+    "./style/index.css": "./dist/src/style/index.css",
+    "./style/table-theme.css": "./dist/src/style/table-theme.css",
     "./i18n/en": {
-      "types": "./dist/translations/en.d.ts",
-      "import": "./dist/translations/en.js",
-      "default": "./dist/translations/en.js"
+      "types": "./dist/types/translations/en.d.ts",
+      "import": "./dist/src/translations/en.js",
+      "default": "./dist/src/translations/en.js"
     },
     "./i18n/de": {
-      "types": "./dist/translations/de.d.ts",
-      "import": "./dist/translations/de.js",
-      "default": "./dist/translations/de.js"
+      "types": "./dist/types/translations/de.d.ts",
+      "import": "./dist/src/translations/de.js",
+      "default": "./dist/src/translations/de.js"
     }
   },
   "sideEffects": [
     "./src/lib/style/**",
-    "./dist/style/**",
-    "./dist/i18n/index.js",
-    "./dist/i18n/index.d.ts"
+    "./dist/src/style/**",
+    "./dist/src/i18n/index.js",
+    "./dist/types/i18n/index.d.ts"
   ],
   "peerDependencies": {
     "svelte": "catalog:",

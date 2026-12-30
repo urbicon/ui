@@ -61,7 +61,7 @@ export interface PromptInputProps
    * Clearing or splicing this array **externally** (e.g. reassigning
    * `bind:attachments`) bypasses that cleanup — such mutations must revoke the
    * dropped entries' previews themselves via `revokeIntakePreviews` (exported
-   * from `#lib/utils/file-intake.js`) to avoid leaking object-URLs.
+   * from `@urbicon-ui/blocks`) to avoid leaking object-URLs.
    */
   attachments?: FileIntakeEntry[];
 

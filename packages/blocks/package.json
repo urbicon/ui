@@ -45,49 +45,49 @@
     "!dist/**/*.spec.*",
     "!dist/**/__fixtures__/**"
   ],
-  "svelte": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "svelte": "./dist/src/index.js",
+  "types": "./dist/types/index.d.ts",
   "type": "module",
   "imports": {
     "#lib": "./src/lib/index.js",
     "#lib/*": "./src/lib/*"
   },
-  "main": "./dist/index.js",
-  "module": "./dist/index.js",
+  "main": "./dist/src/index.js",
+  "module": "./dist/src/index.js",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "svelte": "./dist/index.js",
-      "import": "./dist/index.js",
-      "default": "./dist/index.js"
+      "types": "./dist/types/index.d.ts",
+      "svelte": "./dist/src/index.js",
+      "import": "./dist/src/index.js",
+      "default": "./dist/src/index.js"
     },
     "./date": {
-      "types": "./dist/date/index.d.ts",
-      "svelte": "./dist/date/index.js",
-      "import": "./dist/date/index.js",
-      "default": "./dist/date/index.js"
+      "types": "./dist/types/date/index.d.ts",
+      "svelte": "./dist/src/date/index.js",
+      "import": "./dist/src/date/index.js",
+      "default": "./dist/src/date/index.js"
     },
     "./a2ui": {
-      "types": "./dist/a2ui/index.d.ts",
-      "svelte": "./dist/a2ui/index.js",
-      "import": "./dist/a2ui/index.js",
-      "default": "./dist/a2ui/index.js"
+      "types": "./dist/types/a2ui/index.d.ts",
+      "svelte": "./dist/src/a2ui/index.js",
+      "import": "./dist/src/a2ui/index.js",
+      "default": "./dist/src/a2ui/index.js"
     },
-    "./style/index.css": "./dist/style/index.css",
-    "./style/foundation.css": "./dist/style/foundation.css",
-    "./style/semantic.css": "./dist/style/semantic.css",
-    "./style/interaction.css": "./dist/style/interaction.css",
-    "./mint/styles.css": "./dist/mint/styles.css",
-    "./style/themes/*": "./dist/style/themes/*",
+    "./style/index.css": "./dist/src/style/index.css",
+    "./style/foundation.css": "./dist/src/style/foundation.css",
+    "./style/semantic.css": "./dist/src/style/semantic.css",
+    "./style/interaction.css": "./dist/src/style/interaction.css",
+    "./mint/styles.css": "./dist/src/mint/styles.css",
+    "./style/themes/*": "./dist/src/style/themes/*",
     "./i18n/en": {
-      "types": "./dist/translations/en.d.ts",
-      "import": "./dist/translations/en.js",
-      "default": "./dist/translations/en.js"
+      "types": "./dist/types/translations/en.d.ts",
+      "import": "./dist/src/translations/en.js",
+      "default": "./dist/src/translations/en.js"
     },
     "./i18n/de": {
-      "types": "./dist/translations/de.d.ts",
-      "import": "./dist/translations/de.js",
-      "default": "./dist/translations/de.js"
+      "types": "./dist/types/translations/de.d.ts",
+      "import": "./dist/src/translations/de.js",
+      "default": "./dist/src/translations/de.js"
     }
   },
   "sideEffects": [

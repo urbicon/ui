@@ -36,7 +36,7 @@ import {
  */
 
 const SCOPE = '@urbicon-ui/';
-const ACCORDION = `${SCOPE}blocks/dist/primitives/Accordion/Accordion.svelte`;
+const ACCORDION = `${SCOPE}blocks/dist/src/primitives/Accordion/Accordion.svelte`;
 const TIMEOUT = 180_000;
 const managers: Manager[] = ['npm', 'bun'];
 const line = (short: string) => ({ dev: false, packages: [SCOPE + short] });

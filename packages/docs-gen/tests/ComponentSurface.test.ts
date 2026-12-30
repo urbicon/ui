@@ -23,7 +23,7 @@ function surfaceOf(files: Record<string, string>, documented: Record<string, str
     'package.json': JSON.stringify({
       name: '@fixture/surface',
       type: 'module',
-      exports: { '.': { types: './dist/index.d.ts', svelte: './dist/index.js' } }
+      exports: { '.': { types: './dist/types/index.d.ts', svelte: './dist/src/index.js' } }
     }),
     'tsconfig.json': JSON.stringify({
       compilerOptions: {
