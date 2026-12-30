@@ -463,7 +463,7 @@ See [`prisma/auth-schema.prisma`](./prisma/auth-schema.prisma) for the reference
 Unit tests (Vitest) cover the crypto primitives (JWT, HMAC, PBKDF2, CBOR, WebAuthn parsing, TOTP/HOTP/Base32 against the RFC-6238/4226 vectors, AES-256-GCM secret encryption), CSRF, rate-limiter, session cookies, validation, notification registry/SSE/Push, auth handlers (incl. the 2FA setup/enable/disable/verify flow + login gate), security headers, the service-worker notification-click handler, and the adapter conformance suite (atomic claim/scope guarantees — including backup-code single-use — run against both the in-memory and Prisma adapters).
 
 ```bash
-cd packages/auth && bunx --bun vitest run
+bun --filter='@urbicon-ui/auth' run test
 ```
 
 Full WebAuthn attestation/assertion against a real authenticator, end-to-end browser coverage, and integration tests against a live Prisma instance remain out of scope for now — see [AUTH.md → Production-Readiness Checklist](https://ui.urbicon.de/auth/guide#production-readiness-checklist).
@@ -491,7 +491,7 @@ account clusters — account management, active-session listing, **TOTP two-fact
 ```bash
 bun --filter='@urbicon-ui/auth' run build     # svelte-package
 bun --filter='@urbicon-ui/auth' run check     # svelte-check
-cd packages/auth && bunx --bun vitest run     # tests
+bun --filter='@urbicon-ui/auth' run test      # tests
 ```
 
 ## Related

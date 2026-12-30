@@ -1,7 +1,8 @@
 # @urbicon-ui/docs-gen
 
-The documentation generator of this repository. It runs on Bun, from the workspace, and reads the
-packages next to it; it has no command to install in another project. Extracts props, variants, and inheritance from TypeScript/Svelte components and generates API data files and LLM-friendly documentation.
+The documentation generator of this repository. It runs on Node, from the workspace, and reads the
+packages next to it; it has no command to install in another project. Node, because it asks
+TypeScript 7 for the types, and that API does not start on Bun. Extracts props, variants, and inheritance from TypeScript/Svelte components and generates API data files and LLM-friendly documentation.
 
 ## Usage
 
@@ -33,7 +34,7 @@ bun run docs:gen           # Generate all targets
 ### CLI
 
 ```
-bun src/cli/index.ts [command] [options]
+node --import ./scripts/resolve-sources.mjs src/cli/index.ts [command] [options]
 
 Commands:
   generate, build    Generate documentation (default)

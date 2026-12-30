@@ -55,7 +55,7 @@ export class ExtractionCoordinator {
    * The tsconfig path is authored on `input.typescript` (TypeScriptConfig);
    * merge it into the extraction config the extractors actually receive.
    * Historically this field was never handed through, so the extractors
-   * always ran on an empty ts.Program (single-file mode).
+   * always ran on an empty TypeScript program (single-file mode).
    *
    * Fail loud *before* extraction starts: a configured-but-broken tsconfig
    * must abort the run, not degrade into per-component warnings with

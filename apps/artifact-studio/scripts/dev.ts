@@ -23,7 +23,7 @@ const sandbox = await startSandboxServer().catch((e: Error) => {
 });
 console.log(`▸ Sandbox-Origin   http://${SANDBOX_HOST}:${SANDBOX_PORT}  (Artefakte)`);
 
-const vite = spawn('bunx', ['--bun', 'vite', 'dev'], {
+const vite = spawn('bunx', ['vite', 'dev'], {
   stdio: 'inherit',
   cwd: new URL('..', import.meta.url).pathname
 });

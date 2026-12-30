@@ -78,7 +78,7 @@
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-    "test": "bunx --bun vitest run",
+    "test": "vitest run",
     "fmt": "bun ../../scripts/fmt.ts",
     "format": "biome format --write . && bun run fmt",
     "lint": "biome check . && svelte-check --tsconfig ./tsconfig.json"

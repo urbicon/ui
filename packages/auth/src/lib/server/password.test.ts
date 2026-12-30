@@ -46,18 +46,6 @@ describe('verifyPasswordWithMigration', () => {
     expect(result.valid).toBe(false);
   });
 
-  it('accepts a bcrypt hash of a password longer than the 72 bytes bcrypt reads', async () => {
-    // `htpasswd -nbB -C 4 u "$PASSWORD"` (Apache), 73 characters. Bun alone says no to it.
-    const password = 'correct horse battery staple correct horse battery staple correct horse b';
-    const hash = '$2y$04$G5dL.Ic7zeYFrH4./kAtgeikBMjsypvNanfQ7dfHZo2VDZcwVjjB2';
-    expect(await verifyPasswordWithMigration(password, hash)).toEqual({
-      valid: true,
-      needsRehash: true
-    });
-    expect((await verifyPasswordWithMigration(`x${password}`, hash)).valid).toBe(false);
-    expect((await verifyPasswordWithMigration(password.slice(0, 71), hash)).valid).toBe(false);
-  });
-
   it('should reject unknown hash formats', async () => {
     const result = await verifyPasswordWithMigration('test', 'unknown:format');
     expect(result.valid).toBe(false);

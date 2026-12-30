@@ -114,20 +114,20 @@ describe('createPackageI18n — `base` names a non-en base bundle', () => {
       { de: { a: 'A', b: 'B' } as const, en: { a: 'A', b: 'B' } },
       { base: 'de' }
     );
-    // Overload errors are reported on the call, so each directive sits above one.
+    // The error is reported on the messages, so each directive sits above their line.
     // @ts-expect-error en is missing key `b` that the de base declares
     createPackageI18n('bad-b', { de: { a: 'A', b: 'B' } as const, en: { a: 'A' } }, { base: 'de' });
     // @ts-expect-error en declares key `z` that the de base does not
     createPackageI18n('bad-z', { de: { a: 'A' } as const, en: { a: 'A', z: 'Z' } }, { base: 'de' });
-    // @ts-expect-error en is missing the nested key `n.y` that the de base declares
     createPackageI18n(
       'bad-nested-y',
+      // @ts-expect-error en is missing the nested key `n.y` that the de base declares
       { de: { n: { x: 'X', y: 'Y' } } as const, en: { n: { x: 'X' } } },
       { base: 'de' }
     );
-    // @ts-expect-error en declares the nested key `n.z` that the de base does not
     createPackageI18n(
       'bad-nested-z',
+      // @ts-expect-error en declares the nested key `n.z` that the de base does not
       { de: { n: { x: 'X' } } as const, en: { n: { x: 'X', z: 'Z' } } },
       { base: 'de' }
     );

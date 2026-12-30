@@ -80,7 +80,7 @@
     "fmt": "bun ../../scripts/fmt.ts",
     "format": "biome format --write . && bun run fmt",
     "lint": "biome check . && svelte-check --tsconfig ./tsconfig.json",
-    "test": "bunx --bun vitest run"
+    "test": "vitest run"
   },
   "peerDependencies": {
     "svelte": "catalog:",

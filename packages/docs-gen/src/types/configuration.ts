@@ -102,7 +102,7 @@ export interface MigrationConfig {
  * TypeScript project context for a package. Its single field, `configPath`,
  * is load-bearing: authored by every `ConfigurationFactory` preset, threaded
  * by `ExtractionCoordinator` (constructor and `updateConfig` alike) into the
- * extractors, where it backs the shared `ts.Program` for cross-file type
+ * extractors, where it backs the shared TypeScript program for cross-file type
  * resolution. A configured-but-broken path aborts the run eagerly.
  */
 export interface TypeScriptConfig {
@@ -131,7 +131,7 @@ export interface ProcessingConfig {
  * inherited interfaces.
  */
 export interface ExtractionConfig {
-  /** Props/JSDoc extraction via the TypeScript AST (and, with `configPath`, the shared ts.Program). */
+  /** Props/JSDoc extraction via the TypeScript AST (and, with `configPath`, the shared TypeScript program). */
   typescript: TypeScriptExtractionConfig;
   /** tv() variants-file extraction. */
   variants: VariantsExtractionConfig;
@@ -160,7 +160,7 @@ export interface TypeScriptExtractionConfig {
   /**
    * Path to the package's `tsconfig.json` (absolute, or relative to the
    * docs-gen CWD). When set, the TypeScript extractors build a real
-   * `ts.Program` from it (shared per configPath across all extractors) and
+   * TypeScript program from it (shared per configPath across all extractors) and
    * resolve cross-file types — imported `*Props` bases in heritage clauses,
    * `Omit<ImportedProps, …>` patterns, and type-only imports — from the
    * package **sources**. When omitted, extraction stays single-file

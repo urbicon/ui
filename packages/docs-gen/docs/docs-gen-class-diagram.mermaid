@@ -169,5 +169,5 @@ classDiagram
 note for APIFileGenerator "API-FIRST: writes api.ts before the other generators run — they read it, not the raw components"
 note for BaseExtractor "Template Method: extract() is the seam; TypeScriptBaseExtractor adds the shared ts/JSDoc infra"
 note for TypeScriptBaseExtractor "Owns the JSDoc rules shared by props AND type declarations, incl. the @see link/prose split"
-note for ProgramCache "One ts.Program per tsconfig, shared across extractors — cross-file type resolution depends on it"
+note for ProgramCache "One TypeScript program per tsconfig, shared across extractors — cross-file type resolution depends on it"
 note for SvelteDocsParser "Reads docs.svelte docsConfig; fails loud (StaticDocsConfigError) on a non-statically-evaluable config"

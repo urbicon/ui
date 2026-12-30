@@ -501,7 +501,7 @@ run via Playwright against `apps/docs/src/routes/test-fixtures/guide/`
 (`e2e/guide.spec.ts`); the visual baselines are CI-optional (`e2e/snapshots/guide.spec.ts-snapshots/`).
 
 **docs-gen coverage.** docs-gen resolves a component's type-only imports through the shared
-`ts.Program` and follows type references transitively, so `GuideController`, `GuideTour`,
+TypeScript program and follows type references transitively, so `GuideController`, `GuideTour`,
 `GuideStep` and the analytics-event payloads **are** expanded into the generated `api.ts` /
 `llms.txt` alongside the local `*Props` / `*Variants` (`LocalTypesExtractor`, `scope: 'imported'`,
 bounded by depth and a per-component ceiling so a hub file like `#lib/utils` cannot flood the

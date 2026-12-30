@@ -18,8 +18,12 @@
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
-import ts from 'typescript';
-import { describe, expect, test } from 'vitest';
+import { isStringLiteral, ScriptTarget } from 'typescript/ast';
+import { API } from 'typescript/async';
+import { afterAll, describe, expect, test } from 'vitest';
+
+const compiler = new API();
+afterAll(() => compiler.close());
 
 const SRC = new URL('..', import.meta.url).pathname;
 const THE_ONE = 'view/tools.ts';
@@ -30,10 +34,11 @@ const VIEW_ENTRIES = ['view/index.ts', THE_ONE];
 const TOOLS_CALL = /([`'"])tools\/call\1/;
 
 /** The code of a module without comments. */
-function codeOf(text: string): string {
-  return ts.transpileModule(text, {
-    compilerOptions: { removeComments: true, target: ts.ScriptTarget.ESNext }
-  }).outputText;
+async function codeOf(text: string): Promise<string> {
+  const { outputText } = await compiler.transpileModule(text, {
+    compilerOptions: { removeComments: true, target: ScriptTarget.ESNext }
+  });
+  return outputText;
 }
 
 /**
@@ -41,60 +46,62 @@ function codeOf(text: string): string {
  * entries and whatever their relative imports reach. A bare specifier leaves
  * the package and is not followed.
  */
-function shippedModules(): Record<string, string> {
+async function shippedModules(): Promise<Record<string, string>> {
   const files: Record<string, string> = {};
   const queue = [...VIEW_ENTRIES];
   for (let rel = queue.shift(); rel !== undefined; rel = queue.shift()) {
     if (rel in files) continue;
     const text = readFileSync(join(SRC, rel), 'utf8');
     files[rel] = text;
-    for (const { fileName } of ts.preProcessFile(text, true, true).importedFiles) {
-      if (!fileName.startsWith('.')) continue;
-      queue.push(relative(SRC, normalize(join(SRC, dirname(rel), fileName))));
+    const { sourceFile } = await compiler.createSourceFile(rel, text);
+    for (const specifier of sourceFile.imports) {
+      if (!isStringLiteral(specifier) || !specifier.text.startsWith('.')) continue;
+      queue.push(relative(SRC, normalize(join(SRC, dirname(rel), specifier.text))));
     }
   }
   return files;
 }
 
-function writersOf(files: Record<string, string>): string[] {
-  return Object.entries(files)
-    .filter(([path, text]) => path !== THE_ONE && TOOLS_CALL.test(codeOf(text)))
-    .map(([path]) => path)
-    .sort();
+async function writersOf(files: Record<string, string>): Promise<string[]> {
+  const writers: string[] = [];
+  for (const [path, text] of Object.entries(files)) {
+    if (path !== THE_ONE && TOOLS_CALL.test(await codeOf(text))) writers.push(path);
+  }
+  return writers.sort();
 }
 
 describe('tools/call in the package', () => {
-  test('only view/tools.ts writes the method name', () => {
-    const files = shippedModules();
+  test('only view/tools.ts writes the method name', async () => {
+    const files = await shippedModules();
     // The scan reaches the one module and the ones a regression would touch.
     for (const path of [THE_ONE, 'view/bridge.ts', 'view/start.ts', 'view/index.ts']) {
       expect(Object.keys(files), path).toContain(path);
     }
-    expect(TOOLS_CALL.test(codeOf(files[THE_ONE] ?? ''))).toBe(true);
-    expect(writersOf(files)).toEqual([]);
+    expect(TOOLS_CALL.test(await codeOf(files[THE_ONE] ?? ''))).toBe(true);
+    expect(await writersOf(files)).toEqual([]);
   });
 
-  test('positive control: a planted call is found — quoted and as a template literal', () => {
-    const files = shippedModules();
+  test('positive control: a planted call is found — quoted and as a template literal', async () => {
+    const files = await shippedModules();
     const planted = {
       ...files,
       'view/start.ts': `${files['view/start.ts']}\nexport const x = (b: { request(m: string): void }) => b.request("tools/call");`,
       'view/bridge.ts': `${files['view/bridge.ts']}\nexport const y = \`tools/call\`;`
     };
-    expect(writersOf(planted)).toEqual(['view/bridge.ts', 'view/start.ts']);
+    expect(await writersOf(planted)).toEqual(['view/bridge.ts', 'view/start.ts']);
   });
 
-  test('a comment is no call, a // inside a string hides none — a name put together passes', () => {
+  test('a comment is no call, a // inside a string hides none — a name put together passes', async () => {
     expect(
-      writersOf({
+      await writersOf({
         'view/a.ts':
           '// calls \'tools/call\' through the host\n/* "tools/call" */\nexport const a = 1;'
       })
     ).toEqual([]);
     expect(
-      writersOf({ 'view/b.ts': "const u = 'https://x'; export const b = ['tools/call', u];" })
+      await writersOf({ 'view/b.ts': "const u = 'https://x'; export const b = ['tools/call', u];" })
     ).toEqual(['view/b.ts']);
     // The limit of a literal scan, here and in an app's: it is a heuristic.
-    expect(writersOf({ 'view/c.ts': "export const c = 'tools' + '/call';" })).toEqual([]);
+    expect(await writersOf({ 'view/c.ts': "export const c = 'tools' + '/call';" })).toEqual([]);
   });
 });

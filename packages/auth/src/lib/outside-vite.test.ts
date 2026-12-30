@@ -11,7 +11,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { de } from './i18n/de.js';
@@ -35,6 +35,10 @@ const PKG = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 // not as a package missing from this harness.
 const PEERS = ['svelte', '@sveltejs/kit', '@urbicon-ui/i18n', '@urbicon-ui/blocks'];
 const PASSWORD = 'correct horse battery staple';
+// `htpasswd -nbB -C 4 u "$LONG_PASSWORD"` (Apache), 73 characters. `Bun.password.verify` alone says
+// no to it.
+const LONG_PASSWORD = 'correct horse battery staple correct horse battery staple correct horse b';
+const LONG_PASSWORD_BCRYPT = '$2y$04$G5dL.Ic7zeYFrH4./kAtgeikBMjsypvNanfQ7dfHZo2VDZcwVjjB2';
 
 /** The fence in AUTH.md whose first line names `file` (`// file` or `# file`). */
 function documented(file: string): string {
@@ -55,20 +59,6 @@ function installedDir(name: string): string {
     if (existsSync(join(candidate, 'package.json'))) return realpathSync(candidate);
   }
   throw new Error(`peer ${name} is not installed above ${PKG}`);
-}
-
-/**
- * The first `node` on PATH that is Node. `bun --bun` — how CI runs this suite —
- * puts a `node` that is Bun in front of it.
- */
-function realNode(): string {
-  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
-    const candidate = join(dir, 'node');
-    if (!existsSync(candidate)) continue;
-    const probe = spawnSync(candidate, ['-p', 'process.versions.bun ?? ""'], { encoding: 'utf8' });
-    if (probe.status === 0 && probe.stdout.trim() === '') return candidate;
-  }
-  throw new Error('no Node.js on PATH, only Bun posing as one');
 }
 
 function run(command: string, args: string[], cwd: string, env: Record<string, string> = {}) {
@@ -181,12 +171,20 @@ process.on('exit', () => writeFileSync(process.env.AUTH_LOADS_FILE, JSON.stringi
   writeFileSync(
     join(consumer, 'probe.test.ts'),
     `import { describe, expect, it } from 'bun:test';
-import { hashPassword, verifyPassword } from '@urbicon-ui/auth/server';
+import { hashPassword, verifyPassword, verifyPasswordWithMigration } from '@urbicon-ui/auth/server';
 import { describeRepositoryConformance } from '@urbicon-ui/auth/server/adapters/conformance-core';
 import { createInMemoryRepos } from '@urbicon-ui/auth/server/adapters/in-memory';
 
 it('hashes and verifies a password', async () => {
   expect(await verifyPassword('${PASSWORD}', await hashPassword('${PASSWORD}'))).toBe(true);
+});
+
+it('accepts a bcrypt hash of a password longer than the 72 bytes bcrypt reads', async () => {
+  const password = '${LONG_PASSWORD}';
+  const hash = '${LONG_PASSWORD_BCRYPT}';
+  expect(await verifyPasswordWithMigration(password, hash)).toEqual({ valid: true, needsRehash: true });
+  expect((await verifyPasswordWithMigration('x' + password, hash)).valid).toBe(false);
+  expect((await verifyPasswordWithMigration(password.slice(0, 71), hash)).valid).toBe(false);
 });
 
 describeRepositoryConformance(
@@ -225,10 +223,10 @@ describe('the server entries outside Vite', () => {
     const { status, output } = run('bun', ['test', './probe.test.ts'], consumer);
     expect(status, output).toBe(0);
     expect(output).toMatch(/^\s*0 fail$/m);
-    // The hash test plus every conformance check: the probe declares all
+    // The two password tests plus every conformance check: the probe declares all
     // capabilities, so none of them may be missing or skipped.
     const passed = Number(output.match(/^\s*(\d+) pass$/m)?.[1]);
-    expect(passed, output).toBe(conformanceChecks.length + 1);
+    expect(passed, output).toBe(conformanceChecks.length + 2);
   }, 120_000);
 
   it('run as a Bun script with the documented preload', () => {
@@ -261,7 +259,7 @@ describe('the server entries outside Vite', () => {
   it('run as a Node script with the documented hook, and load no Svelte module', () => {
     const loads = join(consumer, 'loads.json');
     const { status, output } = run(
-      realNode(),
+      process.execPath,
       ['--import', './app-server-stub.mjs', '--import', './record-loads.mjs', './probe.mjs'],
       consumer,
       { AUTH_LOADS_FILE: loads }

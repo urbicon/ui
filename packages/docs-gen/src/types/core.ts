@@ -209,7 +209,7 @@ export type TypeCategory = 'props' | 'variant' | 'helper';
 /**
  * A supporting type definition attached to a component — extracted by
  * `LocalTypesExtractor` from the component's `index.ts`/variants file or
- * resolved from elsewhere in the package via the shared ts.Program. Rendered
+ * resolved from elsewhere in the package via the shared TypeScript program. Rendered
  * by the docs app's TypesReference and the llm.txt "Types" section.
  */
 export interface TypeDefinition {
@@ -227,7 +227,7 @@ export interface TypeDefinition {
    * Where the definition lives relative to the component's `index.ts`:
    * `local` (declared in index.ts / the variants file) or `imported`
    * (declared elsewhere in the package and pulled in via a type-only
-   * import, resolved through the shared ts.Program). Defaults to `local`
+   * import, resolved through the shared TypeScript program). Defaults to `local`
    * during enrichment when unset.
    */
   scope?: 'local' | 'imported';

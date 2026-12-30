@@ -357,7 +357,7 @@ export class ConfigurationFactory {
             documentation: 'src/lib/{primitives,components}/**/docs.svelte'
           }
         })
-        // Package tsconfig → shared ts.Program → cross-file type resolution
+        // Package tsconfig → shared TypeScript program → cross-file type resolution
         // (imported Props bases, Omit<ImportedProps, …>, type-only imports).
         .setTypeScript({ configPath: '../blocks/tsconfig.json' })
 

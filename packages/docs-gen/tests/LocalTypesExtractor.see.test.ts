@@ -18,7 +18,7 @@ const FOO = path.join(PKG, 'src', 'Foo', 'index.ts');
  * The splitting rule now lives once on `TypeScriptBaseExtractor`, so props and
  * types cannot drift apart — which is what these assertions pin, alongside the
  * two extraction paths a type can arrive through (declared in the file itself;
- * pulled in via a type-only import through the shared ts.Program).
+ * pulled in via a type-only import through the shared TypeScript program).
  */
 
 let local: Record<string, TypeDefinition>;
