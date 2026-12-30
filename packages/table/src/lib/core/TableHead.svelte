@@ -32,17 +32,24 @@
 
   const tt = useTableI18n();
 
+  interface Props {
+    expandable?: boolean;
+    enableColumnReorder?: boolean;
+    size?: 'sm' | 'md' | 'lg';
+    pinTo?: 'box';
+  }
+
   let {
     expandable = false,
     enableColumnReorder = false,
-    size = 'md' as const,
+    size = 'md',
     // Where the thead pins. Unset, it follows the sticky context (page-relative
     // or not at all); `'box'` pins it to the top edge of the scroll box it
     // renders in, which is what the virtualized layout passes — its
     // `virtualHeight` box is the pinning ancestor there, and the page-level
     // offsets the context's formula adds up do not apply inside it.
-    pinTo = undefined as 'box' | undefined
-  } = $props();
+    pinTo
+  }: Props = $props();
 
   const tableContext = getInternalTableContext();
   const { state: tableState, view: tableView, handleSort, toggleAllGroups } = tableContext;
