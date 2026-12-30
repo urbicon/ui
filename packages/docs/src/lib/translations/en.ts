@@ -1,5 +1,5 @@
 export default {
-  // TableOfContents
+  // Table of contents
   tocLandmarkLabel: 'Page contents',
   tocOnThisPage: 'On this page',
   tocRelated: 'Related',

@@ -276,6 +276,13 @@ export default {
       'Gestapeltes Flächendiagramm, Datenpunkte: {{points}}, Datenreihen: {{series}}',
     donutSummary: 'Ringdiagramm, Segmente: {{segments}}, Summe: {{total}}'
   },
+  sidenote: {
+    label: 'Anmerkung',
+    numbered: 'Anmerkung {{index}}'
+  },
+  tableOfContents: {
+    label: 'Seiteninhalt'
+  },
   stepper: {
     optional: 'Optional'
   }

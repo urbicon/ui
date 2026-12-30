@@ -19,8 +19,9 @@
     <code class="text-text-primary">intent</code> sets the colour, and
     <code class="text-text-primary">variant</code> sets how much weight it carries: a solid
     <code class="text-text-primary">filled</code>, a quiet
-    <code class="text-text-primary">soft</code>, or a light
-    <code class="text-text-primary">outlined</code>.
+    <code class="text-text-primary">soft</code>, a light
+    <code class="text-text-primary">outlined</code>, or bare
+    <code class="text-text-primary">text</code>.
   </p>
 
   <SpecTable caption="Values of purpose" captionHidden>
@@ -148,9 +149,10 @@
     </CodeExample>
 
     <CodeExample
-      title="Inline tags"
-      description="`purpose=tag` keeps a category label neutral inside prose, and `variant=outlined` keeps it light against body text."
+      title="Tags in prose and above a headline"
+      description="`purpose=tag` keeps a category neutral. `variant=outlined` keeps it light against body text, and `variant=text` drops the surface for the line above a headline."
       isolate
+      previewClass="space-y-8"
     >
       <p class="text-text-secondary text-sm leading-loose">
         The <Badge purpose="tag" variant="outlined" size="sm">Beta</Badge> release adds support for
@@ -159,6 +161,13 @@
         <Badge purpose="tag" variant="outlined" size="sm">Tier API</Badge>. Existing consumers can
         opt-in per component.
       </p>
+      <div>
+        <div class="flex gap-3">
+          <Badge purpose="tag" variant="text" intent="primary">Water supply</Badge>
+          <Badge purpose="tag" variant="text">City archive</Badge>
+        </div>
+        <h4 class="text-text-primary text-xl font-semibold">Why the tower stands on the hill</h4>
+      </div>
     </CodeExample>
   </div>
 </Section>

@@ -29,10 +29,12 @@ Do NOT use when:
 | UI Need               | Component                                                 | Configuration                                                                                           |
 | --------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | A link in the text    | `Link`                                                    | `variant="inline"` (the default): underlined, so it needs no colour                                     |
-| Contents list         | `<nav>` with an `<ol>` of `#` links                       | Plain anchors work without script. The library has no table of contents                                 |
+| Contents list         | `TableOfContents`                                         | `subheadings="current"` keeps a long one short. The links work without script                           |
+| Topic and source      | `Badge`                                                   | `purpose="tag" variant="text"` above the title: words, no pills                                         |
+| A note on a line      | `Sidenote`                                                | `index` for a footnote, `term` for a word it explains. Give it a margin, see Behavioral Rules           |
 | A source in the text  | `CitationChip`, or a superscript `Link` to the list entry | The chip opens the source in place; the list at the end stays complete                                  |
 | Source list           | `<ol>` with `Link`                                        | Numbered, ruled with `border-hairline`                                                                  |
-| Text from Markdown    | `StreamingMarkdown`                                       | Put size, font and measure on the element around it                                                     |
+| Text from Markdown    | `StreamingMarkdown`                                       | `size="lg"`; `markdownHeadings` gives the contents list. Font and measure sit on the element around it  |
 | A break between parts | `Separator`                                               | Inside the text only                                                                                    |
 | A figure or a table   | `<figure>` with `<figcaption>`, `Table`                   | May be wider than the text. Numbers in `tabular-nums lining-nums`, because the text sets old-style ones |
 
@@ -41,9 +43,10 @@ Do NOT use when:
 ```svelte
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Link } from '@urbicon-ui/blocks';
+  import { Badge, Link, TableOfContents, type TableOfContentsHeading } from '@urbicon-ui/blocks';
 
   let {
+    kicker,
     title,
     standfirst,
     meta,
@@ -51,12 +54,14 @@ Do NOT use when:
     sources,
     children
   }: {
+    /** Topic and source, one or two words each. */
+    kicker?: string[];
     title: string;
     standfirst?: string;
     /** Date, author, length: one short line each. */
     meta: string[];
     /** The headings of the text; `id` is the id on the heading. */
-    contents: { id: string; text: string }[];
+    contents: TableOfContentsHeading[];
     sources: { href: string; title: string }[];
     /** The text: paragraphs, and headings from h2 on. */
     children: Snippet;
@@ -70,6 +75,11 @@ Do NOT use when:
   class="mx-auto box-content max-w-3xl px-4 py-12 lg:grid lg:grid-cols-[10rem_minmax(0,1fr)] lg:gap-x-12"
 >
   <header class="lg:col-start-2">
+    {#if kicker}
+      <div class="mb-2 flex flex-wrap gap-x-4">
+        {#each kicker as word (word)}<Badge purpose="tag" variant="text">{word}</Badge>{/each}
+      </div>
+    {/if}
     <h1 class="text-text-primary font-serif text-4xl leading-tight font-semibold text-balance">
       {title}
     </h1>
@@ -89,20 +99,17 @@ Do NOT use when:
       </ul>
 
       {#if contents.length > 1}
-        <nav aria-labelledby="{uid}-contents" class="mt-8 max-lg:hidden">
+        <div class="mt-8 max-lg:hidden">
           <h2 id="{uid}-contents" class="text-text-secondary font-serif text-sm italic">
             Contents
           </h2>
-          <ol role="list" class="mt-2">
-            {#each contents as entry (entry.id)}
-              <li>
-                <Link variant="standalone" href="#{entry.id}" class="block py-1 text-sm">
-                  {entry.text}
-                </Link>
-              </li>
-            {/each}
-          </ol>
-        </nav>
+          <TableOfContents
+            headings={contents}
+            subheadings="current"
+            aria-labelledby="{uid}-contents"
+            class="mt-2"
+          />
+        </div>
       {/if}
     </div>
   </aside>
@@ -139,13 +146,13 @@ Do NOT use when:
 - **A jump must not end under a sticky header.** If the app has one, give the headings a `scroll-mt-*` of its height.
 - **`lang` decides the hyphenation.** `hyphens-auto` does nothing without it and breaks words wrongly with the wrong one. A quotation in another language gets its own `lang`.
 - **The margin only repeats or orders.** Whatever the argument needs stands in the text; on a phone the margin is gone.
-- **If you mark the current section in the contents list,** use `aria-current="location"` and let the mark follow the scrolling without moving the focus.
+- **Notes need a margin on the other side.** `@container/sidenotes` on an element around the text puts each `Sidenote` beside its line from 56rem on; `@4xl/sidenotes:me-64` on the text column keeps its 16rem free. With the contents in the left margin that is a container of `max-w-5xl`, the text 27rem to 35rem wide. Below 56rem a note opens from its marker.
 
 ## Anti-Patterns
 
 - Do not use `max-w-prose` or 720px for the text. Both run to about 80–90 characters per line.
 - Do not put the text into a `Card`. The page is the surface.
-- Do not open the article with a row of `Badge`s. Topic and source are words: set them as text above the title.
+- Do not open the article with a row of `Badge` pills. Topic and source are words: `variant="text"`.
 - Do not render the metadata twice, once for the phone and once for the margin. The grid moves one copy.
 - Do not justify the text. Browsers stretch the word spaces to fill the line, and in a narrow column that leaves holes.
 
@@ -153,4 +160,4 @@ Do NOT use when:
 
 - Paradigm: Editorial, in `urbicon principles --topic theming`
 - Pattern: `zoned-list`, for the index that leads to the article
-- Component: `Link`, `CitationChip`, `StreamingMarkdown`, `Separator`
+- Component: `TableOfContents`, `Sidenote`, `Badge`, `Link`, `CitationChip`, `StreamingMarkdown`, `Separator`

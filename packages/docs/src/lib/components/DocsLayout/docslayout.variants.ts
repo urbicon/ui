@@ -17,7 +17,7 @@ export const docsLayoutVariants = tv({
     //                    live on `wrapper`, so `main` has no inner padding of
     //                    its own to add to it. At 1.5rem a full-width table sat
     //                    24px off the TOC.
-    //   --docs-toc-w     mirrors TableOfContents' `width="md"` (w-52). A page
+    //   --docs-toc-w     mirrors the rail's `w-52`. A page
     //                    that sets `sm`/`lg` only shifts where `main` gives up
     //                    width; nothing misaligns.
     //   --docs-anchor-offset  how far below the viewport top an anchor jump has
@@ -79,7 +79,7 @@ export const docsLayoutVariants = tv({
     stickyBarInner: ['mx-auto px-6'],
 
     // The sticky bar's table of contents. Shown below `lg`, the exact complement
-    // of TableOfContents' `max-lg:hidden` rail — one named breakpoint, two
+    // of the rail's `max-lg:hidden` — one named breakpoint, two
     // halves, so there is no width with both controls or neither — and only
     // while `container` holds the rail (`wrapper` > `[data-docs-toc]`): the
     // strip renders before the sections register, the rail after them, so this
@@ -90,7 +90,7 @@ export const docsLayoutVariants = tv({
     ],
     // The button shows the active section's label and the links list them;
     // labels are heading markup, so inline `code` takes the surrounding colour
-    // here as in TableOfContents.
+    // here as in the rail.
     stickyTocButton: [
       'flex items-center gap-1.5 rounded-modify px-2 py-0.5 [&_code]:text-inherit',
       'text-primary-text bg-primary-subtle hover:bg-primary-subtle/80',

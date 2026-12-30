@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sectionVariants } from '../Section/section.variants';
-import { tableOfContentsVariants } from '../TableOfContents/tableofcontents.variants';
 import { docsLayoutVariants } from './docslayout.variants';
+import { pageRailVariants } from './page-rail.variants';
 
 describe('docsLayoutVariants', () => {
   it('returns all expected slot functions', () => {
@@ -121,7 +121,7 @@ describe('docsLayoutVariants', () => {
       // the rail: the gap it used to hardcode). Asserting a fallback here would
       // freeze a design choice in a test about naming.
       expect(sectionVariants({}).root()).toContain('scroll-mt-[var(--docs-anchor-offset');
-      expect(tableOfContentsVariants({}).aside()).toContain('var(--docs-sticky-bar-h');
+      expect(pageRailVariants().aside()).toContain('var(--docs-sticky-bar-h');
     });
   });
 

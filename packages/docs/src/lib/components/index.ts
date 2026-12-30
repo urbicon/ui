@@ -26,7 +26,8 @@ export type {
   BreadcrumbItem,
   DocsLayoutProps,
   DocsLayoutSlots,
-  DocsLayoutVariantProps
+  DocsLayoutVariantProps,
+  RelatedLink
 } from './DocsLayout';
 export { default as DocsLayout, docsLayoutVariants, setDocsPageNav } from './DocsLayout';
 export type { InfoCardProps, InfoCardSlots, InfoCardVariantProps } from './InfoCard';
@@ -79,15 +80,6 @@ export type { ReferenceSectionsData, ReferenceSectionsProps } from './ReferenceS
 export { ReferenceSections } from './ReferenceSections';
 export type { SectionProps, SectionSlots, SectionVariantProps } from './Section';
 export { Section, sectionVariants } from './Section';
-// Export all types from each component
-export type {
-  RelatedLink,
-  TableOfContentsProps,
-  TableOfContentsSlots,
-  TableOfContentsVariantProps,
-  TocNavigationItem
-} from './TableOfContents';
-export { default as TableOfContents, tableOfContentsVariants } from './TableOfContents';
 export type {
   LocalTypeDef,
   TypesReferenceProps,

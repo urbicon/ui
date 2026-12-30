@@ -61,8 +61,45 @@ rg -n 'InlineNode|\brenderers\b' --glob '*.{svelte,ts}' src
 - A link in StreamingMarkdown has the look of `<Link>`: its underline sits lower and is quieter, and
   under the pointer the underline darkens instead of the text. `slotClasses.link` still changes it.
 - A link to `#anchor` opens in the same tab, whatever `linkTarget` says.
+- With `linkTarget="_self"` a link to another page of a SvelteKit app no longer reloads it.
 - A line in CodeBlock took its height from the font size around the block, 24 px in most places. It is
   20 px everywhere now.
+
+### TableOfContents and ScrollSpy move from `@urbicon-ui/docs` to blocks
+
+`@urbicon-ui/docs` exports neither of them any more, nor `tableOfContentsVariants`, `TocNavigationItem`
+and the `TableOfContents*` types. `DocsLayout` renders its side column as before.
+
+`ScrollSpy` only changes its import. `TableOfContents` takes a flat list with ranks instead of a nested
+one:
+
+```svelte
+<!-- before -->
+<TableOfContents
+  navigation={[{ id: 'api', title: 'API', children: [{ id: 'props', title: 'Props' }] }]}
+/>
+
+<!-- after -->
+<TableOfContents
+  headings={[
+    { id: 'api', level: 2, text: 'API' },
+    { id: 'props', level: 3, text: 'Props' }
+  ]}
+  subheadings="current"
+/>
+```
+
+`activeSection` is `activeId`, and `trackScroll` is gone: without `activeId` the list follows the
+scroll position. The component is a `<nav>` without a title, a width or a position of its own, and it
+no longer hides on a small screen; `class="sticky top-8 w-52 max-lg:hidden"` gives it all three. The
+links of `related` and the code switch (`showCodeToggle`) are parts of `DocsLayout` now.
+
+`ScrollSpy` marks nothing while the first heading is still below the upper third, where it had kept
+the last section it knew.
+
+```sh
+rg -n 'TableOfContents|ScrollSpy|TocNavigationItem' --glob '*.{svelte,ts}' src
+```
 
 ### Buttons and segments are at least 44 px high on a touch screen
 

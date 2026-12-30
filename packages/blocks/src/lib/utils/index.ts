@@ -75,6 +75,7 @@ export type {
   RemoteTextField
 } from './remote-field.svelte';
 export { edgeEnabledIndex, nextEnabledIndex } from './roving';
+export { ScrollSpy } from './scroll-spy.svelte';
 export {
   getTierContext,
   type InteractiveTier,
