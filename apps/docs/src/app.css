@@ -66,6 +66,12 @@
   }
 }
 
+/* A jump to a heading clears what is pinned above it: DocsLayout publishes the
+ * whole offset, a page without it has only the layout's own header. */
+#main-content :is(h1, h2, h3, h4, h5, h6)[id] {
+  scroll-margin-top: var(--docs-anchor-offset, var(--sidebar-layout-header-h, 0rem));
+}
+
 /* Custom scrollbar for better UX. Bound to library semantic tokens so
  * the scrollbar follows the active theme (Editorial cream-paper or
  * library neutral). `light-dark()` resolution lives in

@@ -15,29 +15,32 @@ for the v8 view-state rewrite.
 
 ## 8.59.0
 
-### A button under the pointer has a shadow step of its own
+### StreamingMarkdown hands a link renderer its rendered content
 
-Button, Badge, the Slider's thumb and the close buttons of Dialog and Drawer rise to
-`--blocks-shadow-hover`, no longer to `--blocks-shadow-md`, on which menus and popovers rest. It looks
-the same: `--blocks-shadow-scale-hover` is `--blocks-shadow-scale-md` unless you set it. If you set
-`--blocks-shadow-md` itself, on `:root` or for an area, set `--blocks-shadow-hover` beside it.
+`children` in `renderers.link` was an array of nodes that nothing exported could render, so a link of
+your own lost the emphasis and the code inside it. It is a snippet now, and `text` is the same as plain
+words.
 
-A flat theme no longer needs `shadow-none` on its buttons. Set four steps in `@theme`, and menus and
-dialogs keep their shadow:
-
-```css
-@theme {
-  --blocks-shadow-scale-xs: 0 0 #0000;
-  --blocks-shadow-scale-sm: 0 0 #0000;
-  --blocks-shadow-scale-base: 0 0 #0000;
-  --blocks-shadow-scale-hover: 0 0 #0000;
-}
+```svelte
+{#snippet link({ href, children })}
+  <a {href}>{@render children()}</a>
+{/snippet}
 ```
+
+A function that flattened the nodes can go. TypeScript reports a snippet whose parameter still says
+`InlineNode[]`.
 
 ```sh
-rg -n 'shadow-none' --glob '*.{svelte,ts}' src
-rg -n -- '--blocks-shadow-md\s*:' --glob '*.{css,svelte}' src
+rg -n 'InlineNode|\brenderers\b' --glob '*.{svelte,ts}' src
 ```
+
+### Markdown links look like Link, and code lines are 20 px high
+
+- A link in StreamingMarkdown has the look of `<Link>`: its underline sits lower and is quieter, and
+  under the pointer the underline darkens instead of the text. `slotClasses.link` still changes it.
+- A link to `#anchor` opens in the same tab, whatever `linkTarget` says.
+- A line in CodeBlock took its height from the font size around the block, 24 px in most places. It is
+  20 px everywhere now.
 
 ### Buttons and segments are at least 44 px high on a touch screen
 
@@ -80,6 +83,30 @@ The padding of the `<dialog>` element never applied, neither the one of `placeme
 rg -nU '<Dialog\b(?:=>|[^>])*?(placement=|\{placement\}|size="(xl|full))' --glob '*.svelte' src
 rg -nU 'slotClasses[^}]*\bdialog:' --glob '*.{svelte,ts}' src
 rg -n '^\s*dialog\b' --glob '*.{css,svelte}' src
+```
+
+### A button under the pointer has a shadow step of its own
+
+Button, Badge, the Slider's thumb and the close buttons of Dialog and Drawer rise to
+`--blocks-shadow-hover`, no longer to `--blocks-shadow-md`, on which menus and popovers rest. It looks
+the same: `--blocks-shadow-scale-hover` is `--blocks-shadow-scale-md` unless you set it. If you set
+`--blocks-shadow-md` itself, on `:root` or for an area, set `--blocks-shadow-hover` beside it.
+
+A flat theme no longer needs `shadow-none` on its buttons. Set four steps in `@theme`, and menus and
+dialogs keep their shadow:
+
+```css
+@theme {
+  --blocks-shadow-scale-xs: 0 0 #0000;
+  --blocks-shadow-scale-sm: 0 0 #0000;
+  --blocks-shadow-scale-base: 0 0 #0000;
+  --blocks-shadow-scale-hover: 0 0 #0000;
+}
+```
+
+```sh
+rg -n 'shadow-none' --glob '*.{svelte,ts}' src
+rg -n -- '--blocks-shadow-md\s*:' --glob '*.{css,svelte}' src
 ```
 
 ## 8.58.0

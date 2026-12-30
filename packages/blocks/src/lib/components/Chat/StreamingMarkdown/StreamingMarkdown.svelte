@@ -2,6 +2,7 @@
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
   import { createIncrementalParser } from '../markdown/blocks';
+  import { headingIds as idsOf } from '../markdown/headings';
   import type { MarkdownParseOptions, MarkdownUrlPolicy } from '../markdown/types';
   import type { StreamingMarkdownProps } from './index';
   import MdBlock from './MdBlock.svelte';
@@ -22,6 +23,7 @@
     renderers,
     autolink = false,
     headingLevelStart = 1,
+    headingIdPrefix,
     linkTarget = '_blank',
     tableRegionLabel = 'Table',
     size = theme.size ?? 'md',
@@ -98,12 +100,22 @@
     return chunk ? parser.append(chunk) : parser.document;
   });
 
+  const headingIds = $derived(
+    headingIdPrefix === undefined ? undefined : idsOf(doc.blocks, headingIdPrefix)
+  );
+
+  // `headingIds` is a getter because it changes with every append: read here, it
+  // would make `ctx` a new object each time and run every settled block again.
   const ctx = $derived<MdRenderContext>({
     classes,
     renderers,
     citations,
     urlPolicy,
     headingLevelStart,
+    headingIdPrefix,
+    get headingIds() {
+      return headingIds;
+    },
     linkTarget,
     tableRegionLabel
   });

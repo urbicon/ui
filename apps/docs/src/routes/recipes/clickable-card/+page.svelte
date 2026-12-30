@@ -164,7 +164,7 @@
   </Card>
 </a>`}</code
           ></pre>
-        <ul class="text-text-secondary list-disc space-y-1 pl-4 text-xs">
+        <ul>
           <li>
             The Card keeps rendering a <code class="text-text-primary">div</code>: hover, focus and
             mint styles wait for a click source, so the card shows none of them.
@@ -186,7 +186,7 @@
   Content
 </Card>`}</code
           ></pre>
-        <ul class="text-text-secondary list-disc space-y-1 pl-4 text-xs">
+        <ul>
           <li>
             The card itself is the <code class="text-text-primary">&lt;a&gt;</code>: one element,
             one tab stop, hover and focus styles included.

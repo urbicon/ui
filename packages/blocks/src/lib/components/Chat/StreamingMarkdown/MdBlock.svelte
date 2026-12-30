@@ -28,7 +28,10 @@
 {#if block.kind === 'paragraph'}
   <p class={ctx.classes.paragraph}><MdInline nodes={block.children} {ctx} /></p>
 {:else if block.kind === 'heading'}
-  <svelte:element this={tag} class={ctx.classes[`heading${block.level}`]}
+  <svelte:element
+    this={tag}
+    id={ctx.headingIds?.get(block)?.id}
+    class={ctx.classes[`heading${block.level}`]}
     ><MdInline nodes={block.children} {ctx} /></svelte:element
   >
 {:else if block.kind === 'code-block'}

@@ -3,6 +3,13 @@
   import SeoMeta from '#lib/SeoMeta.svelte';
 
   let { data } = $props();
+
+  // The README resolves in the tarball but has no page on this site.
+  function rewriteLink(href: string): string {
+    return href.startsWith('../README.md')
+      ? 'https://www.npmjs.com/package/@urbicon-ui/auth'
+      : href;
+  }
 </script>
 
 <SeoMeta
@@ -22,5 +29,5 @@
     <code class="text-text-primary">node_modules/@urbicon-ui/auth/docs/AUTH.md</code>.
   </p>
 
-  <GuideProse html={data.html} headings={data.headings} />
+  <GuideProse content={data.content} headings={data.headings} {rewriteLink} />
 </div>

@@ -125,7 +125,7 @@ export const load = async ({ url }) => {
       resolved on its own, in phases:
     </p>
 
-    <ol class="text-text-secondary mb-6 list-outside list-decimal space-y-3 pl-5 text-sm">
+    <ol>
       <li>
         <strong class="text-text-primary">The defaults.</strong>
         <code>createTableView({'{ defaults }'})</code> is the state the table starts in, during server
