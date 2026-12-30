@@ -200,7 +200,6 @@ export default {
     noteList: 'Note List',
     playgroundConfigurator: 'Playground Configurator',
     section: 'Section',
-    tableOfContents: 'Table of Contents',
     typesReference: 'Types Reference',
     tableColumnConfig: 'Column Configuration',
     tableFiltering: 'Filtering & Search',

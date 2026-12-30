@@ -62,7 +62,7 @@ to a component with a sibling, check the sibling's values first.
 - `ghost` – transparent **at rest**: border and background are transparent, not absent, and a field's focus reveals its frame. Not the same as `bare`
 - `underline` – bottom border only, transparent background (Input, Textarea, Select, Combobox)
 - `bare` – no frame, no fill, no padding, no fixed height, no radius; `size` keeps only the type step, and the focus indicator is the one thing it will not give up
-- `text` – minimal, text-only (Button, SegmentGroup)
+- `text` – minimal, text-only (Button, SegmentGroup, Badge)
 - `soft` – subtle background tint (Badge, and the default on Alert)
 - `card` – boxed card treatment (Accordion, Collapsible)
 

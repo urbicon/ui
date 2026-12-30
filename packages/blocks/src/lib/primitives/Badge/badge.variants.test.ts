@@ -46,9 +46,21 @@ describe('badgeVariants', () => {
     expect(base).toContain('motion-reduce:animate-none');
   });
 
+  it('text sets the label flush with the text around it, at every size', () => {
+    for (const size of ['xs', 'sm', 'md', 'lg'] as const) {
+      const classes = badgeVariants({ variant: 'text', size }).base().split(/\s+/);
+      expect(classes).toContain('px-0');
+      expect(classes.filter((c) => /^(px-|bg-|border-)/.test(c)).sort()).toEqual([
+        'bg-transparent',
+        'border-none',
+        'px-0'
+      ]);
+    }
+  });
+
   it('never outputs dark: overrides', () => {
     const intents = ['primary', 'secondary', 'success', 'warning', 'danger', 'neutral'] as const;
-    const variants = ['filled', 'outlined', 'soft', 'dot'] as const;
+    const variants = ['filled', 'outlined', 'soft', 'text', 'dot'] as const;
 
     for (const intent of intents) {
       for (const variant of variants) {

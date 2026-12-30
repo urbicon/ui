@@ -67,7 +67,6 @@ export default defineConfig({
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | `DocsLayout`             | Page layout: header, breadcrumbs + collapsing sticky bar, stability badge, responsive ToC column            |
 | `Section`                | Content section with anchor `id`, title/subtitle, badges, optional semantic footer                          |
-| `TableOfContents`        | Sticky "On this page" nav with scrollspy, optional related-links block and global code toggle               |
 | `CodeExample`            | Code example with optional live preview, syntax highlighting, and copy-to-clipboard                         |
 | `CodePanel`              | Shared code-display primitive: Shiki highlighting, collapsible panel, auto line numbers, copy button        |
 | `ApiReference`           | Structured props table (rendered via `@urbicon-ui/table`) with source/required badges and opt-in type links |
@@ -76,11 +75,11 @@ export default defineConfig({
 | `PlaygroundConfigurator` | Interactive prop playground: live preview, control panel, generated code                                    |
 | `InfoCard`               | Memo-style callout card for notes and tips; renders as a link when `href` is set                            |
 
-Also exported: `CodeVisibilityStore` (+ context helpers) for a page-global expand/collapse-all-code toggle, `ScrollSpy` for active-section tracking, `extractPlaygroundDocs` / `extractLiteralValues` for deriving playground control metadata from generated API props, and `highlighterService` — the shared Shiki singleton the code components highlight through (`highlightCode(code, language)` returns a string, not a promise).
+Also exported: `CodeVisibilityStore` (+ context helpers) for a page-global expand/collapse-all-code toggle, `extractPlaygroundDocs` / `extractLiteralValues` for deriving playground control metadata from generated API props, and `highlighterService` — the shared Shiki singleton the code components highlight through (`highlightCode(code, language)` returns a string, not a promise).
 
 ## Styling
 
-`ApiReference`, `CodeExample`, `CodePanel`, `DocsLayout`, `PlaygroundConfigurator`, `TableOfContents`, and `TypesReference` support `unstyled` + per-slot `slotClasses`, following the [blocks styling conventions](https://github.com/urbicon/ui/blob/main/packages/blocks/README.md). `Section` and `InfoCard` are styled via variant props and `class`. All components accept `class` on the root element, except `ReferenceSections`, which renders two sections and no element of its own and takes no styling props — to restyle that part of a page, compose `Section`, `ApiReference` and `TypesReference` yourself.
+`ApiReference`, `CodeExample`, `CodePanel`, `DocsLayout`, `PlaygroundConfigurator`, and `TypesReference` support `unstyled` + per-slot `slotClasses`, following the [blocks styling conventions](https://github.com/urbicon/ui/blob/main/packages/blocks/README.md). `Section` and `InfoCard` are styled via variant props and `class`. All components accept `class` on the root element, except `ReferenceSections`, which renders two sections and no element of its own and takes no styling props — to restyle that part of a page, compose `Section`, `ApiReference` and `TypesReference` yourself.
 
 ## i18n
 
