@@ -1,7 +1,8 @@
 <!--
-  Preview-only wrapper: the docs site has no /auth/login route, so the live
-  preview points that link at the LoginPage docs page instead of leaving it on
-  a 404. It also hands the checklist a policy inline — the docs site mounts no
+  Preview-only wrapper: the docs site has no auth backend and no /auth/login
+  route, so the live preview mocks the registration via the `fetcher` prop and
+  points that link at the LoginPage docs page. It also hands the checklist a
+  policy inline — the docs site mounts no
   createPasswordPolicyHandler, so the default `policyPath` request would 404 and
   the preview would show the single default rule. The displayed snippet stays
   Basic.svelte (the real-world usage, which reads the policy off the endpoint).
@@ -11,16 +12,21 @@
 -->
 <script lang="ts">
   import { RegisterPage } from '@urbicon-ui/auth';
-  import { goto } from '$app/navigation';
+  import { Alert } from '@urbicon-ui/blocks';
+  import { createAuthFormDemoFetcher } from '#lib/demo/auth-demo-fetch.js';
   import { resolve } from '$app/paths';
 
   let { headingLevel = 4 }: { headingLevel?: 1 | 2 | 3 | 4 | 5 | 6 } = $props();
+
+  const demoFetch = createAuthFormDemoFetcher();
+  let registered = $state(false);
 </script>
 
 <RegisterPage
   {headingLevel}
   token=""
-  onSuccess={() => goto(resolve('/'))}
+  fetcher={demoFetch}
+  onSuccess={() => (registered = true)}
   loginUrl={resolve('/auth/components/login-page')}
   passwordPolicy={{
     minLength: 10,
@@ -30,3 +36,6 @@
     requireSpecial: false
   }}
 />
+{#if registered}
+  <Alert intent="success" class="mt-4">Registered. Your app goes on from onSuccess.</Alert>
+{/if}

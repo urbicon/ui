@@ -89,7 +89,8 @@
     }
   ];
 
-  const presetsTypeExample = `// packages/blocks/src/lib/provider/blocks-context.ts
+  const presetsTypeExample = `// Simplified: the real types check each entry against the slots and style props
+// of the component its key names.
 
 export interface ConditionalOverride {
   class: Record<string, string>;            // slot → classes
@@ -315,7 +316,7 @@ slotClasses?: {
       </BlocksProvider>
     </CodeExample>
 
-    <p class="text-text-secondary mt-6 mb-3 leading-relaxed">The full type definitions:</p>
+    <p class="text-text-secondary mt-6 mb-3 leading-relaxed">The types, in short:</p>
     <CodeExample
       title="ComponentDefaults and PresetMap"
       code={presetsTypeExample}
