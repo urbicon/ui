@@ -442,6 +442,26 @@ cut removed the question rather than the symptoms. Column visibility and column 
 out of the URL entirely — they are presentation, not selection, and live in the `prefs`
 channel.
 
+## Fetching belongs to the app's data layer, not to the table
+
+The table asks for rows and a total (`source={{ processing: 'server', items, total }}`) and does
+not care who fetched them. That is the way in for every data layer: a SvelteKit `load`, a remote
+function, TanStack Query. `source.query` is the shortcut for an app without one. It fetches when the
+view changes, debounces and aborts, and gets fixes but no features.
+
+A refresh button, a poll, a cache, retries and a refetch after a mutation all need a request the view
+did not cause. Growing them inside a component would repeat what SvelteKit and TanStack Query
+already do. `Combobox`'s `queryFn` has the same limit for the same reason. Rows that change
+under the reader come in through `enableLiveUpdates`: they are pushed, not fetched again.
+
+**Known consequence:** an app that needs a refresh button leaves `query` and writes the fetch
+itself. The recipe with a remote function is on the _Server Processing_ page of the
+docs site. No package depends on remote functions: they are experimental, and the table works
+without SvelteKit.
+
+**Revisit only if:** remote functions leave experimental. Then the recipe can be the first one on
+that page, still without a dependency.
+
 ## Three auth restructurings wait for a re-wiring that happens anyway
 
 Redesigns of `packages/auth` drafted from its requirements alone proposed three shapes the code

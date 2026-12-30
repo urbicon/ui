@@ -234,7 +234,8 @@ function toParams(view: TableViewSnapshot) {
         layer, and yours will do it better than one grown inside a table. TanStack Query and
         SvelteKit's remote functions both already have one. Hand its result to the manual flow,
         which asks only for rows and a total:
-        <a href={resolve('/table/server-processing')}>Server Processing</a>.
+        <a href={`${resolve('/table/server-processing')}#data-layer`}>Rows from a remote function</a
+        >.
       </p>
 
       <p class="text-text-secondary text-sm">
