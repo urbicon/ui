@@ -1,10 +1,19 @@
 <script lang="ts">
   import GuideProse from '#lib/GuideProse.svelte';
   import SeoMeta from '#lib/SeoMeta.svelte';
+  import { SITE_URL } from '#lib/seo.js';
   import { resolve } from '$app/paths';
   import ViewDemo from './ViewDemo.svelte';
 
   let { data } = $props();
+
+  // `../README.md#…` resolves in the tarball and on GitHub; here the README is the
+  // reference route next to this one.
+  function rewriteLink(href: string): string {
+    const readme = /^\.\.\/README\.md(#.*)?$/.exec(href);
+    if (readme) return `${resolve('/ai/mcp-apps/reference')}${readme[1] ?? ''}`;
+    return href.startsWith(`${SITE_URL}/`) ? href.slice(SITE_URL.length) : href;
+  }
 </script>
 
 <SeoMeta
@@ -41,5 +50,5 @@
     <ViewDemo />
   </section>
 
-  <GuideProse html={data.html} headings={data.headings} />
+  <GuideProse content={data.content} headings={data.headings} {rewriteLink} />
 </div>

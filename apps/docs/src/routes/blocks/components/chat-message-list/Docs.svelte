@@ -85,7 +85,7 @@
     <code class="text-text-primary">overflow-anchor</code>, which Safari does not support. Four
     behaviours follow from that:
   </p>
-  <ul class="text-text-secondary mt-3 list-outside list-disc space-y-1.5 pl-5 text-sm">
+  <ul>
     <li>
       <strong>Follow while at the bottom.</strong> New content keeps the viewport pinned to the latest
       message.

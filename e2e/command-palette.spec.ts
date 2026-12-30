@@ -115,5 +115,6 @@ test('one frame: the search row reaches the border, and `size` is the width', as
   await expect.poll(() => frame(large)).toEqual({ width: 672, inset: edge, roundedAlike: true });
 
   await page.setViewportSize({ width: 393, height: 800 });
-  await expect.poll(() => frame(large)).toEqual({ width: 393, inset: edge, roundedAlike: true });
+  // The Dialog's 16px to either side.
+  await expect.poll(() => frame(large)).toEqual({ width: 361, inset: edge, roundedAlike: true });
 });

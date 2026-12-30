@@ -236,7 +236,7 @@ slotClasses?: {
       class="bg-surface-subtle text-text-secondary rounded-contain mt-4 border p-4 text-sm leading-relaxed"
     >
       <strong class="text-text-primary">Priority (lowest to highest):</strong>
-      <ol class="mt-2 list-outside list-decimal space-y-1 pl-5">
+      <ol>
         {#each precedenceChain as step (step)}
           <li><code class="text-xs">{step}</code></li>
         {/each}
@@ -262,7 +262,7 @@ slotClasses?: {
     >
       <strong class="text-text-primary">Why presets over <code class="text-xs">class</code>?</strong
       >
-      <ul class="mt-2 list-outside list-disc space-y-1 pl-5">
+      <ul>
         <li>Reusable: define once, opt-in everywhere with a short name.</li>
         <li>
           Maintains slot-level control: hover/focus/dark-mode logic stays inside the

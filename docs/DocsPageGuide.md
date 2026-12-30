@@ -503,6 +503,21 @@ prose without DocsLayout puts the attribute on its prose column, not on the whol
   `div` is not a prose context.
 - **Not reached**: the landing and the section overviews carry no `data-docs-content`.
 
+### Lists in prose
+
+A list inside running text takes **no classes** either: a bare `<ul>` or `<ol>` in a section gets
+its marker, indent and spacing from one rule in `apps/docs/src/lib/style/rooms-docs.css`. A class of
+any kind takes a list out of that rule, for a list that is something else: a card's features, a row
+of files, a nav.
+
+### A guide from a package
+
+A route shows a guide that ships in a tarball with `readGuide` (`apps/docs/src/lib/server/guide.ts`)
+in its `+page.server.ts` and `<GuideProse>` in its page. `StreamingMarkdown` renders it, so it looks
+like any long Markdown text of a consumer
+([DECISIONS.md](DECISIONS.md#rendered-markdown-and-the-docs-prose-are-two-typographies)). The anchors
+are the ones `docs:refs:check` resolves, because both read `markdownHeadings`.
+
 ## Checklist for New/Updated Pages
 
 - [ ] `+page.svelte`: `breadcrumbs` prop with `resolve()` links (not a snippet, not a hand-rolled row)

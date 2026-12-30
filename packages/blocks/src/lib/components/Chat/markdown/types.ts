@@ -81,6 +81,16 @@ export type BlockNode =
  */
 export type MarkdownBlock = BlockNode & { key: number };
 
+/** A heading as `markdownHeadings` lists it. */
+export interface MarkdownHeading {
+  /** The heading's anchor, with the prefix. */
+  id: string;
+  /** The number of `#`, whatever rank it renders at. */
+  level: 1 | 2 | 3 | 4 | 5 | 6;
+  /** What a reader sees, without the markup. */
+  text: string;
+}
+
 export interface MarkdownDocument {
   blocks: MarkdownBlock[];
   /** Link-reference definitions (`[label]: url "title"`), keys lowercased. */

@@ -19,8 +19,10 @@ export const codeBlockVariants = tv({
     // The scrollable region. Body horizontal scroll stays INSIDE the block —
     // never the page. Focusable + role=region so keyboard users can reach the
     // scroll (a11y for scrollable content).
+    // `text-sm` here as well as on `code`: a line is as tall as the taller of the two,
+    // so without it the font size around the block would set the line height.
     pre: [
-      'm-0',
+      'm-0 text-sm',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset'
     ],
     code: ['font-mono text-sm text-text-primary']

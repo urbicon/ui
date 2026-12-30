@@ -143,7 +143,7 @@
       <code class="text-xs">class</code> lands on the root slot only, so an inner element still
       needs
       <code class="text-xs">slotClasses</code>.
-      <ol class="mt-2 list-outside list-decimal space-y-1 pl-5">
+      <ol>
         {#each precedenceChain as step (step)}
           <li><code class="text-xs">{step}</code></li>
         {/each}

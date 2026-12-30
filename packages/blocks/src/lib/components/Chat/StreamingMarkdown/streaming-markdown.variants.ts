@@ -1,3 +1,4 @@
+import { linkVariants } from '#lib/primitives/Link/link.variants.js';
 import { type SlotNames, tv, type VariantProps } from '#lib/utils/variants.js';
 
 export const streamingMarkdownVariants = tv({
@@ -13,14 +14,10 @@ export const streamingMarkdownVariants = tv({
     heading5: 'mt-4 text-sm font-semibold first:mt-0',
     heading6: 'mt-4 text-sm font-medium text-text-secondary first:mt-0',
     inlineCode: 'rounded-modify bg-neutral-subtle px-1 py-0.5 font-mono text-[0.9em]',
-    link: [
-      'rounded-modify text-primary-text underline underline-offset-2',
-      'hover:text-primary-emphasis',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
-    ],
+    link: linkVariants({ variant: 'inline', active: false }).base(),
     // Policy-blocked link: inert text, dotted underline as the "this was a
     // link" cue. The original URL never reaches the DOM.
-    linkBlocked: 'text-text-secondary underline decoration-dotted underline-offset-2',
+    linkBlocked: 'text-text-secondary underline decoration-dotted underline-offset-4',
     image: 'mt-4 max-w-full rounded-contain border border-border-subtle first:mt-0',
     // Alt-text fallback chip for policy-blocked images.
     imageBlocked: [
@@ -65,7 +62,25 @@ export const streamingMarkdownVariants = tv({
         heading5: 'text-sm',
         heading6: 'text-xs'
       },
-      md: {}
+      md: {},
+      // An article or a guide. The body still inherits its size; the headings step
+      // further apart and stand off the text above them, so a page of it scans.
+      lg: {
+        paragraph: 'mt-5',
+        heading1: 'mt-12 text-3xl',
+        heading2: 'mt-12 text-2xl',
+        heading3: 'mt-9 text-xl',
+        heading4: 'mt-7 text-lg',
+        heading5: 'mt-6 text-base',
+        heading6: 'mt-6 text-base',
+        listUnordered: 'mt-4 space-y-2',
+        listOrdered: 'mt-4 space-y-2',
+        blockquote: 'mt-6',
+        codeBlock: 'mt-6',
+        tableWrapper: 'mt-6',
+        image: 'mt-6',
+        hr: 'mt-12'
+      }
     }
   },
   defaultVariants: {

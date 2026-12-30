@@ -2,6 +2,20 @@
 
 Data-rich overview page with metrics, charts, and action shortcuts.
 
+## When to Use
+
+Use this pattern when:
+
+- The reader compares numbers over time, and each number has a period or a target to be read against
+- One range at the top applies to everything below it
+- Looking is the task; what to do about a number is decided on another page
+
+Do NOT use when:
+
+- The screen answers "is anything broken, and what do I do?" — that is `zoned-list`: fixed zones by urgency, one action per row, and a zone with nothing in it disappears instead of showing a zero. Tiles put counters above the one thing that needs a hand
+- The numbers belong to a single record — that is its detail page (`detail-with-rail`, `tab-navigation`)
+- It would be one table with a few totals above it — that is `Table` with a summary row
+
 ## Layout
 
 - **Structure:** full-width content area, optionally within `SidebarLayout` for app navigation
@@ -53,4 +67,5 @@ Data-rich overview page with metrics, charts, and action shortcuts.
 ## Related
 
 - Recipe: `dashboard` — complete production-ready code example
+- Pattern: `zoned-list` — for a screen that says what needs action now
 - Pattern: `settings-page` — for admin dashboards with settings navigation
