@@ -5,14 +5,12 @@ import type { PromptInputSlots, PromptInputVariants } from './prompt-input.varia
 
 /**
  * @summary The composer: it grows as you type and turns into a stop button while answering.
- * @description The chat composer: an auto-growing textarea in a single bordered
- * surface with a send button that flips to a stop button while a response is
- * streaming. `onSubmit({ text, attachments })` fires with trimmed text when there
- * is content (or at least one attachment); `onStop` fires from the stop button.
- * Attachment intake (paperclip picker, clipboard paste, drag-and-drop, chip strip)
- * reuses the shared `file-intake` core — the same accept/size/count validation and
- * preview-URL lifecycle as FileUpload — and is opt-in via `allowAttachments`.
- *
+ * @description The chat composer: an auto-growing textarea in a single bordered surface with a
+ * send button that flips to a stop button while a response is streaming. `onSubmit({ text,
+ * attachments })` fires with trimmed text when there is content (or at least one attachment);
+ * `onStop` fires from the stop button. Attachment intake (paperclip picker, clipboard paste,
+ * drag-and-drop, chip strip) is opt-in via `allowAttachments` and validates type, size and count
+ * as FileUpload does.
  * @tag ai
  * @tag form
  * @related Textarea

@@ -3,9 +3,10 @@ import type { SeparatorVariants } from './separator.variants';
 
 /**
  * @summary A line marking where one thing ends and the next begins.
- * @description Visual divider for separating content sections. Supports horizontal and
- * vertical orientations with proper ARIA semantics.
- *
+ * @description A divider between sections, horizontal or vertical. A vertical one is as high as
+ * its row only if the row has a set height; in a flex row that grows with its content give it one
+ * (`class="h-4"`), or it is 0 px high. A screen reader skips it as decoration, unless
+ * `decorative={false}` makes it a `separator` with an orientation.
  * @tag layout
  * @synonym divider
  *
@@ -18,7 +19,7 @@ import type { SeparatorVariants } from './separator.variants';
  * ```svelte
  * <div class="flex items-center gap-4">
  *   <span>Item A</span>
- *   <Separator orientation="vertical" size="sm" />
+ *   <Separator orientation="vertical" size="sm" class="h-4" />
  *   <span>Item B</span>
  * </div>
  * ```
@@ -26,7 +27,11 @@ import type { SeparatorVariants } from './separator.variants';
 export interface SeparatorProps
   extends SeparatorVariants,
     Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'class'> {
-  /** Horizontal renders a full-width line; vertical renders a full-height line (e.g. inside flex rows). */
+  /**
+   * Horizontal renders a full-width line; vertical one of `height: 100%`, which needs a row with a
+   * set height or a height of its own.
+   * @summary Which way the line runs: across the full width, or down the height of its row.
+   */
   orientation?: 'horizontal' | 'vertical';
   /**
    * Stroke thickness: `sm` and `md` draw a 1 px line, `lg` a 2 px one. The separator

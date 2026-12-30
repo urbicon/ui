@@ -25,9 +25,10 @@ export interface StepperContext {
 
 /**
  * @summary Where you are in a multi-step flow, and how much is left.
- * @description Multi-step progress indicator with horizontal/vertical layout,
- * clickable navigation, and per-step state overrides (error, warning).
- *
+ * @description The steps of a wizard, built from `StepperStep`, with `activeStep` (counted from 0)
+ * as the current one. Steps before it are complete, unless their `state` says `error` or
+ * `warning`. It is only a progress indicator until `clickable` makes it navigation; `linear` then
+ * allows completed steps and the next one. For a record of what happened use `JourneyTimeline`.
  * @tag navigation
  * @synonym steps
  * @related Tab

@@ -166,7 +166,8 @@ interface BadgeStandardProps extends BadgeBaseProps {
 
 /**
  * @summary A small label for a status, a category or a count.
- * @description Compact label for status, categories, counters, and notifications.
+ * @description Say what the label is with `purpose` and it takes the look and the role that fit:
+ * `counter` for the number of notifications, `tag` for a category, `status` for a state.
  *
  * Badge props are a discriminated union. The pure-indicator dot — spelled
  * canonically as `purpose="dot"` or via the deprecated `variant="dot"` —
@@ -180,7 +181,6 @@ interface BadgeStandardProps extends BadgeBaseProps {
  * without `purpose` it stays a `status`. Override via `role`. Its accessible
  * name is always the visible label; a removable badge's ✕ control names itself
  * ("Remove badge").
- *
  * @tag feedback
  * @synonym chip
  * @synonym tag

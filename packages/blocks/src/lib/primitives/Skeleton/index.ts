@@ -3,9 +3,10 @@ import type { SkeletonSlots, SkeletonVariants } from './skeleton.variants';
 
 /**
  * @summary The shape of what is loading, so nothing jumps when it arrives.
- * @description Placeholder loading animation that mimics content layout.
- * Use to reduce perceived loading time and prevent layout shift.
- *
+ * @description A placeholder for content that is loading. Give it the size of what will stand
+ * there, so the layout does not shift: `width` and `height`, or `count` for lines of text. Each
+ * one is a status named "Loading" to a screen reader. For a wait without a known shape use
+ * `Spinner`.
  * @tag feedback
  * @synonym placeholder
  * @related Spinner

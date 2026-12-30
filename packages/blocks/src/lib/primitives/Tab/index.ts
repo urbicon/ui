@@ -182,13 +182,13 @@ interface TabPropsVertical extends TabBaseProps {
 
 /**
  * @summary Several views, one at a time, switched by their labels.
- * @description Tab container that manages tab switching and content display.
- * Supports horizontal/vertical orientation, visual variants, and keyboard navigation.
+ * @description Built from `TabItem` in the `tabs` snippet and `TabPanel` in `panels`, paired by
+ * `value`. Keyboard navigation between the tabs is built in: arrow keys, Home and End. The content
+ * of an inactive panel leaves the DOM unless the panel has `keepMounted`.
  *
  * Tab props are a discriminated union on `orientation`. `fullWidth` is
  * only available on horizontal tabs — combining it with `orientation="vertical"`
  * fails type-check, since vertical triggers are already full-width by design.
- *
  * @tag navigation
  * @related Stepper
  *

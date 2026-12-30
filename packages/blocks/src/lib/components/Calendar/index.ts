@@ -31,13 +31,10 @@ export type CalendarSlotName = CalendarSlots;
 
 /**
  * @summary Appointments on a real calendar — month, week or day, with multi-day spans and recurrence.
- * @description Flexible calendar component with month, year, week, and day views.
- * Renders timed appointments, multi-day spans and recurrence on a time grid, with
- * event display, date selection and configurable layout. For a headless grid that
- * buckets your own domain content (meals, shifts, bookings) per day, use `Planner`.
- * For one lane per resource (rooms, chairs, vehicles) with bars spanning the days
- * each is occupied, use `ResourceTimeline`.
- *
+ * @description A month, week, day, year or agenda view of your `events`: timed appointments,
+ * multi-day spans and recurrence, with date selection. For a headless grid that buckets your
+ * own domain content (meals, shifts, bookings) per day, use `Planner`. For one lane per resource
+ * (rooms, chairs, vehicles) with bars spanning the days each is occupied, use `ResourceTimeline`.
  * @tag display
  * @related Planner
  * @related ResourceTimeline

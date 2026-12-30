@@ -5,19 +5,18 @@ import type { TooltipSlots, TooltipVariants } from './tooltip.variants';
 
 /**
  * @summary A short explanation on hover or focus.
- * @description Contextual overlay that displays brief, supplementary text on hover or focus.
- * Built on the library's own positioning engine for precise placement and accessibility support.
- * Renders as phrasing content — trigger, panel and arrow are all `<span>` — so it is valid inside a
- * paragraph, the position it is meant for. `Popover` needs its `inline` prop for that; `Tooltip`
- * needs no opt-in, because `label` is a string and cannot carry block content. Two caveats: the
- * trigger children are yours, and a `<div>` there closes the paragraph again; and the trigger
- * wrapper is `inline-flex`, so it is atomic — a multi-word trigger will not break across lines.
+ * @description One line of text for the control it wraps, shown on hover and on focus. For
+ * anything a reader clicks or selects use `Popover`. Renders as phrasing content — trigger, panel
+ * and arrow are all `<span>` — so it is valid inside a paragraph, the position it is meant for.
+ * `Popover` needs its `inline` prop for that; `Tooltip` needs no opt-in, because `label` is a
+ * string and cannot carry block content. Two caveats: the trigger children are yours, and a
+ * `<div>` there closes the paragraph again; and the trigger wrapper is `inline-flex`, so it is
+ * atomic — a multi-word trigger will not break across lines.
  *
  * The `label` is the accessible description of the first control among the children (of the wrapper
  * when there is none), added to an `aria-describedby` that control already has. It does not name the
  * control: an icon-only button still needs its own `aria-label`. A label that repeats the control's
  * `aria-label` or text is shown, but not added as its description.
- *
  * @tag display
  * @related Popover
  *

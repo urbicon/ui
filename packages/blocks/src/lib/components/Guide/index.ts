@@ -71,12 +71,12 @@ export interface GuideProviderProps {
 /**
  * @summary Help that docks to the edge and leaves the app usable behind it.
  * @description Non-modal help panel for the Guide system. Slides in (default from the right)
- * without a backdrop or focus trap, so the app stays interactive behind it — this is what lets
- * a `GuideMention` highlight a UI element while the panel is open (D1). Visibility is driven by
- * the controller (`openPanel`/`closePanel`), not a local prop. Place `GuideArticle` children
- * inside: the panel shows a list of them, or the active article's content with a back button.
- * While a Dialog or Drawer is open, the open panel sits in the topmost one, where it stays
- * usable next to the form; a `<dialog>` you open with `showModal()` does not take it in.
+ * without a backdrop or focus trap, so the app stays interactive behind it — this is what lets a
+ * `GuideMention` highlight a UI element while the panel is open. Visibility is driven by the
+ * controller (`openPanel`/`closePanel`), not a local prop. Place `GuideArticle` children inside:
+ * the panel shows a list of them, or the active article's content with a back button. While a
+ * Dialog or Drawer is open, the open panel sits in the topmost one, where it stays usable next to
+ * the form; a `<dialog>` you open with `showModal()` does not take it in.
  * @tag overlay
  * @tag navigation
  * @related GuideProvider
@@ -193,12 +193,11 @@ export interface GuideArticleProps
 
 /**
  * @summary The discreet marker that opens the help panel at the right article.
- * @description Direction A of the bidirectional link (UI → Guide): a discreet "ⓘ" trigger
- * that sits on a UI element and opens the `GuidePanel` at the matching article. A real
- * `<button>` with `aria-controls`/`aria-expanded` — deliberately *not* a status `Badge`
- * (which is a non-interactive label, not a trigger). Renders inert without a `GuideProvider`,
- * or when the topic's direction excludes UI→Guide (`'to-ui'`). Works in a Dialog or Drawer too:
- * the panel opens inside it.
+ * @description A discreet "ⓘ" trigger that sits on a UI element and opens the `GuidePanel` at the
+ * matching article. A real `<button>` with `aria-controls`/`aria-expanded` — deliberately *not* a
+ * status `Badge` (which is a non-interactive label, not a trigger). Renders inert without a
+ * `GuideProvider`, or when the topic's direction excludes UI→Guide (`'to-ui'`). Works in a Dialog
+ * or Drawer too: the panel opens inside it.
  * @tag action
  * @tag feedback
  * @related GuidePanel
@@ -250,11 +249,11 @@ export interface GuideMarkerProps
 
 /**
  * @summary A phrase in the help text that lights up the element it names.
- * @description Direction B of the bidirectional link (Guide → UI): an inline reference inside a
- * `GuideArticle` that highlights the matching UI element on hover *and* focus (keyboard parity).
- * Additive `outline` ring, no scrim, no layout shift (D5); clicking also scrolls the element into
- * view (reduced-motion-aware). A real `<button>`; degrades to plain inline text without a
- * `GuideProvider` or when the topic's direction excludes Guide→UI (`'to-guide'`).
+ * @description An inline reference inside a `GuideArticle` that highlights the matching UI element
+ * on hover *and* focus (keyboard parity). Additive `outline` ring, no scrim, no layout shift;
+ * clicking also scrolls the element into view (reduced-motion-aware). A real `<button>`; degrades
+ * to plain inline text without a `GuideProvider` or when the topic's direction excludes Guide→UI
+ * (`'to-guide'`).
  * @tag navigation
  * @related GuideArticle
  * @related GuideMarker
@@ -338,11 +337,11 @@ export interface GuideRefProps
 
 /**
  * @summary A hint that waits beside the element it explains.
- * @description A contextual, non-blocking hint anchored to a `data-guide` element via
- * `floating.ts` (flip/shift/arrow), rendered in the native popover top-layer. Waits at the
- * right element rather than interrupting: shows on mount (or when `open` for `trigger="manual"`),
- * persists "seen" so it appears once (`once`), and steps aside while a foreign modal or guided
- * tour is open. Dismissable; announces itself via `aria-live`. Renders inert without a provider.
+ * @description A contextual, non-blocking hint anchored to a `data-guide` element that flips and
+ * shifts to stay on screen, rendered in the native popover top-layer. Waits at the right element
+ * rather than interrupting: shows on mount (or when `open` for `trigger="manual"`), persists
+ * "seen" so it appears once (`once`), and steps aside while a foreign modal or guided tour is
+ * open. Dismissable; announces itself via `aria-live`. Renders inert without a provider.
  * @tag overlay
  * @tag feedback
  * @related GuideProvider
@@ -415,14 +414,14 @@ export interface GuideHintProps
 
 /**
  * @summary The guided tour — opt-in, step by step, and only when the user asks for it.
- * @description The guided-tour renderer: the opt-in, intrusive Guide component.
- * Renders the active tour the controller drives (`startTour`/`next`/`prev`/
- * `skip`/`finish`): a spotlight that dims everything but a cut-out hole over the current step's
- * target (the one *subtractive* Guide treatment, D5) plus an anchored bubble with the step
- * title, body, dot progress, and Back / Next / Skip controls. Mount once inside `GuideProvider`;
- * it renders nothing until a tour starts. Top-layer (native popover), so it clears app stacking
- * contexts; it steps aside (pauses) when a foreign modal stacks above it. A step with no `target`
- * renders centered over a full scrim. Renders inert without a `GuideProvider`.
+ * @description The guided-tour renderer: the opt-in, intrusive Guide component. Renders the active
+ * tour the controller drives (`startTour`/`next`/`prev`/ `skip`/`finish`): a spotlight that dims
+ * everything but a cut-out hole over the current step's target plus an anchored bubble with the
+ * step title, body, dot progress, and Back / Next / Skip controls. Mount once inside
+ * `GuideProvider`; it renders nothing until a tour starts. Top-layer (native popover), so it
+ * clears app stacking contexts; it steps aside (pauses) when a foreign modal stacks above it. A
+ * step with no `target` renders centered over a full scrim. Renders inert without a
+ * `GuideProvider`.
  * @tag overlay
  * @tag feedback
  * @synonym tour

@@ -26,14 +26,13 @@ export interface SliderRangeStatusText {
 
 /**
  * @summary Drag to a value, or to a range between two.
- * @description Slider for selecting a numeric value or range within min/max bounds.
- * Supports single and range modes, step snapping, tick marks, and labels.
+ * @description A numeric value between `min` and `max`, or with `range` two of them as `[number,
+ * number]`. Values snap to `step`, and `marks` put labelled ticks along the track.
  *
  * Optional `validRange` and `recommendedRange` paint the track as a three-zone
  * gradient (red/yellow/green) and show a live status text that is also announced
  * via an ARIA live region. Both props are optional and additive — a slider
  * without `validRange`/`recommendedRange` behaves exactly as before.
- *
  * @tag form
  *
  * @example

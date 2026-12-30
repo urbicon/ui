@@ -4,10 +4,8 @@ import type { DrawerSlots, DrawerVariants } from './drawer.variants';
 
 /**
  * @summary A panel that slides in from an edge and takes focus with it.
- * @description Slide-in panel overlay from any edge of the viewport.
- * A native modal `<dialog>`: the page behind it is inert, and Escape or a click on the
- * backdrop closes it.
- *
+ * @description An overlay panel at the edge of the viewport that `placement` names. A native modal
+ * `<dialog>`: the page behind it is inert, and Escape or a click on the backdrop closes it.
  * @tag overlay
  * @synonym sheet
  * @synonym offcanvas

@@ -12,9 +12,9 @@ import type {
 
 /**
  * @summary Pick exactly one, with all the options in sight.
- * @description Accessible radio group for single-option selection with semantic intents and form integration.
- * Uses native radio inputs for correct form behavior and ARIA semantics with keyboard navigation.
- *
+ * @description Native radio inputs under one name, built from `RadioItem`: the form gets the
+ * chosen `value`, and the arrow keys move the selection. `label`, `helper` and `error` belong to
+ * the whole group. For a long list of options use `Select`, to switch a view `SegmentGroup`.
  * @tag form
  * @related Checkbox
  * @related Select

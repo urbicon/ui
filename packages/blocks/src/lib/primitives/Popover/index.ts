@@ -5,10 +5,10 @@ import type { PopoverVariants } from './popover.variants';
 
 /**
  * @summary A floating panel that hangs off a trigger and closes when you look away.
- * @description Floating panel anchored to a trigger element. Uses the native Popover API
- * for top-layer rendering, light dismiss, and Escape handling. The library's built-in
- * positioning engine provides automatic flip, shift, and optional width syncing.
- *
+ * @description Any content, anchored to its trigger element. The panel sits in the top layer of
+ * the browser, so `overflow: hidden` around it does not cut it off, flips and shifts to stay on
+ * screen, and closes on Escape or a click outside. Inside a sentence it needs `inline`. For a list
+ * of actions use `Menu`, for a line of text `Tooltip`.
  * @tag overlay
  * @synonym popper
  * @synonym toggle tip

@@ -5,9 +5,9 @@ import type { TextareaSlots, TextareaVariants } from './textarea.variants';
 
 /**
  * @summary Multi-line text that grows with what you write.
- * @description Multi-line text input with auto-resize, character counter, and validation states.
- * Shares the same variant/intent/size system as Input for visual consistency.
- *
+ * @description A multi-line text input. `autoResize` lets it grow with its text, up to `maxRows`;
+ * `showCounter` counts the characters against `maxlength`. `label`, `helper` and the validation
+ * `error` work as on `Input`.
  * @tag form
  *
  * @example

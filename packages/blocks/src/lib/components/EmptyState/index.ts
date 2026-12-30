@@ -5,10 +5,10 @@ import type { EmptyStateSlots } from './emptyState.variants';
 
 /**
  * @summary What to show when there is nothing yet — and what to do about it.
- * @description Centered placeholder block for "no data yet" / "no results"
- * states. Pairs an optional icon with a heading, supporting text, and an
- * optional call-to-action slot.
- *
+ * @description A centered placeholder for the states "no data yet" and "no results": a `title`,
+ * with an `icon`, a `description` and action buttons in `cta` if you want them.
+ * `density="compact"` fits a table row or a card. The title is an `h3` unless `headingLevel` says
+ * otherwise.
  * @tag layout
  * @tag feedback
  *

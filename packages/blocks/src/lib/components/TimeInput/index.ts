@@ -5,21 +5,17 @@ import type { TimeInputSlots, TimeInputVariants } from './time-input.variants';
 
 /**
  * @summary A time of day, one segment per field.
- * @description Segmented time-of-day field — hour / minute (/ second) cells in a
- * single unified control, with per-segment Arrow-key stepping, digit auto-advance,
- * and 12- or 24-hour display. Fills the last form-family gap (Calendar, DatePicker
- * and DateRangePicker cover dates; this covers time). The value has three states,
- * read off the segments alone: `undefined` while every segment is empty, `null`
- * while the time is half-typed (some segments filled, some blank, or, with a
- * `step`, a mid-entry digit leaving the time off the raster), and a canonical
- * 24-hour `HH:MM` (or `HH:MM:SS`) string once it is complete, regardless of display
- * format. `step` sets a raster in seconds, as on `<input type="time">`. An
- * `onfocusout` you pass lands on the root and runs after the `min`/`max` clamp, on
- * every hop between segments too: the field was left when `relatedTarget` is outside
- * `currentTarget`.
- * Where the main pointer is a finger, every `size` is at least 44 px high (`--blocks-touch-target-min`),
- * unless a `min-h-*` in `slotClasses.field` says otherwise.
- *
+ * @description Segmented time-of-day field — hour / minute (/ second) cells in a single unified
+ * control, with per-segment Arrow-key stepping, digit auto-advance, and 12- or 24-hour display.
+ * For a date use `DatePicker`. The value has three states, read off the segments alone:
+ * `undefined` while every segment is empty, `null` while the time is half-typed (some segments
+ * filled, some blank, or, with a `step`, a mid-entry digit leaving the time off the raster), and a
+ * canonical 24-hour `HH:MM` (or `HH:MM:SS`) string once it is complete, regardless of display
+ * format. `step` sets a raster in seconds, as on `<input type="time">`. An `onfocusout` you pass
+ * lands on the root and runs after the `min`/`max` clamp, on every hop between segments too: the
+ * field was left when `relatedTarget` is outside `currentTarget`. Where the main pointer is a
+ * finger, every `size` is at least 44 px high (`--blocks-touch-target-min`), unless a `min-h-*` in
+ * `slotClasses.field` says otherwise.
  * @tag form
  * @related DatePicker
  * @related NumberInput

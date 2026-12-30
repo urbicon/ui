@@ -1,10 +1,10 @@
 import { type SlotNames, tv, type VariantProps } from '#lib/utils/variants.js';
 
 /**
- * Styling for the non-modal `GuidePanel` (D1). Mirrors the `Drawer` look
+ * Styling for the non-modal `GuidePanel`. Mirrors the `Drawer` look
  * (surface-overlay, hairline border, lg shadow) but sits at `--z-sidebar`
  * (1350) and slides in without a backdrop, so the app stays interactive
- * behind it — required for the Mention→UI link (Direction B).
+ * behind it — a `GuideMention` highlights a UI element while the panel is open.
  */
 export const guidePanelVariants = tv({
   slots: {
