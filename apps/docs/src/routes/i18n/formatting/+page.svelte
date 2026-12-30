@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import { useI18n } from '@urbicon-ui/i18n';
   import SeoMeta from '#lib/SeoMeta.svelte';
@@ -105,23 +106,21 @@
       <strong>active site locale</strong> (<code class="text-primary">{i18n.locale}</code>). Switch
       the language with the locale switcher in the sidebar and watch them re-render.
     </p>
-    <div class="border-border-subtle bg-surface-elevated overflow-x-auto rounded-2xl border">
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="bg-surface-subtle border-border-subtle border-b">
-            <th class="text-text-primary px-4 py-2 text-left font-medium">Call</th>
-            <th class="text-text-primary px-4 py-2 text-left font-medium">Output</th>
+    <SpecTable caption="Calls and their output" captionHidden>
+      <thead>
+        <tr>
+          <th>Call</th>
+          <th>Output</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each demoRows as [call, output] (call)}
+          <tr>
+            <th class="font-mono text-xs">{call}</th>
+            <td class="font-mono text-xs">{output}</td>
           </tr>
-        </thead>
-        <tbody>
-          {#each demoRows as [call, output] (call)}
-            <tr class="border-border-subtle border-b last:border-0">
-              <td class="text-text-secondary px-4 py-2 font-mono text-xs">{call}</td>
-              <td class="text-text-primary px-4 py-2 font-mono text-xs">{output}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+        {/each}
+      </tbody>
+    </SpecTable>
   </Section>
 </DocsPageLayout>

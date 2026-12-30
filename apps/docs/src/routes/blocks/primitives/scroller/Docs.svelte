@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge, Kbd, Scroller } from '@urbicon-ui/blocks';
+  import { Badge, Kbd, Scroller, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
 
@@ -58,35 +58,33 @@
     per position the row can scroll to.
   </p>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-primary border-border-subtle border-b">
-        <tr>
-          <th class="py-2 pr-4 font-semibold"><code class="text-text-primary">align</code></th>
-          <th class="py-2 font-semibold">Reach for it when</th>
-        </tr>
-      </thead>
-      <tbody class="text-text-secondary divide-border-subtle divide-y">
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <code class="text-text-primary">start</code>
-            <span class="text-text-tertiary">(default)</span>
-          </td>
-          <td class="py-3 align-top">
-            Comparable, equal-rank items you sweep across: feature cards, media, filter chips.
-          </td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">center</code></td>
-          <td class="py-3 align-top">
-            One item leads at a time and the count should stay visible. Pair it with
-            <code class="text-text-primary">emphasis</code> to lift the centred item and
-            <code class="text-text-primary">indicator="dots"</code> to show the count.
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <SpecTable caption="Values of align" captionHidden>
+    <thead>
+      <tr>
+        <th><code class="text-text-primary">align</code></th>
+        <th>Reach for it when</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th>
+          <code class="text-text-primary">start</code>
+          <span class="text-text-tertiary">(default)</span>
+        </th>
+        <td>
+          Comparable, equal-rank items you sweep across: feature cards, media, filter chips.
+        </td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">center</code></th>
+        <td>
+          One item leads at a time and the count should stay visible. Pair it with
+          <code class="text-text-primary">emphasis</code> to lift the centred item and
+          <code class="text-text-primary">indicator="dots"</code> to show the count.
+        </td>
+      </tr>
+    </tbody>
+  </SpecTable>
 
   <p class="text-text-tertiary mt-4 text-xs leading-relaxed">
     Reach for a <a href={resolve('/blocks/primitives/tab')}>Tab</a>

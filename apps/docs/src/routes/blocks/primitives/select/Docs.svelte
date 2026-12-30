@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Kbd, Select } from '@urbicon-ui/blocks';
+  import { Button, Kbd, Select, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
 
@@ -23,47 +23,41 @@
     Select shows the chosen value and hides the full list until the user opens it.
   </p>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-primary border-border-subtle border-b">
-        <tr>
-          <th class="py-2 pr-4 font-semibold">Reach for</th>
-          <th class="py-2 font-semibold">When</th>
-        </tr>
-      </thead>
-      <tbody class="text-text-secondary divide-border-subtle divide-y">
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <code class="text-text-primary">Select</code>
-            <span class="text-text-tertiary">(this)</span>
-          </td>
-          <td class="py-3 align-top">
-            One choice from a moderate list, where a closed control keeps the form compact.
-          </td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <a href={resolve('/blocks/primitives/radio-group')}> RadioGroup </a>
-          </td>
-          <td class="py-3 align-top">
-            A short set of two to five options, all worth showing at once.
-          </td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <a href={resolve('/blocks/primitives/combobox')}> Combobox </a>
-          </td>
-          <td class="py-3 align-top">A long list the user needs to filter by typing.</td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <a href={resolve('/blocks/primitives/menu')}> Menu </a>
-          </td>
-          <td class="py-3 align-top">Firing actions or commands, not binding a form value.</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <SpecTable caption="Select and its alternatives" captionHidden>
+    <thead>
+      <tr>
+        <th>Reach for</th>
+        <th>When</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th>
+          <code class="text-text-primary">Select</code>
+          <span class="text-text-tertiary">(this)</span>
+        </th>
+        <td> One choice from a moderate list, where a closed control keeps the form compact. </td>
+      </tr>
+      <tr>
+        <th>
+          <a href={resolve('/blocks/primitives/radio-group')}> RadioGroup </a>
+        </th>
+        <td> A short set of two to five options, all worth showing at once. </td>
+      </tr>
+      <tr>
+        <th>
+          <a href={resolve('/blocks/primitives/combobox')}> Combobox </a>
+        </th>
+        <td>A long list the user needs to filter by typing.</td>
+      </tr>
+      <tr>
+        <th>
+          <a href={resolve('/blocks/primitives/menu')}> Menu </a>
+        </th>
+        <td>Firing actions or commands, not binding a form value.</td>
+      </tr>
+    </tbody>
+  </SpecTable>
 </Section>
 
 <!-- ─── Examples ─── -->

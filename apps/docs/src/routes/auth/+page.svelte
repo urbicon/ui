@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, InfoCard, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
@@ -150,34 +151,26 @@ export const POST = createForgotPasswordHandler(authDeps);
       rate-limits is the last column below.
     </p>
 
-    <div class="border-border-subtle overflow-x-auto rounded-lg border">
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="bg-surface-subtle border-border-subtle border-b">
-            <th class="text-text-primary px-4 py-2 text-left font-medium">UI Component</th>
-            <th class="text-text-primary px-4 py-2 text-left font-medium">Server Handler</th>
-            <th class="text-text-primary hidden px-4 py-2 text-left font-medium sm:table-cell"
-              >Default Endpoint</th
-            >
-            <th class="text-text-primary hidden px-4 py-2 text-left font-medium md:table-cell"
-              >What it does</th
-            >
+    <SpecTable caption="UI components and their server handlers" captionHidden>
+      <thead>
+        <tr>
+          <th>UI Component</th>
+          <th>Server Handler</th>
+          <th>Default Endpoint</th>
+          <th>What it does</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each handlerTable as [component, handler, endpoint, desc] (component)}
+          <tr>
+            <th class="font-mono text-xs">{component}</th>
+            <td class="font-mono text-xs">{handler}</td>
+            <td class="font-mono text-xs">{endpoint}</td>
+            <td class="text-xs">{desc}</td>
           </tr>
-        </thead>
-        <tbody>
-          {#each handlerTable as [component, handler, endpoint, desc] (component)}
-            <tr class="border-border-subtle border-b last:border-0">
-              <td class="text-text-primary px-4 py-2 font-mono text-xs">{component}</td>
-              <td class="text-text-secondary px-4 py-2 font-mono text-xs">{handler}</td>
-              <td class="text-text-tertiary hidden px-4 py-2 font-mono text-xs sm:table-cell"
-                >{endpoint}</td
-              >
-              <td class="text-text-tertiary hidden px-4 py-2 text-xs md:table-cell">{desc}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+        {/each}
+      </tbody>
+    </SpecTable>
 
     <p class="text-text-tertiary mt-3 text-xs">
       All server handlers are imported from <code>@urbicon-ui/auth/server</code>. Database access

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SpecTable } from '@urbicon-ui/blocks';
   import {
     CodeExample,
     DocsLayout as DocsPageLayout,
@@ -145,56 +146,54 @@ export const load = async ({ url }) => {
 
     <p class="text-text-secondary mb-4 text-sm">Which setting travels under which name:</p>
 
-    <div class="border-border-hairline mb-6 overflow-x-auto border-y">
-      <table class="w-full text-left text-sm">
-        <thead class="text-text-primary border-border-hairline border-b">
-          <tr>
-            <th class="py-2 pr-4 font-semibold">Setting</th>
-            <th class="py-2 pr-4 font-semibold">In the URL</th>
-            <th class="py-2 font-semibold">In storage</th>
-          </tr>
-        </thead>
-        <tbody class="text-text-secondary divide-border-hairline divide-y">
-          <tr>
-            <td class="py-2 pr-4"><code>search</code></td>
-            <td class="py-2 pr-4"><code>q</code></td>
-            <td class="py-2">yes</td>
-          </tr>
-          <tr>
-            <td class="py-2 pr-4"><code>sort</code></td>
-            <td class="py-2 pr-4"><code>sort</code> + <code>dir</code></td>
-            <td class="py-2">yes</td>
-          </tr>
-          <tr>
-            <td class="py-2 pr-4"><code>page</code></td>
-            <td class="py-2 pr-4"><code>page</code></td>
-            <td class="py-2">never</td>
-          </tr>
-          <tr>
-            <td class="py-2 pr-4"><code>pageSize</code></td>
-            <td class="py-2 pr-4"><code>size</code></td>
-            <td class="py-2">yes</td>
-          </tr>
-          <tr>
-            <td class="py-2 pr-4"><code>filters</code></td>
-            <td class="py-2 pr-4">
-              <code>filter=column:operator:value</code>, one per filter
-            </td>
-            <td class="py-2">yes</td>
-          </tr>
-          <tr>
-            <td class="py-2 pr-4"><code>groupBy</code></td>
-            <td class="py-2 pr-4"><code>group</code></td>
-            <td class="py-2">yes</td>
-          </tr>
-          <tr>
-            <td class="py-2 pr-4">column visibility, column order, summaries</td>
-            <td class="py-2 pr-4">never</td>
-            <td class="py-2"><code>prefs</code>, its own entries</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <SpecTable caption="Where each setting is kept" captionHidden class="mb-6">
+      <thead>
+        <tr>
+          <th>Setting</th>
+          <th>In the URL</th>
+          <th>In storage</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th><code>search</code></th>
+          <td><code>q</code></td>
+          <td>yes</td>
+        </tr>
+        <tr>
+          <th><code>sort</code></th>
+          <td><code>sort</code> + <code>dir</code></td>
+          <td>yes</td>
+        </tr>
+        <tr>
+          <th><code>page</code></th>
+          <td><code>page</code></td>
+          <td>never</td>
+        </tr>
+        <tr>
+          <th><code>pageSize</code></th>
+          <td><code>size</code></td>
+          <td>yes</td>
+        </tr>
+        <tr>
+          <th><code>filters</code></th>
+          <td>
+            <code>filter=column:operator:value</code>, one per filter
+          </td>
+          <td>yes</td>
+        </tr>
+        <tr>
+          <th><code>groupBy</code></th>
+          <td><code>group</code></td>
+          <td>yes</td>
+        </tr>
+        <tr>
+          <th>column visibility, column order, summaries</th>
+          <td>never</td>
+          <td><code>prefs</code>, its own entries</td>
+        </tr>
+      </tbody>
+    </SpecTable>
 
     <p class="text-text-secondary mb-6 text-sm">
       A virtualized table refuses grouping, from the URL like from every other route: a link must
