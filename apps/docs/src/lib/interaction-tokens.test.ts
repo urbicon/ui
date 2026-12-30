@@ -41,7 +41,8 @@ describe('parseInteractionTokens against the shipped interaction.css', () => {
       '--blocks-shadow-sm',
       '--blocks-shadow-base',
       '--blocks-shadow-md',
-      '--blocks-shadow-lg'
+      '--blocks-shadow-lg',
+      '--blocks-shadow-hover'
     ]);
     expect(tokens.shadows.every((t) => t.value.startsWith('var(--blocks-shadow-scale-'))).toBe(
       true

@@ -45,6 +45,15 @@
  * surface-base) still clear AA, while the flourishes go as soft as they like.
  */
 
+/* Buttons and cards of the houses lie flat; menus and dialogs keep their shadow. */
+:root[data-livery],
+[data-livery] {
+  --blocks-shadow-xs: 0 0 #0000;
+  --blocks-shadow-sm: 0 0 #0000;
+  --blocks-shadow-base: 0 0 #0000;
+  --blocks-shadow-hover: 0 0 #0000;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    CALA — whitewash over a shallow bay. Overexposed; the shadows are blue.
    The one that proves a light page needs no grey: its dark end is sea shadow.

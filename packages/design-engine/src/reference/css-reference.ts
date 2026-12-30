@@ -289,10 +289,24 @@ const SHADOWS = `# Shadow & Z-Index Tokens
 | \`--blocks-shadow-scale-xs\` | \`shadow-[var(--blocks-shadow-xs)]\` | Minimal shadow |
 | \`--blocks-shadow-scale-sm\` | \`shadow-[var(--blocks-shadow-sm)]\` | Buttons, small elements |
 | \`--blocks-shadow-scale-base\` | \`shadow-[var(--blocks-shadow-base)]\` | Default elevation |
-| \`--blocks-shadow-scale-md\` | \`shadow-[var(--blocks-shadow-md)]\` | Hover states, menus |
-| \`--blocks-shadow-scale-lg\` | \`shadow-[var(--blocks-shadow-lg)]\` | Modals, popovers |
+| \`--blocks-shadow-scale-md\` | \`shadow-[var(--blocks-shadow-md)]\` | Menus, popovers, listboxes |
+| \`--blocks-shadow-scale-lg\` | \`shadow-[var(--blocks-shadow-lg)]\` | Dialogs, drawers, toasts |
+| \`--blocks-shadow-scale-hover\` | \`hover:shadow-[var(--blocks-shadow-hover)]\` | A button or badge under the pointer; \`md\` unless you set it |
 
 Shadows automatically increase opacity in dark mode (0.05 → 0.2 for xs, etc.).
+
+A flat theme switches the steps of the controls off here, once, not \`shadow-none\` on each component:
+\`\`\`css
+@theme {
+  --blocks-shadow-scale-xs: 0 0 #0000;
+  --blocks-shadow-scale-sm: 0 0 #0000;
+  --blocks-shadow-scale-base: 0 0 #0000;
+  --blocks-shadow-scale-hover: 0 0 #0000;
+}
+\`\`\`
+Not \`none\`: that takes the \`ring-*\` of the same element away too. \`md\` and \`lg\` carry what floats
+over the page; without them a menu on a ground of its own colour has only a hairline for an edge.
+For one area of a page, set the names without \`scale-\` on its element.
 
 ## Z-Index Scale
 

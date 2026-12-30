@@ -27,7 +27,7 @@ export const buttonVariants = tv({
       // exactly as they did before; the `active:` steps sit in a different
       // bucket and survive, which is what keeps a ghost button's press legible.
       'shadow-[var(--blocks-shadow-sm)]',
-      'hover:shadow-[var(--blocks-shadow-md)]',
+      'hover:shadow-[var(--blocks-shadow-hover)]',
       // The press depth step. It has to DIFFER from whatever the button rests
       // at, and the resting value is not one thing: `base` sets `sm`, the flat
       // variants and a connected group drop it to `none`. So the step is `sm`

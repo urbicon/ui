@@ -279,6 +279,7 @@ describe('figma-token-export — shadows', () => {
       match[1],
       resolveEmbeddedLightDark(value)
         .replaceAll('var(--blocks-shadow-tint)', shadowTint ?? '')
+        .replace(/^var\(--blocks-shadow-scale-([\w-]+)\)$/, '{shadow.$1}')
         .replace(/\s*,\s*/g, ', ')
         .replace(/\s+/g, ' ')
     );

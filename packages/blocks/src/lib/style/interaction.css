@@ -25,13 +25,13 @@
 
      1. Tailwind tree-shakes `@theme`: it emits a key only where something
         READS it, and a declaration is not a read. Scan the shipped `dist` with
-        Tailwind's own Scanner and the library's markup references xs, sm, md
-        and lg — `base` not once. Without these five lines a consumer's `:root`
+        Tailwind's own Scanner and the library's markup references all of them
+        but `base`. Without these six lines a consumer's `:root`
         carries no `--blocks-shadow-base` at all.
      2. Each `var()` below IS that read, so declaring the alias is what keeps
         the theme key alive in the first place.
 
-     Plain `:root`, so all five are unconditional; the `@media print` reset far
+     Plain `:root`, so all six are unconditional; the `@media print` reset far
      below stays unlayered and therefore beats both this block and a consumer's
      own `@theme` override. That last part cuts both ways: a consumer who reads
      `--blocks-shadow-md` in their markup and then overrides *that* name in
@@ -43,6 +43,7 @@
   --blocks-shadow-base: var(--blocks-shadow-scale-base);
   --blocks-shadow-md: var(--blocks-shadow-scale-md);
   --blocks-shadow-lg: var(--blocks-shadow-scale-lg);
+  --blocks-shadow-hover: var(--blocks-shadow-scale-hover);
 
   /* Focus Ring */
   --blocks-focus-ring-width: 2px;
@@ -254,12 +255,14 @@
     /* Remove shadows and effects. UNLAYERED, which is what makes it win: an
        unlayered rule outranks every `@layer` whatever the source order, so
        this beats both the `@theme` block and a consumer's own override of
-       the same step. */
-    --blocks-shadow-xs: none;
-    --blocks-shadow-sm: none;
-    --blocks-shadow-base: none;
-    --blocks-shadow-md: none;
-    --blocks-shadow-lg: none;
+       the same step. Not `none`: Tailwind puts the step into one `box-shadow`
+       list with the element's `ring-*`, and `none` in there voids the list. */
+    --blocks-shadow-xs: 0 0 #0000;
+    --blocks-shadow-sm: 0 0 #0000;
+    --blocks-shadow-base: 0 0 #0000;
+    --blocks-shadow-md: 0 0 #0000;
+    --blocks-shadow-lg: 0 0 #0000;
+    --blocks-shadow-hover: 0 0 #0000;
   }
 }
 
