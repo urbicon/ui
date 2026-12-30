@@ -1848,6 +1848,9 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    /* Die Breite gehört `itemBasis`: ohne das zieht der breiteste Inhalt die
+       Kachel auf, und die nächste schaut nicht mehr am Rand hervor. */
+    min-width: 0;
     /* Kanal-Livery: `.room-accent` (rooms.css) leitet die komplette
        primary-Familie aus diesen zwei Vars ab — Vollton als primary, die
        GEMESSENE on-Farbe des Registers als text-on-primary, in beiden Modi. */
@@ -1884,6 +1887,7 @@
   .tile-line {
     font-size: 0.9rem;
     opacity: 0.85;
+    text-wrap: pretty;
   }
 
   /* Neutrale Karte für lebende Komponenten auf der Vollton-Fläche —
@@ -2286,6 +2290,23 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: 1rem;
+  }
+  /* Schmal steht die Tür neben dem Titel statt neben der Zeile: dort nimmt sie
+     dem Satz die halbe Breite und macht aus zwei Zeilen vier. */
+  @media (max-width: 40rem) {
+    .tile-foot {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: 0.25rem 1rem;
+    }
+    .tile-foot > div {
+      display: contents;
+    }
+    .tile-line {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
   }
   /* Gilt für die Tür der A2UI-Kachel (<a>) UND für den Röntgen-Schalter der
      Blocks-Kachel (<button>) — dieselbe Stelle, dieselbe Form. */

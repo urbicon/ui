@@ -134,12 +134,16 @@
            as a hotel template, and the point — the docs' own components under
            another theme — is left for the footer. -->
       <div class="bg-warning text-text-on-warning">
+        <!-- On a phone the notice is two lines, not four: it is pinned, so every
+             line it takes is gone for the whole scroll. What it drops there is
+             the technique, never the fiction. -->
         <div
-          class="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 py-2 text-xs font-medium"
+          class="mx-auto max-w-6xl items-baseline justify-between gap-x-6 px-6 py-2 text-xs font-medium sm:flex"
         >
-          <p>
-            Demo only — Fermata is a fictional hotel group, built from the same urbicon ui
-            components as the docs under a theme of its own. Nothing on this page can be booked.
+          <p class="max-sm:inline">
+            Demo only — Fermata is a fictional hotel group<span class="max-sm:hidden"
+              >, built from the same urbicon ui components as the docs under a theme of its own</span
+            >. Nothing on this page can be booked.
           </p>
           <a class="shrink-0 underline underline-offset-2" href={resolve('/')}>urbicon ui →</a>
         </div>
@@ -148,7 +152,7 @@
         <span class="livery-display text-base">{GROUP_NAME}</span>
         <nav
           aria-label="Hotel"
-          class="text-2xs text-text-secondary flex gap-6 tracking-[0.2em] uppercase"
+          class="text-2xs text-text-secondary flex gap-3 tracking-[0.1em] whitespace-nowrap uppercase min-[22.5rem]:gap-6 min-[22.5rem]:tracking-[0.2em]"
         >
           <a class="hover:text-text-primary" href="#rooms">Rooms</a>
           <a class="hover:text-text-primary" href="#day">The day</a>
@@ -206,7 +210,7 @@
       data-house="section"
       id="rooms"
       aria-labelledby="rooms-title"
-      class="border-border-subtle border-t"
+      class="border-border-subtle scroll-mt-16 border-t"
     >
       <div data-house="section-body" class="mx-auto max-w-6xl px-6 py-20">
         <h2 id="rooms-title" data-house="section-head" class="livery-display mb-12 text-2xl">
@@ -214,12 +218,16 @@
         </h2>
         <ul data-house="list" class="flex flex-col">
           {#each ROOM_TYPES as room (room.id)}
+            <!-- Name, line and price do not fit one phone row: the price keeps
+                 its edge and the line moves below the name. -->
             <li
-              class="border-border-subtle flex items-baseline justify-between gap-6 border-b py-5"
+              class="border-border-subtle flex items-baseline justify-between gap-6 border-b py-5 text-start max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-y-1"
             >
               <span class="text-base">{room.label}</span>
-              <span class="flex shrink-0 items-baseline gap-6">
-                <span class="text-2xs text-text-tertiary tracking-[0.18em] uppercase">
+              <span class="flex shrink-0 items-baseline gap-6 max-sm:contents">
+                <span
+                  class="text-2xs text-text-tertiary tracking-[0.18em] uppercase max-sm:col-span-2 max-sm:row-start-2 sm:text-end"
+                >
                   {room.line}
                 </span>
                 <span class="livery-display text-text-primary text-base">€{room.price}</span>
@@ -235,7 +243,7 @@
       data-house="section"
       id="day"
       aria-labelledby="day-title"
-      class="border-border-subtle border-t"
+      class="border-border-subtle scroll-mt-16 border-t"
     >
       <div data-house="section-body" class="mx-auto max-w-6xl px-6 py-20">
         <div class="grid gap-16 sm:grid-cols-2">
@@ -245,11 +253,18 @@
             </h2>
             <ul data-house="list" class="flex flex-col gap-6">
               {#each DAY as entry (entry.time)}
-                <li class="flex items-baseline justify-between gap-4">
-                  <span class="text-2xs text-text-tertiary tracking-[0.18em] uppercase">
+                <li
+                  data-house="pair"
+                  class="flex items-baseline justify-between gap-4 max-sm:grid max-sm:grid-cols-[5rem_1fr]"
+                >
+                  <span
+                    class="text-2xs text-text-tertiary shrink-0 tracking-[0.18em] whitespace-nowrap uppercase"
+                  >
                     {entry.time}
                   </span>
-                  <span class="livery-display text-text-primary text-lg">{entry.item}</span>
+                  <span class="livery-display text-text-primary text-lg sm:text-end">
+                    {entry.item}
+                  </span>
                 </li>
               {/each}
             </ul>
@@ -258,10 +273,14 @@
             <h2 data-house="section-head" class="livery-display mb-10 text-2xl">The house</h2>
             <ul data-house="list" class="flex flex-col gap-6">
               {#each house.facts as fact (fact)}
-                <li class="text-2xs text-text-tertiary tracking-[0.18em] uppercase">{fact}</li>
+                <!-- The span is what the scatter layout's `:only-child` rule
+                     addresses; bare text in its grid falls into one column. -->
+                <li class="text-2xs text-text-tertiary tracking-[0.18em] uppercase">
+                  <span>{fact}</span>
+                </li>
               {/each}
               {#each house.hosts as host (host.name)}
-                <li class="flex items-baseline justify-between gap-4">
+                <li data-house="pair" class="flex items-baseline justify-between gap-4">
                   <span class="livery-display text-xl">{host.name}</span>
                   <span class="text-2xs text-text-tertiary tracking-[0.18em] uppercase">
                     {host.status === 'busy' ? 'With guests' : 'At the desk'}
@@ -275,7 +294,11 @@
     </section>
 
     <!-- ── Booking — the agent surface lives INSIDE the page ─────────────── -->
-    <section id="booking" aria-labelledby="booking-title" class="border-border-subtle border-t">
+    <section
+      id="booking"
+      aria-labelledby="booking-title"
+      class="border-border-subtle scroll-mt-16 border-t"
+    >
       <div class="mx-auto max-w-3xl px-6 py-20">
         <h2 id="booking-title" class="livery-display mb-4 text-2xl">Book a stay</h2>
         <p class="text-text-secondary mb-6 max-w-lg text-sm">
