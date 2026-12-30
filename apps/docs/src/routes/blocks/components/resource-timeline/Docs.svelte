@@ -6,7 +6,8 @@
     FreeNights,
     HotelOccupancy,
     SameEventsTwoSurfaces,
-    SlotStyling
+    SlotStyling,
+    YearOfContracts
   } from './examples';
 
   import customBarsCode from './examples/CustomBars.svelte?raw';
@@ -14,6 +15,7 @@
   import hotelOccupancyCode from './examples/HotelOccupancy.svelte?raw';
   import sameEventsCode from './examples/SameEventsTwoSurfaces.svelte?raw';
   import slotStylingCode from './examples/SlotStyling.svelte?raw';
+  import yearOfContractsCode from './examples/YearOfContracts.svelte?raw';
 </script>
 
 <!-- ─── Examples ─── -->
@@ -49,6 +51,19 @@
       code={customBarsCode}
     >
       <CustomBars />
+    </CodeExample>
+  </div>
+</Section>
+
+<!-- ─── Longer periods ─── -->
+<Section marker id="longer-periods" title="A month, a quarter, a year">
+  <div class="space-y-10">
+    <CodeExample
+      title="Contracts over a year"
+      description="`month`, `quarter` and `year` have no day columns. You see the order of long periods and the gaps between them. An entry too short for its label gets a mark with the label beside it, and `referenceLines` draws your dates across all lanes."
+      code={yearOfContractsCode}
+    >
+      <YearOfContracts />
     </CodeExample>
   </div>
 </Section>
@@ -106,6 +121,13 @@
         roving <code>tabindex</code> keeps the whole grid to a single tab stop.
       </p>
     </Note>
+    <Note title="Lists in a month, quarter or year">
+      <p>
+        Without day columns there is no grid. Each lane is a list under its label, and each entry a
+        button with a tab stop of its own. Its accessible name ends with its dates, because the axis
+        is for the eye alone. Without <code>onItemClick</code> the entries are plain text.
+      </p>
+    </Note>
     <Note title="Keyboard">
       <p>
         <Kbd keys="ArrowLeft" />/<Kbd keys="ArrowRight" /> move one day inside the lane,
@@ -138,7 +160,8 @@
       <p>
         Navigation replaces the window instantly, with no transition.
         <code>overflow-x</code> sits on the day track, never on the root, so a window wider than the viewport
-        scrolls the grid instead of the page.
+        scrolls the grid instead of the page. A month, quarter or year never scrolls: in a narrow container
+        the lane labels move above their lanes.
       </p>
     </Note>
   </NoteList>

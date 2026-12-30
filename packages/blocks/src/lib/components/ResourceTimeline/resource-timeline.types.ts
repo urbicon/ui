@@ -17,11 +17,15 @@ import type { ResourceTimelineSlots } from './resource-timeline.variants';
 
 export type { DateCategory, DateRange };
 
+/** The views without day columns: a calendar month, quarter or year on one scale. */
+export type TimelineScaleView = 'month' | 'quarter' | 'year';
+
 /**
  * Window mode. `week` is the ISO week containing the reference date; `days` is
- * a fixed N-day window **starting at** the reference date.
+ * a fixed N-day window **starting at** the reference date. `month`, `quarter`
+ * and `year` are the calendar period containing it.
  */
-export type ResourceTimelineView = 'week' | 'days';
+export type ResourceTimelineView = 'week' | 'days' | TimelineScaleView;
 
 /** One lane of the timeline: a room, a chair, a vehicle, a person. */
 export interface TimelineResource {
@@ -66,6 +70,16 @@ export interface TimelineRange {
   end: Date | string;
 }
 
+/** A date to draw as a line across every lane of a `month`, `quarter` or `year` view. */
+export interface TimelineReferenceLine {
+  /** The day the line stands on. A string is read as a local calendar day, like `getRange`. */
+  date: Date | string;
+  /** Written at the top of the line. */
+  label: string;
+  /** Any CSS colour. Default: the text colour. */
+  color?: string;
+}
+
 /** The value the `span` snippet receives per bar. */
 export interface TimelineSpanContext<T> {
   /** The consumer's item, with its real `T` type (no cast through an event shape). */
@@ -80,9 +94,9 @@ export interface TimelineSpanContext<T> {
   start: Date;
   /** Last day of the span (local midnight), inclusive and **unclipped**. */
   end: Date;
-  /** 0-based column of the span's first **visible** day. */
+  /** 0-based day of the window the span is first **visible** on: its column in a day view. */
   startCol: number;
-  /** Number of visible columns — the span clipped to the window. */
+  /** Number of visible days — the span clipped to the window. */
   spanCols: number;
   /** `false` when the bar is cut off at the left window edge. */
   isStart: boolean;

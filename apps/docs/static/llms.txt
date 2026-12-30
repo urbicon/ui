@@ -122,7 +122,7 @@ prop-conditional `overrides` (e.g. style only `variant="outlined"`).
 - [PromptInput](https://ui.urbicon.de/blocks/components/prompt-input/llm.txt): The composer: it grows as you type and turns into a stop button while answering. (experimental)
 - [QRCode](https://ui.urbicon.de/blocks/components/qr-code/llm.txt): Any text or link as a code a phone can read.
 - [ReasoningDisclosure](https://ui.urbicon.de/blocks/components/reasoning-disclosure/llm.txt): The model's thinking, folded away until someone wants to look. (experimental)
-- [ResourceTimeline](https://ui.urbicon.de/blocks/components/resource-timeline/llm.txt): Resources as lanes, days as columns; each item a bar. (beta)
+- [ResourceTimeline](https://ui.urbicon.de/blocks/components/resource-timeline/llm.txt): Resources as lanes over a week, a month or a year; each item a bar. (beta)
 - [Sankey](https://ui.urbicon.de/blocks/components/sankey/llm.txt): Where the volume goes: flows through stages, drawn to scale.
 - [SidebarLayout](https://ui.urbicon.de/blocks/components/sidebar-layout/llm.txt): The app shell — sidebar, content, and the mobile header that opens it.
 - [Sparkline](https://ui.urbicon.de/blocks/components/sparkline/llm.txt): A trend small enough to sit inside a table cell.

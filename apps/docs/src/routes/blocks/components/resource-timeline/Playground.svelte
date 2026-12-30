@@ -137,12 +137,18 @@
     ],
     overrides: {
       // `days` is the column count of the `days` view and does nothing in
-      // `week` — a knob that moves nothing reads as a broken library, so it
+      // the others — a knob that moves nothing reads as a broken library, so it
       // only appears once the view it belongs to is picked.
       days: { label: 'Days', min: 5, max: 28, condition: { dependsOn: 'view', equals: 'days' } },
       highlightToday: { label: 'Highlight Today' },
-      highlightWeekend: { label: 'Highlight Weekend' },
-      stickyResourceColumn: { label: 'Sticky Column' },
+      highlightWeekend: {
+        label: 'Highlight Weekend',
+        condition: { dependsOn: 'view', in: ['week', 'days'] }
+      },
+      stickyResourceColumn: {
+        label: 'Sticky Column',
+        condition: { dependsOn: 'view', in: ['week', 'days'] }
+      },
       showLegend: { label: 'Legend' }
     }
   });
