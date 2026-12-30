@@ -78,10 +78,11 @@ describe('getTimelineSegments', () => {
     expect(sunday.map(({ label }) => label)).toEqual(['1', '5', '12', '19', '26']);
   });
 
-  // In Chile the clock skips midnight on 2 September 2029, and the 30th is a week of its own.
+  // In Egypt the clock skips midnight on 29 April 2033, the last day of a week, and the 30th is
+  // a week of its own.
   it.each(ZONES)('covers the month to its last day in %s', (zone) => {
     const labels = inTimeZone(zone, () =>
-      getTimelineSegments(windowOf('2029-09-10', 'month'), 'month', 0, 'en').map((s) => s.label)
+      getTimelineSegments(windowOf('2033-04-10', 'month'), 'month', 6, 'en').map((s) => s.label)
     );
     expect(labels).toEqual(['1', '2', '9', '16', '23', '30']);
   });
@@ -253,6 +254,11 @@ describe('reference lines', () => {
       ['B', 1, 'after'],
       ['C', 0, 'before']
     ]);
+    // A label may go as far as the edge of the lane.
+    for (const { left, side, room } of placed.lines) {
+      const at = (left / 100) * 730;
+      expect(room).toBeCloseTo((side === 'after' ? 730 - at : at) - 4);
+    }
     expect(placed.rows).toBe(2);
     expect(placeScaleLines([], 730, () => 50).rows).toBe(0);
   });

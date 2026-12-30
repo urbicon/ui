@@ -201,7 +201,9 @@ export interface ScaleLine {
 /** A reference line with the place of its label above the lanes. */
 export interface PlacedScaleLine extends ScaleLine {
   row: number;
-  side: 'after' | 'before';
+  side: BesidePlacement['side'];
+  /** Most px the label may take. */
+  room: number;
 }
 
 /** The lines that fall into the window, earliest first. */
@@ -247,7 +249,7 @@ export function placeScaleLines(
     endCol: Math.ceil(to)
   }));
   return {
-    lines: packed.map(({ span, row }) => ({ ...span.line, side: span.side, row })),
+    lines: packed.map(({ span, row }) => ({ ...span.line, side: span.side, room: span.room, row })),
     rows: packed.reduce((most, { row }) => Math.max(most, row + 1), 0)
   };
 }

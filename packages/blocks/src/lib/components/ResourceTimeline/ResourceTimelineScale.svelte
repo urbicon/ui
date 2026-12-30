@@ -7,7 +7,7 @@
   own, and says its dates, because the axis is for the eye alone.
 -->
 <script lang="ts" generics="T">
-  import { type Snippet, untrack } from 'svelte';
+  import type { Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { SvelteMap } from 'svelte/reactivity';
   import { useBlocksI18n } from '#lib';
@@ -88,39 +88,67 @@
   const trackWidth = $derived(axisWidth || 640);
   const LETTER = { sm: 5.2, md: 5.8, lg: 6.4 };
 
-  const widths = new SvelteMap<string, number>();
-  const widthOf = (key: string, text: string) => widths.get(key) ?? text.length * LETTER[size];
+  // With its text: a label that `maxRowsPerLane` hides is not measured again when it changes.
+  const widths = new SvelteMap<string, { text: string; width: number }>();
+  function widthOf(key: string, text: string): number {
+    const known = widths.get(key);
+    return known?.text === text ? known.width : text.length * LETTER[size];
+  }
+
+  const labels = new WeakMap<Element, { key: string; text: string }>();
+  // One for all labels, so that their widths make one new layout. With an observer each, every
+  // label makes its own.
+  let observer: ResizeObserver | undefined;
+  function observeLabels(): ResizeObserver {
+    observer ??= new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        const label = labels.get(target);
+        if (!label || !(target instanceof HTMLElement)) continue;
+        // What the text needs, also where it is cut off, and the border. All of it is rounded.
+        const width = target.scrollWidth + target.offsetWidth - target.clientWidth + 1;
+        const known = widths.get(label.key);
+        if (known?.text !== label.text || known.width !== width) {
+          widths.set(label.key, { text: label.text, width });
+        }
+      }
+    });
+    return observer;
+  }
 
   // biome-ignore lint/nursery/useSvelteReactiveClasses: the markup fills it while it renders, and nothing follows from it
-  const measurers = new Map<string, Attachment<HTMLElement>>();
+  const measurers = new Map<string, { text: string; measure: Attachment<HTMLElement> }>();
 
   /**
-   * Keeps the width a label needs under `key`, also where it is cut off. The same function for the
-   * same key, always: the layout follows from the widths, so a new one per layout would be attached,
-   * measure, and with that ask for the next layout, without end.
+   * Keeps the width that `text` needs under `key`. The same function for the same label, always:
+   * the layout follows from the widths, so a new one per layout would be attached, measure, and
+   * with that ask for the next layout, without end.
    */
-  function measured(key: string): Attachment<HTMLElement> {
+  function measured(key: string, text: string): Attachment<HTMLElement> {
     const known = measurers.get(key);
-    if (known) return known;
+    if (known?.text === text) return known.measure;
     const measure: Attachment<HTMLElement> = (node) => {
       if (typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(() => {
-        // `scrollWidth` leaves out the border, and both are rounded.
-        const width = Math.max(node.scrollWidth, node.offsetWidth) + 1;
-        if (untrack(() => widths.get(key)) !== width) widths.set(key, width);
-      });
-      observer.observe(node);
-      return () => observer.disconnect();
+      labels.set(node, { key, text });
+      observeLabels().observe(node);
+      return () => observer?.unobserve(node);
     };
-    measurers.set(key, measure);
+    measurers.set(key, { text, measure });
     return measure;
   }
 
   // --- Layout ---
   const dayCount = $derived(daysBetween(win.start, win.end) + 1);
-  /** Too little room for "Sept" in `year`, and for "September" in `quarter`. */
-  const narrow = $derived(trackWidth < (view === 'year' ? 12 * 28 : 3 * 72));
-  const segments = $derived(getTimelineSegments(win, view, weekStartsOn, locale, narrow));
+  const named = $derived(getTimelineSegments(win, view, weekStartsOn, locale));
+  /** One letter for every month as soon as one name does not fit. */
+  const narrow = $derived(
+    view !== 'month' &&
+      named.some(
+        ({ label, days }) => widthOf(`month/${label}`, label) > (days / dayCount) * trackWidth
+      )
+  );
+  const segments = $derived(
+    narrow ? getTimelineSegments(win, view, weekStartsOn, locale, true) : named
+  );
   const laneKeys = $derived(eachKeys(lanes, (lane) => lane.resource.id));
 
   const itemText = (span: TimelineSpanContext<T>) => getLabel?.(span.item) ?? '';
@@ -190,11 +218,11 @@
     return `--rt-row:${row};gap:${LABEL_GAP}px;padding-inline:${MARK_PAD}px;${place}`;
   }
 
-  function lineLabelStyle({ side, row, left, color: ink }: PlacedScaleLine): string {
+  function lineLabelStyle({ side, room, row, left, color: ink }: PlacedScaleLine): string {
     const [edge, at] = side === 'before' ? ['end', 100 - left] : ['start', left];
     return (
-      `top:${row}lh;inset-inline-${edge}:calc(${at}% - 1px);border-inline-${edge}-width:2px;` +
-      `padding-inline-${edge}:${LABEL_GAP}px;${ink ? `border-color:${ink};` : ''}`
+      `top:${row}lh;max-width:${room}px;inset-inline-${edge}:calc(${at}% - 1px);` +
+      `border-inline-${edge}-width:2px;padding-inline-${edge}:${LABEL_GAP}px;${ink ? `border-color:${ink};` : ''}`
     );
   }
 
@@ -294,7 +322,8 @@
                     <span
                       class={slot('markerLabel')}
                       style="max-width:{beside.room}px"
-                      {@attach measured(itemKey(index, span))}>{@render content(span)}</span
+                      {@attach measured(itemKey(index, span), itemText(span))}
+                      >{@render content(span)}</span
                     >
                   {/if}
                 {/snippet}
@@ -361,6 +390,16 @@
             </span>
           {/each}
         </div>
+        {#if view !== 'month'}
+          <!-- The names to measure, in the look of the axis, whichever of the two it shows. -->
+          <div class="invisible flex h-0 overflow-hidden">
+            {#each named as { date, label } (toIso(date))}
+              <span class={slot('segment', 'shrink-0')} {@attach measured(`month/${label}`, label)}
+                >{label}</span
+              >
+            {/each}
+          </div>
+        {/if}
         {#if placedLines.lines.length > 0}
           <!-- biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role of a list without markers -->
           <ul role="list" class={slot('referenceLabels')} style="height:{placedLines.rows}lh">
@@ -369,7 +408,7 @@
                 class={slot('referenceLabel', line.isToday ? 'text-text-primary' : undefined)}
                 style={lineLabelStyle(line)}
                 aria-current={line.isToday ? 'date' : undefined}
-                {@attach measured(`line/${line.key}`)}
+                {@attach measured(`line/${line.key}`, line.label)}
               >
                 {line.label}<span class="sr-only">, {fullDate(line.date)}</span>
               </li>

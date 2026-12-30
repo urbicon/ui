@@ -135,7 +135,7 @@ export const resourceTimelineVariants = tv({
     markerLabel: 'min-w-0 truncate',
     referenceLabels: 'relative',
     referenceLabel: [
-      'absolute border-current whitespace-nowrap',
+      'absolute border-current truncate',
       'text-text-secondary font-medium select-none'
     ],
     // Above the bars, or a line inside a period could not be seen, and below the marks.
