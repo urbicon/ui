@@ -6,15 +6,14 @@ import type { CollapsibleSlots, CollapsibleVariants } from './collapsible.varian
  * Props interface for the Collapsible component
  *
  * @summary A single panel that folds away — the simplest way to hide detail until asked.
- * @description A single expand/collapse panel with animated content, trigger button,
- * and full ARIA support. Can be used standalone or as the foundation for compound
- * components like Accordion.
+ * @description One trigger and the panel it expands and collapses. `title` labels the built-in
+ * trigger button; a `trigger` snippet replaces it and receives the ids for the ARIA attributes.
+ * For several sections in a row use `Accordion`.
  *
  * Need the wiring without the layout — trigger and content as siblings, e.g. two
  * rows of one grid? `useDisclosure()` from `@urbicon-ui/blocks` is the same
  * contract without the markup: open state, one toggle, and the attribute records
  * to spread. Collapsible itself is built on it.
- *
  * @tag layout
  * @synonym collapse
  * @synonym disclosure

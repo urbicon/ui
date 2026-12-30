@@ -5,8 +5,10 @@ import type { AvatarSlots, AvatarVariants } from './avatar.variants';
 
 /**
  * @summary A person as a picture, or their initials when there is none.
- * @description User profile image component with fallback initials, multiple sizes, and interactive states.
- *
+ * @description The profile image of a user. Without a `src`, or when it does not load, the
+ * fallback is your `children`, or else the initials of `name`. `status` adds a presence dot,
+ * `randomColor` a color derived from the name. With `onclick` or `clickable` it is a button with a
+ * tab stop.
  * @tag display
  * @related Badge
  * @related AvatarGroup

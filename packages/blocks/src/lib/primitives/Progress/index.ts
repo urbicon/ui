@@ -3,9 +3,9 @@ import type { ProgressSlots, ProgressVariants } from './progress.variants';
 
 /**
  * @summary How far along something is — or that it is running at all.
- * @description Progress indicator for determinate and indeterminate loading states.
- * Supports linear bar and circular ring variants with semantic intents and animation.
- *
+ * @description A linear bar, or a ring with `shape="circular"`. `value` counts from `min` to
+ * `max`, 0 to 100 unless set; without one the loading state is indeterminate. `label` is its
+ * accessible name. For a wait you cannot measure, `Spinner` takes less room.
  * @tag feedback
  * @related Spinner
  * @related Skeleton

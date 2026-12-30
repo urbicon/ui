@@ -3,9 +3,9 @@ import type { SeparatorVariants } from './separator.variants';
 
 /**
  * @summary A line marking where one thing ends and the next begins.
- * @description Visual divider for separating content sections. Supports horizontal and
- * vertical orientations with proper ARIA semantics.
- *
+ * @description A divider between sections, horizontal, or vertical at the height of its row. A
+ * screen reader skips it as decoration, unless `decorative={false}` makes it a `separator` with an
+ * orientation.
  * @tag layout
  * @synonym divider
  *

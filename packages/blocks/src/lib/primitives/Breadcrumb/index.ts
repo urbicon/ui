@@ -44,9 +44,10 @@ export interface BreadcrumbItem {
  * Props interface for Breadcrumb component
  *
  * @summary The trail back up: where this page sits in the hierarchy.
- * @description Navigation aid showing the current page's location in a hierarchy.
- * Renders an accessible nav with structured items and customizable separators.
- *
+ * @description A navigation landmark over the trail in `items`, from the top of the hierarchy down
+ * to the current page, which comes last and is no link. `maxItems` folds the middle into a button
+ * that shows the whole trail again. `wrap={false}` keeps the trail on one line and cuts off the
+ * current page.
  * @tag navigation
  * @related Tab
  * @related Stepper

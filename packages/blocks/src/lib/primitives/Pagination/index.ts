@@ -44,9 +44,10 @@ export interface PaginationItemContext {
 
 /**
  * @summary Page through a longer list, in whichever layout fits.
- * @description Navigation control for paged data sets.
- * Supports multiple layouts, intents, button variants, and configurable ellipsis behaviour.
- *
+ * @description Shows `currentPage` of `totalPages`, both counted from 1, and reports a click
+ * through `onPageChange`. It does not turn the page itself: set `currentPage` there.
+ * `layout="table"` adds the range of rows ("11–20 of 45") from `totalItems` and `itemsPerPage`.
+ * For pages with a URL of their own, render the numbers as links through `renderItem`.
  * @tag navigation
  * @related Table
  *

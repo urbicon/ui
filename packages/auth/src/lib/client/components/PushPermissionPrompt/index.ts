@@ -3,9 +3,10 @@ import type { CsrfClientOptions } from '../../csrf.js';
 
 /**
  * @summary Asks, once and politely, whether push notifications are welcome.
- * @description A dismissible prompt that asks the user to enable push notifications,
- * then registers the VAPID subscription with the server.
- *
+ * @description A dismissible prompt that asks the user to enable push notifications, then sends
+ * the subscription to `apiPath` (default `/api/notifications/push-subscription`). Pair with
+ * `createPushSubscriptionHandler` on the server; `vapidPublicKey` is the public half of its VAPID
+ * keys.
  * @tag feedback
  * @related NotificationListener
  *

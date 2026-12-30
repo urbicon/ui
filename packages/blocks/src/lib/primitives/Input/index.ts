@@ -6,12 +6,13 @@ import type { InputSlots, InputVariants } from './input.variants';
 
 /**
  * @summary The single-line text field, with label, validation and icons.
- * @description Text input with labels, validation states, icons, and clearable functionality.
- * Supports the outlined, filled, ghost, underline and bare visual variants, with
- * automatic ARIA linking.
- * Where the main pointer is a finger, every `size` is at least 44 px high (`--blocks-touch-target-min`),
- * unless a `min-h-*` in `slotClasses.base` says otherwise; `bare` keeps no height of its own.
- *
+ * @description A text input whose `label`, `helper` and `error` are linked to it for assistive
+ * technology. For validation, `error` takes the place of the helper text and marks the field as
+ * invalid. `clearable` adds a button and lets Escape empty the field; `persistKey` keeps the text
+ * in the storage of the browser. `variant="bare"` drops the frame, for a field inside one of your
+ * own. Where the main pointer is a finger, every `size` is at least 44 px high
+ * (`--blocks-touch-target-min`), unless a `min-h-*` in `slotClasses.base` says otherwise; `bare`
+ * keeps no height of its own.
  * @tag form
  * @synonym text field
  * @related Textarea

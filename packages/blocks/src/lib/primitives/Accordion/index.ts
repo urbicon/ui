@@ -23,9 +23,11 @@ export interface AccordionContext {
  * Props interface for Accordion component
  *
  * @summary Stacked sections that expand one at a time, or several at once.
- * @description Collapsible content sections with expand/collapse animation.
- * Supports single or multiple open items, keyboard navigation, and ARIA accordion pattern.
- *
+ * @description Sections that expand and collapse, built from `AccordionItem`. With `type="single"`
+ * one is open at a time and `value` is a string; with `type="multiple"` any number is and `value`
+ * is a `string[]`. `collapsible={false}` keeps the last open one from closing. Every trigger is a
+ * button and a tab stop, with the ARIA attributes of the accordion pattern. For one panel use
+ * `Collapsible`, for views of which one always shows `Tab`.
  * @tag layout
  * @related Collapsible
  * @related Card

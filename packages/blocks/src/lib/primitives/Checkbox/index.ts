@@ -6,9 +6,9 @@ import type { CheckboxSlots, CheckboxVariants } from './checkbox.variants';
 
 /**
  * @summary A box you tick, including the half-ticked state for partial selections.
- * @description Accessible checkbox with indeterminate support, semantic intents, and form integration.
- * Uses a hidden native input for correct form behavior and ARIA semantics.
- *
+ * @description A native checkbox under the drawn box, so it submits with its form. `indeterminate`
+ * is only a look, for a "select all" over a partial selection: the form still gets `checked`, and
+ * the next click of the user ends it. For a setting that applies at once use `Toggle`.
  * @tag form
  * @related Toggle
  * @related RadioGroup

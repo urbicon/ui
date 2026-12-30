@@ -4,8 +4,9 @@ import type { SpinnerSlots, SpinnerVariants } from './spinner.variants';
 
 /**
  * @summary Shows that something is running.
- * @description Animated loading indicator with multiple animation styles and semantic intents.
- *
+ * @description An animated loading indicator for a wait you cannot measure, announced as a status
+ * named by `label`. `intent="current"` takes the text color around it. Button brings its own with
+ * `loading`. For content whose shape you know use `Skeleton`, for a measured wait `Progress`.
  * @tag feedback
  * @related Progress
  * @related Skeleton

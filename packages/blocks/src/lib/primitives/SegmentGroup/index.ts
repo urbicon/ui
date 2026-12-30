@@ -34,9 +34,10 @@ export interface SegmentGroupContext {
 
 /**
  * @summary A row of choices with the selection sliding between them.
- * @description Segment control with an animated sliding indicator for single selection; collapses to a vertical radio-style stack when its row can't fit the available width.
- * Compact mode/view switcher with smooth animation. Where the main pointer is a finger, every segment is at least 44 px high.
- *
+ * @description Switches a mode or a view, built from `SegmentItem`. It is a radio group with a
+ * single selection. When its row does not fit the width, the segments collapse to a vertical stack
+ * and all stay visible, unless `collapseOnOverflow={false}`. For panels that belong to the choice
+ * use `Tab`. Where the main pointer is a finger, every segment is at least 44 px high.
  * @tag navigation
  * @synonym segmented control
  * @related ButtonGroup

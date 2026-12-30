@@ -5,8 +5,9 @@ import type { CardSlots, CardVariants } from './card.variants';
 
 /**
  * @summary A container that groups what belongs together, clickable where it should be.
- * @description Flexible container for grouping related content with optional header, footer,
- * and interactive states. Renders as div, button, or anchor depending on the provided props.
+ * @description Groups related content, with an optional `header` and `footer`. It renders a
+ * `<div>`, an `<a>` with `href`, or a `<button>` with `onclick` or `clickable`. A clickable card
+ * is one control, so it holds no link or button of its own.
  *
  * Shape follows the container tier (`--radius-contain`), so retuning that token moves every
  * Card along with Dialog, Alert and Popover. `tier="bridge"` is the one sanctioned deviation
@@ -15,7 +16,6 @@ import type { CardSlots, CardVariants } from './card.variants';
  * tinted tile. Reach for it when a Card is a content chip rather than architecture — and not
  * to give one card a different look, which splits the family (see the `variant` axis for
  * weight, and `BlocksProvider` `defaults` for a project-wide Card treatment).
- *
  * @tag layout
  * @related Accordion
  * @related Collapsible

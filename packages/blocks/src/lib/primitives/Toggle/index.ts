@@ -6,9 +6,9 @@ import type { ToggleSlots, ToggleVariants } from './toggle.variants';
 
 /**
  * @summary On or off, with the switch to say which.
- * @description Accessible switch control for boolean on/off states.
- * Built on a hidden native input with semantic intents and Mint micro-interactions.
- *
+ * @description A switch for a setting that applies at once; for a choice that waits for a submit
+ * use `Checkbox`. It is a native checkbox with `role="switch"`, so a form gets its `value` while
+ * it is on. `variant="dot"` draws a small dot in place of the track.
  * @tag form
  * @synonym switch
  * @related Checkbox

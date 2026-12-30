@@ -7,9 +7,11 @@ import type { ButtonSlots, ButtonVariants } from './button.variants';
  * Props interface for Button component
  *
  * @summary The control that commits an action, in every weight an interface needs.
- * @description Versatile button component with multiple variants, sizes, intents, and micro-interaction patterns.
- * Where the main pointer is a finger (`pointer: coarse`), every `size` is at least 44 px high (`--blocks-touch-target-min`), unless a `min-h-*` of yours says otherwise.
- *
+ * @description Always a `<button>`: for a link that looks like one, put `buttonVariants()` on an
+ * `<a>`. `intent` says what the action means and is `neutral` unless set, `variant` how much
+ * weight it has. While `loading` it ignores clicks and is `aria-busy`. Without visible text it
+ * needs an `aria-label`. Where the main pointer is a finger (`pointer: coarse`), every `size` is
+ * at least 44 px high (`--blocks-touch-target-min`), unless a `min-h-*` of yours says otherwise.
  * @tag action
  * @related ButtonGroup
  * @related Toolbar

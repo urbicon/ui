@@ -16,13 +16,14 @@ export type ButtonGroupValue = string | string[] | undefined;
 
 /**
  * @summary Related buttons as one control, optionally with a selected state.
- * @description Groups related buttons with shared styling, layout, and optional selection behaviour.
- * Supports single-select (radio), multi-select (checkbox), or no selection.
- * Note the default `variant` is `outlined`, not `filled` as on a lone Button: a connected group
- * with a selected state reads as a segmented control, which needs an outline to sit in and a
- * filled active segment to stand out — three filled buttons side by side carry no hierarchy.
- * Pass `variant="filled"` explicitly for a row of equally weighted actions.
- *
+ * @description Joins Buttons into one control and passes `intent`, `variant`, `size`, `mint` and
+ * `disabled` on to them. `selection="single"` makes it single-select, a radio group with one tab
+ * stop and arrow keys; `"multiple"` makes it multi-select, a set of checkboxes. Both match the
+ * `value` of each Button. Without `selection` it only groups them. Note the default `variant` is
+ * `outlined`, not `filled` as on a lone Button: a connected group with a selected state reads as a
+ * segmented control, which needs an outline to sit in and a filled active segment to stand out —
+ * three filled buttons side by side carry no hierarchy. Pass `variant="filled"` explicitly for a
+ * row of equally weighted actions.
  * @tag action
  * @synonym toggle group
  * @synonym toggle button

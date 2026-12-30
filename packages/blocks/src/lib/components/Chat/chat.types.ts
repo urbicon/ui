@@ -46,7 +46,10 @@ export type ChatMessagePart =
    * server-supplied URLs are untrusted input.
    */
   | { type: 'attachment'; name: string; mimeType: string; size?: number; url?: string }
-  /** Declarative A2UI payload (P4). Validated fail-loud by A2UIView; ignored by default renderers until then. */
+  /**
+   * Declarative A2UI payload. Renders only through a `partRenderers.a2ui` snippet, usually an
+   * A2UIView, which validates it and reports what it rejects; without one the part shows nothing.
+   */
   | { type: 'a2ui'; payload: unknown };
 
 /** The `tool-call` member of {@link ChatMessagePart} — the prop shape of ToolCallCard. */

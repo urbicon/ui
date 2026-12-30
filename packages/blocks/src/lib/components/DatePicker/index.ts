@@ -10,14 +10,15 @@ import type { DatePickerSlots } from './datepicker.variants';
 
 /**
  * @summary A date field with a calendar to pick from.
- * @description Date input with calendar popup for selecting a single date. Supports min/max constraints, disabled dates, and format customization.
+ * @description An input with a calendar popup for a single date, typed or picked. `value` takes a
+ * `Date` or an ISO string and gives back a `Date`. `minDate`, `maxDate` and `isDateDisabled` hold
+ * for both: a typed day they exclude is refused.
  *
  * The `value` prop accepts either a `Date` or an ISO timestamp string —
  * useful when surrounding state is hydrated from JSON or a SQL driver
  * that serialises timestamps as strings. `onValueChange` always reports
  * back a `Date` (or `undefined`); use `toDateInputValue` from
  * `@urbicon-ui/blocks` to project it back into a string state.
- *
  * @tag form
  * @synonym date input
  * @related DateRangePicker
@@ -270,8 +271,10 @@ export interface DatePickerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
 
 /**
  * @summary From and to, in two clicks on one calendar.
- * @description Date range picker with a calendar popup for selecting a start and end date — min/max constraints, disabled dates, and native form submission via paired hidden inputs.
- *
+ * @description A date range in one input with a calendar popup: a start and an end, picked with
+ * two clicks or typed. A form gets both through hidden inputs, `{name}_start` and `{name}_end`.
+ * The two ends keep to `minDate`, `maxDate` and `isDateDisabled`; the days between them may be
+ * disabled ones. For a single date use `DatePicker`.
  * @tag form
  * @related DatePicker
  * @related Calendar
