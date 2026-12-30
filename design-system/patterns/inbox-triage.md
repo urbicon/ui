@@ -18,7 +18,7 @@ Do NOT use when:
 
 ## Layout
 
-- **Structure:** `<main>` holding the capture row, then one or two zones of items, and nothing else. No filters, no toolbar, no view switch — a screen whose job is to become empty does not need a way to look at it differently.
+- **Structure:** `<main>` (inside `SidebarLayout` it is already there) holding the capture row, then one or two zones of items, and nothing else. No filters, no toolbar, no view switch — a screen whose job is to become empty does not need a way to look at it differently.
 - **The capture row sits first and outside the list.** It is not an entry, it makes them, so it stands before the `<ul role="list">` rather than inside it. It stays when the inbox is empty: the way in must always be there.
 - **It carries the screen's only rule.** A single hairline under the field reads as an affordance; the rows below separate by rhythm alone (see `zoned-list`).
 - **Zones, if any, are by origin** — what I captured, what arrived from elsewhere — and they follow the zoned-list rules: fixed order, an eyebrow label each, an empty one disappears.

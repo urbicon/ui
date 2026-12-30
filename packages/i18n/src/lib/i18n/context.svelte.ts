@@ -96,6 +96,35 @@ export function useI18nState(): I18nState | undefined {
   return hasContext(I18N_CONTEXT_KEY) ? getContext<I18nState>(I18N_CONTEXT_KEY) : undefined;
 }
 
+let warnedAboutMissingProvider = false;
+
+/**
+ * DEV, in the browser, once: a component reads English without a provider while
+ * the page declares another language. Quiet for a language the provider could not
+ * serve either, and on the server, which has no `<html lang>` to compare with.
+ */
+export function warnAboutMissingProvider(): void {
+  if (!import.meta.env?.DEV || warnedAboutMissingProvider || typeof document === 'undefined') {
+    return;
+  }
+  const { lang } = document.documentElement;
+  const language = lang.toLowerCase().split('-')[0];
+  if (language === BASE_LOCALE || !isLocaleSupported(language)) return;
+  warnedAboutMissingProvider = true;
+  // The packages bring texts in these two; for the rest the provider alone changes dates and numbers.
+  const ownTexts =
+    language === 'de'
+      ? ''
+      : ` The packages bring texts in English and German only; for others see "Supported Locales" ` +
+        `in the README of @urbicon-ui/i18n.`;
+  console.warn(
+    `[i18n] The page is lang="${lang}", but a component on it found no <I18nProvider>, so its ` +
+      `built-in texts fall back to English. Mount one at the app root: ` +
+      `<I18nProvider locale="${language}">.${ownTexts} If there is one, the app loads two copies ` +
+      `of @urbicon-ui/i18n; see "One copy per app" in its README.`
+  );
+}
+
 /**
  * Provide the request-scoped locale state from a component's own init, and return
  * it. This is the primitive behind `<I18nProvider>`; reach for it directly when
@@ -174,6 +203,7 @@ export interface I18nApi {
 
 export function useI18n(): I18nApi {
   const state = useI18nState();
+  if (!state) warnAboutMissingProvider();
   const registry = getRegistry();
   const localeOf = () => state?.locale ?? BASE_LOCALE;
   const fallbackOf = () => state?.fallbackLocale ?? BASE_LOCALE;
