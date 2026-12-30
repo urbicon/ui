@@ -15,6 +15,33 @@ for the v8 view-state rewrite.
 
 ## 8.59.0
 
+### StreamingMarkdown hands a link renderer its rendered content
+
+`children` in `renderers.link` was an array of nodes that nothing exported could render, so a link of
+your own lost the emphasis and the code inside it. It is a snippet now, and `text` is the same as plain
+words.
+
+```svelte
+{#snippet link({ href, children })}
+  <a {href}>{@render children()}</a>
+{/snippet}
+```
+
+A function that flattened the nodes can go. TypeScript reports a snippet whose parameter still says
+`InlineNode[]`.
+
+```sh
+rg -n 'InlineNode|\brenderers\b' --glob '*.{svelte,ts}' src
+```
+
+### Markdown links look like Link, and code lines are 20 px high
+
+- A link in StreamingMarkdown has the look of `<Link>`: its underline sits lower and is quieter, and
+  under the pointer the underline darkens instead of the text. `slotClasses.link` still changes it.
+- A link to `#anchor` opens in the same tab, whatever `linkTarget` says.
+- A line in CodeBlock took its height from the font size around the block, 24 px in most places. It is
+  20 px everywhere now.
+
 ### Buttons and segments are at least 44 px high on a touch screen
 
 Button, CopyButton and SegmentItem, and what is built from them (ButtonGroup, Pagination), were 16 to

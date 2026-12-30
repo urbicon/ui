@@ -282,7 +282,7 @@
   </Section>
 
   <Section id="caveats" title="Caveats">
-    <ul class="text-text-secondary list-disc space-y-2 pl-5 text-sm">
+    <ul>
       <li>
         Sticky pinning anchors to the nearest scrollable ancestor, so wrapping the table in a
         container with <code class="text-text-primary">overflow: auto/hidden</code> binds the pin to

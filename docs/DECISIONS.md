@@ -266,6 +266,28 @@ extended by `\d+xs`.
 
 **Revisit only if:** a typography token has to carry a behaviour contract rather than a value.
 
+## Rendered Markdown and the docs prose are two typographies
+
+Running text has two sources, and each is the only one for its half:
+
+- **Rendered Markdown** is `streamingMarkdownVariants`: a chat answer at `sm` and `md`, an article or
+  a guide at `lg`. The docs site renders the package guides (`/auth/guide`, the MCP App pages) with it
+  too, so it is measured against a long document and not only against a chat bubble.
+- **Prose written by hand in a docs page** is a property of the docs theme: structural rules in
+  `apps/docs/src/lib/style/rooms-docs.css`, on the 46rem reading measure. It carries no classes, so
+  there is nothing at a call site that could disagree.
+
+They share the link, which both take from `linkVariants`.
+
+There is no `Prose` component that styles whatever it wraps. Its descendant selectors would be a third
+source, and what it would serve is served: `streamingMarkdownVariants` is exported, so a tool that
+compiles Markdown to components, such as mdsvex, maps each element to a slot. `@tailwindcss/typography`
+stays out as well: its colours are a set of variables of its own, and its dark mode is a class where
+this library has `light-dark()`.
+
+**Revisit only if:** a consumer has running text that is neither Markdown nor written in their own
+components, such as HTML from a CMS.
+
 ## Deliberately not in the catalog
 
 A component the library lacks is not automatically a gap. These were weighed and left out:

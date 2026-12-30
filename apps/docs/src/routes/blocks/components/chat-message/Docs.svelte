@@ -47,7 +47,7 @@
     renders them in order, choosing a renderer for each <code class="text-text-primary">type</code>.
     The same component shows a plain answer or a full agentic transcript.
   </p>
-  <ul class="text-text-secondary mt-3 list-outside list-disc space-y-1.5 pl-5 text-sm">
+  <ul>
     <li>
       <code class="text-text-primary">text</code> → rendered through
       <a href={r('/blocks/components/streaming-markdown')}>StreamingMarkdown</a>, with links checked

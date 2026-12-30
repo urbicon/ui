@@ -296,7 +296,7 @@ urbicon record-decision --title …  # write a decision the next session will se
         >a2uiActionMessage(event)</code
       > turns that into your assistant's next user turn.
     </p>
-    <ul class="text-text-secondary list-disc space-y-1 pl-5">
+    <ul>
       <li>
         <a href={resolve('/recipes/a2ui-agent-ui')}>The A2UI recipe</a> builds the whole chat with all
         of these, including a later turn that updates a form your assistant sent earlier.
@@ -334,7 +334,7 @@ urbicon record-decision --title …  # write a decision the next session will se
 
     <CodeExample title="Install" code={mcpAppInstall} language="bash" preview={false} />
 
-    <ul class="text-text-secondary mt-6 mb-6 list-disc space-y-1 pl-5">
+    <ul>
       <li>
         On the server (<code class="bg-surface-elevated rounded px-1.5 py-0.5 font-mono text-xs"
           >@urbicon-ui/mcp-app/server</code

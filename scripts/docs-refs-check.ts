@@ -78,7 +78,7 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Glob } from 'bun';
-import { slugify } from './github-slug';
+import { markdownHeadings } from '../packages/blocks/src/lib/components/Chat/markdown/headings';
 
 /**
  * AGENTS.md is read in full by every session, so its length is a cost every
@@ -402,22 +402,7 @@ export function check(root: string): Report {
   const headingSlugs = (file: string): Set<string> => {
     const hit = slugCache.get(file);
     if (hit) return hit;
-    const slugs = new Set<string>();
-    const counts = new Map<string, number>();
-    let fenced = false;
-    for (const line of readFileSync(file, 'utf-8').split('\n')) {
-      if (/^\s*(```|~~~)/.test(line)) {
-        fenced = !fenced;
-        continue;
-      }
-      if (fenced) continue;
-      const m = line.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
-      if (!m) continue;
-      const base = slugify(m[1] ?? '');
-      const n = counts.get(base) ?? 0;
-      counts.set(base, n + 1);
-      slugs.add(n === 0 ? base : `${base}-${n}`);
-    }
+    const slugs = new Set(markdownHeadings(readFileSync(file, 'utf-8')).map(({ id }) => id));
     slugCache.set(file, slugs);
     return slugs;
   };

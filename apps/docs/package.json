@@ -46,7 +46,6 @@
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "glob": "catalog:",
-    "marked": "^18.4.0",
     "svelte": "catalog:",
     "svelte-check": "catalog:",
     "tailwindcss": "catalog:",
