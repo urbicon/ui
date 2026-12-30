@@ -27,7 +27,11 @@ import type { SeparatorVariants } from './separator.variants';
 export interface SeparatorProps
   extends SeparatorVariants,
     Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'class'> {
-  /** Horizontal renders a full-width line; vertical one of `height: 100%`, which needs a row with a set height or a height of its own. */
+  /**
+   * Horizontal renders a full-width line; vertical one of `height: 100%`, which needs a row with a
+   * set height or a height of its own.
+   * @summary Which way the line runs: across the full width, or down the height of its row.
+   */
   orientation?: 'horizontal' | 'vertical';
   /**
    * Stroke thickness: `sm` and `md` draw a 1 px line, `lg` a 2 px one. The separator
