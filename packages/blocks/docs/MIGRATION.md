@@ -30,8 +30,11 @@ What breaks is a path into `dist`, in a test, a script or a `tsconfig`:
 | `@urbicon-ui/blocks/dist/index.d.ts`           | `@urbicon-ui/blocks/dist/types/index.d.ts`           |
 | `@urbicon-ui/blocks/dist/…/Button.svelte.d.ts` | `@urbicon-ui/blocks/dist/types/…/Button.d.svelte.ts` |
 
-`grep -rn "@urbicon-ui/[a-z-]*/dist/" src tests` finds them. `@source '…/@urbicon-ui/blocks/dist'`
-still reaches everything, and is not needed next to an import of `style/index.css`.
+`git grep -n "@urbicon-ui/[a-z-]*/dist/"` finds them. `@source '…/@urbicon-ui/blocks/dist'` still
+reaches everything, and is not needed next to an import of `style/index.css`.
+
+With TypeScript 7 and `moduleResolution: "nodenext"` the components had no types until now and took any
+prop. They are checked there now, so an upgrade can report errors that were in your code before.
 
 ## 8.59.0
 

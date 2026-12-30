@@ -70,7 +70,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
 
-      # `svelte-package` runs on Node, and the image's own is older than it asks for.
+      # `svelte-package` runs on Node and asks for a version the image may not carry.
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version

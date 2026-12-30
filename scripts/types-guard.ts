@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 /**
- * types-guard — asserts no published `*.variants.d.ts` types its variants as `any`.
+ * types-guard — asserts no published `*.variants.d.ts` types its variants, or a
+ * member of a union in them, as `any`.
  *
  * `svelte-package` emits with `noCheck`, so an import it cannot resolve is no
  * error: a package built before a sibling it types against (usually
@@ -8,6 +9,10 @@
  * and publishes. A `*Props extends …VariantProps` then loses every variant prop,
  * with no error on our side. A declaration that is missing altogether needs no
  * gate: the build itself fails on it.
+ *
+ * A recursive type that is not exported ends the same way: the declaration
+ * writes it out and puts `any` at the recursion. `ClassInput` did, and every slot
+ * function took any array as its `class`.
  *
  * Run: `bun run types:guard` (after `bun run build:packages` — it reads dist/).
  */
@@ -31,6 +36,8 @@ const ROOT = join(import.meta.dir, '..');
  * prop vanished from the public API.
  */
 const RE_DEGRADED_VARIANTS = /export declare const (\w+)\s*:\s*any\s*;/g;
+
+const RE_DEGRADED_UNION = /\| (?:\/\*elided\*\/ )?any\b/;
 
 const degraded: { pkg: string; file: string; symbol: string }[] = [];
 let checkedPackages = 0;
@@ -60,10 +67,12 @@ for (const manifest of [
   checkedPackages++;
   for (const rel of new Bun.Glob('**/*.variants.d.ts').scanSync({ cwd: types, onlyFiles: true })) {
     checkedFiles++;
-    for (const [, symbol] of (await Bun.file(join(types, rel)).text()).matchAll(
-      RE_DEGRADED_VARIANTS
-    )) {
-      degraded.push({ pkg: name, file: `dist/types/${rel}`, symbol });
+    const text = await Bun.file(join(types, rel)).text();
+    for (const [, symbol] of text.matchAll(RE_DEGRADED_VARIANTS)) {
+      degraded.push({ pkg: name, file: `dist/types/${rel}`, symbol: `${symbol}: any` });
+    }
+    if (RE_DEGRADED_UNION.test(text)) {
+      degraded.push({ pkg: name, file: `dist/types/${rel}`, symbol: '`any` in a union' });
     }
   }
 }
@@ -79,12 +88,12 @@ if (checkedFiles === 0) {
 
 if (degraded.length > 0) {
   for (const d of degraded) {
-    console.log(`  ${c.red}${d.pkg}${c.reset} ${d.file} ${c.gray}→ ${d.symbol}: any${c.reset}`);
+    console.log(`  ${c.red}${d.pkg}${c.reset} ${d.file} ${c.gray}→ ${d.symbol}${c.reset}`);
   }
   console.log(
-    `\n${c.yellow}What this means:${c.reset} every variant prop of those components is gone from the\n` +
-      `${c.gray}published API. A consumer writing <DocsLayout maxWidth="lg"> gets no completion and no\n` +
-      `error — and \`svelte-check\` in the docs app reports the prop as unknown.${c.reset}\n\n` +
+    `\n${c.yellow}What this means:${c.reset} the published API of those components lost its variant\n` +
+      `${c.gray}props or the types of its slot classes. A consumer writing <DocsLayout maxWidth="lg">\n` +
+      `gets no completion, and a wrong value gets no error.${c.reset}\n\n` +
       `${c.yellow}Fix:${c.reset} ${c.gray}rebuild in dependency order — bun run build:packages. If it survives that,\n` +
       `the type does not resolve and wants an explicit annotation or an exported type.${c.reset}`
   );
