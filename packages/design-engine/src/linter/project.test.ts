@@ -39,6 +39,8 @@ describe('tracked-caps-label', () => {
     ['tight tracking', '<h2 class="text-xs tracking-tight uppercase">Sources</h2>'],
     ['capitals from a breakpoint on', '<h2 class="text-xs tracking-wide md:uppercase">S</h2>'],
     ['no size anywhere', '<h2 class="tracking-wide uppercase">Sources</h2>'],
+    ['the head of a column', '<th class="text-xs tracking-wide uppercase">City</th>'],
+    ['the term of a list', '<dt><b class="text-xs tracking-wide uppercase">City</b></dt>'],
     ['a comment', `<!-- ${label} -->`]
   ])('leaves %s alone', (_, markup) => {
     expect(
@@ -53,7 +55,16 @@ describe('pill-run', () => {
   it.each([
     ['a loop in the row above', `<div>{#each topics as topic}<a>${pill}</a>{/each}</div>`],
     ['three badges in the row above', `<div>${times(3, pill)}</div>`],
-    ['three badges right above', times(3, pill)]
+    ['three badges right above', times(3, pill)],
+    [
+      'two badges and a third of either kind',
+      `<div>${pill}${pill}{#if a}${pill}{:else}x{/if}</div>`
+    ],
+    [
+      'three badges in one branch',
+      `<div>{#if a}${pill}{:else}{#if b}${times(3, pill)}{:else}${pill}{/if}{/if}</div>`
+    ],
+    ['a loop with a word for none', `<div>{#each t as topic}${pill}{:else}None{/each}</div>`]
   ])('sees %s', (_, row) => {
     const page = `<article>${row}\n<h2>{item.title}</h2></article>`;
     expect(places(files({ 'Item.svelte': page }), 'pill-run')).toEqual(['Item.svelte:1']);
@@ -67,6 +78,14 @@ describe('pill-run', () => {
 
   it.each([
     ['one state above a title', `<div>${pill}</div><h2>x</h2>`],
+    [
+      'one state out of several',
+      `<div>{#if a}${pill}{:else if b}${pill}{:else if c}${pill}{:else}${pill}{/if}</div><h2>x</h2>`
+    ],
+    [
+      'one state out of several, nested',
+      `<div>{#if a}{#if b}${pill}{:else}${pill}{/if}{:else}${pill}{/if}${pill}</div><h2>x</h2>`
+    ],
     ['pills below the title', `<h2>x</h2><div>${times(3, pill)}</div>`],
     [
       'cards in a loop, each with one pill',
@@ -97,7 +116,12 @@ describe('nested-surface', () => {
     ['an avatar', '<Card><div class="bg-surface-subtle rounded-full p-2">A</div></Card>'],
     ['a thumbnail', '<Card><div class="bg-surface-subtle h-16 w-16 rounded-md"></div></Card>'],
     ['a field', '<Card><input class="rounded-md border p-2" /></Card>'],
-    ['a rule', '<Card><div class="border-t p-4">x</div></Card>']
+    ['a rule', '<Card><div class="border-t p-4">x</div></Card>'],
+    [
+      'a dialog opened from a Card',
+      `<Card><Dialog><div><Card>x</Card>${box}</div></Dialog></Card>`
+    ],
+    ['a popover opened from a Card', `<Card><Popover>${box}</Popover></Card>`]
   ])('leaves %s alone', (_, markup) => {
     expect(places(files({ 'A.svelte': times(enough, markup) }), 'nested-surface')).toBeUndefined();
   });
@@ -140,13 +164,23 @@ describe('prose-measure', () => {
     ['a width of the project', 'max-w-measure', page],
     ['sans text', 'max-w-5xl', page.replaceAll('font-serif', '')],
     ['a short line', 'max-w-5xl', page.replaceAll('{item.summary}', 'Contents')],
-    ['a column of a grid', 'max-w-5xl', `<div class="grid md:grid-cols-3">${page}</div>`]
+    ['a column of a grid', 'max-w-5xl', `<div class="grid md:grid-cols-3">${page}</div>`],
+    ['text in columns', 'max-w-5xl', `<div class="md:columns-2">${page}</div>`],
+    ['a width of its own', 'max-w-5xl', `<aside class="md:w-80">${page}</aside>`]
   ])('leaves %s alone', (_, width, body) => {
     const units = files({
       'src/routes/+layout.svelte': layout(width),
       'src/routes/+page.svelte': body
     });
     expect(places(units, 'prose-measure')).toBeUndefined();
+  });
+
+  it('reads on past a width that is no narrower', () => {
+    const units = files({
+      'src/routes/+layout.svelte': layout('max-w-5xl'),
+      'src/routes/+page.svelte': `<div class="w-full min-w-0">${page}</div>`
+    });
+    expect(places(units, 'prose-measure')).toHaveLength(3);
   });
 
   it('says nothing about a component, whose place in the page it cannot see', () => {

@@ -130,7 +130,8 @@ async function gather(positionals: string[]): Promise<Unit[] | null> {
       units.push({ label: label(abs), code: await readFile(abs, 'utf-8'), abs });
     }
   }
-  return units;
+  // A file named beside its directory is one file.
+  return [...new Map(units.map((unit) => [unit.abs ?? unit.label, unit])).values()];
 }
 
 /** Reduce a run's reports to one history entry: summed counts, mean scores, now. */
@@ -204,10 +205,8 @@ export async function runValidate(positionals: string[], flags: Flags): Promise<
     lintDesign(code, { filename, skipHeuristics, extraTokens, shapeDecided, suppressRules })
   );
   // One file is no project: its habits show in its own notes, if anywhere.
-  const project =
-    skipHeuristics || files.length < 2
-      ? null
-      : lintProject(files.filter((f) => modeOfFile(f.filename) === 'markup'));
+  const markup = files.filter((f) => modeOfFile(f.filename) === 'markup');
+  const project = skipHeuristics || markup.length < 2 ? null : lintProject(markup);
 
   const gate = evaluateGate(reports, { strict, craftFloor });
   const { totals, failed } = gate;

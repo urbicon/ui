@@ -71,8 +71,18 @@ describe('urbicon validate', () => {
     const { project } = JSON.parse(printed()) as { project: { notes: { sites: unknown[] }[] } };
     expect(project.notes[0]?.sites).toHaveLength(2);
 
+    // A file named beside its directory counts once.
+    log.mockClear();
+    await runValidate([dir, join(dir, 'A.svelte')], { json: true });
+    const twice = JSON.parse(printed()) as { results: unknown[]; project: unknown };
+    expect(twice.results).toHaveLength(2);
+    expect(twice.project).toEqual(project);
+
     log.mockClear();
     await runValidate([join(dir, 'A.svelte')], {});
+    // One component and its stylesheet are no project either.
+    await writeFile(join(dir, 'a.css'), '.a { color: red; }\n');
+    await runValidate([join(dir, 'A.svelte'), join(dir, 'a.css')], {});
     await runValidate([dir], { 'skip-heuristics': true });
     expect(printed()).not.toContain('Across the project');
   });

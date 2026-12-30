@@ -41,21 +41,32 @@ interface Page {
   elements: Element[];
   /** The bodies of the `{#each}` blocks. */
   loops: Span[];
+  /**
+   * The branches of each `{#if}` and `{#await}`, of which one shows at a time. A block
+   * comes before the ones inside it.
+   */
+  choices: Span[][];
 }
 
 function readPage({ filename, code }: ProjectUnit): Page {
   const { elements, expressions } = scanDocument(code);
   const loops: Span[] = [];
-  const open: number[] = [];
+  const choices: Span[][] = [];
+  const open: { kind: string; from: number; branches: Span[] }[] = [];
   for (const [start, end] of expressions) {
-    const text = code.slice(start, end);
-    if (/^\s*#each\b/.test(text)) open.push(end);
-    else if (/^\s*\/each\b/.test(text)) {
-      const from = open.pop();
-      if (from !== undefined) loops.push([from, start]);
-    }
+    const [, sign, kind = ''] = /^\s*([#:/])(\w+)/.exec(code.slice(start, end)) ?? [];
+    if (sign === '#') open.push({ kind, from: end, branches: [] });
+    const block = open.at(-1);
+    if (!block || (sign !== ':' && sign !== '/')) continue;
+    block.branches.push([block.from, start]);
+    block.from = end;
+    if (sign === ':') continue;
+    open.pop();
+    const body = block.branches[0];
+    if (block.kind === 'each' && body) loops.push(body);
+    if (block.kind === 'if' || block.kind === 'await') choices.unshift(block.branches);
   }
-  return { filename, code, elements, loops };
+  return { filename, code, elements, loops, choices };
 }
 
 const attr = (el: Element, name: string): string =>
@@ -98,6 +109,10 @@ function textStep(el: Element): string | null {
 
 const SMALL_STEPS = new Set(['3xs', '2xs', 'xs', 'sm']);
 
+/** The one role the note leaves them for: the head of a column and the term of a list. */
+const inHeadCell = (el: Element): boolean =>
+  [...chain(el)].some(({ tag }) => tag === 'th' || tag === 'dt');
+
 const isTrackedCaps = (classes: string): boolean =>
   holds(classes, /uppercase/) && holds(classes, /tracking-(?:wide|wider|widest|\[[^\]]+\])/);
 
@@ -105,6 +120,7 @@ function trackedCaps(page: Page): ProjectSite[] {
   const { code } = page;
   const elements = page.elements
     .filter((el) => isTrackedCaps(attr(el, 'class')) && SMALL_STEPS.has(textStep(el) ?? ''))
+    .filter((el) => !inHeadCell(el))
     .map((el) => site(page, el, `<${el.tag}>`));
   // The same class list as a constant of the script.
   const constants = blockBodySpans(code, 'script')
@@ -130,6 +146,27 @@ const isHeading = (el: Element): boolean =>
 /** What makes a block more than a line of metadata above a title. */
 const BLOCK_CONTENT = /^(?:p|ul|ol|dl|table|section|article|form|Card|Table|h[1-6])$/;
 
+const within = (el: Element, [from, to]: Span): boolean =>
+  from <= el.openStart && el.openStart < to;
+
+/** How many of the elements can show at once: of the branches of a block, the fullest one. */
+function atOnce(elements: Element[], choices: Span[][]): number {
+  const index = choices.findIndex((block) =>
+    block.some((branch) => elements.some((el) => within(el, branch)))
+  );
+  const branches = choices[index];
+  if (!branches) return elements.length;
+  const inner = choices.slice(index + 1);
+  const outside = elements.filter((el) => !branches.some((branch) => within(el, branch)));
+  const fullest = branches.map((branch) =>
+    atOnce(
+      elements.filter((el) => within(el, branch)),
+      inner
+    )
+  );
+  return atOnce(outside, inner) + Math.max(...fullest);
+}
+
 function pillRuns(page: Page): ProjectSite[] {
   const sites: ProjectSite[] = [];
   for (const heading of page.elements.filter(isHeading)) {
@@ -149,15 +186,11 @@ function pillRuns(page: Page): ProjectSite[] {
     if (!first) continue;
     // A loop around the heading as well repeats the card, not the pill.
     const looped = pills.some((pill) =>
-      page.loops.some(
-        ([from, to]) =>
-          from <= pill.openStart &&
-          pill.openStart < to &&
-          !(from <= heading.openStart && heading.openStart < to)
-      )
+      page.loops.some((loop) => within(pill, loop) && !within(heading, loop))
     );
-    if (looped || pills.length >= PROJECT_THRESHOLDS.pillsBeforeHeading) {
-      sites.push(site(page, first, looped ? '{#each} <Badge>' : `${pills.length} × <Badge>`));
+    const shown = atOnce(pills, page.choices);
+    if (looped || shown >= PROJECT_THRESHOLDS.pillsBeforeHeading) {
+      sites.push(site(page, first, looped ? '{#each} <Badge>' : `${shown} × <Badge>`));
     }
   }
   return sites;
@@ -178,10 +211,19 @@ const isSurface = (el: Element): boolean =>
       has(el, /px?-\d+(?:\.\d+)?/) &&
       has(el, /border|bg-surface-[\w-]+/);
 
+/** They open over the page, whatever their markup stands in. */
+const OVERLAY = /^(?:CommandPalette|ConfirmDialog|Dialog|Drawer|Menu|Popover|Tooltip)$/;
+
+/** The surface an element is drawn on. */
+function surfaceAround(el: Element): Element | null {
+  for (let at = el.parent; at && !OVERLAY.test(at.tag); at = at.parent)
+    if (isSurface(at)) return at;
+  return null;
+}
+
 function nestedSurfaces(page: Page): ProjectSite[] {
-  const surfaces = page.elements.filter(isSurface);
-  return surfaces.flatMap((el) => {
-    const outer = surfaces.find((s) => isInside(el, s));
+  return page.elements.filter(isSurface).flatMap((el) => {
+    const outer = surfaceAround(el);
     return outer ? [site(page, el, `<${el.tag}> in <${outer.tag}>`)] : [];
   });
 }
@@ -201,6 +243,9 @@ const WIDTHS: Record<string, number> = {
 
 /** Font sizes a paragraph is set in, in rem. */
 const SIZES: Record<string, number> = { sm: 0.875, base: 1, lg: 1.125, xl: 1.25, '2xl': 1.5 };
+
+/** A class that makes the text narrower than the `max-w-*` around it, under any variant. */
+const OWN_WIDTH = /(?<![\w-])(?:grid-cols-|columns-|w-(?!(?:full|auto|screen)(?![\w-])))/;
 
 interface Measure {
   rem: number;
@@ -246,8 +291,8 @@ function longLines(pages: Page[]): (ProjectSite & { characters: number; from: st
     return page.elements.flatMap((el) => {
       const around = [...chain(el)];
       if (el.tag !== 'p' || !around.some((at) => has(at, /font-serif/))) return [];
-      // How wide a column of a grid is, no class says.
-      if (around.some((at) => /\bgrid-cols-/.test(attr(at, 'class')))) return [];
+      // How wide a column is, no class says, and a width of its own is not the page's.
+      if (around.some((at) => OWN_WIDTH.test(attr(at, 'class')))) return [];
       const own = measureOf(el);
       const measure = own === undefined ? layout?.measure : own;
       const size = SIZES[textStep(el) ?? 'base'];
@@ -270,6 +315,8 @@ function longLines(pages: Page[]): (ProjectSite & { characters: number; from: st
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+
+const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 /** Read all files of a project together and return what only shows across them. */
 export function lintProject(units: readonly ProjectUnit[]): ProjectReport {
@@ -309,7 +356,7 @@ export function lintProject(units: readonly ProjectUnit[]): ProjectReport {
     pages.flatMap(trackedCaps),
     PROJECT_THRESHOLDS.trackedCapsLabels,
     (sites, files) =>
-      `${sites.length} small labels in tracked capitals across ${files} files. One above every section ranks none of them.`,
+      `${sites.length} small labels in tracked capitals across ${count(files, 'file')}. One above every section ranks none of them.`,
     'Keep them for one role, such as table heads. Set the other labels in sentence case and let size and weight rank them, or drop a label its content already explains.'
   );
   note(
@@ -317,7 +364,7 @@ export function lintProject(units: readonly ProjectUnit[]): ProjectReport {
     pages.flatMap(pillRuns),
     1,
     (sites, files) =>
-      `A row of pills stands above the heading in ${sites.length} places (${files} files). On a phone the pills take the first lines, and the title comes last.`,
+      `A row of pills stands above the heading in ${count(sites.length, 'place')} (${count(files, 'file')}). On a phone the pills take the first lines, and the title comes last.`,
     'Put the heading first and the tags after it as text (`text-sm text-text-secondary`, separated by commas or middle dots). Keep `Badge` for a state worth noticing.'
   );
   note(
@@ -325,7 +372,7 @@ export function lintProject(units: readonly ProjectUnit[]): ProjectReport {
     pages.flatMap(nestedSurfaces),
     PROJECT_THRESHOLDS.nestedSurfaces,
     (sites, files) =>
-      `${sites.length} boxes stand inside another box (${files} files). Two frames around one thing say nothing the outer one does not.`,
+      `${sites.length} boxes stand inside another box (${count(files, 'file')}). Two frames around one thing say nothing the outer one does not.`,
     'Separate the parts of a surface with space or a rule (`border-t border-border-hairline`), and frame only what can be picked up on its own.'
   );
   note(
