@@ -65,8 +65,8 @@ export interface StatTileProps
   /** Context for the number: a period, a part of it, or what `trend` compares with. */
   sublabel?: string;
   /**
-   * An icon at the end of the tile, above the figures where they need its width. It is decoration and hidden from assistive technology, since
-   * `label` already names the number.
+   * An icon at the end of the tile, above the figures where they need its width. It is decoration
+   * and hidden from assistive technology, since `label` already names the number.
    */
   icon?: Snippet;
   /**

@@ -3,7 +3,7 @@
      per-identity gradient fill and initials colour are raw — a fill the intent palette has no
      equivalent for. Every other section on this page stays under the rule. -->
 <script lang="ts">
-  import { Avatar, Kbd, UserIcon } from '@urbicon-ui/blocks';
+  import { Avatar, Kbd, SpecTable, UserIcon } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
 </script>
@@ -82,36 +82,34 @@
     to a presence change.
   </p>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-primary border-border-subtle border-b">
-        <tr>
-          <th class="py-2 pr-4 font-semibold"><code class="text-text-primary">status</code></th>
-          <th class="py-2 font-semibold">Example</th>
-        </tr>
-      </thead>
-      <tbody class="text-text-secondary divide-border-subtle divide-y">
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">online</code></td>
-          <td class="py-3 align-top"><Avatar name="Ada Lovelace" randomColor status="online" /></td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">away</code></td>
-          <td class="py-3 align-top"><Avatar name="Alan Turing" randomColor status="away" /></td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">busy</code></td>
-          <td class="py-3 align-top"><Avatar name="Grace Hopper" randomColor status="busy" /></td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">offline</code></td>
-          <td class="py-3 align-top">
-            <Avatar name="Katherine Johnson" randomColor status="offline" />
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <SpecTable caption="Values of status" captionHidden>
+    <thead>
+      <tr>
+        <th><code class="text-text-primary">status</code></th>
+        <th>Example</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th><code class="text-text-primary">online</code></th>
+        <td><Avatar name="Ada Lovelace" randomColor status="online" /></td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">away</code></th>
+        <td><Avatar name="Alan Turing" randomColor status="away" /></td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">busy</code></th>
+        <td><Avatar name="Grace Hopper" randomColor status="busy" /></td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">offline</code></th>
+        <td>
+          <Avatar name="Katherine Johnson" randomColor status="offline" />
+        </td>
+      </tr>
+    </tbody>
+  </SpecTable>
 </Section>
 
 <!-- ─── Customization ─── -->

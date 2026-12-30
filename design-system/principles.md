@@ -54,6 +54,7 @@ These heuristics map common UI needs to the right Urbicon UI component:
 | Contextual content on click                        | `Popover`             | Persistent, interactive                          |
 | Empty data state                                   | `EmptyState`          | Friendly, actionable                             |
 | Tabular data                                       | `Table`               | Sorting, filtering, selection                    |
+| A short table you write yourself                   | `SpecTable`           | Names and what they mean, a few rows, no data    |
 | Proportional breakdown                             | `CompositionBar`      | Visual percentages                               |
 | Flow/relationship visualization                    | `Sankey`              | Multi-level flows                                |
 | File selection                                     | `FileUpload`          | Drag-and-drop + browse                           |

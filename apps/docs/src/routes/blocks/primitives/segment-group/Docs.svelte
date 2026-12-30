@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Card, Kbd, SegmentGroup, SegmentItem } from '@urbicon-ui/blocks';
+  import { Card, Kbd, SegmentGroup, SegmentItem, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
 
@@ -53,49 +53,43 @@
     letting it overflow, so every option stays visible.
   </p>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-primary border-border-subtle border-b">
-        <tr>
-          <th class="py-2 pr-4 font-semibold">Component</th>
-          <th class="py-2 font-semibold">Reach for it when</th>
-        </tr>
-      </thead>
-      <tbody class="text-text-secondary divide-border-subtle divide-y">
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">SegmentGroup</code></td>
-          <td class="py-3 align-top">
-            2–5 mutually exclusive views or modes, in one neutral style. The group hands you a value
-            and you decide what to render with it.
-          </td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <code class="text-text-primary">ButtonGroup</code>
-            <span class="text-text-tertiary">selection="single"</span>
-          </td>
-          <td class="py-3 align-top">
-            You need button variants and intents, connected borders, or multi-select.
-          </td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">RadioGroup</code></td>
-          <td class="py-3 align-top">
-            You're collecting a value in a form: labels, descriptions, helper and error text.
-          </td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top"><code class="text-text-primary">Tab</code></td>
-          <td class="py-3 align-top">
-            Each option owns a panel that assistive technology should tie to it. Tab renders
-            <code class="text-text-primary">role="tablist"</code> with
-            <code class="text-text-primary">aria-controls</code>, where a SegmentGroup is a
-            <code class="text-text-primary">radiogroup</code> that knows nothing about your markup.
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <SpecTable caption="SegmentGroup and its alternatives" captionHidden>
+    <thead>
+      <tr>
+        <th>Component</th>
+        <th>Reach for it when</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th><code class="text-text-primary">SegmentGroup</code></th>
+        <td>
+          2–5 mutually exclusive views or modes, in one neutral style. The group hands you a value
+          and you decide what to render with it.
+        </td>
+      </tr>
+      <tr>
+        <th>
+          <code class="text-text-primary">ButtonGroup</code>
+          <span class="text-text-tertiary">selection="single"</span>
+        </th>
+        <td> You need button variants and intents, connected borders, or multi-select. </td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">RadioGroup</code></th>
+        <td> You're collecting a value in a form: labels, descriptions, helper and error text. </td>
+      </tr>
+      <tr>
+        <th><code class="text-text-primary">Tab</code></th>
+        <td>
+          Each option owns a panel that assistive technology should tie to it. Tab renders
+          <code class="text-text-primary">role="tablist"</code> with
+          <code class="text-text-primary">aria-controls</code>, where a SegmentGroup is a
+          <code class="text-text-primary">radiogroup</code> that knows nothing about your markup.
+        </td>
+      </tr>
+    </tbody>
+  </SpecTable>
 </Section>
 
 <!-- ─── Examples ─── -->

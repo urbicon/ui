@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SegmentGroup, SegmentItem, Slider } from '@urbicon-ui/blocks';
+  import { SegmentGroup, SegmentItem, Slider, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import { Table } from '@urbicon-ui/table';
   import SeoMeta from '#lib/SeoMeta.svelte';
@@ -102,44 +102,42 @@
         that pins:
       </p>
 
-      <div class="border-border-hairline overflow-x-auto border-y">
-        <table class="w-full text-left text-sm">
-          <thead class="text-text-primary border-border-hairline border-b">
-            <tr>
-              <th class="py-2 pr-4 font-semibold">Value</th>
-              <th class="py-2 pr-4 font-semibold">Toolbar</th>
-              <th class="py-2 pr-4 font-semibold">Column header</th>
-              <th class="py-2 font-semibold">Group header</th>
-            </tr>
-          </thead>
-          <tbody class="text-text-secondary divide-border-hairline divide-y">
-            <tr>
-              <td class="py-2 pr-4"><code>false</code> (default)</td>
-              <td class="py-2 pr-4">scrolls</td>
-              <td class="py-2 pr-4">scrolls</td>
-              <td class="py-2">scrolls</td>
-            </tr>
-            <tr>
-              <td class="py-2 pr-4"><code>sticky</code> / <code>"both"</code></td>
-              <td class="py-2 pr-4">pins</td>
-              <td class="py-2 pr-4">pins</td>
-              <td class="py-2">pins</td>
-            </tr>
-            <tr>
-              <td class="py-2 pr-4"><code>"toolbar"</code></td>
-              <td class="py-2 pr-4">pins</td>
-              <td class="py-2 pr-4">scrolls</td>
-              <td class="py-2">scrolls</td>
-            </tr>
-            <tr>
-              <td class="py-2 pr-4"><code>"header"</code></td>
-              <td class="py-2 pr-4">scrolls</td>
-              <td class="py-2 pr-4">pins</td>
-              <td class="py-2">pins</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <SpecTable caption="Which layers each value pins" captionHidden>
+        <thead>
+          <tr>
+            <th>Value</th>
+            <th>Toolbar</th>
+            <th>Column header</th>
+            <th>Group header</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th><code>false</code> (default)</th>
+            <td>scrolls</td>
+            <td>scrolls</td>
+            <td>scrolls</td>
+          </tr>
+          <tr>
+            <th><code>sticky</code> / <code>"both"</code></th>
+            <td>pins</td>
+            <td>pins</td>
+            <td>pins</td>
+          </tr>
+          <tr>
+            <th><code>"toolbar"</code></th>
+            <td>pins</td>
+            <td>scrolls</td>
+            <td>scrolls</td>
+          </tr>
+          <tr>
+            <th><code>"header"</code></th>
+            <td>scrolls</td>
+            <td>pins</td>
+            <td>pins</td>
+          </tr>
+        </tbody>
+      </SpecTable>
 
       <p class="text-text-secondary text-sm">
         <code class="text-text-primary">"header"</code> takes the group header with it: it is the section

@@ -88,6 +88,7 @@
     Skeleton,
     Slider,
     Sparkline,
+    SpecTable,
     Spinner,
     SplitPane,
     StatTile,
@@ -1930,6 +1931,30 @@ Tokens switch light and dark automatically:
               ><path fill="currentColor" d="M6 8 0 0h12z" /></svg
             >
             <Button variant="outlined" size="xs">Copy</Button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SpecTable ── 2×2 -->
+      <div class={cellLg} data-specimen="SpecTable">
+        <a
+          href={resolve('/blocks/primitives/spec-table')}
+          class={cellLink}
+          aria-label="SpecTable docs"
+        ></a>
+        <div class={inner} inert>
+          {@render heading('SpecTable')}
+          <div class={demo}>
+            <SpecTable caption="In the list of messages" class="w-full">
+              <thead>
+                <tr><th>Key</th><th>What it does</th></tr>
+              </thead>
+              <tbody>
+                <tr><th><Kbd keys="J" size="sm" /></th><td>Goes to the next message</td></tr>
+                <tr><th><Kbd keys="E" size="sm" /></th><td>Archives it and goes on</td></tr>
+                <tr><th><Kbd keys="R" size="sm" /></th><td>Starts an answer</td></tr>
+              </tbody>
+            </SpecTable>
           </div>
         </div>
       </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SpecTable } from '@urbicon-ui/blocks';
   import {
     CodeExample,
     DocsLayout as DocsPageLayout,
@@ -138,24 +139,22 @@ ${scriptClose}
 
       <p class="text-text-secondary text-sm">All nine:</p>
 
-      <div class="border-border-hairline overflow-x-auto border-y">
-        <table class="w-full text-left text-sm">
-          <thead class="text-text-primary border-border-hairline border-b">
+      <SpecTable caption="Column factories" captionHidden>
+        <thead>
+          <tr>
+            <th>Factory</th>
+            <th>What it builds</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each factories as factory (factory.name)}
             <tr>
-              <th class="py-2 pr-4 font-semibold">Factory</th>
-              <th class="py-2 font-semibold">What it builds</th>
+              <th><code class="text-text-primary">{factory.name}</code></th>
+              <td>{factory.desc}</td>
             </tr>
-          </thead>
-          <tbody class="text-text-secondary divide-border-hairline divide-y">
-            {#each factories as factory (factory.name)}
-              <tr>
-                <td class="py-2 pr-4"><code class="text-text-primary">{factory.name}</code></td>
-                <td class="py-2">{factory.desc}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+          {/each}
+        </tbody>
+      </SpecTable>
     </div>
   </Section>
 

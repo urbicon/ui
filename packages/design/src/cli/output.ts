@@ -3,6 +3,8 @@
 import type {
   Finding,
   LintReport,
+  ProjectNote,
+  ProjectReport,
   Severity,
   SuppressedRule
 } from '@urbicon-ui/design-engine/linter';
@@ -43,6 +45,30 @@ export function formatReport(report: LintReport): string {
   if (body.length === 0) return `${head}\n  ✓ no issues`;
   if (findings.length === 0) return `${head}\n  ✓ no issues\n${suppressedLines.join('\n')}`;
   return `${head}\n${body.join('\n')}`;
+}
+
+/** Enough places to look at; `--json` carries all of them. */
+const SITES_SHOWN = 5;
+
+function formatNote(note: ProjectNote): string {
+  const shown = note.sites.slice(0, SITES_SHOWN).map((s) => `${s.filename}:${s.line}`);
+  const rest = note.sites.length - shown.length;
+  return [
+    `  · [${note.ruleId}] — ${note.message}`,
+    `    ↳ ${note.fix}`,
+    ...shown.map((place) => `      ${place}`),
+    ...(rest > 0 ? [`      … and ${rest} more (--json lists them all)`] : [])
+  ].join('\n');
+}
+
+/** What only shows across all files, or `null` when there is nothing to say. */
+export function formatProject({ notes, suppressed = [] }: ProjectReport): string | null {
+  if (notes.length === 0 && suppressed.length === 0) return null;
+  return [
+    'Across the project (advisory, no file loses points for it):',
+    ...notes.map(formatNote),
+    ...suppressed.map(formatSuppressed)
+  ].join('\n');
 }
 
 /** Write a CLI error to stderr, prefixed so it is unambiguous in a hook log. */

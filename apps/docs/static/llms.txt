@@ -72,6 +72,7 @@ prop-conditional `overrides` (e.g. style only `variant="outlined"`).
 - [Sidebar](https://ui.urbicon.de/blocks/primitives/sidebar/llm.txt): A side panel: permanent on desktop, an overlay on a phone.
 - [Skeleton](https://ui.urbicon.de/blocks/primitives/skeleton/llm.txt): The shape of what is loading, so nothing jumps when it arrives.
 - [Slider](https://ui.urbicon.de/blocks/primitives/slider/llm.txt): Drag to a value, or to a range between two.
+- [SpecTable](https://ui.urbicon.de/blocks/primitives/spec-table/llm.txt): A short table to read: a few names and what each one means. (beta)
 - [Spinner](https://ui.urbicon.de/blocks/primitives/spinner/llm.txt): Shows that something is running.
 - [SplitPane](https://ui.urbicon.de/blocks/primitives/split-pane/llm.txt): Two panes and a divider the user can move. (experimental)
 - [Stepper](https://ui.urbicon.de/blocks/primitives/stepper/llm.txt): Where you are in a multi-step flow, and how much is left.

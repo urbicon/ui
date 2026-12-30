@@ -22,7 +22,7 @@ export const selectVariants = tv({
     base: ['relative w-full'],
     trigger: [
       // Radius driven by `tier` axis below.
-      'flex w-full items-center justify-between border',
+      'flex w-full items-center justify-between border blocks-touch-height',
       'bg-surface-base text-text-primary cursor-pointer select-none',
       'transition-[color,background-color,border-color,box-shadow] duration-[var(--blocks-duration-fast)] ease-out',
       'hover:border-border-default',

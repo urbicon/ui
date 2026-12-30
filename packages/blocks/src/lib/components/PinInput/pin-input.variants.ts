@@ -28,7 +28,8 @@ export const pinInputVariants = tv({
     requiredMark: [],
     group: ['flex items-center'],
     cell: [
-      'box-border text-center font-medium tabular-nums caret-primary',
+      // Height only: six cells of 44px side by side do not fit a 320px screen.
+      'box-border blocks-touch-height text-center font-medium tabular-nums caret-primary',
       FIELD_SURFACE,
       FIELD_TRANSITION,
       // `focus-visible:z-10` lifts the focused cell's ring above its neighbours.

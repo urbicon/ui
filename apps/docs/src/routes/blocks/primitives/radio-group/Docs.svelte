@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BlocksProvider, Kbd, RadioGroup, RadioItem } from '@urbicon-ui/blocks';
+  import { BlocksProvider, Kbd, RadioGroup, RadioItem, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
   import { resolve } from '$app/paths';
 
@@ -14,54 +14,51 @@
     a small set, with every choice visible at once.
   </p>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="text-text-primary border-border-subtle border-b">
-        <tr>
-          <th class="py-2 pr-4 font-semibold">Control</th>
-          <th class="py-2 font-semibold">Reach for it when</th>
-        </tr>
-      </thead>
-      <tbody class="text-text-secondary divide-border-subtle divide-y">
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <span class="text-text-primary font-medium">RadioGroup</span>
-          </td>
-          <td class="py-3 align-top">
-            One choice from two to about five options, all worth showing at once: a plan, a shipping
-            speed, a payment method.
-          </td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <a href={resolve('/blocks/primitives/checkbox')}> Checkbox </a>
-          </td>
-          <td class="py-3 align-top">
-            Independent on/off toggles, or when more than one option can be selected at the same
-            time.
-          </td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <a href={resolve('/blocks/primitives/segment-group')}> SegmentGroup </a>
-          </td>
-          <td class="py-3 align-top">
-            One choice from a few short, mutually exclusive options where a compact toggle row reads
-            better than a stacked list.
-          </td>
-        </tr>
-        <tr>
-          <td class="py-3 pr-4 align-top">
-            <a href={resolve('/blocks/primitives/select')}> Select </a>
-          </td>
-          <td class="py-3 align-top">
-            One choice from a long list. Showing every option would crowd the layout, so it
-            collapses into a dropdown.
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <SpecTable caption="RadioGroup and its alternatives" captionHidden>
+    <thead>
+      <tr>
+        <th>Control</th>
+        <th>Reach for it when</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th>
+          <span class="text-text-primary font-medium">RadioGroup</span>
+        </th>
+        <td>
+          One choice from two to about five options, all worth showing at once: a plan, a shipping
+          speed, a payment method.
+        </td>
+      </tr>
+      <tr>
+        <th>
+          <a href={resolve('/blocks/primitives/checkbox')}> Checkbox </a>
+        </th>
+        <td>
+          Independent on/off toggles, or when more than one option can be selected at the same time.
+        </td>
+      </tr>
+      <tr>
+        <th>
+          <a href={resolve('/blocks/primitives/segment-group')}> SegmentGroup </a>
+        </th>
+        <td>
+          One choice from a few short, mutually exclusive options where a compact toggle row reads
+          better than a stacked list.
+        </td>
+      </tr>
+      <tr>
+        <th>
+          <a href={resolve('/blocks/primitives/select')}> Select </a>
+        </th>
+        <td>
+          One choice from a long list. Showing every option would crowd the layout, so it collapses
+          into a dropdown.
+        </td>
+      </tr>
+    </tbody>
+  </SpecTable>
 </Section>
 
 <!-- ─── Examples ─── -->

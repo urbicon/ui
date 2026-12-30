@@ -94,6 +94,7 @@ export const componentLinks: Record<string, string> = {
   SegmentItem: '/blocks/primitives/segment-group',
   Select: '/blocks/primitives/select',
   Separator: '/blocks/primitives/separator',
+  SpecTable: '/blocks/primitives/spec-table',
   Sidebar: '/blocks/primitives/sidebar',
   SidebarLayout: '/blocks/components/sidebar-layout',
   Skeleton: '/blocks/primitives/skeleton',

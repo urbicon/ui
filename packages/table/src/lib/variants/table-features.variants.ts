@@ -543,7 +543,10 @@ export const filterMenuVariants = tv({
       'absolute z-[var(--z-dropdown)] w-96 max-w-[90vw]',
       'bg-surface-elevated border border-border-default',
       'rounded-contain shadow-[var(--blocks-shadow-lg)]',
-      'p-4 space-y-4'
+      'p-4 space-y-4',
+      // The height of the footer that stays at the bottom: the browser scrolls a field that
+      // takes the focus up to here, and not to the edge behind the footer.
+      'scroll-pb-20'
     ],
     header: ['flex items-center justify-between pb-3', 'border-b border-border-subtle'],
     title: ['text-base font-semibold text-text-primary']
