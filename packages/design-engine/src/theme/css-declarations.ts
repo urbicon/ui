@@ -58,13 +58,15 @@ function startsStatement(source: string, i: number): boolean {
   return false;
 }
 
+const NAME_CHARACTER = /[a-z0-9-]/;
+const SPACE = /\s/;
+
 /**
  * Every custom-property declaration in document order, duplicates included.
  * See the module header for the scan contract.
  */
 export function parseDeclarations(css: string): Declaration[] {
   const source = maskBlockComments(css);
-  const head = /(--[a-z0-9-]+)\s*:/y;
   const out: Declaration[] = [];
   const open: string[] = [];
   let preludeStart = 0;
@@ -102,11 +104,12 @@ export function parseDeclarations(css: string): Declaration[] {
     // at-rule-as-default bug this parser exists to prevent.
     if (depth === 0 || !startsStatement(source, i)) continue;
 
-    head.lastIndex = i;
-    const match = head.exec(source);
-    if (!match) continue;
-
-    const start = head.lastIndex;
+    let nameEnd = i + 2;
+    while (NAME_CHARACTER.test(source[nameEnd] ?? '')) nameEnd++;
+    let start = nameEnd;
+    while (SPACE.test(source[start] ?? '')) start++;
+    if (nameEnd === i + 2 || source[start] !== ':') continue;
+    start++;
     let parens = 0;
     let end = start;
     let terminated = false;
@@ -128,7 +131,7 @@ export function parseDeclarations(css: string): Declaration[] {
 
     for (; counted < i; counted++) if (source[counted] === '\n') line++;
     out.push({
-      name: match[1] ?? '',
+      name: source.slice(i, nameEnd),
       value: source.slice(start, end).trim().replace(/\s+/g, ' '),
       depth,
       selector: open[open.length - 1] ?? '',

@@ -25,8 +25,13 @@ function hueOf(value: string): number | undefined {
   return chroma < GREY_CHROMA ? undefined : hue;
 }
 
+const IMPORT = /@import\s+(?:url\(\s*)?["']([^"'\n]*)/gi;
+
 /** A theme that comes with a package sets seeds no stylesheet of the project shows. */
-const THEME_IMPORT = /@import\s+(?:url\(\s*)?["'](?!\.{0,2}\/)[^"']*theme[^"']*["']/i;
+const importsPackageTheme = (css: string): boolean =>
+  [...maskBlockComments(css).matchAll(IMPORT)].some(
+    ([, specifier = '']) => !/^\.{0,2}\//.test(specifier) && /theme/i.test(specifier)
+  );
 
 /**
  * The ramps whose 500 stop this stylesheet sets for the whole document; every one
@@ -36,7 +41,7 @@ const THEME_IMPORT = /@import\s+(?:url\(\s*)?["'](?!\.{0,2}\/)[^"']*theme[^"']*[
  */
 export function seededRamps(css: string): string[] {
   const ramps = Object.keys(FOUNDATION_RAMPS);
-  if (THEME_IMPORT.test(maskBlockComments(css))) return ramps;
+  if (importsPackageTheme(css)) return ramps;
   const names = new Set(
     parseDeclarations(css)
       .filter(isGlobal)
