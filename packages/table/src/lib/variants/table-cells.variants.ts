@@ -388,7 +388,10 @@ export const userCellVariants = tv({
  */
 export const actionCellVariants = tv({
   slots: {
-    container: [...CELL_BASE, 'justify-end gap-1'],
+    // The `min-h-*` steps below are the height of a button, under a finger too, so a row
+    // that shows none is as high as one that does: the virtualizer takes the height of one
+    // row for all. `box-content`, because the padding of the step comes on top.
+    container: [...CELL_BASE, 'box-content justify-end gap-1'],
     button: [
       // `px-0`: an icon-only square. The `w-*` step below IS the button's width
       // — a flex item's automatic minimum is the smaller of its specified width
@@ -406,17 +409,26 @@ export const actionCellVariants = tv({
   variants: {
     size: {
       sm: {
-        container: TABLE_DIMENSIONS.padding.cellY.sm,
+        container: [
+          TABLE_DIMENSIONS.padding.cellY.sm,
+          'min-h-[max(1.75rem,var(--blocks-touch-target-min))]'
+        ],
         button: 'w-7 h-7',
         icon: 'w-3.5 h-3.5'
       },
       md: {
-        container: TABLE_DIMENSIONS.padding.cellY.md,
+        container: [
+          TABLE_DIMENSIONS.padding.cellY.md,
+          'min-h-[max(2rem,var(--blocks-touch-target-min))]'
+        ],
         button: 'w-8 h-8',
         icon: 'w-4 h-4'
       },
       lg: {
-        container: TABLE_DIMENSIONS.padding.cellY.lg,
+        container: [
+          TABLE_DIMENSIONS.padding.cellY.lg,
+          'min-h-[max(2.25rem,var(--blocks-touch-target-min))]'
+        ],
         button: 'w-9 h-9',
         icon: 'w-5 h-5'
       }
