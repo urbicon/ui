@@ -307,7 +307,7 @@
             <h3 class="text-text-primary mb-2 text-sm font-medium">Secondary Palette</h3>
             <div class="flex gap-1">
               {#each swatches('secondary') as { stop, color } (stop)}
-                <div class="flex-1">
+                <div class="min-w-0 flex-1">
                   <div
                     class="rounded-modify mb-1 aspect-square w-full"
                     style="background: {color}"
@@ -377,7 +377,7 @@
             <h3 class="text-text-primary mb-2 text-sm font-medium">Chassis Palette</h3>
             <div class="flex gap-1">
               {#each swatches('neutral') as { stop, color } (stop)}
-                <div class="flex-1">
+                <div class="min-w-0 flex-1">
                   <div
                     class="rounded-modify border-border-subtle mb-1 aspect-square w-full border"
                     style="background: {color}"
@@ -429,7 +429,7 @@
             <h3 class="text-text-primary mb-3 text-sm font-medium">Generated Palette</h3>
             <div class="flex gap-1">
               {#each swatches('primary') as { stop, color } (stop)}
-                <div class="flex-1">
+                <div class="min-w-0 flex-1">
                   <div
                     class="rounded-modify mb-1 aspect-square w-full"
                     style="background: {color}"
@@ -599,7 +599,7 @@
                 class="bg-primary-subtle text-primary flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
                 >1</span
               >
-              <div>
+              <div class="min-w-0">
                 <p class="text-text-primary font-medium">Adjust the sliders</p>
                 <p>
                   Pick the hue and chroma of your brand. Lightness on Auto takes the step at which
@@ -617,7 +617,7 @@
                 class="bg-primary-subtle text-primary flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
                 >2</span
               >
-              <div>
+              <div class="min-w-0">
                 <p class="text-text-primary font-medium">Copy the CSS output</p>
                 <p>
                   Click "Copy CSS" and save it as
@@ -632,7 +632,7 @@
                 class="bg-primary-subtle text-primary flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
                 >3</span
               >
-              <div>
+              <div class="min-w-0">
                 <p class="text-text-primary font-medium">Import it after the base styles</p>
                 <p>
                   In app.css:

@@ -21,4 +21,11 @@
   user={demoAuthUser}
   apiPath="/api/auth/account"
   fetcher={demoFetch}
+  passwordPolicy={{
+    minLength: 10,
+    requireUppercase: true,
+    requireLowercase: true,
+    requireDigit: true,
+    requireSpecial: false
+  }}
 />

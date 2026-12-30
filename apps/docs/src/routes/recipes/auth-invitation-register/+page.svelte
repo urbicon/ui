@@ -1,9 +1,14 @@
 <script lang="ts">
   import { RegisterPage } from '@urbicon-ui/auth';
+  import { Alert } from '@urbicon-ui/blocks';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
+  import { createAuthFormDemoFetcher } from '#lib/demo/auth-demo-fetch.js';
   import { resolve } from '$app/paths';
   import RecipeShell from '../RecipeShell.svelte';
   import { recipeMeta } from './meta';
+
+  const demoFetch = createAuthFormDemoFetcher();
+  let registered = $state(false);
 
   const recipeCode = `// 1. src/routes/api/auth/register/+server.ts — the bundled register handler
 import { createRegisterHandler } from '@urbicon-ui/auth/server';
@@ -66,16 +71,16 @@ export const DELETE = invitations.DELETE;
   <Section id="preview" title="Live preview" titleHidden>
     <CodeExample
       title="RegisterPage.svelte"
-      description="The form is live, but the docs site mints no invitations and runs no auth routes, so submitting ends in its error message."
+      description="The form is live and accepts any invitation. The docs site has no auth backend, so nothing is stored."
       code={recipeCode}
       language="svelte"
       headingLevel={2}
     >
-      <!-- Preview-only: point the component's own link prop at this site's
-           docs page. A consuming app owns /auth/*; the docs site has no such
-           route, so the default would 404 on click. The snippet keeps the
-           real-world defaults, plus t and onSuccess (the demo inherits the
-           site locale and has nowhere to navigate). The width cap is the
+      <!-- Preview-only: the requests are mocked, the policy is passed in, and the
+           link leads to this site's docs page, because the docs site has no
+           auth backend and no /auth/*. The snippet keeps the real-world
+           defaults, plus t and onSuccess (the demo inherits the site locale
+           and has nowhere to navigate). The width cap is the
            stage's; in an app the component centres its own card. The heading
            rank is the page's: here the card sits under the example's h2, where
            an app gives it a route of its own and the h1. -->
@@ -83,9 +88,21 @@ export const DELETE = invitations.DELETE;
         class="w-full max-w-md"
         headingLevel={3}
         token=""
+        fetcher={demoFetch}
+        onSuccess={() => (registered = true)}
+        passwordPolicy={{
+          minLength: 10,
+          requireUppercase: true,
+          requireLowercase: true,
+          requireDigit: true,
+          requireSpecial: false
+        }}
         loginUrl={resolve('/auth/components/login-page')}
       />
     </CodeExample>
+    {#if registered}
+      <Alert intent="success" class="mt-4">Registered. Your app goes on from onSuccess.</Alert>
+    {/if}
   </Section>
 
   <Section id="decisions" title="Two decisions">

@@ -19,7 +19,9 @@ export const codeExampleVariants = tv({
      * A component handed to the preview directly needs nothing — `<Table>`'s own
      * root already says `w-full`.
      */
-    previewContent: ['flex min-h-20 items-center justify-center']
+    // Without `min-w-0` an example is as wide as its longest line, and centred, so that both of
+    // its ends leave the page.
+    previewContent: ['flex min-h-20 items-center justify-center *:min-w-0']
   },
   variants: {
     size: {

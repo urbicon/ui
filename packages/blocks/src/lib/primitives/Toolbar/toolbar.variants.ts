@@ -28,7 +28,8 @@ export const toolbarVariants = tv({
     },
     orientation: {
       horizontal: {
-        base: 'flex-row items-center overflow-x-auto'
+        // As a flex item it would otherwise be as wide as its buttons, and have nothing to scroll.
+        base: 'flex-row items-center overflow-x-auto max-w-full'
       },
       vertical: {
         base: 'flex-col items-stretch'

@@ -56,7 +56,8 @@ export const docsLayoutVariants = tv({
     // TOC kicker lines up with the playground stage instead of hanging higher.
     wrapper: ['flex w-full max-w-screen-2xl mx-auto pt-8'],
     main: ['flex-1 px-6 pb-12'],
-    content: ['flex flex-col'],
+    // A long name in inline code would widen the page on a phone.
+    content: ['flex flex-col [&_:not(pre)>code]:wrap-break-word'],
 
     // The header is a full-width band (direct child of `container`, spanning
     // everything right of the app sidebar). Its background paints edge-to-edge;

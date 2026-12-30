@@ -183,6 +183,12 @@
   {#if typeof label === 'string'}{label}{:else}{@render label()}{/if}
 {/snippet}
 
+<!-- A component name is one long word, wider than a phone at this size. It may break where a new
+     word starts in it. -->
+{#snippet heading(text: string)}
+  {#each text.split(/(?<=\p{Ll})(?=\p{Lu})/u) as part, i (i)}{#if i > 0}<wbr />{/if}{part}{/each}
+{/snippet}
+
 {#snippet stabilityStamp()}
   {#if stability && stability !== 'stable'}
     {const stabilityIntent = $derived(
@@ -233,7 +239,7 @@
     <div class={slot('headerInner')}>
       {#if title}
         <h1 class={slot('title')}>
-          {title}{@render stabilityStamp()}
+          {@render heading(title)}{@render stabilityStamp()}
         </h1>
       {/if}
       {#if description}
