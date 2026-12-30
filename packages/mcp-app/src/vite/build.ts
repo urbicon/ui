@@ -66,10 +66,10 @@ import { gzipSync } from 'node:zlib';
 import { build, type InlineConfig, type Plugin, type PluginOption } from 'vite';
 
 /**
- * The CSS target of every view — the first versions with `light-dark()`, so
- * Lightning CSS leaves it alone.
+ * The CSS target of every view — the browsers the library supports. All of them have
+ * `light-dark()`, so Lightning CSS leaves it alone.
  */
-export const CSS_TARGET = ['chrome123', 'firefox120', 'safari17.5'] as const;
+export const CSS_TARGET = ['chrome123', 'firefox128', 'safari17.5'] as const;
 
 export interface ViewBuildOptions {
   /** The directory holding one `<view>.html` per view — Vite's `root`. */

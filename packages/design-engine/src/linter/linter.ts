@@ -81,6 +81,7 @@ export function lintDesign(code: string, opts: LintOptions = {}): LintReport {
     validTokenCores: resolveValidTokenCores([...(opts.extraTokens ?? []), ...declared.tokens]),
     localClasses: declared.classes,
     uncertain: false,
+    seededRamps: opts.seededRamps ?? [],
     plainHtml: /\.html?$/i.test(filename ?? '')
   };
 

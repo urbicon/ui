@@ -1,7 +1,7 @@
 @theme {
   /* Every ramp a theme re-tints hangs on its 500 stop: the others take its hue,
-     a share of its chroma, and keep a lightness of their own, so the measured
-     contrast holds. A theme sets `--color-<ramp>-500` and the rest follows; a
+     a share of its chroma, and keep a lightness of their own. Text on the soft
+     grounds stays at 4.5:1 up to a chroma of 0.18 on the 500. A theme sets `--color-<ramp>-500` and the rest follows; a
      stop it sets as well wins over what it would have derived. */
   --color-neutral-0: oklch(1 0 0);
   --color-neutral-25: oklch(from var(--color-neutral-500) 0.985 calc(c * 0.188) h);

@@ -1,7 +1,7 @@
 /**
  * Reading custom properties out of a stylesheet, and following what they read:
  * one parser plus one dependency walk, for everything that treats CSS as data —
- * the `partial-ramp` check on a project's theme, and on the docs site the Token
+ * the `ramp-without-seed` check on a project's theme, and on the docs site the Token
  * Reference tables and the theme previews.
  *
  * The contract, in one place:

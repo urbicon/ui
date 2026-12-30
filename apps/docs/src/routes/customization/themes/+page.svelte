@@ -494,7 +494,7 @@ html.add('dark');             // force dark; add('light') forces light`;
       <code class="text-xs">build.cssTarget</code> to versions that ship
       <code class="text-xs">light-dark()</code> natively (<code class="text-xs">chrome123</code>,
       <code class="text-xs">edge123</code>,
-      <code class="text-xs">firefox120</code>, <code class="text-xs">safari17.5</code>). The tell is
+      <code class="text-xs">firefox128</code>, <code class="text-xs">safari17.5</code>). The tell is
       <code class="text-xs">lightningcss-light</code> in your built CSS.
     </div>
   </Section>

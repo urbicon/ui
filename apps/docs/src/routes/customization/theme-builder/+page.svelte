@@ -49,10 +49,12 @@
   const secondaryHue = $derived(theme.seeds.secondary[2]);
   const chassisHue = $derived(theme.seeds.neutral[2]);
 
+  // A stop the theme sets itself wins over the one its 500 would derive.
+  const ownStops = $derived(new Map(theme.tokens));
   const swatches = (ramp: RampName) =>
     rampStops(ramp, theme.seeds[ramp as keyof typeof theme.seeds]).map(({ stop, lch }) => ({
       stop,
-      color: oklch(lch)
+      color: ownStops.get(`--color-${ramp}-${stop}`) ?? oklch(lch)
     }));
 
   const radiusOptions = [

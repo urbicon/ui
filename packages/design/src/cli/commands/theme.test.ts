@@ -27,7 +27,7 @@ describe('urbicon theme', () => {
 
   it('prints what validate accepts', async () => {
     await runTheme(['27'], { chroma: '0.2', secondary: '300', tint: '0' });
-    expect(out[0]).toContain('--color-primary-500: oklch(0.6 0.2 27);');
+    expect(out[0]).toContain('--color-primary-500: oklch(0.61 0.2 27);');
     expect(out[0]).toContain('--color-secondary-500: oklch(0.55 0.12 300);');
     expect(out[0]).toContain('--color-neutral-500: oklch(0.55 0 27);');
     expect(lintDesign(out[0] ?? '', { filename: 'theme.css' }).findings).toEqual([]);

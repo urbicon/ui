@@ -52,6 +52,8 @@ export interface LintContext {
    * reads it only to skip a spelling that means nothing outside a class.
    */
   uncertain: boolean;
+  /** The colour ramps whose 500 stop the project sets in any stylesheet ({@link LintOptions.seededRamps}). */
+  seededRamps: readonly string[];
   /** The document is plain HTML, where `<slot>` is the platform's element and no legacy syntax. */
   plainHtml: boolean;
 }
@@ -206,4 +208,10 @@ export interface LintOptions {
    * declares the tokens itself is recognised without this flag.
    */
   shapeDecided?: boolean;
+  /**
+   * The colour ramps whose 500 stop some stylesheet of the project sets, from
+   * `seededRamps` over each of them: a theme may keep the 500 in one file and
+   * further stops in another. Silences `ramp-without-seed` for those ramps.
+   */
+  seededRamps?: readonly string[];
 }

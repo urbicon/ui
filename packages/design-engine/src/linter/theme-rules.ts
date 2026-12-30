@@ -3,7 +3,9 @@
  */
 
 import { type Declaration, parseDeclarations } from '../theme/css-declarations.js';
+import { hexChromaAndHue } from '../theme/hex.js';
 import { FOUNDATION_RAMPS } from '../theme/ramps.gen.js';
+import { maskBlockComments } from './mask.js';
 import type { Finding, Rule } from './types.js';
 
 /** Where a theme lives: `@theme` in any of its forms, or `:root`. */
@@ -13,9 +15,34 @@ const isGlobal = ({ selector }: Declaration): boolean =>
 /** A stop this far from the library's hue is another colour, and no longer a finer shade of it. */
 const NEW_HUE_DEGREES = 10;
 
+/** Below this chroma a colour is a grey, and the hue in its `oklch()` a number nobody sees. */
+const GREY_CHROMA = 0.004;
+
+/** The hue of an `oklch()` or a hex colour. Undefined for a grey and for every other value. */
 function hueOf(value: string): number | undefined {
-  const hue = /^oklch\(\s*[\d.]+%?\s+[\d.]+\s+([\d.]+)(?:deg)?\s*\)$/.exec(value)?.[1];
-  return hue === undefined ? undefined : Number(hue);
+  const lch = /^oklch\(\s*[\d.]+%?\s+([\d.]+)\s+([\d.]+)(?:deg)?\s*\)$/.exec(value);
+  const [chroma, hue] = lch ? [Number(lch[1]), Number(lch[2])] : (hexChromaAndHue(value) ?? [0, 0]);
+  return chroma < GREY_CHROMA ? undefined : hue;
+}
+
+/** A theme that comes with a package sets seeds no stylesheet of the project shows. */
+const THEME_IMPORT = /@import\s+(?:url\(\s*)?["'](?!\.{0,2}\/)[^"']*theme[^"']*["']/i;
+
+/**
+ * The ramps whose 500 stop this stylesheet sets for the whole document; every one
+ * when it imports a theme from a package. A project's stylesheets add up, so the
+ * caller of `lintDesign` collects them over the project and passes them as
+ * `seededRamps`.
+ */
+export function seededRamps(css: string): string[] {
+  const ramps = Object.keys(FOUNDATION_RAMPS);
+  if (THEME_IMPORT.test(maskBlockComments(css))) return ramps;
+  const names = new Set(
+    parseDeclarations(css)
+      .filter(isGlobal)
+      .map(({ name }) => name)
+  );
+  return ramps.filter((ramp) => names.has(`--color-${ramp}-500`));
 }
 
 /**
@@ -28,13 +55,14 @@ const rampWithoutSeed: Rule = {
   severity: 'error',
   description: 'A re-tinted ramp sets its 500 stop, which the stops it does not set follow',
   scope: 'styles',
-  check(_lines, css) {
+  check(_lines, css, ctx) {
     const declared = parseDeclarations(css).filter(isGlobal);
+    const seeded = new Set([...(ctx?.seededRamps ?? []), ...seededRamps(css)]);
     const findings: Finding[] = [];
     for (const [ramp, { seed }] of Object.entries(FOUNDATION_RAMPS)) {
-      const own = declared.filter(({ name }) => new RegExp(`^--color-${ramp}-\\d+$`).test(name));
-      if (own.some(({ name }) => name === `--color-${ramp}-500`)) continue;
-      const moved = own.filter(({ value }) => {
+      if (seeded.has(ramp)) continue;
+      const moved = declared.filter(({ name, value }) => {
+        if (!new RegExp(`^--color-${ramp}-\\d+$`).test(name)) return false;
         const hue = hueOf(value);
         const apart = hue === undefined ? 0 : Math.abs(hue - seed[2]);
         return Math.min(apart, 360 - apart) > NEW_HUE_DEGREES;

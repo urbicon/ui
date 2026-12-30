@@ -28,7 +28,8 @@ import {
   resolveManifestPath
 } from '../manifest-io.js';
 import { EXIT, formatReport, printError } from '../output.js';
-import { findShapeDecisionForRun, MAX_DEPTH, SKIP_DIRS } from '../shape-decision.js';
+import { MAX_DEPTH, projectRoots, SKIP_DIRS, seededRampsUnder } from '../project-styles.js';
+import { findShapeDecisionForRun } from '../shape-decision.js';
 
 interface Unit {
   label: string;
@@ -199,12 +200,18 @@ export async function runValidate(positionals: string[], flags: Flags): Promise<
     : await findShapeDecisionForRun(positionals, manifestPath);
   const shapeDecided = shapeDecisionAt !== null;
 
+  // A theme may keep its 500 stops in one file and further ones in another.
+  const seededRamps = units.some(({ label: name }) => modeOfFile(name) === 'css')
+    ? await seededRampsUnder(await projectRoots(positionals, manifestPath))
+    : [];
+
   const reports: LintReport[] = units.map((unit) =>
     lintDesign(unit.code, {
       filename: unit.label,
       skipHeuristics,
       extraTokens,
       shapeDecided,
+      seededRamps,
       suppressRules: unit.abs ? exemptRulesFor(unit.abs, manifestPath, exempts) : undefined
     })
   );

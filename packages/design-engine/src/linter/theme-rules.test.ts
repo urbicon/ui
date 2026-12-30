@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { lintDesign } from './linter.js';
+import { seededRamps } from './theme-rules.js';
 
-const lint = (code: string, filename = 'theme.css') =>
-  lintDesign(code, { filename }).findings.filter((f) => f.ruleId === 'ramp-without-seed');
+const lint = (code: string, filename = 'theme.css', seeded: string[] = []) =>
+  lintDesign(code, { filename, seededRamps: seeded }).findings.filter(
+    (f) => f.ruleId === 'ramp-without-seed'
+  );
 
 const theme = (...lines: string[]) => `@theme {\n${lines.map((line) => `  ${line}`).join('\n')}\n}`;
 
@@ -47,10 +50,55 @@ describe('ramp-without-seed', () => {
     expect(lint(theme('--color-danger-600: oklch(44% 0.16 350deg);'))).toHaveLength(1);
   });
 
+  it('reads hex as it reads oklch', () => {
+    expect(lint(theme('--color-primary-600: #e11d48;'))).toHaveLength(1);
+    expect(lint(theme('--color-primary-600: #E14;'))).toHaveLength(1);
+    expect(lint(theme('--color-primary-600: #e11d48; --color-primary-500: #f43f5e;'))).toEqual([]);
+    // oklch(0.52 0.12 240), the library's own hue.
+    expect(lint(theme('--color-primary-600: #0072ab;'))).toEqual([]);
+  });
+
   it('says nothing about a value whose hue it cannot read', () => {
     expect(
-      lint(theme('--color-primary-600: #e11d48;', '--color-info-600: var(--color-neutral-600);'))
+      lint(
+        theme(
+          '--color-primary-600: hsl(347 77% 50%);',
+          '--color-info-600: var(--color-neutral-600);'
+        )
+      )
     ).toEqual([]);
+  });
+
+  it('gives a grey no hue', () => {
+    expect(
+      lint(
+        theme(
+          '--color-neutral-25: oklch(1 0 0);',
+          '--color-neutral-900: oklch(0.12 0.002 0);',
+          '--color-neutral-950: #000;'
+        )
+      )
+    ).toEqual([]);
+    expect(lint(theme('--color-neutral-900: oklch(0.12 0.01 20);'))).toHaveLength(1);
+  });
+
+  it('leaves a ramp alone whose 500 another stylesheet sets', () => {
+    const css = theme(
+      '--color-primary-600: oklch(0.51 0.18 27);',
+      '--color-neutral-900: oklch(0.12 0.01 20);'
+    );
+    expect(lint(css, 'tokens.css', ['primary']).map(({ match }) => match)).toEqual([
+      '--color-neutral-900'
+    ]);
+  });
+
+  it('leaves a stylesheet alone that imports a theme from a package', () => {
+    const css = theme('--color-primary-600: oklch(0.51 0.18 10);');
+    const importing = (specifier: string) => `@import '${specifier}';\n${css}`;
+    expect(lint(importing('@urbicon-ui/blocks/style/themes/rose.css'))).toEqual([]);
+    expect(lint(importing('@urbicon-ui/blocks/style/index.css'))).toHaveLength(1);
+    // A file of the project speaks for itself: whoever lints the project passes its seeds.
+    expect(lint(importing('./theme.css'))).toHaveLength(1);
   });
 
   it('reads every form of @theme and :root, and no scope', () => {
@@ -73,5 +121,16 @@ describe('ramp-without-seed', () => {
   it('can be exempted in the file', () => {
     const css = `/* urbicon-ignore ramp-without-seed — a two-tone brand */\n${theme('--color-primary-600: oklch(0.51 0.18 27);')}`;
     expect(lint(css)).toEqual([]);
+  });
+});
+
+describe('seededRamps', () => {
+  it('names the ramps whose 500 the stylesheet sets for the whole document', () => {
+    expect(
+      seededRamps(
+        `${theme('--color-primary-500: red;', '--color-info-600: blue;')} :root { --color-danger-500: red }`
+      )
+    ).toEqual(['primary', 'danger']);
+    expect(seededRamps('.campaign { --color-primary-500: red }')).toEqual([]);
   });
 });

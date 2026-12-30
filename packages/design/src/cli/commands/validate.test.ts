@@ -114,6 +114,23 @@ describe('urbicon validate', () => {
     expect(await runValidate([file], {})).toBe(0);
   });
 
+  it('reads the 500 stop of a ramp from every stylesheet of the project', async () => {
+    const theme = join(dir, 'theme.css');
+    const app = join(dir, 'src', 'app.css');
+    await mkdir(join(dir, 'src'));
+    await writeFile(theme, '@theme { --color-primary-600: oklch(0.51 0.18 27); }\n');
+    await writeFile(app, "@import 'tailwindcss';\n");
+    const manifest = join(dir, 'design.manifest.md');
+    expect(await runValidate([dir], {})).toBe(1);
+
+    await writeFile(app, '@theme { --color-primary-500: oklch(0.6 0.19 27); }\n');
+    expect(await runValidate([dir], {})).toBe(0);
+    expect(await runValidate([theme], { manifest })).toBe(0);
+
+    await writeFile(app, "@import '@urbicon-ui/blocks/style/themes/rose.css';\n");
+    expect(await runValidate([dir], {})).toBe(0);
+  });
+
   it.each(['notes.mdx', 'theme.scss', 'data.json', 'Makefile'])(
     'refuses %s, which it has no reading of (exit 2)',
     async (name) => {

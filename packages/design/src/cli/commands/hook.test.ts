@@ -97,6 +97,14 @@ describe('urbicon hook (PostToolUse adapter)', () => {
     expect(stderr()).toContain('ramp-without-seed');
   });
 
+  it('knows the 500 stop another stylesheet of the project sets', async () => {
+    const file = join(dir, 'theme.css');
+    await writeFile(file, '@theme { --color-primary-600: oklch(0.51 0.18 27); }\n');
+    await writeFile(join(dir, 'app.css'), ':root { --color-primary-500: oklch(0.6 0.19 27); }\n');
+    feedStdin(event(file));
+    expect(await runHook([], { manifest: join(dir, 'design.manifest.md') })).toBe(0);
+  });
+
   it('ignores an edit to any other file (exit 0)', async () => {
     const file = join(dir, 'script.ts');
     await writeFile(file, 'export const x = "bg-red-500";\n');

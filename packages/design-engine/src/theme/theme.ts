@@ -53,7 +53,8 @@ export function contrast(one: Lch, other: Lch): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const AA = 4.5;
+/** 4.5:1 with room for the rounding to 8 bits per channel on screen. */
+const AA = 4.55;
 
 /** The label on a fill, per mode, and the accent's fill: as `semantic.css` pairs them. */
 const LABEL = SEMANTIC_TOKENS.families.text.find((token) => token.name === 'text-on-fill');
@@ -66,7 +67,7 @@ function fillStop(ramp: RampName, mode: 'light' | 'dark'): number {
 
 /**
  * The stops an accent ramp has to set: its 500, and a fill stop the profile's own
- * lightness leaves under 4.5:1. Lightness is not contrast in OKLCH: at 0.58 a blue
+ * lightness leaves under {@link AA}. Lightness is not contrast in OKLCH: at 0.58 a blue
  * clears AA under the dark label and a red does not.
  */
 function accentStops(ramp: 'primary' | 'secondary', chroma: number, hue: number): Map<number, Lch> {

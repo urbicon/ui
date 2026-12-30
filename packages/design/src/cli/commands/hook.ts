@@ -37,6 +37,7 @@ import {
   resolveManifestPath
 } from '../manifest-io.js';
 import { EXIT, formatReport, printError } from '../output.js';
+import { seededRampsUnder } from '../project-styles.js';
 import { findShapeDecision } from '../shape-decision.js';
 
 /** The code that makes Claude Code surface this process's stderr to the agent. */
@@ -93,6 +94,10 @@ export async function runHook(_positionals: string[], flags: Flags): Promise<num
     ? false
     : (await findShapeDecision(dirname(manifestPath))) !== null;
 
+  const seededRamps = paths.some((p) => modeOfFile(p) === 'css')
+    ? await seededRampsUnder([dirname(manifestPath)])
+    : [];
+
   const reports = [];
   for (const p of paths) {
     const abs = resolve(p);
@@ -108,6 +113,7 @@ export async function runHook(_positionals: string[], flags: Flags): Promise<num
         skipHeuristics,
         extraTokens,
         shapeDecided,
+        seededRamps,
         suppressRules: exemptRulesFor(abs, manifestPath, exempts)
       })
     );
