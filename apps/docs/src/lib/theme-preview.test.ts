@@ -269,7 +269,7 @@ describe('positive controls on the closure oracle', () => {
     // outside a browser build, so that module cannot be imported here to
     // compare — but the files it resolves to can be read directly, which is the
     // same question without the stub.
-    const distDir = resolve(styleDir, '../../../dist');
+    const distDir = resolve(styleDir, '../../../dist/src');
     let built: string[];
     try {
       built = [

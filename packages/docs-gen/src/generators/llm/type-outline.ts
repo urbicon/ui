@@ -95,6 +95,6 @@ export function shippedDeclarationPath(
   packageName: string,
   sourcePath: string | undefined
 ): string | null {
-  const inLib = sourcePath?.match(/(?:^|\/)(?:src\/lib|dist)\/(.+?)(?:\.d)?\.ts$/)?.[1];
-  return inLib ? `node_modules/${packageName}/dist/${inLib}.d.ts` : null;
+  const inLib = sourcePath?.match(/(?:^|\/)(?:src\/lib|dist\/types)\/(.+?)(?:\.d)?\.ts$/)?.[1];
+  return inLib ? `node_modules/${packageName}/dist/types/${inLib}.d.ts` : null;
 }

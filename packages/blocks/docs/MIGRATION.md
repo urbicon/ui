@@ -13,6 +13,26 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.60.0
+
+### The files inside `dist` moved
+
+Applies to every package here that ships Svelte or stylesheets: `blocks`, `table`, `auth`, `docs`,
+`i18n` and `sveltekit-utils`. Code and CSS are in `dist/src`, declarations in `dist/types`, and the one
+of a component is called `Button.d.svelte.ts`. Imports by package name, such as
+`@urbicon-ui/blocks/style/index.css`, resolve as before.
+
+What breaks is a path into `dist`, in a test, a script or a `tsconfig`:
+
+| Before                                         | After                                                |
+| ---------------------------------------------- | ---------------------------------------------------- |
+| `@urbicon-ui/blocks/dist/style/semantic.css`   | `@urbicon-ui/blocks/dist/src/style/semantic.css`     |
+| `@urbicon-ui/blocks/dist/index.d.ts`           | `@urbicon-ui/blocks/dist/types/index.d.ts`           |
+| `@urbicon-ui/blocks/dist/…/Button.svelte.d.ts` | `@urbicon-ui/blocks/dist/types/…/Button.d.svelte.ts` |
+
+`grep -rn "@urbicon-ui/[a-z-]*/dist/" src tests` finds them. `@source '…/@urbicon-ui/blocks/dist'`
+still reaches everything, and is not needed next to an import of `style/index.css`.
+
 ## 8.59.0
 
 ### A colour ramp follows its 500 stop

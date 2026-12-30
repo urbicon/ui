@@ -70,6 +70,11 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
 
+      # `svelte-package` runs on Node, and the image's own is older than it asks for.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
       - name: Install
         run: bun install --frozen-lockfile
 
@@ -83,11 +88,10 @@ jobs:
       - name: Build
         run: bun run build
 
-      # Last line of defence before an irreversible `npm publish`: a failed
-      # declaration emit makes svelte-package omit that file's .d.ts and still
-      # exit 0, so a release can ship silently untyped and break every
-      # consumer's type-check. Runs before `check`, whose phantom errors would
-      # otherwise bury the actual cause.
+      # Last line of defence before an irreversible `npm publish`: a package
+      # whose variants resolved to `any` builds and exits 0, and breaks every
+      # consumer's type-check. Runs before `check`, whose errors in unrelated
+      # components would bury the cause.
       - name: Declaration guard
         run: bun run types:guard
 

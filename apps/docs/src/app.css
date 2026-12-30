@@ -57,7 +57,7 @@
  * `li > a`, a Link variant) must render as a consumer sees it, and its markup
  * is the library's, so it cannot carry `data-plain`. Author-facing rule:
  * docs/DocsPageGuide.md § Links in prose. */
-@plugin './lib/style/link-inline.ts';
+@plugin '../scripts/link-inline.ts';
 
 @layer base {
   :where([data-docs-content] :is(p, li, td, blockquote, figcaption):not([data-docs-stage] *))
