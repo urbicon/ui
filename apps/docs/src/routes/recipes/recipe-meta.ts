@@ -50,7 +50,6 @@ export const RECIPE_ORDER = [
   'decision-tree-wizard',
   'range-hint-input',
   'clickable-card',
-  'stat-tile',
   'page-header',
   'help-tooltip',
   'onboarding-flow',

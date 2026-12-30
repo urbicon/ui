@@ -44,7 +44,7 @@ Recipe pages in `apps/docs/src/routes/recipes/*/` use structured `meta.ts` files
   belongs to the docs, the app's mounting is a comment (`<!-- Centre it in your page's own
 layout -->`), unless the layout IS the recipe (table-detail's grid). Where a legacy page's
   foot code disagrees with its demo, the demo wins.
-- **Multi-example pages** (page-header, stat-tile, clickable-card): each demo sits directly
+- **Multi-example pages** (page-header, clickable-card): each demo sits directly
   above its own code — several CodeExamples with children inside the one preview section,
   each `headingLevel={2}` with a consumer-view title, wrapped in `<div class="space-y-10">`
   (CodeExamples carry no margin of their own). Second files (a hook, a server route,

@@ -123,6 +123,7 @@ export type {
 export * from './Sankey';
 export * from './SidebarLayout';
 export * from './Sparkline';
+export * from './StatTile';
 export * from './ThemeSwitcher';
 export type { TimeInputProps } from './TimeInput';
 export * from './TimeInput';

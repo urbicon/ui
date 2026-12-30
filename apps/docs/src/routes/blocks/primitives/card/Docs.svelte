@@ -99,26 +99,12 @@
     <code class="text-text-primary">href</code> to render the whole card as a link, or
     <code class="text-text-primary">onclick</code> to render it as a button.
   </p>
+  <p class="text-text-secondary mb-6 text-sm leading-relaxed">
+    For one number with its name, use
+    <a href={resolve('/blocks/components/stat-tile')}>StatTile</a>.
+  </p>
 
   <div class="space-y-8">
-    <CodeExample
-      title="Stat tile"
-      description="Pair a metric with a delta and a trend hint. A small tinted tile reads as content rather than architecture, so it takes the `bridge` radius tier for a softer corner."
-      isolate
-      previewClass="flex justify-center max-w-xs w-full mx-auto"
-    >
-      <Card tier="bridge" padding="md">
-        <p class="text-text-tertiary text-xs font-medium tracking-wider uppercase">
-          Monthly Revenue
-        </p>
-        <p class="text-text-primary mt-2 text-3xl font-bold">$48,210</p>
-        <div class="mt-2 flex items-center gap-2">
-          <Badge size="xs" intent="success">+12.4%</Badge>
-          <span class="text-text-tertiary text-xs">vs. last month</span>
-        </div>
-      </Card>
-    </CodeExample>
-
     <CodeExample
       title="Profile card"
       description="Compose a header, body and footer from the library's own components. `dividers` draws a hairline between the three regions for a structured look."

@@ -270,15 +270,16 @@ slotClasses?: {
           <code class="text-xs">slotClasses</code> map, not scattered across instance class strings.
         </li>
         <li>
-          Composes with intent: a card with <code class="text-xs">preset="stat-tile"</code> still
-          honors <code class="text-xs">intent</code>, <code class="text-xs">size</code>, etc.
+          Composes with the other props: a card with <code class="text-xs">preset="soft-tile"</code>
+          still honors <code class="text-xs">variant</code>, <code class="text-xs">padding</code>,
+          etc.
         </li>
       </ul>
     </div>
 
     <CodeExample
       title="Two curated presets"
-      description="Round-Icon-Tile (sub-cards in a dashboard) and Stat-Tile (compact KPI tiles)."
+      description="Round-Icon-Tile (sub-cards in a dashboard) and Soft-Tile (short facts with a light shadow)."
       isolate
       previewClass="flex flex-wrap items-center gap-4"
     >
@@ -291,7 +292,7 @@ slotClasses?: {
                 content: 'flex items-center gap-3 p-4'
               }
             },
-            'stat-tile': {
+            'soft-tile': {
               slotClasses: {
                 base: 'rounded-xl shadow-sm',
                 content: 'p-5'
@@ -307,9 +308,9 @@ slotClasses?: {
           <span class="text-text-primary text-sm font-medium">12 buildings</span>
         </Card>
 
-        <Card preset="stat-tile" padding="none">
-          <p class="text-text-tertiary text-xs">Revenue</p>
-          <p class="text-text-primary text-2xl font-semibold">€42.1k</p>
+        <Card preset="soft-tile" padding="none">
+          <p class="text-text-primary text-sm font-medium">Last backup</p>
+          <p class="text-text-tertiary text-sm">Today, 04:10</p>
         </Card>
       </BlocksProvider>
     </CodeExample>

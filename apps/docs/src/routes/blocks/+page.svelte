@@ -91,6 +91,7 @@
     SpecTable,
     Spinner,
     SplitPane,
+    StatTile,
     Stepper,
     StepperStep,
     StreamingMarkdown,
@@ -182,6 +183,7 @@
     'transition-colors duration-[var(--blocks-duration-fast,150ms)] hover:bg-primary-subtle';
   const cellLg = `${cell} row-span-2 sm:col-span-2`;
   const cellWd = `${cell} sm:col-span-2`;
+  const cellRow = `${cell} sm:col-span-2 lg:col-span-4`;
   const cellTall = `${cell} row-span-3 sm:col-span-2`;
 
   const cellLink =
@@ -1704,6 +1706,42 @@ Tokens switch light and dark automatically:
               width={260}
               height={48}
               ariaLabel="Usage trend, last 10 days"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- StatTile ── 4×1 · a row, as on a dashboard -->
+      <div class={cellRow} data-specimen="StatTile">
+        <a
+          href={resolve('/blocks/components/stat-tile')}
+          class={cellLink}
+          aria-label="StatTile docs"
+        ></a>
+        <div class={inner} inert>
+          {@render heading('StatTile')}
+          <div class="flex flex-1 items-center gap-4 sm:gap-10">
+            <StatTile
+              label="Projects"
+              value="12"
+              sublabel="2 new"
+              padding="none"
+              class="bg-transparent"
+            />
+            <StatTile
+              label="In review"
+              value="3"
+              sublabel="1 overdue"
+              intent="warning"
+              padding="none"
+              class="bg-transparent"
+            />
+            <StatTile
+              label="Hours this week"
+              value="31.5"
+              sublabel="of 40"
+              padding="none"
+              class="bg-transparent max-sm:hidden"
             />
           </div>
         </div>
