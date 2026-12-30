@@ -34,6 +34,11 @@ describe('a page in another language, and no provider', () => {
     expect(said[0]).toContain('<I18nProvider locale="de">');
   });
 
+  it('names the missing texts for a language the packages do not bring', async () => {
+    expect((await warnings('fr', 'SsrHarness'))[0]).toContain('"Supported Locales"');
+    expect((await warnings('de', 'SsrHarness'))[1]).not.toContain('"Supported Locales"');
+  });
+
   it.each(['', 'en', 'en-GB', 'EN'])('says nothing for lang="%s"', async (lang) => {
     expect(await warnings(lang, 'SsrHarness')).toEqual([]);
   });

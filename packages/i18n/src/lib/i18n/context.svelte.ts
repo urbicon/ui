@@ -111,11 +111,17 @@ export function warnAboutMissingProvider(): void {
   const language = lang.toLowerCase().split('-')[0];
   if (language === BASE_LOCALE || !isLocaleSupported(language)) return;
   warnedAboutMissingProvider = true;
+  // The packages bring texts in these two; for the rest the provider alone changes dates and numbers.
+  const ownTexts =
+    language === 'de'
+      ? ''
+      : ` The packages bring texts in English and German only; for others see "Supported Locales" ` +
+        `in the README of @urbicon-ui/i18n.`;
   console.warn(
-    `[i18n] The page is lang="${lang}", but a component on it found no <I18nProvider> and shows ` +
-      `its built-in texts in English. Mount one at the app root: ` +
-      `<I18nProvider locale="${language}">. If there is one, the app loads two copies of ` +
-      `@urbicon-ui/i18n; see "One copy per app" in the README of that package.`
+    `[i18n] The page is lang="${lang}", but a component on it found no <I18nProvider>, so its ` +
+      `built-in texts fall back to English. Mount one at the app root: ` +
+      `<I18nProvider locale="${language}">.${ownTexts} If there is one, the app loads two copies ` +
+      `of @urbicon-ui/i18n; see "One copy per app" in its README.`
   );
 }
 
