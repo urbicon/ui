@@ -4,13 +4,13 @@
   "version": "0.0.0",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/src/index.js"
     },
     "./sub": {
-      "types": "./dist/sub/index.d.ts",
-      "import": "./dist/sub/index.js"
+      "types": "./dist/types/sub/index.d.ts",
+      "import": "./dist/src/sub/index.js"
     },
-    "./style/index.css": "./dist/style/index.css"
+    "./style/index.css": "./dist/src/style/index.css"
   }
 }

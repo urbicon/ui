@@ -480,7 +480,7 @@ A link inside running text takes **no classes** — `<a href={resolve('/x')}>X</
 more. One rule in `apps/docs/src/app.css` gives it the look of blocks' `<Link variant="inline">`:
 link ink, an underline in the quaternary text colour at rest that turns to the primary text
 colour on hover (the ink itself stays), the library's focus ring. The class list is read from
-`linkVariants` at build time (`apps/docs/src/lib/style/link-inline.ts`), so a change to the Link
+`linkVariants` at build time (`apps/docs/scripts/link-inline.ts`), so a change to the Link
 voice reaches the docs without an edit here. The underline matters: colour alone does not mark a
 link (WCAG 1.4.1, axe `link-in-text-block`). ApiReference and TypesReference draw their own links
 from the same `linkVariants` call, so a type link in a reference table looks like a prose link.

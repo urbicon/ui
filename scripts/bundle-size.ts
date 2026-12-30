@@ -98,9 +98,9 @@ interface PackageSpec {
   key: string;
   /** What a consumer writes in the import. */
   specifier: string;
-  /** Built package root, holding `dist/`. */
+  /** Built package root, holding `dist/src/`. */
   root: string;
-  /** Directories under `dist/` scanned for component groups, with the kind they yield. */
+  /** Directories under `dist/src/` scanned for component groups, with the kind they yield. */
   sections: ReadonlyArray<readonly [string, Group['kind']]>;
   /**
    * Groups the directory scan cannot find, because the package does not ship
@@ -124,7 +124,7 @@ const PACKAGES: PackageSpec[] = [
     key: 'table',
     specifier: '@urbicon-ui/table',
     root: join(REPO_ROOT, 'packages', 'table'),
-    // No per-component directories: `dist/core/table/index.js` is `export {}`
+    // No per-component directories: `dist/src/core/table/index.js` is `export {}`
     // and the barrel also exports the parts Table is assembled from (TableRow,
     // HeaderMenu, …), which are not components a consumer picks.
     sections: [],
@@ -246,7 +246,7 @@ function readSvelteExports(indexPath: string): string[] {
 function discoverGroups(packages: PackageSpec[]): Group[] {
   const groups: Group[] = [];
   for (const pkg of packages) {
-    const dist = join(pkg.root, 'dist');
+    const dist = join(pkg.root, 'dist', 'src');
     for (const [dir, kind] of pkg.sections) {
       for (const entry of readdirSync(join(dist, dir), { withFileTypes: true })) {
         if (!entry.isDirectory()) continue;
@@ -598,8 +598,8 @@ async function main(): Promise<void> {
   const packages = wanted.length > 0 ? PACKAGES.filter((p) => wanted.includes(p.key)) : PACKAGES;
 
   for (const pkg of packages) {
-    if (!existsSync(join(pkg.root, 'dist', 'index.js'))) {
-      console.error(`${pkg.specifier}: dist/index.js missing — run \`bun run build\` first.`);
+    if (!existsSync(join(pkg.root, 'dist', 'src', 'index.js'))) {
+      console.error(`${pkg.specifier}: dist/src/index.js missing — run \`bun run build\` first.`);
       process.exit(1);
     }
   }

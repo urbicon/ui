@@ -282,7 +282,7 @@ describe('a type a cell names', () => {
 
   it('has a path where it is the props type of another component', () => {
     expect(types()).toContain(
-      '- `interface GridProps` — 1 member. In full: `node_modules/@fixture/typed-api/dist/primitives/Grid/index.d.ts`'
+      '- `interface GridProps` — 1 member. In full: `node_modules/@fixture/typed-api/dist/types/primitives/Grid/index.d.ts`'
     );
   });
 
@@ -304,7 +304,9 @@ describe('a type past the size limit', () => {
     expect(types).toContain('priority?: number; // Lower number wins, e.g. `1` beats `2`.');
     expect(types).toContain('title?: string; // The heading.');
     expect(types).not.toContain('Second line');
-    expect(types).toContain('node_modules/@fixture/typed-api/dist/primitives/Grid/index.d.ts');
+    expect(types).toContain(
+      'node_modules/@fixture/typed-api/dist/types/primitives/Grid/index.d.ts'
+    );
     expect(types).not.toContain('src/lib');
   });
 });

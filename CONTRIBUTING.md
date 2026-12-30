@@ -13,7 +13,7 @@ bun install
 bun run dev        # all packages in watch mode
 ```
 
-Requires [Bun](https://bun.sh) v1.4.4+ and Node.js 22.17+.
+Requires [Bun](https://bun.sh) v1.4.4+ and Node.js 24.22+ (24.x) or 26.9+, which `svelte-package` needs to build the packages.
 
 ## Before You Submit
 

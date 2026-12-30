@@ -93,7 +93,7 @@ let consumer: string;
 let serverEntries: string[];
 
 beforeAll(() => {
-  if (!existsSync(join(PKG, 'dist/server/index.js'))) {
+  if (!existsSync(join(PKG, 'dist/src/server/index.js'))) {
     throw new Error('packages/auth/dist is missing — run `bun run build:packages` first');
   }
   consumer = mkdtempSync(join(tmpdir(), 'auth-outside-vite-'));
@@ -275,7 +275,7 @@ describe('the server entries outside Vite', () => {
 
     const loaded: string[] = JSON.parse(readFileSync(loads, 'utf8'));
     // The recorder saw the package at all — an empty list would pass the line below.
-    expect(loaded.some((url) => url.endsWith('/dist/server/server-only.js'))).toBe(true);
+    expect(loaded.some((url) => url.endsWith('/dist/src/server/server-only.js'))).toBe(true);
     expect(loaded.filter((url) => /\.svelte(\.[jt]s)?$/.test(url))).toEqual([]);
   }, 120_000);
 });

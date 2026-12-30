@@ -39,10 +39,10 @@ import Anthropic from '@anthropic-ai/sdk';
 // the old relay only got away with the barrel because it ran inside Vite. The
 // exports map allows no deep subpaths, so the workspace path it is. These two
 // modules are plain TS output with no Svelte in their import graph.
-import { a2uiSystemPrompt } from '../../../packages/blocks/dist/components/Chat/A2UIView/a2ui-prompt.js';
-import { a2uiDataSchemaSection } from '../../../packages/blocks/dist/components/Chat/A2UIView/a2ui-schema.js';
-import { a2uiFencedTransportSection } from '../../../packages/blocks/dist/components/Chat/A2UIView/a2ui-stream.js';
-import { urbiconA2uiCatalogSpec } from '../../../packages/blocks/dist/components/Chat/A2UIView/urbicon/a2ui-urbicon-registry.js';
+import { a2uiSystemPrompt } from '../../../packages/blocks/dist/src/components/Chat/A2UIView/a2ui-prompt.js';
+import { a2uiDataSchemaSection } from '../../../packages/blocks/dist/src/components/Chat/A2UIView/a2ui-schema.js';
+import { a2uiFencedTransportSection } from '../../../packages/blocks/dist/src/components/Chat/A2UIView/a2ui-stream.js';
+import { urbiconA2uiCatalogSpec } from '../../../packages/blocks/dist/src/components/Chat/A2UIView/urbicon/a2ui-urbicon-registry.js';
 import { BOOKING_SCHEMA } from '../src/lib/booking-schema';
 import { executeHotelTool, HOTEL_TOOLS } from '../src/lib/hotel-tools';
 

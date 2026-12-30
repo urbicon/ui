@@ -13,7 +13,7 @@
  * is a peer; the consumer imports its stylesheet once, before this one. */
 
 /* Everything the package ships, not a list of directories. `@source` resolves
- * against this file (`src/lib/style/` in the tree, `dist/style/` in the
+ * against this file (`src/lib/style/` in the tree, `dist/src/style/` in the
  * tarball), so `..` is the whole library in both. A directory list is the shape
  * that failed before: `../variants` only re-exports and scanned nothing, and
  * the docs app hid it because its own app.css scans this package's `src/lib`. */

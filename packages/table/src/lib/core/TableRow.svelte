@@ -27,6 +27,19 @@
 
   let selectable = $derived(tableState.selectionMode !== 'none');
 
+  interface Props {
+    item: TableItem;
+    expandable?: boolean;
+    rowIndex?: number;
+    ariaRowStart?: number;
+    expandedRowContent?: Snippet<[item: TableItem]>;
+    cell?: Snippet<[item: TableItem, value: unknown, column: Column]>;
+    onRowClick?: (item: TableItem) => void;
+    size?: 'sm' | 'md' | 'lg';
+    testId?: string;
+    cellTestIdPrefix?: string;
+  }
+
   let {
     item,
     expandable = false,
@@ -36,16 +49,16 @@
     // list-wide index — page 2 of 20-per-page starts at 21, not 1. Keyboard
     // navigation (data-row-index) stays page-local on purpose.
     ariaRowStart = 1,
-    expandedRowContent = undefined as Snippet<[item: TableItem]> | undefined,
-    cell = undefined as Snippet<[item: TableItem, value: unknown, column: Column]> | undefined,
-    onRowClick = undefined as ((item: TableItem) => void) | undefined,
-    size = 'md' as const,
+    expandedRowContent,
+    cell,
+    onRowClick,
+    size = 'md',
     // Grouped rows render through this component too (GroupedRow keeps only
     // the group header). Their historical test ids differ from the flat rows'
     // — these two props keep every existing selector stable.
-    testId = undefined as string | undefined,
+    testId,
     cellTestIdPrefix = 'cell'
-  } = $props();
+  }: Props = $props();
 
   let isFocused = $derived(tableContext.focusedRowIndex === rowIndex);
   let interactive = $derived(selectable || expandable || !!onRowClick);
