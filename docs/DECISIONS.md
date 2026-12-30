@@ -58,8 +58,8 @@ The lefthook pre-commit hook runs `biome check --write` (staged `.ts`/`.js`/`.js
 write a `.svelte` file, so its two jobs run piped, Biome first; in parallel they would write the
 same file at once.
 
-`svelte-check` across all packages takes 30–60 s and would noticeably block every commit;
-tests are CI's job. The consequence — `svelte-check` errors surface only in CI — is
+`bun run check` type-checks the whole workspace, not the staged files, and would noticeably block
+every commit; tests are CI's job. The consequence — `svelte-check` errors surface only in CI — is
 acceptable because CI failures reproduce locally in seconds.
 
 A file staged hunk by hunk is the hook's blind spot. lefthook sets the unstaged rest aside,
@@ -106,6 +106,13 @@ lists which package raises which. `shared-types` is `tsc`-checked too and raises
 
 Raising them centrally would mean migrating the SvelteKit packages, and that effort is not
 yet justified.
+
+## The type check runs on TypeScript 7, which `svelte-check` calls experimental
+
+Its README says so and that results can differ from the default mode. We take that: with TypeScript 7
+as the workspace's `typescript` there is no other mode, and errors planted in `.svelte` and `.ts` files
+of the packages and apps came out at the same positions as with TypeScript 6. A type error that only
+one side reports is a reason to look at `svelte-check` first.
 
 ## `import.meta.env?.DEV` instead of `esm-env`
 

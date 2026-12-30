@@ -13,7 +13,7 @@ bun install
 bun run dev        # all packages in watch mode
 ```
 
-Requires [Bun](https://bun.sh) v1.4.4+ and Node.js 24.22+ (24.x) or 26.9+, which `svelte-package` needs to build the packages.
+Requires [Bun](https://bun.sh) v1.4.4+ and Node.js 24.22+ (24.x) or 26.9+, which `svelte-package` needs to build the packages. The docs generator and the type check run on Node too: TypeScript 7's synchronous API does not start on Bun.
 
 ## Before You Submit
 

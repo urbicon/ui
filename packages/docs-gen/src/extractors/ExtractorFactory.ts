@@ -22,7 +22,7 @@ export class ExtractorFactory {
     ) {
       // `--target all` runs several packages through one process; each brings
       // its own configPath. Rebuilding the (cheap) extractor instances here
-      // keeps them keyed to the right package — the expensive ts.Programs are
+      // keeps them keyed to the right package — the expensive TypeScript programs are
       // cached per configPath in ProgramCache and survive this.
       ExtractorFactory.instance.updateTsConfig(tsConfig);
     }

@@ -1,7 +1,14 @@
-import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { createFileSystemLayer } from 'typescript/fs';
+import {
+  API,
+  type CompilerOptions,
+  ModuleKind,
+  ModuleResolutionKind,
+  type Type
+} from 'typescript/sync';
 
 /**
  * Which theme props each component admits, and every value each one admits —
@@ -33,33 +40,38 @@ export interface PropsTypeRef {
 export type Vocabulary = Record<string, (string | boolean)[]>;
 
 /** The type parameter count of `name` in `file`, so a generic props type can be closed with `any`. */
-function typeParameterCount(file: string, name: string): number {
-  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
-  let count = 0;
-  source.forEachChild((node) => {
+function typeParameterCount(compiler: API, file: string, name: string): number {
+  const { sourceFile } = compiler.createSourceFileFromFile(file);
+  for (const node of sourceFile.statements) {
     if (
       (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) &&
       node.name.text === name
     ) {
-      count = node.typeParameters?.length ?? 0;
+      return node.typeParameters?.length ?? 0;
     }
-  });
-  return count;
+  }
+  return 0;
 }
 
-function valuesOf(type: ts.Type): (string | boolean)[] {
-  const members = type.isUnion() ? type.types : [type];
+function valuesOf(type: Type): (string | boolean)[] {
+  const members = type.isUnionType() ? type.getTypes() : [type];
   const values: (string | boolean)[] = [];
   for (const member of members) {
-    if (member.isStringLiteral()) values.push(member.value);
-    else if (member.flags & ts.TypeFlags.BooleanLiteral) {
-      values.push((member as { intrinsicName?: string }).intrinsicName === 'true');
-    }
+    if (member.isStringLiteralType() || member.isBooleanLiteralType()) values.push(member.value);
   }
   return values;
 }
 
 export function themeVocabularies(refs: PropsTypeRef[]): Map<string, Vocabulary> {
+  const compiler = new API();
+  try {
+    return readVocabularies(compiler, refs);
+  } finally {
+    compiler.close();
+  }
+}
+
+function readVocabularies(compiler: API, refs: PropsTypeRef[]): Map<string, Vocabulary> {
   const lines = [
     `import type { StylePropsOf } from './${relative(HERE, THEME_PROPS).replace(/\.ts$/, '')}';`
   ];
@@ -70,36 +82,29 @@ export function themeVocabularies(refs: PropsTypeRef[]): Map<string, Vocabulary>
       );
     }
     const specifier = `./${relative(HERE, ref.file).replace(/\.ts$/, '')}`;
-    const args = typeParameterCount(ref.file, ref.name);
+    const args = typeParameterCount(compiler, ref.file, ref.name);
     const applied = args > 0 ? `${ref.name}<${Array(args).fill('any').join(', ')}>` : ref.name;
     lines.push(`import type { ${ref.name} as P${i} } from '${specifier}';`);
     lines.push(`export type V${i} = StylePropsOf<${applied.replace(ref.name, `P${i}`)}>;`);
   });
   const text = lines.join('\n');
 
-  const options: ts.CompilerOptions = {
+  const compilerOptions: CompilerOptions = {
     target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    module: ModuleKind.ESNext,
+    moduleResolution: ModuleResolutionKind.Bundler,
     strict: true,
     skipLibCheck: true,
     noEmit: true,
     allowImportingTsExtensions: true,
     types: []
   };
-  const host = ts.createCompilerHost(options);
-  const getSourceFile = host.getSourceFile.bind(host);
-  host.getSourceFile = (file, language, ...rest) =>
-    file === VIRTUAL
-      ? ts.createSourceFile(file, text, language)
-      : getSourceFile(file, language, ...rest);
-  const fileExists = host.fileExists.bind(host);
-  host.fileExists = (file) => file === VIRTUAL || fileExists(file);
-  const readFile = host.readFile.bind(host);
-  host.readFile = (file) => (file === VIRTUAL ? text : readFile(file));
-
-  const program = ts.createProgram([VIRTUAL], options, host);
-  const checker = program.getTypeChecker();
+  const snapshot = compiler.createSnapshot({
+    createPrograms: [{ rootFiles: [VIRTUAL], compilerOptions }],
+    fileSystem: createFileSystemLayer([[VIRTUAL, text]])
+  });
+  const [program] = snapshot.operation.createdPrograms;
+  const { checker } = program.getProject();
   const source = program.getSourceFile(VIRTUAL);
   const moduleSymbol = source && checker.getSymbolAtLocation(source);
   if (!moduleSymbol) throw new Error('the checker did not read the vocabulary file');
@@ -110,7 +115,7 @@ export function themeVocabularies(refs: PropsTypeRef[]): Map<string, Vocabulary>
     const symbol = exports.get(`V${i}`);
     if (!symbol) throw new Error(`${ref.key}: no answer for ${ref.name}`);
     const type = checker.getDeclaredTypeOfSymbol(symbol);
-    const arms = type.isUnion() ? type.types : [type];
+    const arms = type.isUnionType() ? type.getTypes() : [type];
     const vocabulary: Vocabulary = {};
     for (const arm of arms) {
       for (const prop of checker.getPropertiesOfType(arm)) {

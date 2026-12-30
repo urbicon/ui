@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
 import type { ExtractionResult, VariantInfo, VariantsExtractionConfig } from '../../types';
 import { TypeScriptBaseExtractor } from '../typescript/TypeScriptBaseExtractor';
 
@@ -225,7 +225,7 @@ export class VariantsExtractor extends TypeScriptBaseExtractor<
           return;
         }
       }
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
 
     visit(sourceFile);
@@ -279,7 +279,7 @@ export class VariantsExtractor extends TypeScriptBaseExtractor<
     }
 
     let result: ts.CallExpression | null = null;
-    ts.forEachChild(node, (child) => {
+    node.forEachChild((child) => {
       if (!result) {
         result = this.findTailwindVariantsCall(child);
       }
@@ -358,11 +358,9 @@ export class VariantsExtractor extends TypeScriptBaseExtractor<
   private extractObjectKeys(objectLiteral: ts.ObjectLiteralExpression): string[] {
     const keys: string[] = [];
     for (const property of objectLiteral.properties) {
-      if (ts.isPropertyAssignment(property)) {
+      if (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)) {
         const name = this.extractPropertyName(property.name);
         if (name) keys.push(name);
-      } else if (ts.isShorthandPropertyAssignment(property)) {
-        keys.push(property.name.text);
       } else if (ts.isMethodDeclaration(property) && ts.isIdentifier(property.name)) {
         keys.push(property.name.text);
       }
@@ -446,7 +444,7 @@ export class VariantsExtractor extends TypeScriptBaseExtractor<
           }
         }
       } else if (ts.isShorthandPropertyAssignment(property)) {
-        variantValue = property.name.text;
+        variantValue = this.extractPropertyName(property.name);
       } else if (ts.isMethodDeclaration(property) && ts.isIdentifier(property.name)) {
         variantValue = property.name.text;
       }

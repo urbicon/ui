@@ -229,7 +229,7 @@ Semantics worth stating outright, since they differ from some other table librar
 bun --filter='@urbicon-ui/table' run dev     # svelte-package watch
 bun --filter='@urbicon-ui/table' run build   # svelte-package
 bun --filter='@urbicon-ui/table' run check   # svelte-check
-bunx --bun vitest run                        # unit tests (from package root)
+bun --filter='@urbicon-ui/table' run test    # unit tests
 ```
 
 ## Related

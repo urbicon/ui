@@ -1,4 +1,4 @@
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
 import type { ExtractionResult } from '../../types/validation';
 import { TypeScriptBaseExtractor } from './TypeScriptBaseExtractor';
 

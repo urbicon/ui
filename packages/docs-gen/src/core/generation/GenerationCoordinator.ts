@@ -14,12 +14,11 @@ import { type ErrorHandler, withErrorHandling } from '../pipeline/ErrorHandler';
  */
 export class GenerationCoordinator {
   private config: OutputConfig;
+  private errorHandler: ErrorHandler;
 
-  constructor(
-    config: OutputConfig,
-    private errorHandler: ErrorHandler
-  ) {
+  constructor(config: OutputConfig, errorHandler: ErrorHandler) {
     this.config = config;
+    this.errorHandler = errorHandler;
   }
 
   /**

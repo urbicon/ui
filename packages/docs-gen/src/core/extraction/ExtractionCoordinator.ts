@@ -21,7 +21,7 @@ import type {
   TypeScriptConfig,
   TypeScriptExtractionConfig
 } from '../../types';
-import { type ErrorHandler, withErrorHandling } from '..';
+import { type ErrorHandler, withErrorHandling } from '../index';
 
 /**
  * Coordinates all extraction operations for components
@@ -30,16 +30,18 @@ import { type ErrorHandler, withErrorHandling } from '..';
 export class ExtractionCoordinator {
   private extractorFactory: ExtractorFactory;
   private config: ProcessingConfig;
+  private errorHandler: ErrorHandler;
   private configPath: string | undefined;
   /** What the package exports; null without a tsconfig, where nothing says so. */
   private surface: ComponentSurface | null = null;
 
   constructor(
     config: ProcessingConfig,
-    private errorHandler: ErrorHandler,
+    errorHandler: ErrorHandler,
     inputTypeScript?: TypeScriptConfig
   ) {
     this.config = config;
+    this.errorHandler = errorHandler;
     const tsConfig = ExtractionCoordinator.resolveTsExtractionConfig(config, inputTypeScript);
     this.configPath = tsConfig?.configPath;
     this.extractorFactory = ExtractorFactory.getInstance(tsConfig);
@@ -53,7 +55,7 @@ export class ExtractionCoordinator {
    * The tsconfig path is authored on `input.typescript` (TypeScriptConfig);
    * merge it into the extraction config the extractors actually receive.
    * Historically this field was never handed through, so the extractors
-   * always ran on an empty ts.Program (single-file mode).
+   * always ran on an empty TypeScript program (single-file mode).
    *
    * Fail loud *before* extraction starts: a configured-but-broken tsconfig
    * must abort the run, not degrade into per-component warnings with

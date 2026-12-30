@@ -44,7 +44,7 @@
     "clean": "rm -rf dist",
     "clean-all": "bun --bun run clean && rm -rf node_modules",
     "dev": "tsc -b --watch",
-    "docs:gen": "bun --bun src/cli/CLI.ts generate",
+    "docs:gen": "node --import ./scripts/resolve-sources.mjs src/cli/index.ts generate",
     "lint": "biome check src",
     "lint:fix": "biome check src --write",
     "test": "vitest run",
@@ -54,12 +54,12 @@
   "dependencies": {
     "@urbicon-ui/design-engine": "^8.0.0",
     "@urbicon-ui/shared-types": "^8.0.0",
-    "glob": "catalog:"
+    "glob": "catalog:",
+    "typescript": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "estree-walker": "catalog:",
-    "typescript": "catalog:",
     "vitest": "catalog:"
   },
   "author": "Urbicon UI Team",
@@ -72,6 +72,6 @@
     "README.md"
   ],
   "engines": {
-    "node": ">=18.0.0"
+    "node": "^24.22.0 || >=26.9.0"
   }
 }

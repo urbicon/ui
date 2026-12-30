@@ -27,7 +27,7 @@ the workspace wires the same edge as a `workspace:*` devDependency for local dev
 dashed arrow is a runtime `dependency`. In a package that can reach a consumer's bundle the only
 one is `i18n`, a peer of the same packages as well
 ([DECISIONS.md](DECISIONS.md#i18n-is-a-dependency-and-a-peer-blocks-only-a-peer) says why). The
-dev-time tools have the rest: `docs-gen` (plus `glob`, the one third-party dependency), the
+dev-time tools have the rest: `docs-gen` (plus `glob` and `typescript`, the only third-party ones), the
 `urbicon` CLI in `design`, and the unscoped `urbicon` name that forwards to it. The edges are read
 off the `package.json` files; this prints them, `i18n` under both kinds:
 
@@ -127,7 +127,7 @@ Two things bite in a fresh worktree:
 - `apps/docs` is no package, so `build:packages` does not sync it. Its `check`, `test` and
   `build` scripts and `vite dev` run `svelte-kit sync` themselves; a bare `svelte-check` there,
   or `vitest`, fails on the missing `$app/tsconfig` its `tsconfig.json` extends until
-  `bunx --bun svelte-kit sync` has run. The packages that extend it are synced by
+  `bunx svelte-kit sync` has run. The packages that extend it are synced by
   `build:packages`: each one's `build` starts with `svelte-kit sync`.
 - `apps/docs` needs both the built packages **and** a `docs:gen:all` run — every page
   imports a generated, git-ignored `./api.ts`.
@@ -995,7 +995,7 @@ graph LR
 ```
 
 **Program-backed extraction.** Every `ConfigurationFactory` preset carries
-`input.typescript.configPath`; a shared `ts.Program` per package resolves imported props
+`input.typescript.configPath`; a shared TypeScript program per package resolves imported props
 bases (`extends Omit<InputProps, …>`), type-only imports and their transitive references
 from the **sources** — never `dist/`, never `node_modules`. A set-but-broken `configPath`
 aborts the run (fail-loud; run `svelte-kit sync` first in a fresh tree); an unset one is the

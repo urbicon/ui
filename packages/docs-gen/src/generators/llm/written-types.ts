@@ -1,4 +1,5 @@
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { parseSource } from '../../extractors/typescript/compiler';
 
 /** What takes a type argument and hands a value of it back to the caller. */
 const HANDS_OUT = new Set(['Snippet', 'Component']);
@@ -19,7 +20,7 @@ export function writtenTypes(
   const seen = new Set<string>();
 
   const visit = (node: ts.Node, writes: boolean): void => {
-    if (ts.isFunctionLike(node)) {
+    if (ts.isFunctionLike(node) && !ts.isJSDocSignature(node)) {
       for (const parameter of node.parameters) if (parameter.type) visit(parameter.type, !writes);
       if (node.type) visit(node.type, writes);
       return;
@@ -37,11 +38,11 @@ export function writtenTypes(
       read(definition, writes);
       return;
     }
-    ts.forEachChild(node, (child) => visit(child, writes));
+    node.forEachChild((child) => visit(child, writes));
   };
   const read = (code: string, writes: boolean): void => {
-    const source = ts.createSourceFile('types.d.ts', code, ts.ScriptTarget.Latest);
-    ts.forEachChild(source, (statement) => visit(statement, writes));
+    const source = parseSource('types.d.ts', code);
+    source.forEachChild((statement) => visit(statement, writes));
   };
 
   for (const cell of cells) read(`type Cell = ${cell}`, true);

@@ -1,5 +1,6 @@
-import * as ts from 'typescript';
+import * as ts from 'typescript/ast';
 import { maskToScriptBodies } from '../../parsers/static-docs-config';
+import { parseSource } from '../typescript/compiler';
 
 /** What a component's `$props()` pattern says about one prop. */
 export interface PatternProp {
@@ -25,13 +26,7 @@ export interface PropsPattern {
  * (`const props = $props()`), where there is nothing to read them from.
  */
 export function readPropsPattern(source: string, fileName: string): PropsPattern | null {
-  const script = ts.createSourceFile(
-    fileName,
-    maskToScriptBodies(source),
-    ts.ScriptTarget.Latest,
-    /* setParentNodes */ true,
-    ts.ScriptKind.TS
-  );
+  const script = parseSource(fileName, maskToScriptBodies(source), ts.ScriptKind.TS);
   for (const statement of script.statements) {
     if (!ts.isVariableStatement(statement)) continue;
     for (const declaration of statement.declarationList.declarations) {
@@ -60,7 +55,7 @@ function readElements(pattern: ts.ObjectBindingPattern): Map<string, PatternProp
   for (const element of pattern.elements) {
     if (element.dotDotDotToken) continue;
     const key = element.propertyName ?? element.name;
-    if (!ts.isIdentifier(key) && !ts.isStringLiteral(key)) continue;
+    if (!key || (!ts.isIdentifier(key) && !ts.isStringLiteral(key))) continue;
 
     let fallback = element.initializer;
     const bindable =
