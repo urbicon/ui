@@ -1073,22 +1073,54 @@ describe('conformance suite — negative control (new passwords)', () => {
   });
 
   const EXACT = 'user tokens answer to their exact hash only';
-  type Claim = 'consumeResetToken' | 'consumeVerificationToken' | 'consumeEmailChangeToken';
-  type Lookup = Claim | 'findByResetToken';
+  const OWN = {
+    consumeResetToken: 'reset-hash',
+    findByResetToken: 'reset-hash',
+    consumeVerificationToken: 'verify-hash',
+    consumeEmailChangeToken: 'change-hash'
+  } as const;
 
-  it.each<[Lookup, string, (asked: string) => boolean]>([
+  it.each<[keyof typeof OWN, string, (asked: string, own: string) => boolean]>([
     ['consumeResetToken', 'ignores the hash', () => true],
     ['consumeVerificationToken', 'ignores the hash', () => true],
     ['consumeEmailChangeToken', 'ignores the hash', () => true],
     ['findByResetToken', 'ignores the hash', () => true],
-    ['consumeResetToken', 'compares a prefix', (asked) => 'exact-hash'.startsWith(asked)],
-    ['findByResetToken', 'compares a prefix', (asked) => asked.startsWith('exact-hash')]
+    ['consumeResetToken', 'compares a prefix', (asked, own) => own.startsWith(asked)],
+    ['findByResetToken', 'compares a prefix', (asked, own) => asked.startsWith(own)],
+    ['consumeResetToken', 'takes a token of another kind', (asked) => asked === 'verify-hash']
   ])('rejects a %s that %s', async (method, _how, matches) => {
     const broken = run(EXACT, (user) => ({
-      [method]: (asked: string) => user[method]?.(matches(asked) ? 'exact-hash' : asked)
+      [method]: (asked: string) => user[method]?.(matches(asked, OWN[method]) ? OWN[method] : asked)
     }));
     await expect(broken).rejects.toThrow(new RegExp(`${method}\\('`));
   });
+
+  it.each(['throws on', 'overwrites'])(
+    'accepts one table for every kind of token that %s a hash it already has',
+    async (onDuplicate) => {
+      const kinds = new Map<string, string>();
+      const keep = (kind: string, hash: string) => {
+        if (onDuplicate === 'throws on' && kinds.has(hash)) throw new Error('duplicate key');
+        kinds.set(hash, kind);
+      };
+      await run(EXACT, (user) => ({
+        setPasswordResetToken: async (id, hash, expires) => {
+          keep('reset', hash);
+          await user.setPasswordResetToken(id, hash, expires);
+        },
+        setVerificationToken: async (id, hash, expires) => {
+          keep('verify', hash);
+          await user.setVerificationToken(id, hash, expires);
+        },
+        setEmailChangeToken: async (id, address, hash, expires) => {
+          keep('change', hash);
+          await user.setEmailChangeToken(id, address, hash, expires);
+        },
+        consumeResetToken: async (hash) =>
+          kinds.get(hash) === 'reset' ? user.consumeResetToken(hash) : null
+      }));
+    }
+  );
 
   it('rejects a passkey store that hands out null for the transports', async () => {
     const check = conformanceChecks.find(

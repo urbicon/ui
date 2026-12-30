@@ -455,34 +455,35 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
 
   check('user tokens answer to their exact hash only', [], async (repos, h) => {
     // Whoever holds any other hash gets nothing: not the token of whoever asked
-    // last, not one that begins the same.
+    // last, not one that begins the same, not one of another kind.
     const { user: users } = repos;
     const user = await seedUser(repos, h.role);
     const { email } = user;
-    const wrong = ['another-hash', 'exact-has', 'exact-hash-2'];
-    await users.setPasswordResetToken(user.id, 'exact-hash', futureDate());
-    await users.setVerificationToken(user.id, 'exact-hash', futureDate());
-    await users.setEmailChangeToken(user.id, 'moved@conformance.test', 'exact-hash', futureDate());
+    // A hash of its own per kind: an adapter may keep all three in one table.
+    const hashes = { reset: 'reset-hash', verify: 'verify-hash', change: 'change-hash' };
+    await users.setPasswordResetToken(user.id, hashes.reset, futureDate());
+    await users.setVerificationToken(user.id, hashes.verify, futureDate());
+    await users.setEmailChangeToken(user.id, 'moved@conformance.test', hashes.change, futureDate());
 
-    for (const hash of wrong) {
-      expect(await users.consumeResetToken(hash), `consumeResetToken('${hash}')`).toBeNull();
-      expect(
-        await users.consumeVerificationToken(hash),
-        `consumeVerificationToken('${hash}')`
-      ).toBeNull();
-      expect(
-        await users.consumeEmailChangeToken(hash),
-        `consumeEmailChangeToken('${hash}')`
-      ).toBeNull();
-      if (users.findByResetToken) {
-        expect(await users.findByResetToken(hash), `findByResetToken('${hash}')`).toBeNull();
+    const claims = [
+      ['consumeResetToken', hashes.reset],
+      ['findByResetToken', hashes.reset],
+      ['consumeVerificationToken', hashes.verify],
+      ['consumeEmailChangeToken', hashes.change]
+    ] as const;
+    for (const [method, own] of claims) {
+      const others = Object.values(hashes).filter((hash) => hash !== own);
+      for (const wrong of ['another-hash', own.slice(0, -1), `${own}-2`, ...others]) {
+        // Only the read is optional; the three claims are always there.
+        const found = (await users[method]?.(wrong)) ?? null;
+        expect(found, `${method}('${wrong}')`).toBeNull();
       }
     }
 
     const after = await users.findById(user.id);
     expect(after?.email, 'a wrong hash moves no address').toBe(email);
     expect(after?.emailVerified, 'a wrong hash verifies nothing').toBe(false);
-    expect((await users.consumeResetToken('exact-hash'))?.id, 'a wrong hash spends nothing').toBe(
+    expect((await users.consumeResetToken(hashes.reset))?.id, 'a wrong hash spends nothing').toBe(
       user.id
     );
   }),

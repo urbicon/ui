@@ -384,8 +384,8 @@ key. They pass the transports stored at registration now, and none where none ar
 
 **The conformance suite checks two things more.** A reset, verification or email-change token answers to
 its exact hash only, in `findByResetToken` as well, and `passkey.create` without `transports` stores an
-empty list. An adapter of your own that fails the first gives an account to whoever sends any token at
-all; fix it before you release.
+empty list. An adapter of your own that fails the first can give an account away; fix it before you
+release.
 
 ### Breaking in 8.57.0
 

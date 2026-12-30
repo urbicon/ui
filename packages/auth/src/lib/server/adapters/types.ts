@@ -713,6 +713,7 @@ export interface CreatePasskeyData {
   publicKey: Uint8Array;
   publicKeyAlg: number;
   counter: number;
+  /** Left out, it is stored so that {@link Passkey.transports} reads `[]`, never `null`. */
   transports?: string[];
   aaguid: string;
   name?: string;
