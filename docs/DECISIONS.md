@@ -448,7 +448,7 @@ already do. `Combobox`'s `queryFn` has the same limit for the same reason. Rows 
 under the reader come in through `enableLiveUpdates`: they are pushed, not fetched again.
 
 **Known consequence:** an app that needs a refresh button leaves `query` and writes the fetch
-itself, about ten lines. The recipe with a remote function is on the _Server Processing_ page of the
+itself. The recipe with a remote function is on the _Server Processing_ page of the
 docs site. No package depends on remote functions: they are experimental, and the table works
 without SvelteKit.
 

@@ -143,6 +143,18 @@ ${scriptClose}
     loading: $effect.pending() > 0
   }}
 />`;
+
+  const codeCommand = `// users.remote.ts
+import { command, query, requested } from ${serverPath};
+
+export const renameUser = command(renameSchema, async (change) => {
+  await saveName(change);
+  // The query the browser names in .updates() below. One at most.
+  await requested(listUsers, 1).refreshAll();
+});
+
+// +page.svelte
+await renameUser({ id, name }).updates(listUsers(snapshot));`;
 </script>
 
 <SeoMeta
@@ -294,9 +306,11 @@ ${scriptClose}
     <div class="space-y-4">
       <p class="text-text-secondary text-sm">
         SvelteKit's
-        <a href="https://svelte.dev/docs/kit/remote-functions">remote functions</a> bring a cache and
-        a refresh with them. Give your query the snapshot, and hand the table the rows and the total it
-        returns. They are experimental, so you switch them on in your Vite config first.
+        <a href="https://svelte.dev/docs/kit/remote-functions">remote functions</a> bring a cache
+        and a refresh with them. Give your query the snapshot, and hand the table the rows and the
+        total it returns. They are experimental: switch on
+        <code class="text-text-primary">experimental.remoteFunctions</code> in your Kit options and
+        <code class="text-text-primary">experimental.async</code> in your compiler options first.
       </p>
 
       <CodeExample
@@ -309,18 +323,20 @@ ${scriptClose}
       <p class="text-text-secondary text-sm">
         <code class="text-text-primary">observeView</code> waits until the reader stops typing. With
         <code class="text-text-primary">view.snapshot()</code> in the query itself, every letter in the
-        search field is a request.
+        search field is a request, and a fast typist loses some of them.
       </p>
 
       <p class="text-text-secondary text-sm">
-        To change a row, call your command with
-        <code class="text-text-primary">.updates(listUsers(snapshot))</code>. The new rows come back
-        in the same request, once the command
-        <a
-          href="https://svelte.dev/docs/kit/remote-functions#Single-flight-mutations-Client-requested-refreshes"
-          >accepts the update</a
-        >.
+        To change a row, name the query the change makes stale. The command runs it again, and the
+        new rows come back in the same request.
       </p>
+
+      <CodeExample
+        title="A change that brings the new rows"
+        description="The page names the query, and the command decides whether to run it."
+        code={codeCommand}
+        preview={false}
+      />
 
       <p class="text-text-secondary text-sm">
         A query that throws shows your error page instead of the table. Catch what the reader can
