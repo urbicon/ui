@@ -347,6 +347,13 @@ export function createInMemoryUserRepository<R extends string = string>(
       return cloneUser(u);
     },
 
+    async findByResetToken(tokenHash) {
+      const u = find((x) => x.passwordResetToken === tokenHash);
+      if (!u) return null;
+      const expires = u.passwordResetTokenExpires;
+      return expires != null && expires <= new Date() ? null : cloneUser(u);
+    },
+
     async incrementTokenVersion(id) {
       const u = byId.get(id);
       if (u) u.tokenVersion += 1; // atomic in single-threaded JS (no await)
