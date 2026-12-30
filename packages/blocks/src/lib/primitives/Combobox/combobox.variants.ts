@@ -19,7 +19,7 @@ export const comboboxVariants = tv({
       // Radius driven by `tier` axis below; the `underline` variant overrides
       // it to `rounded-none`. Border color and background come from the
       // `variant` axis (default `outlined` keeps the historical look).
-      'w-full border bg-surface-base text-text-primary placeholder:text-text-tertiary',
+      'w-full border blocks-touch-height bg-surface-base text-text-primary placeholder:text-text-tertiary',
       'transition-colors duration-[var(--blocks-duration-fast)]',
       // `/20` matches `fieldFocusRing` in internal/field-chrome.ts, which Input,
       // Textarea, Select, PinInput and TimeInput all use. At `/50` this field was
@@ -195,7 +195,7 @@ export const comboboxVariants = tv({
         option: 'px-2 py-1 text-xs min-h-[1.75rem]',
         optionCheck: 'w-3 h-3',
         groupLabel: 'px-2',
-        control: 'min-h-7 gap-1 px-1.5 py-1 pr-7',
+        control: 'min-h-[max(1.75rem,var(--blocks-touch-target-min))] gap-1 px-1.5 py-1 pr-7',
         search: 'text-xs pointer-coarse:text-base',
         tag: 'text-xs px-1.5 py-0.5',
         tagRemove: '[&_svg]:h-2.5 [&_svg]:w-2.5'
@@ -206,7 +206,7 @@ export const comboboxVariants = tv({
         option: 'px-2 py-1.5 text-sm min-h-[2rem]',
         optionCheck: 'w-3.5 h-3.5',
         groupLabel: 'px-2',
-        control: 'min-h-8 gap-1 px-2 py-1 pr-8',
+        control: 'min-h-[max(2rem,var(--blocks-touch-target-min))] gap-1 px-2 py-1 pr-8',
         search: 'text-sm pointer-coarse:text-base',
         tag: 'text-xs px-2 py-0.5',
         tagRemove: '[&_svg]:h-3 [&_svg]:w-3'
@@ -215,7 +215,7 @@ export const comboboxVariants = tv({
         input: 'h-10 px-3 pr-8 text-base',
         option: 'px-3 py-2 text-sm min-h-[2.5rem]',
         optionCheck: 'w-4 h-4',
-        control: 'min-h-10 gap-1.5 px-2 py-1.5 pr-8',
+        control: 'min-h-[max(2.5rem,var(--blocks-touch-target-min))] gap-1.5 px-2 py-1.5 pr-8',
         search: 'text-base',
         tag: 'text-sm px-2 py-0.5',
         tagRemove: '[&_svg]:h-3 [&_svg]:w-3'

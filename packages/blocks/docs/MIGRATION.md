@@ -28,11 +28,28 @@ wide as well. With a mouse nothing changes.
 - `buttonVariants()` on a link brings the floor too.
 - An icon-only Button keeps its width. One narrower than 44 px, such as `w-8 px-0`, is higher than wide
   now: give it `pointer-coarse:min-w-[var(--blocks-touch-target-min)]`.
-- Input, Select and the other fields keep their heights, so a `md` field is 4 px lower than the
-  Button beside it.
 
 ```sh
 rg -nU '<(Button|CopyButton|SegmentItem)\b(?:=>|[^>])*?(min-h-|\bh-|\bw-|size-|touch-target)' --glob '*.svelte' src
+```
+
+### Fields are at least 44 px high on a touch screen
+
+Input, Select, Combobox, TimeInput and PinInput, and what is built from them (NumberInput,
+CurrencyInput, DatePicker, DateRangePicker, LocaleSwitcher, the filter bar of the table), were 28 to 40 px high there below
+`size="lg"`, and the `sm` cells of PinInput 36. On a coarse pointer they are at least
+`--blocks-touch-target-min` high now, like the Button beside them. With a mouse nothing changes.
+
+- An `h-*` below 44 px in `slotClasses` no longer holds on touch. Add `min-h-0` beside it, or set the
+  token on an element around the field: `style="--blocks-touch-target-min: 0px"`. The slot is `base`
+  on Input, `trigger` on Select, `input` or `control` on Combobox, `field` on TimeInput and `cell` on
+  PinInput. A `class` goes to the root and does not change the frame.
+- `variant="bare"` still takes its height from its text. Textarea and the options of an open list are
+  as before.
+- PinInput cells keep their width.
+
+```sh
+rg -nU 'slotClasses[^}]*\b(base|trigger|input|control|field|cell):[^}]*[^-\w]h-' --glob '*.{svelte,ts}' src
 ```
 
 ### A Dialog keeps its distance to the edges of the window

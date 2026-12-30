@@ -9,6 +9,8 @@ import type { InputSlots, InputVariants } from './input.variants';
  * @description Text input with labels, validation states, icons, and clearable functionality.
  * Supports the outlined, filled, ghost, underline and bare visual variants, with
  * automatic ARIA linking.
+ * On a touch screen every `size` is at least 44 px high (`--blocks-touch-target-min`),
+ * unless a `min-h-*` in `slotClasses.base` says otherwise; `bare` keeps no height of its own.
  *
  * @tag form
  * @synonym text field

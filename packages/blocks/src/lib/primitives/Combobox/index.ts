@@ -380,6 +380,9 @@ export interface ComboboxMultipleProps<T extends SelectValue = string>
  * navigation, custom filtering, and two-way bindable state. Single-select by
  * default; pass `multiple` for an array-bound multi-select that renders picks as
  * removable tag chips.
+ * On a touch screen the field is at least 44 px high (`--blocks-touch-target-min`),
+ * unless a `min-h-*` in `slotClasses.input` (`control` with `multiple`) says otherwise;
+ * `bare` keeps no height of its own, and the options keep theirs.
  *
  * @tag form
  * @related Select
