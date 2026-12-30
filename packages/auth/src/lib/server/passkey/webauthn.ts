@@ -145,8 +145,10 @@ function describeCredentials(known: readonly KnownCredential[]) {
     type: 'public-key' as const,
     id: credentialId,
     // Left out when none are stored, and never guessed: a browser may offer
-    // only the ways the hint names, and skip a security key.
-    ...(transports.length > 0 && { transports })
+    // only the ways the hint names, and skip a security key. An adapter of the
+    // app's own can hand over `null` or a text column despite the type, and the
+    // browser refuses the whole ceremony over a hint that is not a list.
+    ...(Array.isArray(transports) && transports.length > 0 && { transports })
   }));
 }
 

@@ -207,6 +207,16 @@ describe('generateAuthenticationOptions', () => {
     expect(options.userVerification).toBe('required');
   });
 
+  it.each([[null], [undefined], ['usb,nfc'], ['["usb"]'], [[]]])(
+    'names no transports for a stored %j',
+    async (transports) => {
+      const options = await generateAuthenticationOptions(isolatedConfig(), 'user-1', [
+        { credentialId: 'cred-1', transports: transports as string[] }
+      ]);
+      expect(options.allowCredentials).toEqual([{ type: 'public-key', id: 'cred-1' }]);
+    }
+  );
+
   it('should work with empty credential list', async () => {
     const options = await generateAuthenticationOptions(isolatedConfig(), 'user-1');
 

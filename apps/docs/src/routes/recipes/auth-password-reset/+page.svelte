@@ -29,6 +29,7 @@ import { authDeps } from '#lib/server/auth-setup.js';
 export const { POST } = createResetPasswordHandler(authDeps);
 
 // 2. src/routes/auth/reset-password/+page.server.ts — whose link is it?
+//    An adapter of your own needs the optional findByResetToken for this.
 import { findResetTokenEmail } from '@urbicon-ui/auth/server';
 import { authDeps } from '#lib/server/auth-setup.js';
 import type { PageServerLoad } from './$types';

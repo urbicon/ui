@@ -453,6 +453,40 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
     }
   ),
 
+  check('user tokens answer to their exact hash only', [], async (repos, h) => {
+    // Whoever holds any other hash gets nothing: not the token of whoever asked
+    // last, not one that begins the same.
+    const { user: users } = repos;
+    const user = await seedUser(repos, h.role);
+    const { email } = user;
+    const wrong = ['another-hash', 'exact-has', 'exact-hash-2'];
+    await users.setPasswordResetToken(user.id, 'exact-hash', futureDate());
+    await users.setVerificationToken(user.id, 'exact-hash', futureDate());
+    await users.setEmailChangeToken(user.id, 'moved@conformance.test', 'exact-hash', futureDate());
+
+    for (const hash of wrong) {
+      expect(await users.consumeResetToken(hash), `consumeResetToken('${hash}')`).toBeNull();
+      expect(
+        await users.consumeVerificationToken(hash),
+        `consumeVerificationToken('${hash}')`
+      ).toBeNull();
+      expect(
+        await users.consumeEmailChangeToken(hash),
+        `consumeEmailChangeToken('${hash}')`
+      ).toBeNull();
+      if (users.findByResetToken) {
+        expect(await users.findByResetToken(hash), `findByResetToken('${hash}')`).toBeNull();
+      }
+    }
+
+    const after = await users.findById(user.id);
+    expect(after?.email, 'a wrong hash moves no address').toBe(email);
+    expect(after?.emailVerified, 'a wrong hash verifies nothing').toBe(false);
+    expect((await users.consumeResetToken('exact-hash'))?.id, 'a wrong hash spends nothing').toBe(
+      user.id
+    );
+  }),
+
   check(
     'user.consumeVerificationToken is single-use and flips emailVerified',
     [],
@@ -1605,6 +1639,21 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
       assertMaterial((await repo.findByUserId(owner))[0], 'findByUserId');
     }
   ),
+
+  check('passkey.create without transports stores an empty list', ['passkey'], async (repos, h) => {
+    // `null` satisfies no caller: the options sent to the browser read the list.
+    const repo = need(repos.passkey, 'passkey');
+    const [owner] = await seedUserIds(repos, h.role, 'pk-no-transports');
+    const created = await repo.create(owner, {
+      credentialId: 'cred-no-transports',
+      publicKey: new Uint8Array([1]),
+      publicKeyAlg: -7,
+      counter: 0,
+      aaguid: 'aaguid'
+    });
+    expect(created.transports, 'create').toEqual([]);
+    expect((await repo.findByUserId(owner))[0]?.transports, 'findByUserId').toEqual([]);
+  }),
 
   check('passkey.create refuses a credential id it already has', ['passkey'], async (repos, h) => {
     // An upsert here would hand the account's key over to whoever registers its

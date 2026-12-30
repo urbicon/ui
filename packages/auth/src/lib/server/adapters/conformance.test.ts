@@ -1072,6 +1072,49 @@ describe('conformance suite — negative control (new passwords)', () => {
     await expect(broken).rejects.toThrow(/expired token/);
   });
 
+  const EXACT = 'user tokens answer to their exact hash only';
+  type Claim = 'consumeResetToken' | 'consumeVerificationToken' | 'consumeEmailChangeToken';
+  type Lookup = Claim | 'findByResetToken';
+
+  it.each<[Lookup, string, (asked: string) => boolean]>([
+    ['consumeResetToken', 'ignores the hash', () => true],
+    ['consumeVerificationToken', 'ignores the hash', () => true],
+    ['consumeEmailChangeToken', 'ignores the hash', () => true],
+    ['findByResetToken', 'ignores the hash', () => true],
+    ['consumeResetToken', 'compares a prefix', (asked) => 'exact-hash'.startsWith(asked)],
+    ['findByResetToken', 'compares a prefix', (asked) => asked.startsWith('exact-hash')]
+  ])('rejects a %s that %s', async (method, _how, matches) => {
+    const broken = run(EXACT, (user) => ({
+      [method]: (asked: string) => user[method]?.(matches(asked) ? 'exact-hash' : asked)
+    }));
+    await expect(broken).rejects.toThrow(new RegExp(`${method}\\('`));
+  });
+
+  it('rejects a passkey store that hands out null for the transports', async () => {
+    const check = conformanceChecks.find(
+      (c) => c.name === 'passkey.create without transports stores an empty list'
+    );
+    const broken = check?.run({
+      role: 'USER',
+      setup: () => {
+        const repos = createInMemoryRepos();
+        const { passkey } = repos;
+        if (!passkey) throw new Error('the in-memory adapter has a passkey repository');
+        return {
+          ...repos,
+          passkey: {
+            ...passkey,
+            findByUserId: async (id: string) =>
+              (await passkey.findByUserId(id)).map(
+                (row) => ({ ...row, transports: null }) as unknown as typeof row
+              )
+          }
+        };
+      }
+    });
+    await expect(broken).rejects.toThrow(/findByUserId/);
+  });
+
   it('accepts an adapter without the lookup', async () => {
     await run(BY_RESET_TOKEN, () => ({ findByResetToken: undefined }));
   });

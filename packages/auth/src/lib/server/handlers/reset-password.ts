@@ -15,7 +15,12 @@ import { authError } from './errors.js';
  *
  * Whoever opens a valid link learns the address; they could set the password
  * with it as well. Look it up like this rather than put it in the link, which
- * ends up in browser histories and server logs.
+ * ends up in browser histories and server logs, and answer the page with
+ * `cache-control: no-store`.
+ *
+ * Throws, whatever the token, when the user repository has no
+ * `findByResetToken`. Both shipped adapters have it; an adapter of your own may
+ * not, because the method is optional.
  */
 export async function findResetTokenEmail<R extends string>(
   deps: Pick<AuthDeps<R>, 'repos'>,
