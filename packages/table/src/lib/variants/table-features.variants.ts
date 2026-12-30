@@ -45,7 +45,9 @@ export const smartFilterBarVariants = tv({
     ],
     searchSection: ['w-full min-w-0'],
     // Touch targets: enlarge the menu *trigger* buttons to the 44px
-    // docs/ResponsiveGuidelines.md asks for. Triggers carry `aria-haspopup`; the
+    // docs/ResponsiveGuidelines.md asks for. The height is not left to the floor of
+    // Button: an app that takes that off the rows, through the token on an element
+    // around the table, would take it off the toolbar too. Triggers carry `aria-haspopup`; the
     // `:not([popover] *)` guard excludes the panels they open — those are DOM
     // descendants of this toolbar (native top-layer popover, not portalled) and
     // carry their own haspopup controls (e.g. the filter operator selects), so a
@@ -591,6 +593,15 @@ export const filterPanelVariants = tv({
       'bg-surface-subtle border border-border-subtle rounded-modify'
     ],
     footer: ['flex items-center justify-end gap-2 pt-3', 'border-t border-border-subtle']
+  },
+  variants: {
+    surface: {
+      // The popover is the scroll container here, and with a few columns the form is
+      // higher than it. The sections scroll under the buttons, on the popover's own ground.
+      // The 4s are its `p-4`: a sticky box stops at the padding, and the rows showed below it.
+      popover: { footer: 'sticky -bottom-4 -mx-4 -mb-4 bg-surface-elevated px-4 pb-4' },
+      sheet: {}
+    }
   }
 });
 
@@ -615,7 +626,9 @@ export const headerMenuVariants = tv({
     // `px-0`: an icon-only square on a `size="sm"` Button, whose own `px-3`
     // would leave a 16px icon a 6px content box — the step is the width, and
     // the icon centres in it only without the size axis's padding.
-    trigger: ['h-8 w-8 px-0', 'opacity-0 transition-opacity group-hover:opacity-100'],
+    // `min-h-0`: not the Button's touch floor. Without hover the trigger of an
+    // idle column is not drawn, and the floor would only grow the header.
+    trigger: ['h-8 min-h-0 w-8 px-0', 'opacity-0 transition-opacity group-hover:opacity-100'],
     // Handed to the Menu primitive as `slotClasses.content`: only the width
     // floor is ours (Menu's own `syncWidth:false` floor is min-w-48, this menu
     // keeps the 200px it always had). Everything else the old Popover build

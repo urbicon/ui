@@ -27,7 +27,9 @@ export const dialogVariants = tv({
       // `focus-visible:` rings.
       'focus:outline-none',
       'shadow-[var(--blocks-shadow-lg)] w-full z-[var(--z-modal)]',
-      'max-h-[85dvh] sm:max-h-[calc(100vh-3rem)] lg:max-h-[calc(100vh-4rem)]',
+      // The sheet leaves a strip of the page above it. From `sm` up the room is
+      // what the placement's padding leaves, so the two cannot disagree.
+      'max-h-[85dvh] sm:max-h-full',
       'overflow-hidden'
     ],
     content: [
@@ -116,12 +118,14 @@ export const dialogVariants = tv({
         dialog: 'items-end p-0 sm:items-center sm:p-6 lg:p-8',
         panel: 'rounded-t-contain sm:rounded-contain'
       },
-      // pt-12 keeps a comfortable top breathing room on mobile; sm:pt-16 covered desktop.
       // Off the bottom edge there is no sheet, so all four corners round on mobile
       // too. One class for every width, which a consumer's `rounded-*` replaces.
       top: {
-        dialog: 'items-start justify-center pt-12 sm:pt-16 px-4 sm:px-6 lg:px-8',
-        panel: 'rounded-contain'
+        dialog: [
+          'items-start justify-center',
+          'pt-12 pb-4 px-4 sm:pt-16 sm:pb-6 sm:px-6 lg:pb-8 lg:px-8'
+        ],
+        panel: 'rounded-contain max-h-full'
       }
     },
     // Intent colours the MARKERS (header title + optional header icon), never
@@ -155,7 +159,7 @@ export const dialogVariants = tv({
     {
       size: 'fullscreen',
       placement: 'top',
-      class: { dialog: 'pt-0 sm:pt-0 px-0 sm:px-0 lg:px-0' }
+      class: { dialog: 'pt-0 pb-0 px-0 sm:pt-0 sm:pb-0 sm:px-0 lg:pb-0 lg:px-0' }
     }
   ],
   defaultVariants: {

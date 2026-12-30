@@ -172,7 +172,7 @@ Both anatomies are the same sentence; they take the opposite decision on six axe
             variant="text"
             intent="neutral"
             size="2xs"
-            class="hidden min-h-[var(--blocks-touch-target-min)] group-focus-within:inline-flex group-hover:inline-flex pointer-coarse:inline-flex"
+            class="hidden group-focus-within:inline-flex group-hover:inline-flex pointer-coarse:inline-flex"
             onclick={() => onDrop(item.id)}
           >
             Let go
@@ -285,7 +285,7 @@ Indent it onto the column it heads (the key column, not the marker) with the sam
 
 - **What opens under a row is more rows, not a panel.** An inline editor, a set of choices, a detail line — same anatomy, no card, no frame, no extra gap. A card or a panel that opens inside a list is a second language on the screen.
 - **One thing open at a time**, and Escape closes it, putting focus back on the control that opened it. A control that is removed while its panel is open cannot take that focus back — keep it rendered and let it toggle.
-- **A hover-only action does not exist on a phone.** Every `group-hover:` reveal needs `group-focus-within:` beside it for the keyboard and a `pointer-coarse:` rule for touch — where there is no pointer, the action stays put and the fact beside it gives way. A row's controls are small by design, so give them the library's floor: `min-h-[var(--blocks-touch-target-min)]` is 44 px on a coarse pointer and 0 on a fine one.
+- **A hover-only action does not exist on a phone.** Every `group-hover:` reveal needs `group-focus-within:` beside it for the keyboard and a `pointer-coarse:` rule for touch — where there is no pointer, the action stays put and the fact beside it gives way. A `Button` is 44 px high on a coarse pointer at every size; give a `<button>` of your own the same floor, `min-h-[var(--blocks-touch-target-min)]`, which is 0 on a fine one.
 - **The row is a waypoint, its controls are the controls.** In anatomy A no click handler goes on the row itself; the row's keydown handles Enter and ignores an Enter meant for a control inside it (`event.target === event.currentTarget`), and Space is left to whatever holds the focus.
 - **Truncate the second line, never the title.** The title is the thing; the second line is the note beside it. A long title wraps, and the row grows past its minimum height while every other row keeps it — one tall row reads as an exception, a `…` reads as a defect.
 - **Writes report themselves in place.** The new value appears where it stood, optionally with a brief settle tint; a toast per row edit turns a list you work in into a stream of notifications.

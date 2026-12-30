@@ -996,6 +996,8 @@ const HAND_WRITTEN_CSS: Record<string, string> = {
   // the conflict resolver passes through untouched, and `variants.test.ts`
   // asserts that. "Emits no CSS" is the point, not a defect.
   'blocks-menu--open': 'consumer-facing state hook, styled by nobody on purpose (menu.variants.ts)',
+  'blocks-touch-height':
+    'layered rule in style/index.css — a utility could not lose to a `min-h-*` of the consumer',
   // NOT a `@theme` font key — there is no `--font-meta` anywhere. It is the
   // class rule `.docs-rooms .font-meta` in the docs app's rooms stylesheet, so
   // it applies only under that opt-in theme. Call sites must carry their own

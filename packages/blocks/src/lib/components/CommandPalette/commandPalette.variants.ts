@@ -4,7 +4,8 @@ export const commandPaletteVariants = tv({
   slots: {
     // Lands on the Dialog's panel, which draws the surface, border, radius and
     // shadow: a frame of the palette's own would sit inside that one.
-    wrapper: 'mt-[15vh]',
+    // The height leaves room for its own distance to the top.
+    wrapper: 'mt-[15vh] max-h-[80dvh] sm:max-h-[80dvh]',
     inputWrapper: ['flex items-center gap-3 border-b border-border-hairline px-4'],
     input: [
       // `pointer-coarse:text-base` floors the search field to 16px on touch

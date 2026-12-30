@@ -68,6 +68,13 @@ const INERT =
   'aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:pointer-events-none';
 
 /**
+ * A page number is as wide as the Button's touch floor is high, or one digit
+ * stands in an upright oval. Only the numbers: they wrap, so none is ever
+ * squeezed to this width, which "Previous" in a row without wrapping would be.
+ */
+export const PAGE_NUMBER_WIDTH = 'blocks-touch-width';
+
+/**
  * The button form of a pagination item, on top of the Button it renders: while
  * it has the focus it is `aria-disabled` and not `disabled`.
  */

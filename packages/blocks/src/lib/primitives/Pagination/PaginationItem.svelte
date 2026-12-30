@@ -10,7 +10,11 @@
   import Button from '../Button/Button.svelte';
   import { buttonVariants } from '../Button/button.variants';
   import type { PaginationItemProps } from '.';
-  import { paginationButtonVariants, paginationLinkVariants } from './pagination.variants';
+  import {
+    PAGE_NUMBER_WIDTH,
+    paginationButtonVariants,
+    paginationLinkVariants
+  } from './pagination.variants';
 
   // `active`, NOT `pressed`: press is a *moment* (scale-[0.98], brightness-90,
   // shadow-xs) and cannot express "you are here" — on the transparent surface
@@ -95,6 +99,7 @@
   // The same switch Button throws: with the mint off — this item's default —
   // the press sink `active:scale-[var(--blocks-press-scale)]` goes flat too.
   const pressCueClass = $derived(isMintOff(mint) ? '[--blocks-press-scale:1]' : '');
+  const widthClass = $derived(page === undefined ? '' : PAGE_NUMBER_WIDTH);
 
   // The anchor navigates or it does nothing: `disabled` and `loading` both
   // cancel activation, which is what the button form's guard means on a link.
@@ -122,7 +127,7 @@
       `blocks-intent-${intent}`,
       unstyled
         ? resolveClassChain(pressCueClass, className)
-        : styles.base({ class: [pressCueClass, chrome.base(), className] })
+        : styles.base({ class: [pressCueClass, widthClass, chrome.base(), className] })
     ]}
     tabindex={disabled ? -1 : restProps.tabindex}
     aria-disabled={disabled ? true : restProps['aria-disabled']}
@@ -152,7 +157,7 @@
     unstyled={unstyledProp}
     onclick={handleClick}
     aria-current={active ? 'page' : undefined}
-    class={unstyledProp ? className : paginationButtonVariants({ class: className })}
+    class={unstyledProp ? className : paginationButtonVariants({ class: [widthClass, className] })}
     {...restProps}
     aria-disabled={held ? true : restProps['aria-disabled']}
     {@attach focus.follow}
