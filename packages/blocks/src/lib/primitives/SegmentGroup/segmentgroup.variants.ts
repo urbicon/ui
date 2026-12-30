@@ -33,6 +33,7 @@ export const segmentGroupVariants = tv({
       // left-aligned row — see the `data-[collapsed]` block on `base`.
       'group-data-[collapsed]:w-full group-data-[collapsed]:justify-start',
       'font-medium whitespace-nowrap cursor-pointer select-none',
+      'blocks-touch-height',
       // `border-0` (not `border-none`) — keeps `border-style: solid` so the
       // text-variant can add `border-b-[1.5px]` without a style conflict.
       'border-0 bg-transparent',
@@ -132,10 +133,8 @@ export const segmentGroupVariants = tv({
     // `rounded-{commit|modify}` and the size-stage `p-*`.
     { variant: 'text', class: { base: 'rounded-none p-0', item: 'rounded-none' } },
 
-    // Text-variant sizing: padding/sizing more compact than the pill-track,
-    // but still WCAG 2.5.5 AA (≥ 24px tap height). For touch-first contexts
-    // the `default` variant should be used — text is primarily intended
-    // for cursor-driven toolbar/knob-strip contexts.
+    // Text-variant sizing: more compact than the pill-track, for toolbars and
+    // knob-strips.
     { variant: 'text', size: 'sm', class: { item: 'px-2 py-1.5 text-xs' } },
     { variant: 'text', size: 'md', class: { item: 'px-2.5 py-2 text-sm' } },
     { variant: 'text', size: 'lg', class: { item: 'px-3 py-2.5 text-base' } }
