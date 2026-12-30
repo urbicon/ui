@@ -358,6 +358,46 @@ test.describe('Anchor jumps clear the pinned chrome', () => {
 });
 
 /**
+ * The code under the examples is closed on a phone, and has to be closed in the
+ * server's HTML already. Closing it at hydration takes up to 1,700px out of the
+ * page while the browser is still scrolling to the section the URL names, and
+ * it stops at the wrong one. Asked without JavaScript, because which of the two
+ * is faster changes from run to run.
+ */
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const [width, open] of [
+    [390, false],
+    [1280, true]
+  ] as const) {
+    test(`${width}px: the code of an example is ${open ? 'open' : 'closed'}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/table/server-processing');
+      const heights = await page
+        .locator('[data-docs-stage="example"] [aria-readonly="true"]')
+        .evaluateAll((codes) =>
+          codes.map((code) => code.closest('.grid')?.getBoundingClientRect().height ?? -1)
+        );
+      expect(heights.length).toBeGreaterThan(0);
+      expect(heights.every((height) => (open ? height > 0 : height === 0))).toBe(true);
+    });
+  }
+});
+
+test('a long section title is cut off in the bar of a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/table/server-processing#controls');
+  await expect(page.locator('[data-docs-scrollspy]')).toContainText('What changes for the reader');
+  await expect
+    .poll(() => page.locator('[data-docs-scrollspy]').evaluate((e) => e.offsetWidth))
+    .toBeGreaterThan(120);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  ).toBeLessThanOrEqual(0);
+});
+
+/**
  * The table of contents is the page's titled sections, which register while
  * they render: the server has the whole list only after the content, which is
  * why the rail renders there. Read once as the server sent it (no JavaScript,

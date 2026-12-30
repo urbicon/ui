@@ -37,6 +37,9 @@ export const codePanelVariants = tv({
     // button either, which is why its `disabled:` pair went with them.
   },
   variants: {
+    closedOnPhone: {
+      true: { codeCollapse: 'grid-rows-[1fr] max-sm:grid-rows-[0fr]' }
+    },
     size: {
       sm: {
         toolbar: 'px-3 py-1.5',
@@ -51,6 +54,7 @@ export const codePanelVariants = tv({
     }
   },
   defaultVariants: {
+    closedOnPhone: false,
     size: 'md'
   }
 });

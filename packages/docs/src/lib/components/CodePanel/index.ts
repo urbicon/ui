@@ -45,6 +45,13 @@ export interface CodePanelProps extends CodePanelVariantProps {
   lineNumbers?: boolean | 'auto';
   /** Controlled expanded state. When omitted, the panel manages its own state. */
   expanded?: boolean;
+  /**
+   * Closes the panel below 640px by CSS alone, whatever `expanded` says. For an `expanded` that is
+   * false on a phone but true in the server's HTML: the page then keeps its height when it hydrates,
+   * and a link to a section below the panel lands on it.
+   * @default false
+   */
+  closedOnPhone?: boolean;
   /** Called when the toggle button is clicked. Required when `expanded` is controlled. */
   onToggle?: () => void;
   /** Extra classes merged onto the root element. */

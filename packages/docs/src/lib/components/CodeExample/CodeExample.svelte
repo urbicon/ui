@@ -135,6 +135,9 @@
       {size}
       label={title}
       expanded={codeExpanded}
+      closedOnPhone={localOverride === null &&
+        defaultExpanded === undefined &&
+        visibilityStore?.followsWidth}
       onToggle={toggleCode}
       {unstyled}
       slotClasses={{
