@@ -255,7 +255,7 @@ function foundationStops(foundationCss: string): Map<string, string> {
 }
 
 function lightnessOf(value: string): number | undefined {
-  const m = /^oklch\(\s*(?:from var\([\w-]+\) )?([\d.]+)/.exec(value);
+  const m = /^(?:oklch\(\s*|oklab\(from var\([\w-]+\) )([\d.]+)/.exec(value);
   return m ? Number(m[1]) : undefined;
 }
 
@@ -522,10 +522,14 @@ export function parseRamps(foundationCss: string): Ramps {
   const values = foundationStops(foundationCss);
   for (const [core, value] of values) {
     const name = /^([a-z-]+)-(\d+)$/.exec(core);
-    const derived =
-      /^oklch\(from var\(--color-([\w-]+)\) ([\d.]+) (?:c|calc\(c \* ([\d.]+)\)) h\)$/.exec(value);
-    if (!name || !derived) continue;
+    if (!name || !value.includes('from var(')) continue;
     const [, ramp = '', stop = ''] = name;
+    // Two different shares would turn the hue.
+    const derived =
+      /^oklab\(from var\(--color-([\w-]+)\) ([\d.]+) (?:a b|calc\(a \* ([\d.]+)\) calc\(b \* \3\))\)$/.exec(
+        value
+      );
+    if (!derived) fail(`--color-${core} is no share of its 500 stop: ${value}`);
     if (derived[1] !== `${ramp}-500`) fail(`--color-${core} does not follow --color-${ramp}-500`);
     const seed = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(values.get(`${ramp}-500`) ?? '');
     if (!seed) fail(`--color-${ramp}-500 in foundation.css is no plain oklch(L C H)`);

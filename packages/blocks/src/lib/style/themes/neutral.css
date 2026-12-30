@@ -12,11 +12,11 @@
  */
 
 @theme {
-  --color-primary-50: oklch(from var(--color-primary-500) 0.96 calc(c * 0.25) h);
-  --color-primary-100: oklch(from var(--color-primary-500) 0.92 calc(c * 0.417) h);
-  --color-primary-200: oklch(from var(--color-primary-500) 0.84 calc(c * 0.667) h);
-  --color-primary-300: oklch(from var(--color-primary-500) 0.76 calc(c * 0.833) h);
-  --color-primary-400: oklch(from var(--color-primary-500) 0.65 c h);
+  --color-primary-50: oklab(from var(--color-primary-500) 0.96 calc(a * 0.25) calc(b * 0.25));
+  --color-primary-100: oklab(from var(--color-primary-500) 0.92 calc(a * 0.417) calc(b * 0.417));
+  --color-primary-200: oklab(from var(--color-primary-500) 0.84 calc(a * 0.667) calc(b * 0.667));
+  --color-primary-300: oklab(from var(--color-primary-500) 0.76 calc(a * 0.833) calc(b * 0.833));
+  --color-primary-400: oklab(from var(--color-primary-500) 0.65 a b);
   /* L 0.58, not the 0.53 this ramp's spacing would suggest: primary-500 is the
      dark-mode `--color-primary` fill, and dark mode carries dark text on it
      (`--color-text-on-primary`). At 0.53 this grey measured 3.74:1 against
@@ -27,23 +27,23 @@
      ramp's 0.01 grid that clears it (4.59:1; the true crossing is 0.574 =
      4.50:1, i.e. no margin at all). Monotonicity holds (0.65 > 0.58 > 0.43). */
   --color-primary-500: oklch(0.58 0.012 240);
-  --color-primary-600: oklch(from var(--color-primary-500) 0.43 c h);
-  --color-primary-700: oklch(from var(--color-primary-500) 0.36 calc(c * 0.833) h);
-  --color-primary-800: oklch(from var(--color-primary-500) 0.29 calc(c * 0.667) h);
-  --color-primary-900: oklch(from var(--color-primary-500) 0.22 calc(c * 0.417) h);
-  --color-primary-950: oklch(from var(--color-primary-500) 0.15 calc(c * 0.25) h);
+  --color-primary-600: oklab(from var(--color-primary-500) 0.43 a b);
+  --color-primary-700: oklab(from var(--color-primary-500) 0.36 calc(a * 0.833) calc(b * 0.833));
+  --color-primary-800: oklab(from var(--color-primary-500) 0.29 calc(a * 0.667) calc(b * 0.667));
+  --color-primary-900: oklab(from var(--color-primary-500) 0.22 calc(a * 0.417) calc(b * 0.417));
+  --color-primary-950: oklab(from var(--color-primary-500) 0.15 calc(a * 0.25) calc(b * 0.25));
 
-  --color-secondary-50: oklch(from var(--color-secondary-500) 0.96 calc(c * 0.25) h);
-  --color-secondary-100: oklch(from var(--color-secondary-500) 0.92 calc(c * 0.417) h);
-  --color-secondary-200: oklch(from var(--color-secondary-500) 0.84 calc(c * 0.667) h);
-  --color-secondary-300: oklch(from var(--color-secondary-500) 0.76 calc(c * 0.833) h);
-  --color-secondary-400: oklch(from var(--color-secondary-500) 0.65 c h);
+  --color-secondary-50: oklab(from var(--color-secondary-500) 0.96 calc(a * 0.25) calc(b * 0.25));
+  --color-secondary-100: oklab(from var(--color-secondary-500) 0.92 calc(a * 0.417) calc(b * 0.417));
+  --color-secondary-200: oklab(from var(--color-secondary-500) 0.84 calc(a * 0.667) calc(b * 0.667));
+  --color-secondary-300: oklab(from var(--color-secondary-500) 0.76 calc(a * 0.833) calc(b * 0.833));
+  --color-secondary-400: oklab(from var(--color-secondary-500) 0.65 a b);
   --color-secondary-500: oklch(0.53 0.012 240);
-  --color-secondary-600: oklch(from var(--color-secondary-500) 0.43 c h);
-  --color-secondary-700: oklch(from var(--color-secondary-500) 0.36 calc(c * 0.833) h);
-  --color-secondary-800: oklch(from var(--color-secondary-500) 0.29 calc(c * 0.667) h);
-  --color-secondary-900: oklch(from var(--color-secondary-500) 0.22 calc(c * 0.417) h);
-  --color-secondary-950: oklch(from var(--color-secondary-500) 0.15 calc(c * 0.25) h);
+  --color-secondary-600: oklab(from var(--color-secondary-500) 0.43 a b);
+  --color-secondary-700: oklab(from var(--color-secondary-500) 0.36 calc(a * 0.833) calc(b * 0.833));
+  --color-secondary-800: oklab(from var(--color-secondary-500) 0.29 calc(a * 0.667) calc(b * 0.667));
+  --color-secondary-900: oklab(from var(--color-secondary-500) 0.22 calc(a * 0.417) calc(b * 0.417));
+  --color-secondary-950: oklab(from var(--color-secondary-500) 0.15 calc(a * 0.25) calc(b * 0.25));
 
   /*
    * Chassis neutral ramp — pure grayscale (chroma 0). The library default

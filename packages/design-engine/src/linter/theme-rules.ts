@@ -27,26 +27,34 @@ function hueOf(value: string): number | undefined {
 
 const IMPORT = /@import\s+(?:url\(\s*)?["']([^"'\n]*)/gi;
 
-/** A theme that comes with a package sets seeds no stylesheet of the project shows. */
-const importsPackageTheme = (css: string): boolean =>
-  [...maskBlockComments(css).matchAll(IMPORT)].some(
-    ([, specifier = '']) => !/^\.{0,2}\//.test(specifier) && /theme/i.test(specifier)
-  );
+/** `./x.css`, `/x.css`, `$lib/x.css`, `#lib/x.css`, `~/x.css`, `@/x.css`, `x.css`. */
+const OWN_FILE = /^(?:[./$#~]|@\/|[^/]+\.css$)/;
+
+/** The seeds a theme from a package sets, which no stylesheet of the project shows. */
+function seededByImport(specifier: string, ramps: string[]): string[] {
+  // Tailwind's `theme.css` has no ramp of the library, and `ink.css` one.
+  if (OWN_FILE.test(specifier) || /^tailwindcss\//.test(specifier)) return [];
+  if (/\/ink\.css$/.test(specifier)) return ['primary'];
+  return /theme/i.test(specifier) ? ramps : [];
+}
 
 /**
- * The ramps whose 500 stop this stylesheet sets for the whole document; every one
- * when it imports a theme from a package. A project's stylesheets add up, so the
+ * The ramps whose 500 stop this stylesheet sets for the whole document, itself or
+ * through a theme it imports from a package. A project's stylesheets add up, so the
  * caller of `lintDesign` collects them over the project and passes them as
  * `seededRamps`.
  */
 export function seededRamps(css: string): string[] {
   const ramps = Object.keys(FOUNDATION_RAMPS);
-  if (importsPackageTheme(css)) return ramps;
-  const names = new Set(
-    parseDeclarations(css)
+  const imported = [...maskBlockComments(css).matchAll(IMPORT)].flatMap(([, specifier = '']) =>
+    seededByImport(specifier, ramps)
+  );
+  const names = new Set([
+    ...imported.map((ramp) => `--color-${ramp}-500`),
+    ...parseDeclarations(css)
       .filter(isGlobal)
       .map(({ name }) => name)
-  );
+  ]);
   return ramps.filter((ramp) => names.has(`--color-${ramp}-500`));
 }
 

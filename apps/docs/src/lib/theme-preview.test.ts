@@ -406,8 +406,8 @@ describe('a generated theme in a preview scope', () => {
   it('re-declares the ramps and the roles from the few lines the file has', () => {
     const { tokens, root } = createTheme({ hue: 320 });
     const vars = previewVars([...tokens, ...root], graph);
-    expect(vars).toContain('--color-primary-50: oklch(from var(--color-primary-500)');
-    expect(vars).toContain('--color-neutral-950: oklch(from var(--color-neutral-500)');
+    expect(vars).toContain('--color-primary-50: oklab(from var(--color-primary-500)');
+    expect(vars).toContain('--color-neutral-950: oklab(from var(--color-neutral-500)');
     expect(vars).toContain('--color-primary-active: light-dark(');
     expect(vars).toContain('--neutral-chrome-hue: 320');
   });

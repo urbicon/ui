@@ -55,7 +55,7 @@ describe.skipIf(!existsSync(join(STYLE, 'foundation.css')))('the neutral chassis
 
   it('follows its 500 stop, except for white', () => {
     const follows = stops.filter((stop) =>
-      new RegExp(`--color-neutral-${stop}: oklch\\(from var\\(--color-neutral-500\\)`).test(
+      new RegExp(`--color-neutral-${stop}: oklab\\(from var\\(--color-neutral-500\\)`).test(
         foundation
       )
     );

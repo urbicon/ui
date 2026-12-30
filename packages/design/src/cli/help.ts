@@ -148,7 +148,7 @@ Commands — knowledge (what to build with):
                         accent is as light as the label on a filled button needs.
                         Ends with a note when an accent lands on a status colour.
                         --chroma <n>       Saturation of the accent (default 0.15). Above
-                                           0.18, text on its soft ground can fall under
+                                           0.16, text on its soft ground can fall under
                                            4.5:1 in dark mode.
                         --secondary <hue>  Hue of the companion (default: 40 degrees on).
                         --tint <n>         Tint of the chassis: 1 as in the library,

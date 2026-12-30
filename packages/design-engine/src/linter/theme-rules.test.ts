@@ -97,8 +97,26 @@ describe('ramp-without-seed', () => {
     const importing = (specifier: string) => `@import '${specifier}';\n${css}`;
     expect(lint(importing('@urbicon-ui/blocks/style/themes/rose.css'))).toEqual([]);
     expect(lint(importing('@urbicon-ui/blocks/style/index.css'))).toHaveLength(1);
-    // A file of the project speaks for itself: whoever lints the project passes its seeds.
-    expect(lint(importing('./theme.css'))).toHaveLength(1);
+    // ink.css hangs `primary` on the chassis and leaves every other ramp to the project.
+    const ink = '@urbicon-ui/blocks/style/themes/ink.css';
+    expect(lint(importing(ink))).toEqual([]);
+    expect(
+      lint(`@import '${ink}';\n${theme('--color-secondary-600: oklch(0.51 0.18 10);')}`)
+    ).toHaveLength(1);
+  });
+
+  // A file of the project speaks for itself: whoever lints the project passes its seeds.
+  it.each([
+    './theme.css',
+    '/src/theme.css',
+    'theme.css',
+    '$lib/theme.css',
+    '#lib/theme.css',
+    '@/theme.css',
+    'tailwindcss/theme.css'
+  ])('does not take %s for a theme from a package', (specifier) => {
+    const css = `@import '${specifier}';\n${theme('--color-primary-600: oklch(0.51 0.18 10);')}`;
+    expect(lint(css)).toHaveLength(1);
   });
 
   it('reads every form of @theme and :root, and no scope', () => {

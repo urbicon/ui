@@ -88,9 +88,10 @@ describe.skipIf(!existsSync(style))('a generated theme on the library’s tokens
     if (pair) return color(tokens, (mode === 'light' ? pair[1] : pair[2]) ?? '', mode);
     const alias = /^var\((--[\w-]+)\)$/.exec(expression)?.[1];
     if (alias) return color(tokens, tokens.get(alias) ?? '', mode);
-    const derived = /^oklch\(from (var\([\w-]+\)) ([\d.]+) (?:c|calc\(c \* ([\d.]+)\)) h\)$/.exec(
-      expression
-    );
+    const derived =
+      /^oklab\(from (var\([\w-]+\)) ([\d.]+) (?:a b|calc\(a \* ([\d.]+)\) calc\(b \* \3\))\)$/.exec(
+        expression
+      );
     if (derived) {
       const [, c, h] = color(tokens, derived[1] ?? '', mode);
       return [Number(derived[2]), c * Number(derived[3] ?? 1), h];

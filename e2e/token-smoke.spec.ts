@@ -168,6 +168,34 @@ test.describe('Token smoke', () => {
     ).toEqual([]);
   });
 
+  test('a chassis written as hex keeps its hue on every stop', async ({ page }) => {
+    await setupPage(page);
+    // A cool grey, whose stops are blue before all, and a warm one, whose stops are blue last.
+    for (const [seed, cool] of [
+      ['#71717a', true],
+      ['#78716c', false]
+    ] as const) {
+      const stops = await page.evaluate((colour) => {
+        const root = document.documentElement;
+        root.style.setProperty('--color-neutral-500', colour);
+        const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        if (!ctx) throw new Error('no canvas');
+        const probe = document.body.appendChild(document.createElement('i'));
+        return ['100', '200', '700', '800'].map((stop) => {
+          probe.style.color = `var(--color-neutral-${stop})`;
+          ctx.fillStyle = getComputedStyle(probe).color;
+          ctx.fillRect(0, 0, 1, 1);
+          return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        });
+      }, seed);
+      for (const [red = 0, green = 0, blue = 0] of stops) {
+        const found = `${seed}: ${red}, ${green}, ${blue}`;
+        if (cool) expect(blue, found).toBeGreaterThan(Math.max(red, green));
+        else expect(blue, found).toBeLessThan(Math.min(red, green));
+      }
+    }
+  });
+
   test('overlay surface consumes a resolved shadow token in the top layer', async ({ page }) => {
     await setupPage(page);
 

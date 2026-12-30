@@ -42,7 +42,7 @@
 
 /* Interactive states */
 --color-interactive-hover:
-  oklch(from var(--color-primary-500) l c h / 0.1);
+  oklab(from var(--color-primary-500) l a b / 0.1);
 --color-interactive-focus: light-dark(
   var(--color-primary-500), var(--color-primary-400));`;
 

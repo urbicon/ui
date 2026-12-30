@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
  * foreground token. That promise was hand-computed and had drifted. This
  * test measures it instead: it parses the real CSS, resolves the same
  * token graph the browser resolves (`light-dark()`, `var()` chains, the
- * `oklch(from …)` relative-color syntax used by the neutral intent), and
+ * relative colours of the ramps and of the neutral intent), and
  * computes the contrast ratio from first principles.
  *
  * Zero-dependency by construction: the OKLCH → OKLab → LMS → linear sRGB →
@@ -198,11 +198,18 @@ function resolveColor(css: string, expr: string, mode: 'light' | 'dark'): Oklch 
     return resolveColor(css, mode === 'light' ? light : dark, mode);
   }
 
-  // Relative color syntax: the ramps hang on their 500 stop
-  // (`oklch(from <color> 0.95 calc(c * 0.2) h)`), the neutral intent re-hues the
-  // warm-neutral ramp (`oklch(from <color> l c <hue>)`).
-  const relative =
-    /^oklch\(\s*from\s+(.+?)\s+([\w.]+)\s+([\w.]+|calc\(c \* [\d.]+\))\s+(.+?)\s*\)$/s.exec(value);
+  // The ramps hang on their 500 stop: `a` and `b` scaled alike is the same hue at a
+  // share of the chroma.
+  const stop = /^oklab\(from (.+) ([\d.]+) (?:a b|calc\(a \* ([\d.]+)\) calc\(b \* \3\))\)$/.exec(
+    value
+  );
+  if (stop) {
+    const { c, h } = resolveColor(css, stop[1], mode);
+    return { l: Number(stop[2]), c: c * Number(stop[3] ?? 1), h };
+  }
+
+  // The neutral intent re-hues the warm-neutral ramp (`oklch(from <color> l c <hue>)`).
+  const relative = /^oklch\(\s*from\s+(.+?)\s+([\w.]+)\s+([\w.]+)\s+(.+?)\s*\)$/s.exec(value);
   if (relative) {
     const [, source, lExpr, cExpr, hExpr] = relative;
     const origin = resolveColor(css, source, mode);
@@ -210,8 +217,6 @@ function resolveColor(css: string, expr: string, mode: 'light' | 'dark'): Oklch 
       if (token === 'l') return origin.l;
       if (token === 'c') return origin.c;
       if (token === 'h') return origin.h;
-      const share = /^calc\(c \* ([\d.]+)\)$/.exec(token);
-      if (share) return origin.c * Number(share[1]);
       const varRef = /^var\((--[\w-]+)\)$/.exec(token.trim());
       if (varRef) {
         const raw = readDecl(css, varRef[1]);

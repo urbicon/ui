@@ -487,8 +487,8 @@
   --color-border-strong: light-dark(var(--color-neutral-500), var(--color-neutral-400));
 
   /* === INTERACTIVE STATES === */
-  --color-interactive-hover: oklch(from var(--color-primary-500) l c h / 0.1);
-  --color-interactive-active: oklch(from var(--color-primary-500) l c h / 0.2);
+  --color-interactive-hover: oklab(from var(--color-primary-500) l a b / 0.1);
+  --color-interactive-active: oklab(from var(--color-primary-500) l a b / 0.2);
   --color-interactive-focus: light-dark(var(--color-primary-500), var(--color-primary-400));
   --color-interactive-disabled: light-dark(var(--color-neutral-200), var(--color-neutral-700));
 

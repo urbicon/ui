@@ -29,9 +29,9 @@ look as before.
   `.campaign`, keeps every stop: there nothing follows by itself.
 - A theme that moves other stops and leaves the 500 keeps the old hue on the rest.
   `urbicon validate` reports it as the error `ramp-without-seed`, for values in `oklch()` or hex.
-- `getComputedStyle(…).getPropertyValue('--color-primary-600')` returns an `oklch(from …)`
+- `getComputedStyle(…).getPropertyValue('--color-primary-600')` returns an `oklab(from …)`
   expression. Read the `color` of an element that uses the token to get a plain one.
-- Firefox needs version 128, the first with `oklch(from …)`; in an older one most colours are
+- Firefox needs version 128, the first with `oklab(from …)`; in an older one most colours are
   transparent. Tailwind CSS 4 asks for the same version. Chrome 123 and Safari 17.5 stay.
 
 `urbicon validate <directory>` reads the stylesheets in it too, and `urbicon hook` runs on an edit to
