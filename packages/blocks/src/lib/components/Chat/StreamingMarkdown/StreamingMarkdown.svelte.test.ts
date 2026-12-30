@@ -263,11 +263,19 @@ describe('StreamingMarkdown (renderer)', () => {
     });
     const [here, there] = document.querySelectorAll('a');
     expect(here.getAttribute('href')).toBe(`#${document.querySelector('h2')?.id}`);
-    expect(here.target).toBe('_self');
+    // Not `_self`: SvelteKit takes any `target` for a link that leaves the app.
+    expect(here.hasAttribute('target')).toBe(false);
     expect(here.hasAttribute('rel')).toBe(false);
     expect(there.getAttribute('href')).toBe('https://example.com/#setup');
     expect(there.target).toBe('_blank');
     expect(there.rel).toBe('noopener noreferrer');
+  });
+
+  it('sets no target on a link that stays in the tab', () => {
+    render({ content: '[docs](https://example.com)', linkTarget: '_self' });
+    const link = document.querySelector('a');
+    expect(link?.hasAttribute('target')).toBe(false);
+    expect(link?.hasAttribute('rel')).toBe(false);
   });
 
   it("draws a link in Link's inline voice", () => {

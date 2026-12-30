@@ -30,9 +30,11 @@
     return check.ok ? { ...source, url: check.href } : { ...source, url: undefined };
   }
 
-  // A link to a place on the same page never opens a tab.
-  function target(href: string): string {
-    return href.startsWith('#') ? '_self' : ctx.linkTarget;
+  // A link to a place on the same page never opens a tab. No `target` where the link stays
+  // in it: SvelteKit takes any `target`, `_self` too, for a link that leaves the app, and
+  // after an anchor its back button changes the address and no longer the page.
+  function target(href: string): '_blank' | undefined {
+    return ctx.linkTarget === '_blank' && !href.startsWith('#') ? '_blank' : undefined;
   }
 
   // `#setup` in the text means the heading of this text, whose id has the prefix.

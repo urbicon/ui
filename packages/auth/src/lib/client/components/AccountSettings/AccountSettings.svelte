@@ -300,13 +300,30 @@
     <Separator {unstyled} />
 
     <!-- Password -->
-    <form class={cls('flex flex-col gap-3', slotClasses.section)} onsubmit={changePassword}>
+    <form
+      class={cls('relative flex flex-col gap-3', slotClasses.section)}
+      onsubmit={changePassword}
+    >
       <svelte:element
         this={headingTag(headingLevel, { offset: 1 })}
         class={cls('text-text-primary text-sm font-semibold', slotClasses.sectionTitle)}
       >
         {t.account.password.title}
       </svelte:element>
+      {#if currentEmail}
+        <!-- Tells a password manager whose password this is. The section above shows
+             the address, so nobody has to see or reach it here. Clipped and not
+             `hidden`: a manager may skip a field that is not rendered. -->
+        <input
+          class="sr-only"
+          type="email"
+          autocomplete="username"
+          value={currentEmail}
+          readonly
+          tabindex="-1"
+          aria-hidden="true"
+        />
+      {/if}
       <Input
         label={t.account.password.currentPassword}
         type="password"

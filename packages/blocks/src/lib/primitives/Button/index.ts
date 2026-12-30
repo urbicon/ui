@@ -8,7 +8,7 @@ import type { ButtonSlots, ButtonVariants } from './button.variants';
  *
  * @summary The control that commits an action, in every weight an interface needs.
  * @description Versatile button component with multiple variants, sizes, intents, and micro-interaction patterns.
- * Built with Svelte 5 and optimized for performance and accessibility.
+ * Where the main pointer is a finger (`pointer: coarse`), every `size` is at least 44 px high (`--blocks-touch-target-min`), unless a `min-h-*` of yours says otherwise.
  *
  * @tag action
  * @related ButtonGroup

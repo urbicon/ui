@@ -65,7 +65,11 @@
         <p>
           Both fields are <code class="text-text-primary">autoComplete="new-password"</code>, so a
           password manager offers to generate and then store the new secret rather than refilling
-          the old one.
+          the old one. Pass <code class="text-text-primary">email</code> and it also knows for which
+          account: the address stands read-only above the fields, as
+          <code class="text-text-primary">autoComplete="username"</code>.
+          <code class="text-text-primary">findResetTokenEmail(authDeps, token)</code> gets it in the
+          page's server <code class="text-text-primary">load</code>.
         </p>
       </Note>
     </NoteList>

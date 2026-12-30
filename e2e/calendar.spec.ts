@@ -454,6 +454,9 @@ test.describe('Calendar: dragging an event', () => {
   const HOURS = '[data-day-column]';
 
   async function show(page: Page, view: 'Week' | 'Day' | 'Agenda') {
+    // The hours open at the time of day. Around noon they stop a few px short of
+    // their end, and a finger that starts on them scrolls no further than that.
+    await page.clock.setFixedTime('2026-01-15T09:00:00');
     await setupPage(page);
     if (view !== 'Week') await cal(page).getByRole('radio', { name: view }).click();
     // A box measured while the page still moves is somewhere else: a late font

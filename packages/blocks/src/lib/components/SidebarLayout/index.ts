@@ -75,6 +75,10 @@ export type SidebarForwardKey = `sidebar${Capitalize<SidebarSlots>}`;
  * resolves the CSS-variable scoping so the main content offset works without
  * boilerplate.
  *
+ * It also renders the page's `<main id="main-content">` around `children`, so
+ * a page inside it brings no `<main>` of its own. The content column in there
+ * is padded unless `contentMaxWidth="none"`; `slotClasses.inner` changes the padding.
+ *
  * The component renders the sidebar internally; consumers configure it via
  * `sidebarHeader`, `sidebar`, and `sidebarFooter` snippets and bind `open`
  * for the mobile overlay (or for collapsible mode at all viewports).
@@ -181,7 +185,7 @@ export interface SidebarLayoutProps extends Omit<HTMLAttributes<HTMLDivElement>,
   /** Close the mobile sidebar overlay when clicking the backdrop. @default true */
   closeOnBackdropClick?: boolean;
 
-  /** Maximum width of the centered content column. @default 'xl' */
+  /** Maximum width of the centered content column. `'none'` also drops its padding. @default 'xl' */
   contentMaxWidth?: SidebarLayoutVariants['contentMaxWidth'];
 
   /** Fires when the sidebar open state changes. */
@@ -226,7 +230,7 @@ export interface SidebarLayoutProps extends Omit<HTMLAttributes<HTMLDivElement>,
    */
   toggle?: Snippet<[SidebarToggleContext]>;
 
-  /** Page content rendered inside the centered main column. */
+  /** Page content, rendered inside the layout's own `<main>`, in the centered and padded column. */
   children?: Snippet;
 
   /** Additional CSS classes applied to the root wrapper. */

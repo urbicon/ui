@@ -235,16 +235,15 @@ function registrationOptionsHandler<R extends string>(
       } | null;
 
       const existing = await passkeyRepo.findByUserId(user.id);
-      const existingIds = existing.map((p) => p.credentialId);
 
       // Only with a passkey to confirm with: an empty `allowCredentials` would
       // have the browser offer whatever it holds for this site, other accounts
       // included.
-      if (body?.confirmWith === 'passkey' && existingIds.length > 0) {
+      if (body?.confirmWith === 'passkey' && existing.length > 0) {
         const confirmOptions = await generateAuthenticationOptions(
           confirming,
           accountChallengeKey('confirm', user),
-          existingIds
+          existing
         );
         return Response.json({ confirmOptions });
       }
@@ -281,7 +280,7 @@ function registrationOptionsHandler<R extends string>(
       const options = await generateRegistrationOptions(
         webauthn,
         { id: user.id, name: user.email, displayName: user.name },
-        existingIds,
+        existing,
         accountChallengeKey('register', user)
       );
 
@@ -621,12 +620,11 @@ function authenticationOptionsHandler<R extends string>(
       // authenticator offers any resident credential for this RP. So the answer
       // tells an address with passkeys from one without: AUTH.md, "Account
       // enumeration & timing".
-      let credentialIds: string[] = [];
+      let passkeys: Passkey[] = [];
       if (email) {
         const user = await deps.repos.user.findByEmail(email);
         if (user) {
-          const passkeys = await passkeyRepo.findByUserId(user.id);
-          credentialIds = passkeys.map((p) => p.credentialId);
+          passkeys = await passkeyRepo.findByUserId(user.id);
         }
       }
 
@@ -642,7 +640,7 @@ function authenticationOptionsHandler<R extends string>(
       // `generateAuthenticationOptions` mints the real challenge separately and
       // stores it under this handle. (We reuse the package's CSPRNG primitive.)
       const ceremonyId = generateChallenge();
-      const options = await generateAuthenticationOptions(webauthn, ceremonyId, credentialIds);
+      const options = await generateAuthenticationOptions(webauthn, ceremonyId, passkeys);
 
       const secure = isSecureDeployment(deps.config);
       cookies.set(webauthnAuthCookieName(secure), ceremonyId, {

@@ -223,10 +223,9 @@
 {/if}
 
 <style>
+  /* No `padding`, `margin` or `border`: preflight resets them, and from here
+     they would outrank every utility on the element, the variants' own too. */
   dialog {
-    padding: 0;
-    margin: 0;
-    border: none;
     background: transparent;
     color: inherit;
   }

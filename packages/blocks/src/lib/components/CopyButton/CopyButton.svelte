@@ -8,7 +8,7 @@
   import { getBlocksConfig, resolveSlotClasses, useThemeProps } from '#lib/provider/index.js';
   import { getTierContext } from '#lib/utils/tier-context.js';
   import { resolveClassChain } from '#lib/utils/variants.js';
-  import { copyButtonVariants } from './copy-button.variants';
+  import { copyButtonVariants, ICON_ONLY_WIDTH } from './copy-button.variants';
   import type { CopyButtonProps } from './index';
 
   const CopyIcon = resolveIcon('copy', CopyIconDefault);
@@ -86,9 +86,19 @@
     )
   );
 
+  // Icon-only mode carries its accessible name on the button (a stable action
+  // name; a consumer override stays supplemental). Labelled mode lets the
+  // visible text be the name (WCAG 2.5.3), keeping any consumer aria-label.
+  // `children` counts as a label here: it renders visible content, so imposing
+  // an aria-label on top would override what the user can actually read.
+  const hasVisibleLabel = $derived(!!children || !!label);
+  const ariaLabel = $derived(hasVisibleLabel ? ariaLabelProp : (ariaLabelProp ?? copyText));
+
   const buttonClass = $derived(
     (styles
-      ? styles.base({ class: [slotClasses?.base, className] })
+      ? styles.base({
+          class: [hasVisibleLabel ? '' : ICON_ONLY_WIDTH, slotClasses?.base, className]
+        })
       : resolveClassChain(slotClasses?.base, className)) || undefined
   );
   const iconClass = $derived(
@@ -103,14 +113,6 @@
   const visibleLabel = $derived(
     state === 'copied' ? copiedText : state === 'error' ? failedText : label
   );
-
-  // Icon-only mode carries its accessible name on the button (a stable action
-  // name; a consumer override stays supplemental). Labelled mode lets the
-  // visible text be the name (WCAG 2.5.3), keeping any consumer aria-label.
-  // `children` counts as a label here: it renders visible content, so imposing
-  // an aria-label on top would override what the user can actually read.
-  const hasVisibleLabel = $derived(!!children || !!label);
-  const ariaLabel = $derived(hasVisibleLabel ? ariaLabelProp : (ariaLabelProp ?? copyText));
 
   async function handleCopy() {
     const result = await copyState.copy(value);

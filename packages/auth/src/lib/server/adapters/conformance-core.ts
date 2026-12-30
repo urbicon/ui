@@ -431,6 +431,64 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
   }),
 
   check(
+    'user.findByResetToken, where implemented, finds the owner and leaves the token',
+    [],
+    async (repos, h) => {
+      // Optional in the contract, so an adapter without it has nothing to prove.
+      const { user: users } = repos;
+      if (!users.findByResetToken) return;
+      const user = await seedUser(repos, h.role);
+      expect(await users.findByResetToken('reset-hash'), 'unknown token').toBeNull();
+
+      await users.setPasswordResetToken(user.id, 'reset-hash', futureDate());
+      expect((await users.findByResetToken('reset-hash'))?.id).toBe(user.id);
+      expect(
+        (await users.consumeResetToken('reset-hash'))?.id,
+        'the token must still be claimable after a read'
+      ).toBe(user.id);
+      expect(await users.findByResetToken('reset-hash'), 'consumed token').toBeNull();
+
+      await users.setPasswordResetToken(user.id, 'old-hash', pastDate());
+      expect(await users.findByResetToken('old-hash'), 'expired token').toBeNull();
+    }
+  ),
+
+  check('user tokens answer to their exact hash only', [], async (repos, h) => {
+    // Whoever holds any other hash gets nothing: not the token of whoever asked
+    // last, not one that begins the same, not one of another kind.
+    const { user: users } = repos;
+    const user = await seedUser(repos, h.role);
+    const { email } = user;
+    // A hash of its own per kind: an adapter may keep all three in one table.
+    const hashes = { reset: 'reset-hash', verify: 'verify-hash', change: 'change-hash' };
+    await users.setPasswordResetToken(user.id, hashes.reset, futureDate());
+    await users.setVerificationToken(user.id, hashes.verify, futureDate());
+    await users.setEmailChangeToken(user.id, 'moved@conformance.test', hashes.change, futureDate());
+
+    const claims = [
+      ['consumeResetToken', hashes.reset],
+      ['findByResetToken', hashes.reset],
+      ['consumeVerificationToken', hashes.verify],
+      ['consumeEmailChangeToken', hashes.change]
+    ] as const;
+    for (const [method, own] of claims) {
+      const others = Object.values(hashes).filter((hash) => hash !== own);
+      for (const wrong of ['another-hash', own.slice(0, -1), `${own}-2`, ...others]) {
+        // Only the read is optional; the three claims are always there.
+        const found = (await users[method]?.(wrong)) ?? null;
+        expect(found, `${method}('${wrong}')`).toBeNull();
+      }
+    }
+
+    const after = await users.findById(user.id);
+    expect(after?.email, 'a wrong hash moves no address').toBe(email);
+    expect(after?.emailVerified, 'a wrong hash verifies nothing').toBe(false);
+    expect((await users.consumeResetToken(hashes.reset))?.id, 'a wrong hash spends nothing').toBe(
+      user.id
+    );
+  }),
+
+  check(
     'user.consumeVerificationToken is single-use and flips emailVerified',
     [],
     async (repos, h) => {
@@ -1582,6 +1640,21 @@ export const conformanceChecks: readonly ConformanceCheck[] = Object.freeze([
       assertMaterial((await repo.findByUserId(owner))[0], 'findByUserId');
     }
   ),
+
+  check('passkey.create without transports stores an empty list', ['passkey'], async (repos, h) => {
+    // `null` satisfies no caller: the options sent to the browser read the list.
+    const repo = need(repos.passkey, 'passkey');
+    const [owner] = await seedUserIds(repos, h.role, 'pk-no-transports');
+    const created = await repo.create(owner, {
+      credentialId: 'cred-no-transports',
+      publicKey: new Uint8Array([1]),
+      publicKeyAlg: -7,
+      counter: 0,
+      aaguid: 'aaguid'
+    });
+    expect(created.transports, 'create').toEqual([]);
+    expect((await repo.findByUserId(owner))[0]?.transports, 'findByUserId').toEqual([]);
+  }),
 
   check('passkey.create refuses a credential id it already has', ['passkey'], async (repos, h) => {
     // An upsert here would hand the account's key over to whoever registers its
