@@ -174,7 +174,7 @@
       title="Dark Glassmorphism"
       description="Drop the tokens with `unstyled` and rebuild every slot through `slotClasses`, here into a frosted-glass stepper on a gradient."
       isolate
-      previewClass="rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 p-8 w-full"
+      previewClass="rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 p-4 sm:p-8 w-full"
     >
       <Stepper
         unstyled
@@ -186,11 +186,11 @@
           label="Design"
           slotClasses={{
             stepItem: 'flex items-center [&:not(:last-child)]:flex-1',
-            step: 'flex items-center gap-2.5 shrink-0',
+            step: 'flex shrink-0 flex-col items-center gap-1.5 sm:flex-row sm:gap-2.5',
             indicator:
               'flex size-9 items-center justify-center rounded-full text-sm font-semibold bg-white/25 text-white backdrop-blur-md border-2 border-white/30',
             label: 'text-sm font-medium text-white/90',
-            separator: 'h-0.5 flex-1 mx-3 bg-white/20 rounded-full'
+            separator: 'h-0.5 flex-1 mx-2 sm:mx-3 bg-white/20 rounded-full'
           }}
         />
         <StepperStep
@@ -198,11 +198,11 @@
           label="Develop"
           slotClasses={{
             stepItem: 'flex items-center [&:not(:last-child)]:flex-1',
-            step: 'flex items-center gap-2.5 shrink-0',
+            step: 'flex shrink-0 flex-col items-center gap-1.5 sm:flex-row sm:gap-2.5',
             indicator:
               'flex size-9 items-center justify-center rounded-full text-sm font-semibold bg-white/40 text-white backdrop-blur-md border-2 border-white/50 shadow-lg shadow-white/10',
             label: 'text-sm font-semibold text-white',
-            separator: 'h-0.5 flex-1 mx-3 bg-white/20 rounded-full'
+            separator: 'h-0.5 flex-1 mx-2 sm:mx-3 bg-white/20 rounded-full'
           }}
         />
         <StepperStep
@@ -210,7 +210,7 @@
           label="Deploy"
           slotClasses={{
             stepItem: 'flex items-center',
-            step: 'flex items-center gap-2.5 shrink-0',
+            step: 'flex shrink-0 flex-col items-center gap-1.5 sm:flex-row sm:gap-2.5',
             indicator:
               'flex size-9 items-center justify-center rounded-full text-sm font-semibold bg-white/10 text-white/50 backdrop-blur-md border-2 border-white/15',
             label: 'text-sm font-medium text-white/50',

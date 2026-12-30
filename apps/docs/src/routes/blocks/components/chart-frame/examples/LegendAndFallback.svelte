@@ -19,7 +19,7 @@
 <ChartFrame height={220} ariaLabel="Daily revenue, Monday to Friday" class="max-w-md">
   {#snippet children({ innerWidth, innerHeight })}
     {const gap = $derived(8)}
-    {const bw = $derived((innerWidth - gap * (data.length - 1)) / data.length)}
+    {const bw = $derived(Math.max(0, innerWidth - gap * (data.length - 1)) / data.length)}
     {#each data as d, i (d.label)}
       {const h = $derived((d.value / max) * innerHeight)}
       <rect

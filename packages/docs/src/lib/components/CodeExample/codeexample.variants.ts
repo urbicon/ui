@@ -3,7 +3,7 @@ import { type SlotNames, tv, type VariantProps } from '@urbicon-ui/blocks';
 export const codeExampleVariants = tv({
   slots: {
     container: ['border-y border-border-hairline bg-surface-quiet'],
-    title: ['text-text-primary px-4 pt-3 text-base font-medium'],
+    title: ['text-text-primary px-4 pt-3 text-base font-medium wrap-break-word'],
     description: ['text-text-secondary px-4 pb-2 text-sm leading-relaxed'],
     preview: ['border-border-hairline bg-surface-base border-b'],
     /**

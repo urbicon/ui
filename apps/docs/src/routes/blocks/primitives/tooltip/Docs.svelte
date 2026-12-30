@@ -95,7 +95,7 @@
         {#each files as file (file.name)}
           <li class="flex items-center justify-between gap-3 py-2.5">
             <Tooltip label={file.name} placement="top-start" size="sm">
-              <span class="text-text-primary block max-w-[14rem] truncate">{file.name}</span>
+              <span class="text-text-primary block max-w-40 truncate sm:max-w-56">{file.name}</span>
             </Tooltip>
             <span class="text-text-tertiary shrink-0 text-xs">{file.size}</span>
           </li>
