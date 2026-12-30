@@ -22,10 +22,10 @@ import { dirname, join, resolve } from 'node:path';
  *   ./components       → ./components/index.js  (directory → its index)
  *   ./T.svelte         → ./T.svelte            (a real component file — untouched)
  *
- * It runs over both `.js` (runtime) and `.d.ts` (so `node16`/`nodenext`
- * type-resolution consumers stay valid), is idempotent, and only touches
- * specifiers it can resolve to an emitted file — external and already-specified
- * imports are left alone. `.svelte` component files are intentionally skipped:
+ * It runs over both `.js` (runtime, `dist/src`) and `.d.ts` (`dist/types`, so
+ * `node16`/`nodenext` type-resolution consumers stay valid), is idempotent, and
+ * only touches specifiers it can resolve to an emitted file — external and
+ * already-specified imports are left alone. `.svelte` component files are intentionally skipped:
  * they are compiled by the consumer's `vite-plugin-svelte`, not loaded by Node.
  *
  * Usage: `bun <repo>/scripts/complete-esm-specifiers.ts [distDir=dist]`
@@ -41,13 +41,16 @@ if (!existsSync(distDir)) {
 
 const isFile = (p: string): boolean => existsSync(p) && statSync(p).isFile();
 
+/** A module as either tree holds it: `x.js` in `dist/src`, `x.d.ts` in `dist/types`. */
+const isModule = (p: string): boolean => isFile(`${p}.js`) || isFile(`${p}.d.ts`);
+
 /** Resolve a relative specifier to a fully-specified one, or return it unchanged. */
 function complete(spec: string, fromDir: string): string {
   const abs = resolve(fromDir, spec);
   if (isFile(abs)) return spec; // already a real file: ./T.svelte, ./x.js, ./x.css
-  if (isFile(`${abs}.js`)) return `${spec}.js`; // ./types → .js, ./context.svelte → .svelte.js
+  if (isModule(abs)) return `${spec}.js`; // ./types → .js, ./context.svelte → .svelte.js
   // Directory → its index. Strip a trailing slash first so `./` → `./index.js`, not `.//index.js`.
-  if (isFile(join(abs, 'index.js'))) return `${spec.replace(/\/$/, '')}/index.js`;
+  if (isModule(join(abs, 'index'))) return `${spec.replace(/\/$/, '')}/index.js`;
   return spec; // external or unresolved — leave alone
 }
 
