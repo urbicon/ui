@@ -65,6 +65,9 @@
   class={slot('base', className)}
   slotClasses={{ content: slot('content') }}
 >
+  {#if icon}
+    <div class={slot('icon')} aria-hidden="true">{@render icon()}</div>
+  {/if}
   <div class={slot('figures')}>
     <p class={slot('label')}>{label}</p>
     <p class={slot('value')}>{value}</p>
@@ -75,9 +78,6 @@
       </div>
     {/if}
   </div>
-  {#if icon}
-    <div class={slot('icon')} aria-hidden="true">{@render icon()}</div>
-  {/if}
   {#if children}
     <div class={slot('children')}>{@render children()}</div>
   {/if}
