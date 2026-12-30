@@ -20,9 +20,11 @@
       no width from its content, so give it <code>w-full</code> inside a flex row.
     </p>
     <p>
-      In a table cell or a Dialog a note cannot reach that margin. Put
-      <code>@container/sidenotes</code> on an element in there as well: it is narrow, so the note opens
-      from its marker. In print every note follows its marker in brackets.
+      In a Dialog or a table cell a note cannot reach that margin. Put
+      <code>@container/sidenotes</code> on an element in there as well: it is narrow, so the note
+      opens from its marker. In a cell that element needs a width of its own, such as
+      <code>min-w-40</code>, or the column closes. In print every note follows its marker in
+      brackets.
     </p>
   </div>
 </Section>

@@ -39,6 +39,7 @@ rg -n 'InlineNode|\brenderers\b' --glob '*.{svelte,ts}' src
 - A link in StreamingMarkdown has the look of `<Link>`: its underline sits lower and is quieter, and
   under the pointer the underline darkens instead of the text. `slotClasses.link` still changes it.
 - A link to `#anchor` opens in the same tab, whatever `linkTarget` says.
+- With `linkTarget="_self"` a link to another page of a SvelteKit app no longer reloads it.
 - A line in CodeBlock took its height from the font size around the block, 24 px in most places. It is
   20 px everywhere now.
 

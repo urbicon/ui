@@ -193,6 +193,38 @@ describe('ScrollSpy — which section is active', () => {
       expect(spy()).toBe('a2');
     });
 
+    it('forgets the target of a link once the reader has scrolled on', () => {
+      const link = document.createElement('a');
+      link.href = '#c';
+      document.body.append(link);
+      const cleanup = $effect.root(() => {
+        const spy = new ScrollSpy(() => ids);
+        const active = $derived(spy.active);
+        let seen = '';
+        $effect(() => {
+          seen = active;
+        });
+        const at = (scrolled: number) => {
+          document.documentElement.scrollTop = scrolled;
+          window.dispatchEvent(new Event('scroll'));
+          nextFrame();
+          return seen;
+        };
+        flushSync();
+        history.replaceState(null, '', '#c');
+        expect(at(500)).toBe('c');
+        expect(at(0)).toBe('a');
+        expect(at(500)).toBe('d');
+
+        // The same link once more, which changes no address.
+        link.click();
+        nextFrame();
+        expect(seen).toBe('c');
+      });
+      cleanup();
+      link.remove();
+    });
+
     it('takes an address it cannot decode for none', () => {
       expect(activeAt(0, '#%')).toBe('a');
     });

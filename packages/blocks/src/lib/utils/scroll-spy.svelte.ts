@@ -99,6 +99,10 @@ export class ScrollSpy {
   #recheck: (() => void) | undefined;
   #seen = '';
 
+  /** The address at the last look, and the section it names until the reader scrolls on. */
+  #hash: string | undefined;
+  #jump: { id: string; landedAt?: number } | undefined;
+
   /** `ids` is read on every update, in document order, so a reactive source stays live. */
   constructor(ids: () => string[]) {
     this.#ids = ids;
@@ -115,7 +119,19 @@ export class ScrollSpy {
         on(window, 'scroll', recheck, { passive: true, capture: true }),
         on(window, 'resize', recheck, { passive: true }),
         // A link to a section at the end of the page moves the address and nothing else.
-        on(window, 'hashchange', recheck)
+        on(window, 'hashchange', recheck),
+        // And to the section the address names already, not even that.
+        on(
+          window,
+          'click',
+          ({ target }) => {
+            const link = target instanceof Element && target.closest('a');
+            if (!link || !link.hash || link.hash !== location.hash) return;
+            this.#hash = undefined;
+            recheck();
+          },
+          { capture: true }
+        )
       ];
 
       return () => {
@@ -149,13 +165,29 @@ export class ScrollSpy {
     if (!last) return '';
 
     const view = viewOf(last.el);
-    const addressed = addressedId();
-    const target = found.find(({ id }) => id === addressed);
-    if (target && isWhereJumpEnds(target.el, view)) return target.id;
+    if (this.#isAtJump(found, view)) return this.#jump?.id ?? '';
 
     const line = triggerLine(view, last.el) + TOLERANCE;
     let active = '';
     for (const { id, el } of found) if (el.getBoundingClientRect().top <= line) active = id;
     return active;
+  }
+
+  #isAtJump(found: { id: string; el: Element }[], view: View): boolean {
+    if (location.hash !== this.#hash) {
+      this.#hash = location.hash;
+      this.#jump = { id: addressedId() };
+    }
+    const jump = this.#jump;
+    const target = found.find(({ id }) => id === jump?.id);
+    if (!jump || !target) return false;
+    // A smooth jump is still on its way, and its last pixels come after this is true.
+    if (jump.landedAt === undefined && isWhereJumpEnds(target.el, view)) {
+      jump.landedAt = view.scrolled;
+    }
+    if (jump.landedAt === undefined) return false;
+    if (Math.abs(view.scrolled - jump.landedAt) <= 2 * TOLERANCE) return true;
+    this.#jump = undefined;
+    return false;
   }
 }

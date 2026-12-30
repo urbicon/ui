@@ -8,7 +8,7 @@ import type { SidenoteSlots } from './sidenote.variants';
  *
  * The margin is yours to provide: put `@container/sidenotes` on an element around the text. From 56rem of its width on, a note stands beside the text at its end side and needs 16rem there: 14rem for the note, 2rem for the gap. `@4xl/sidenotes:me-64` on the text column keeps them free. The container takes no width from its content, so give it `w-full` inside a flex row. Without the container every note is a popover. In print it follows its marker in brackets.
  *
- * Where a note cannot reach the margin, in a table cell or a Dialog, put `@container/sidenotes` on an element inside it as well. That one is narrow, so the note is a popover there.
+ * Where a note cannot reach the margin, put `@container/sidenotes` on an element inside as well. That one is narrow, so the note is a popover there. A Dialog needs nothing more. In a table cell the element also needs a width, `min-w-40` for instance: a container takes none from its content, and the column would close.
  *
  * @tag display
  * @synonym footnote
