@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 This changelog is automatically generated from [Conventional Commits](https://www.conventionalcommits.org).
 
 
+## [8.60.0](https://github.com/urbicon/ui/compare/v8.59.0...v8.60.0) - 2026-12-30
+
+### Breaking Changes
+- Package with svelte-package 4, which splits dist into src and types ([#734](https://github.com/urbicon/ui/issues/734))
+> **BREAKING:** a path into the `dist` of blocks, table, auth, docs, i18n or sveltekit-utils gains `src/` or `types/`.
+- Move the workspace to TypeScript 7 ([#735](https://github.com/urbicon/ui/issues/735))
+> **BREAKING:** a script on Bun can no longer import the extractor of the docs-gen package, which reads types through TypeScript 7 now.
+
+### Bug Fixes
+- **docs**: Correct what the site shows wrong, and keep every page inside a phone ([#732](https://github.com/urbicon/ui/issues/732))
+
+### Documentation
+- Make every component description the contract, not a second summary ([#733](https://github.com/urbicon/ui/issues/733))
+
 ## [8.59.0](https://github.com/urbicon/ui/compare/v8.58.0...v8.59.0) - 2026-12-30
 
 ### Breaking Changes
