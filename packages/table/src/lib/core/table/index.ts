@@ -276,13 +276,17 @@ export interface TableContext {
  * @summary Data in rows: sort, filter, group, select and page through it.
  * @description A data table over `items`, with `columns` from the `TableColumns` factories. It
  * searches, filters, sorts, groups and pages in the browser. For server-side data, a `source` with
- * `processing: 'server'` and a `query` leaves that to your backend, and the table calls `query`
- * for each page. The state of all that is one `view` object, which can live in the URL.
+ * `processing: 'server'` leaves searching, filtering, sorting and paging to your backend; the table
+ * groups the rows of the page. Pass a `query`, which runs when the view changes, or the `items` and
+ * `total` of a data layer of your own. The state of all that is one `view` object, which can live
+ * in the URL.
  *
  * `selectionMode` adds row selection, `cell` and the `component` of a column a custom cell,
  * `enableColumnReorder` moving columns and `enableLiveUpdates` a buffer for rows that arrive while
  * someone reads. `virtualized` turns on virtual scrolling: only the visible rows of a long list
  * are rendered, and there is no grouping. Below the width in `cardsBelow` the rows become cards.
+ * Keyboard navigation between rows (arrows, Home, End, Page Up and Down) comes with selection,
+ * expandable rows or `onRowClick`.
  * For a few rows to read use `SpecTable`.
  * @tag data
  * @synonym data grid

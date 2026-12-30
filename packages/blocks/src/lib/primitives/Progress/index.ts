@@ -3,8 +3,9 @@ import type { ProgressSlots, ProgressVariants } from './progress.variants';
 
 /**
  * @summary How far along something is — or that it is running at all.
- * @description A linear bar, or a ring with `shape="circular"`. `value` counts from `min` to
- * `max`, 0 to 100 unless set; without one the loading state is indeterminate. `label` is its
+ * @description A linear bar, or a ring with `shape="circular"`. With a `value` it is
+ * determinate and counts from `min` to `max`, 0 to 100 unless set; without one the loading state is
+ * indeterminate. `label` is its
  * accessible name. For a wait you cannot measure, `Spinner` takes less room.
  * @tag feedback
  * @related Spinner

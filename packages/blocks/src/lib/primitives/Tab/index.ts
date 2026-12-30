@@ -183,8 +183,8 @@ interface TabPropsVertical extends TabBaseProps {
 /**
  * @summary Several views, one at a time, switched by their labels.
  * @description Built from `TabItem` in the `tabs` snippet and `TabPanel` in `panels`, paired by
- * `value`. Arrow keys, Home and End move between the tabs. An inactive panel leaves the DOM unless
- * it has `keepMounted`.
+ * `value`. Keyboard navigation between the tabs is built in: arrow keys, Home and End. The content
+ * of an inactive panel leaves the DOM unless the panel has `keepMounted`.
  *
  * Tab props are a discriminated union on `orientation`. `fullWidth` is
  * only available on horizontal tabs — combining it with `orientation="vertical"`

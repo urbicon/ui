@@ -10,9 +10,9 @@ import type { DatePickerSlots } from './datepicker.variants';
 
 /**
  * @summary A date field with a calendar to pick from.
- * @description An input with a calendar popup for a single date, typed or picked. `value` takes a
- * `Date` or an ISO string and gives back a `Date`. `minDate`, `maxDate` and `isDateDisabled` hold
- * for both: a typed day they exclude is refused.
+ * @description An input with a calendar popup for a single date, picked or typed: in the display
+ * format, the numeric one of the `locale`, or as `YYYY-MM-DD`. `minDate`, `maxDate` and
+ * `isDateDisabled` hold for both: a typed day they exclude is refused.
  *
  * The `value` prop accepts either a `Date` or an ISO timestamp string —
  * useful when surrounding state is hydrated from JSON or a SQL driver

@@ -46,8 +46,9 @@ export interface PaginationItemContext {
  * @summary Page through a longer list, in whichever layout fits.
  * @description Shows `currentPage` of `totalPages`, both counted from 1, and reports a click
  * through `onPageChange`. It does not turn the page itself: set `currentPage` there.
- * `layout="table"` adds the range of rows ("11–20 of 45") from `totalItems` and `itemsPerPage`.
- * For pages with a URL of their own, render the numbers as links through `renderItem`.
+ * `layout="table"` shows the range of rows ("11–20 of 45"), from `totalItems` and `itemsPerPage`,
+ * in place of the page numbers. For pages with a URL of their own, render the numbers as links
+ * through `renderItem`, which only the default layout calls.
  * @tag navigation
  * @related Table
  *
