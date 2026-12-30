@@ -138,8 +138,9 @@
   justify-self: end;
 }
 /* Lists lose their column and spread over the full width, aligned to nothing.
-   Not on a phone: a twelfth of 350px holds no word. */
-@media (min-width: 640px) {
+   Not on a phone: a twelfth of 350px holds no word. In rem like the `max-sm:`
+   in the markup beside it, or a larger browser font applies both at once. */
+@media (width >= 40rem) {
   [data-layout='scatter'] [data-house='list'] > * {
     display: grid;
     grid-template-columns: repeat(12, 1fr);
@@ -250,7 +251,7 @@
   display: none;
 }
 
-@media (max-width: 640px) {
+@media (width < 40rem) {
   /* Every house falls back to a plain stack on a phone. None of these grids
      survive a 375px viewport, and pretending otherwise would be the kind of
      detail a demo quietly gets wrong. */

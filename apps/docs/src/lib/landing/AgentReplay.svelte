@@ -243,9 +243,8 @@
     min-height: 16em;
     scrollbar-width: thin;
   }
-  /* Auf dem Handy bricht jede Zeile um, und das Transkript nahm der Karte
-     darunter die Höhe. Kleiner gesetzt und mit „replay" auf der letzten Zeile
-     bleibt ihr mehr als die Hälfte. */
+  /* Auf dem Handy bricht jede Zeile um, und das Transkript nähme der Karte
+     darunter die Höhe. */
   @media (max-width: 40rem) {
     .term {
       position: relative;

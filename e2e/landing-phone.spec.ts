@@ -33,7 +33,7 @@ test('every exhibit keeps the row’s width, and the agent’s card keeps its he
   const stage = tiles.nth(3).locator('.stage');
   await expect(tiles.nth(3).getByRole('button', { name: 'replay' })).toBeVisible();
   const { height } = (await stage.boundingBox()) ?? { height: 0 };
-  expect(height, 'the card under the transcript').toBeGreaterThan(120);
+  expect(height, 'the card under the transcript').toBeGreaterThan(200);
 });
 
 test('the hotel’s lists stay inside the column, and a jump clears the masthead', async ({
