@@ -399,7 +399,7 @@ html.add('dark');             // force dark; add('light') forces light`;
       class="border-warning/40 bg-warning-subtle text-text-secondary rounded-contain mt-6 mb-6 border p-4 text-sm leading-relaxed"
     >
       <strong class="text-warning-emphasis">Two things to get right.</strong>
-      <ul class="mt-2 list-outside list-disc space-y-1 pl-5">
+      <ul>
         <li>
           <strong class="text-text-primary">Change the paired line-height too.</strong> Tailwind's
           built-in sizes each ship a companion

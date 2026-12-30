@@ -112,9 +112,10 @@ const semanticDecls = parseDeclarations(extractBlock(semanticCss, '@theme'));
 
 /** A ramp stop as a plain `oklch()`: most hang on their 500 stop, which Figma cannot follow. */
 function plainStop(value: string): string {
-  const derived = /^oklch\(from var\(--([\w-]+)\) ([\d.]+) (?:c|calc\(c \* ([\d.]+)\)) h\)$/.exec(
-    value
-  );
+  const derived =
+    /^oklab\(from var\(--([\w-]+)\) ([\d.]+) (?:a b|calc\(a \* ([\d.]+)\) calc\(b \* \3\))\)$/.exec(
+      value
+    );
   if (!derived) return value;
   const [, seed, l, share = '1'] = derived;
   const [, c, h] =

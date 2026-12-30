@@ -23,6 +23,7 @@ export type {
   ChatToolCallPart
 } from './chat.types';
 export { createIncrementalParser, parseMarkdown } from './markdown/blocks';
+export { markdownHeadings } from './markdown/headings';
 export { repairMarkdownTail } from './markdown/repair';
 export type {
   BlockNode,
@@ -30,6 +31,7 @@ export type {
   InlineNode,
   MarkdownBlock,
   MarkdownDocument,
+  MarkdownHeading,
   MarkdownParseOptions,
   MarkdownUrlPolicy
 } from './markdown/types';

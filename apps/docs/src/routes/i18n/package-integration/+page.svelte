@@ -172,7 +172,7 @@ it('translations pass the audit', async () => {
 
   <Section id="resolution" title="Resolution order">
     <p class="text-text-secondary mb-4">For a package hook, a key resolves in this order:</p>
-    <ol class="text-text-secondary mb-4 list-decimal space-y-1 pl-5 text-sm">
+    <ol>
       <li>the package namespace in the <strong>active</strong> locale,</li>
       <li>the package namespace in the provider's <strong>fallback</strong> locale,</li>
       <li>

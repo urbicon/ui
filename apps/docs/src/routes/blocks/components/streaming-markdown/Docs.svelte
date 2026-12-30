@@ -1,8 +1,8 @@
 <script lang="ts">
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
-  import { CustomRenderer, StaticMarkdown, UrlPolicy, WithCitations } from './examples';
+  import { CustomRenderer, LongText, UrlPolicy, WithCitations } from './examples';
   import customRendererCode from './examples/CustomRenderer.svelte?raw';
-  import staticMarkdownCode from './examples/StaticMarkdown.svelte?raw';
+  import longTextCode from './examples/LongText.svelte?raw';
   import urlPolicyCode from './examples/UrlPolicy.svelte?raw';
   import withCitationsCode from './examples/WithCitations.svelte?raw';
 </script>
@@ -10,11 +10,11 @@
 <Section marker id="examples" title="Examples">
   <div class="space-y-10">
     <CodeExample
-      title="Static markdown — tables and task lists"
-      description="A settled answer renders GFM tables and task lists the same whether the text arrived all at once or streamed chunk by chunk. headingLevelStart continues the page outline: at 3, the answer's ## renders as an h4 under this example's h3 title."
-      code={staticMarkdownCode}
+      title="A long text with its contents"
+      description="size=&quot;lg&quot; gives an article or a guide larger headings with more room around them; the body keeps the font size around it. headingIdPrefix gives each heading an anchor, and markdownHeadings lists the same anchors for a table of contents. The link snippet gets the rendered content of a link as children, so the emphasis inside it stays. headingLevelStart continues the page outline: at 3, ## renders as an h4 under this example's h3 title."
+      code={longTextCode}
     >
-      <StaticMarkdown />
+      <LongText />
     </CodeExample>
 
     <CodeExample
@@ -58,6 +58,12 @@
       The <code>urlPolicy</code> is strict by default. Widen it narrowly: allow a specific image CDN
       via <code>allowedImagePrefixes</code> rather than a broad prefix. Keep the policy object referentially
       stable; a new reference re-parses the whole content.
+    </p>
+    <p>
+      Markdown that another tool compiles, such as mdsvex, takes the same look from
+      <code>streamingMarkdownVariants</code>: each element of a page is one of its slots, so your
+      component for an <code>h2</code> gets the class
+      <code>streamingMarkdownVariants(&#123; size: 'lg' &#125;).heading2()</code>.
     </p>
   </div>
 </Section>
