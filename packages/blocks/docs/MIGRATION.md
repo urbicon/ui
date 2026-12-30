@@ -15,6 +15,28 @@ for the v8 view-state rewrite.
 
 ## 8.59.0
 
+### A colour ramp follows its 500 stop
+
+The other stops of `primary`, `secondary`, `neutral`, `success`, `warning`, `danger` and `info` take
+the hue of the 500 and a share of its chroma. One line re-tints a ramp, and the library and its themes
+look as before.
+
+- A theme that sets the 500 and only some other stops gets new colours on the ones it left out. They
+  had kept the hue of the library: a red accent turned blue on a pressed button and on
+  `variant="soft"`. What you wrote to work around that can go.
+- A theme that sets every stop looks as before. In `@theme` or `:root` you can cut it down to the 500
+  stops where its other values follow the library's profile. A theme on a class below them, such as
+  `.campaign`, keeps every stop: there nothing follows by itself.
+- A theme that moves other stops and leaves the 500 keeps the old hue on the rest.
+  `urbicon validate` reports it as the error `ramp-without-seed`, for values in `oklch()` or hex.
+- `getComputedStyle(…).getPropertyValue('--color-primary-600')` returns an `oklab(from …)`
+  expression. Read the `color` of an element that uses the token to get a plain one.
+- Firefox needs version 128, the first with `oklab(from …)`; in an older one most colours are
+  transparent. Tailwind CSS 4 asks for the same version. Chrome 123 and Safari 17.5 stay.
+
+`urbicon validate <directory>` reads the stylesheets in it too, and `urbicon hook` runs on an edit to
+one. Before, a stylesheet was linted only when named.
+
 ### StreamingMarkdown hands a link renderer its rendered content
 
 `children` in `renderers.link` was an array of nodes that nothing exported could render, so a link of

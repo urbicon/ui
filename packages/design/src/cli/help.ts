@@ -143,6 +143,16 @@ Commands — knowledge (what to build with):
   css-reference [sect]  CSS token reference: naming, dark mode, override patterns.
                         No section prints the overview.
                         Sections: ${CSS_REFERENCE_SECTION_LIST}
+  theme <hue>           A theme from one OKLCH hue (0–360), as CSS on stdout: accent,
+                        companion, a chassis in the same temperature, shadows. The
+                        accent is as light as the label on a filled button needs.
+                        Ends with a note when an accent lands on a status colour.
+                        --chroma <n>       Saturation of the accent (default 0.15). Above
+                                           0.16, text on its soft ground can fall under
+                                           4.5:1 in dark mode.
+                        --secondary <hue>  Hue of the companion (default: 40 degrees on).
+                        --tint <n>         Tint of the chassis: 1 as in the library,
+                                           0 a pure grey (default 1).
   principles            The design heuristics (visual hierarchy, interaction, layout,
                         theming, …) from the version-pinned bundle.
                         --topic <t>        visual-hierarchy | interaction |
@@ -156,9 +166,10 @@ Commands — knowledge (what to build with):
                         --json             Machine-readable guide (or list).
 
 Commands — judgment (is what you built right):
-  validate [paths...]   Lint .svelte markup against the Urbicon UI design rules.
-                        Paths may be files, directories (their .svelte files), or
-                        "-" (stdin). A .md, .css or .ts/.js file is linted when named.
+  validate [paths...]   Lint .svelte markup and stylesheets against the design rules.
+                        Paths may be files, directories (their .svelte files and
+                        stylesheets), or "-" (stdin). A .md or .ts/.js file is
+                        linted when named.
                         Reads ## Token Overrides from the manifest (if any) so your
                         project's own tokens are not flagged as hallucinated.
                         Class rules scan class attributes / slotClasses / tv()
@@ -181,7 +192,7 @@ Commands — judgment (is what you built right):
                         --manifest <path>  Manifest for token overrides + history
                                            (default ./design.manifest.md).
   hook                  Editor-hook adapter: read a Claude Code PostToolUse event on
-                        stdin, validate the edited .svelte file, and exit 2 with the
+                        stdin, validate the edited .svelte file or stylesheet, exit 2 with the
                         findings on stderr so the agent self-corrects.
                         Wire it via .claude/settings.json (see templates/).
                         --strict           Fail on warnings too, not just errors.

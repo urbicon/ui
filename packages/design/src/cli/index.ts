@@ -28,6 +28,7 @@ import { runPrinciples } from './commands/principles.js';
 import { runRecipe } from './commands/recipe.js';
 import { runRecordDecision } from './commands/record-decision.js';
 import { runSyncManifest } from './commands/sync-manifest.js';
+import { runTheme } from './commands/theme.js';
 import { runValidate } from './commands/validate.js';
 import { runVerb, runVerbList } from './commands/verb.js';
 import { loadDescribedPackages, loadGuideIndex } from './content.js';
@@ -64,6 +65,7 @@ const KNOWLEDGE_COMMANDS: ReadonlySet<string> = new Set([
   'recipe',
   'icons',
   'css-reference',
+  'theme',
   'principles',
   'guide',
   'init'
@@ -179,6 +181,8 @@ async function main(argv: string[]): Promise<number> {
       return runPrinciples(positionals, flags);
     case 'css-reference':
       return runCssReference(positionals, flags);
+    case 'theme':
+      return runTheme(positionals, flags);
     case 'icons':
       return runIcons(positionals, flags);
     case 'recipe':

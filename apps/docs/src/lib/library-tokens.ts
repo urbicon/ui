@@ -16,7 +16,7 @@ import mintCss from '@urbicon-ui/blocks/mint/styles.css?raw';
 import foundationCss from '@urbicon-ui/blocks/style/foundation.css?raw';
 import interactionCss from '@urbicon-ui/blocks/style/interaction.css?raw';
 import semanticCss from '@urbicon-ui/blocks/style/semantic.css?raw';
-import { buildTokenGraph, type TokenGraph } from './css-declarations';
+import { buildTokenGraph, type TokenGraph } from '@urbicon-ui/design-engine/theme';
 
 /**
  * All four, in `index.css`'s own order. mint/styles.css is easy to forget and

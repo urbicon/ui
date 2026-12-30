@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
  * foreground token. That promise was hand-computed and had drifted. This
  * test measures it instead: it parses the real CSS, resolves the same
  * token graph the browser resolves (`light-dark()`, `var()` chains, the
- * `oklch(from …)` relative-color syntax used by the neutral intent), and
+ * relative colours of the ramps and of the neutral intent), and
  * computes the contrast ratio from first principles.
  *
  * Zero-dependency by construction: the OKLCH → OKLab → LMS → linear sRGB →
@@ -198,8 +198,17 @@ function resolveColor(css: string, expr: string, mode: 'light' | 'dark'): Oklch 
     return resolveColor(css, mode === 'light' ? light : dark, mode);
   }
 
-  // Relative color syntax: oklch(from <color> l c <hue>) — used by the
-  // neutral intent to re-hue the warm-neutral ramp per theme.
+  // The ramps hang on their 500 stop: `a` and `b` scaled alike is the same hue at a
+  // share of the chroma.
+  const stop = /^oklab\(from (.+) ([\d.]+) (?:a b|calc\(a \* ([\d.]+)\) calc\(b \* \3\))\)$/.exec(
+    value
+  );
+  if (stop) {
+    const { c, h } = resolveColor(css, stop[1], mode);
+    return { l: Number(stop[2]), c: c * Number(stop[3] ?? 1), h };
+  }
+
+  // The neutral intent re-hues the warm-neutral ramp (`oklch(from <color> l c <hue>)`).
   const relative = /^oklch\(\s*from\s+(.+?)\s+([\w.]+)\s+([\w.]+)\s+(.+?)\s*\)$/s.exec(value);
   if (relative) {
     const [, source, lExpr, cExpr, hExpr] = relative;
@@ -381,6 +390,23 @@ describe('CSS token graph — resolver', () => {
     expect(resolveToken(css, '--color-info', 'light').h).toBe(220);
   });
 
+  it('re-tints a whole ramp from its 500 stop, warm-neutral excepted', () => {
+    const stops = [...css.matchAll(/--color-([a-z-]+)-(\d+):/g)].map((m) => [m[1], m[2]]);
+    const ramps = ['neutral', 'primary', 'secondary', 'success', 'warning', 'danger', 'info'];
+    for (const ramp of ramps) {
+      const own = stops.filter(([name, stop]) => name === ramp && stop !== '0');
+      expect(own.length, ramp).toBeGreaterThanOrEqual(11);
+      const moved = `${css}\n:root { --color-${ramp}-500: oklch(0.5 0.1 123); }`;
+      for (const [, stop] of own) {
+        expect(resolveToken(moved, `--color-${ramp}-${stop}`, 'light').h, `${ramp}-${stop}`).toBe(
+          123
+        );
+      }
+    }
+    // Its hue comes from --neutral-chrome-hue, so no theme sets it.
+    expect(readDecl(css, '--color-warm-neutral-600')).toBe('oklch(0.42 0.01 45)');
+  });
+
   it('does not confuse --color-primary with --color-primary-500', () => {
     expect(readDecl(css, '--color-primary')).toContain('light-dark');
     expect(readDecl(css, '--color-primary-500')).toBe('oklch(0.58 0.15 240)');
@@ -395,7 +421,7 @@ describe('CSS token graph — resolver', () => {
     // --color-neutral inside that block. Reading the last declaration
     // blindly made light and dark resolve to the same high-contrast shade.
     expect(resolveToken(css, '--color-secondary', 'light')).toEqual({ l: 0.55, c: 0.12, h: 280 });
-    expect(resolveToken(css, '--color-secondary', 'dark')).toEqual({ l: 0.66, c: 0.13, h: 280 });
+    expect(resolveToken(css, '--color-secondary', 'dark')).toMatchObject({ l: 0.66, h: 280 });
     expect(resolveToken(css, '--color-neutral', 'light')).not.toEqual(
       resolveToken(css, '--color-neutral', 'dark')
     );

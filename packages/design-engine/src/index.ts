@@ -1,8 +1,8 @@
 /**
  * `@urbicon-ui/design-engine` — the deterministic core of the Urbicon UI design loop.
  *
- * Zero runtime dependencies. Five independent modules, each also available as a
- * subpath export (`@urbicon-ui/design-engine/{linter,manifest,reference,rubric,search}`):
+ * Zero runtime dependencies. Six modules, each also available as a
+ * subpath export (`@urbicon-ui/design-engine/{linter,manifest,reference,rubric,search,theme}`):
  *
  * - **linter**    — the engine behind `urbicon validate`: deterministic rules + the
  *                   token whitelist + distribution heuristics ("is it correct?").
@@ -15,6 +15,8 @@
  * - **search**    — the component-catalog + icon schemas, discovery rankers, and
  *                   `llm.txt` section parser behind the CLI's
  *                   `find`/`get-component`/`icons`.
+ * - **theme**     — a theme from one hue, behind `urbicon theme` and the docs site's Theme
+ *                   Builder, and the CSS custom-property parser.
  *
  * One engine behind the `urbicon` CLI, its editor hook and CI. How the three design
  * packages split the work:
@@ -26,3 +28,4 @@ export * from './manifest/index.js';
 export * from './reference/index.js';
 export * from './rubric/index.js';
 export * from './search/index.js';
+export * from './theme/index.js';

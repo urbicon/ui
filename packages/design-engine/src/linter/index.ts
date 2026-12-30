@@ -11,6 +11,7 @@ export { lintProject, PROJECT_THRESHOLDS } from './project.js';
 export { RULES } from './rules.js';
 export { buildCodeViews, type CodeViews } from './scope.js';
 export { INVALID_SUPPRESSION_ID, knownRuleIds } from './suppress.js';
+export { seededRamps } from './theme-rules.js';
 export { VALID_TOKEN_CORES } from './tokens.js';
 export type {
   Finding,

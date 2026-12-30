@@ -537,16 +537,16 @@ Import a theme CSS file after base styles to override the color palette:
 
 Built-in themes: `ocean.css`, `forest.css`, `sunset.css`, `rose.css`, `neutral.css`. On top of
 any of them, `ink.css` paints everything you operate in the text colour, for a product whose one
-colour is a signal; the signal goes into `--color-secondary-*`.
+colour is a signal; the signal goes into `--color-secondary-500`.
 
-Create custom themes with a `@theme` block:
+Create a theme of your own from one OKLCH hue with `bunx urbicon theme <hue>`. It sets the 500 stop
+of the accents and of the chassis; the other stops of a ramp follow their 500:
 
 ```css
 @theme {
-  --color-primary-50: oklch(0.95 0.03 YOUR_HUE);
-  --color-primary-500: oklch(0.58 0.13 YOUR_HUE);
-  --color-primary-900: oklch(0.26 0.06 YOUR_HUE);
-  /* ... full 50–950 scale */
+  --color-primary-500: oklch(0.58 0.15 280);
+  --color-secondary-500: oklch(0.55 0.12 320);
+  --color-neutral-500: oklch(0.55 0.016 280); /* surfaces, text and borders read this ramp */
 }
 ```
 

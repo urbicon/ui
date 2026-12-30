@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseDeclarations } from '@urbicon-ui/design-engine/theme';
 import { describe, expect, it } from 'vitest';
-import { parseDeclarations } from '../../lib/css-declarations';
 
 /**
  * The Color Rooms case study prints a catalogue of the private `--docs-*`

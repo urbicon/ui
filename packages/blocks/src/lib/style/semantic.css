@@ -8,8 +8,9 @@
  * `color-scheme` (no token duplication needed) — `light-dark()` re-
  * resolves on its own.
  *
- * Browser support: Chrome 123+, Firefox 120+, Safari 17.5+ — Baseline
- * Newly Available since 2024-05.
+ * Browser support: Chrome 123+, Firefox 128+, Safari 17.5+. `light-dark()`
+ * sets the first and the last, the relative colours of the ramps in
+ * `foundation.css` the second.
  *
  * ROLE MARKERS. The CSS token reference (`urbicon css-reference`) renders its
  * surface / text / border tables and the
@@ -486,8 +487,8 @@
   --color-border-strong: light-dark(var(--color-neutral-500), var(--color-neutral-400));
 
   /* === INTERACTIVE STATES === */
-  --color-interactive-hover: oklch(from var(--color-primary-500) l c h / 0.1);
-  --color-interactive-active: oklch(from var(--color-primary-500) l c h / 0.2);
+  --color-interactive-hover: oklab(from var(--color-primary-500) l a b / 0.1);
+  --color-interactive-active: oklab(from var(--color-primary-500) l a b / 0.2);
   --color-interactive-focus: light-dark(var(--color-primary-500), var(--color-primary-400));
   --color-interactive-disabled: light-dark(var(--color-neutral-200), var(--color-neutral-700));
 

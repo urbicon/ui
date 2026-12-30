@@ -110,6 +110,19 @@ const exported = generateFigmaTokens();
 const foundationDecls = parseDeclarations(extractBlock(foundationCss, '@theme'));
 const semanticDecls = parseDeclarations(extractBlock(semanticCss, '@theme'));
 
+/** A ramp stop as a plain `oklch()`: most hang on their 500 stop, which Figma cannot follow. */
+function plainStop(value: string): string {
+  const derived =
+    /^oklab\(from var\(--([\w-]+)\) ([\d.]+) (?:a b|calc\(a \* ([\d.]+)\) calc\(b \* \3\))\)$/.exec(
+      value
+    );
+  if (!derived) return value;
+  const [, seed, l, share = '1'] = derived;
+  const [, c, h] =
+    /^oklch\([\d.]+ ([\d.]+) ([\d.]+)\)$/.exec(new Map(foundationDecls).get(seed) ?? '') ?? [];
+  return `oklch(${l} ${Math.round(Number(c) * Number(share) * 1000) / 1000} ${h})`;
+}
+
 describe('figma-token-export — foundation color palettes', () => {
   // `--color-<palette>-<shade>` from foundation.css, grouped by palette.
   const cssPalettes = new Map<string, Map<string, string>>();
@@ -117,7 +130,7 @@ describe('figma-token-export — foundation color palettes', () => {
     const match = /^color-([\w-]+)-(\d+)$/.exec(name);
     if (!match) continue;
     const palette = cssPalettes.get(match[1]) ?? new Map<string, string>();
-    palette.set(match[2], value);
+    palette.set(match[2], plainStop(value));
     cssPalettes.set(match[1], palette);
   }
 

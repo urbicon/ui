@@ -10,7 +10,8 @@ possible because there's a real token system plus a manifest usage-index to driv
    retheme that touches everything is a rewrite, not a rebrand.
 2. **Decide at the right layer.** `urbicon principles --topic theming` includes a
    change-decision tree: a colour shift is usually a **semantic-token** remap, not a per-component edit. Change the foundation/semantic layer (or the project's `## Token Overrides`),
-   not 200 call-sites — that's the whole point of the token architecture.
+   not 200 call-sites — that's the whole point of the token architecture. For a new
+   brand hue, `urbicon theme <hue>` prints the file.
 3. **Update the source of truth.** Apply the token changes once at the layer you
    chose, and update `## Token Overrides` in the manifest so `validate` accepts the
    new vocabulary and rejects the old.

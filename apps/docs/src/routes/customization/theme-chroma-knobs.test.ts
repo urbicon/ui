@@ -53,26 +53,22 @@ describe.skipIf(!existsSync(join(STYLE, 'foundation.css')))('the neutral chassis
     Number(m[1])
   );
 
-  it('has 16 stops, of which 15 are re-tintable (neutral-0 is pure white)', () => {
-    // The page tells readers to re-tint "all 15 stops (25–950)". 16 exist; the 16th
-    // is --color-neutral-0: oklch(1 0 0), left hueless by every shipped theme —
-    // tinting it tints the reader's white.
+  it('follows its 500 stop, except for white', () => {
+    const follows = stops.filter((stop) =>
+      new RegExp(`--color-neutral-${stop}: oklab\\(from var\\(--color-neutral-500\\)`).test(
+        foundation
+      )
+    );
     expect(stops.length).toBe(16);
-    expect(stops).toContain(0);
+    expect(stops.filter((stop) => !follows.includes(stop))).toEqual([0, 500]);
     expect(/--color-neutral-0\s*:\s*oklch\(1 0 0\)/.test(foundation)).toBe(true);
-
-    const retintable = stops.filter((s) => s !== 0);
-    expect(retintable.length).toBe(15);
-    expect(Math.min(...retintable)).toBe(25);
-    expect(Math.max(...retintable)).toBe(950);
   });
 
-  it('a shipped theme re-tints exactly those 15', () => {
+  it('a shipped theme re-tints it with that one stop', () => {
     const forest = readFileSync(join(THEMES, 'forest.css'), 'utf-8');
     const declared = [...forest.matchAll(/^\s*--color-neutral-(\d+)\s*:/gm)].map((m) =>
       Number(m[1])
     );
-    expect(declared.length).toBe(15);
-    expect(declared).not.toContain(0);
+    expect(declared).toEqual([500]);
   });
 });

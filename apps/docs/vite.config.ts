@@ -189,7 +189,7 @@ export default defineConfig({
      * These four are the versions that ship `light-dark()` natively, so
      * Lightning CSS passes it through and the resolution stays late.
      */
-    cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5']
+    cssTarget: ['chrome123', 'edge123', 'firefox128', 'safari17.5']
   },
   optimizeDeps: {
     exclude: ['@tailwindcss/oxide', '@tailwindcss/oxide-darwin-arm64', 'fsevents', 'lightningcss']

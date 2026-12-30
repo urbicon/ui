@@ -17,8 +17,9 @@ Each module is independent and also available as a subpath export.
 | `@urbicon-ui/design-engine/reference` | The CSS design-token reference text + design-system file parsers (principles topics, pattern entries) behind the CLI's `css-reference`/`principles`/`pattern`                                                                                            | _What does the token/pattern system say?_   |
 | `@urbicon-ui/design-engine/rubric`    | The eight-criterion design-quality rubric                                                                                                                                                                                                                | _Is it good?_ (judged)                      |
 | `@urbicon-ui/design-engine/search`    | Component-catalog + icon schemas, discovery rankers, and the `llm.txt` section parser behind the CLI's `find`/`get-component`/`icons`                                                                                                                    | _Which component/icon fits?_                |
+| `@urbicon-ui/design-engine/theme`     | A theme from one hue (`urbicon theme`, the docs site's Theme Builder) + the CSS custom-property parser                                                                                                                                                   | _What does my brand colour look like here?_ |
 
-The package root (`@urbicon-ui/design-engine`) re-exports all five.
+The package root (`@urbicon-ui/design-engine`) re-exports all six.
 
 <!-- typecheck -->
 
