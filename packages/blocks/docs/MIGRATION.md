@@ -20,7 +20,7 @@ for the v8 view-state rewrite.
 Button, Badge, the Slider's thumb and the close buttons of Dialog and Drawer rise to
 `--blocks-shadow-hover`, no longer to `--blocks-shadow-md`, on which menus and popovers rest. It looks
 the same: `--blocks-shadow-scale-hover` is `--blocks-shadow-scale-md` unless you set it. If you set
-`--blocks-shadow-md` on an element for its area, set `--blocks-shadow-hover` beside it.
+`--blocks-shadow-md` itself, on `:root` or for an area, set `--blocks-shadow-hover` beside it.
 
 A flat theme no longer needs `shadow-none` on its buttons. Set four steps in `@theme`, and menus and
 dialogs keep their shadow:
