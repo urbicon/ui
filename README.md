@@ -109,7 +109,7 @@ setup and the first real page.
 | `@urbicon-ui/sveltekit-utils`                                    | URL-state runes, cron runner and other SvelteKit helpers                                                                               |
 | [`@urbicon-ui/sv`](https://www.npmjs.com/package/@urbicon-ui/sv) | The Svelte CLI add-on (SvelteKit only): `sv add @urbicon-ui` installs the library and wires the stylesheet                             |
 
-One version across all packages; supporting packages (`design-engine`, `docs-gen`, …) live in the
+One version across all packages; supporting packages (`design-engine`, `design-content`, …) live in the
 same repo and release in lockstep.
 
 ## Built for agents, readable by humans

@@ -40,7 +40,8 @@ prop. They are checked there now, so an upgrade can report errors that were in y
 
 It had no command to install elsewhere, but a script on Bun could import its extractor. That fails now:
 it reads types through the API of TypeScript 7, which does not start on Bun, and on Node the published
-files do not load. Stay on 8.59.0 if you have such a script.
+files do not load. Stay on 8.59.0 if you have such a script. 8.60.0 is the last
+version on npm.
 
 ## 8.59.0
 

@@ -88,7 +88,7 @@ graph TD
 | `sveltekit-utils` | SvelteKit helpers (`createCronRunner`, URL-state runes). No arrow in the map: nothing peer-depends on it, and its table-view types are a deliberate mirror guarded by a parity test rather than an import                                          | `src/lib/index.ts`                    |
 | `mcp-app`         | MCP-App views: the view's bridge to its host, the server's dispatcher, its `ui://` catalog, the SDK wire check, a test host after the spec, the views' single-file build. No arrow in the map: it depends on no package here, none on it           | `src/view/index.ts`                   |
 | `docs`            | Reusable documentation UI components                                                                                                                                                                                                               | `src/lib/index.ts`                    |
-| `docs-gen`        | Documentation generator over the types (CLI)                                                                                                                                                                                                       | `src/cli/index.ts`                    |
+| `docs-gen`        | Documentation generator over the types (CLI). Private: runs from its sources here, not on npm                                                                                                                                                      | `src/cli/index.ts`                    |
 | `design-engine`   | Zero-dep design linter, manifest parser, rubric                                                                                                                                                                                                    | `src/linter/index.ts`                 |
 | `design-content`  | Versioned design-knowledge bundle (`content/` is a build artifact)                                                                                                                                                                                 | `src/content-loader.ts`               |
 | `design`          | The `urbicon` CLI — the consumer-facing surface                                                                                                                                                                                                    | `src/cli/index.ts`                    |
@@ -1064,7 +1064,7 @@ run summary. It reports any catalogue component it never measured.
 
 ### Versioning
 
-All packages share the root version. `bun run bump` patches every package, regenerates the
+All published packages share the root version. `bun run bump` patches each of them, regenerates the
 changelog via [git-cliff](https://git-cliff.org/) from conventional commits, creates one
 release commit and an annotated tag. Details, bump levels and the commit-type → changelog
 mapping: [VERSIONING.md](VERSIONING.md).

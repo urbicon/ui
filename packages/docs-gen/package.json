@@ -1,55 +1,19 @@
 {
   "name": "@urbicon-ui/docs-gen",
-  "version": "8.60.0",
+  "private": true,
+  "version": "0.0.1",
   "description": "Next-generation documentation generator for UI components with TypeScript extraction and unified schema",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/urbicon/ui.git",
-    "directory": "packages/docs-gen"
-  },
-  "homepage": "https://ui.urbicon.de",
-  "bugs": "https://github.com/urbicon/ui/issues",
-  "keywords": [
-    "documentation",
-    "typescript",
-    "components",
-    "generator",
-    "svelte",
-    "ui",
-    "docs",
-    "api-extraction"
-  ],
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "sideEffects": false,
-  "exports": {
-    ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
-    },
-    "./cli": {
-      "import": "./dist/cli/CLI.js",
-      "types": "./dist/cli/CLI.d.ts"
-    },
-    "./config": {
-      "import": "./dist/schema/ConfigurationBuilder.js",
-      "types": "./dist/schema/ConfigurationBuilder.d.ts"
-    }
-  },
   "scripts": {
     "fmt": "bun ../../scripts/fmt.ts",
-    "build": "tsc -b",
-    "clean": "rm -rf dist",
-    "clean-all": "bun --bun run clean && rm -rf node_modules",
-    "dev": "tsc -b --watch",
     "docs:gen": "node --import ./scripts/resolve-sources.mjs src/cli/index.ts generate",
     "lint": "biome check src",
     "lint:fix": "biome check src --write",
     "test": "vitest run",
     "test:watch": "vitest --watch",
-    "check": "tsc --noEmit"
+    "check": "tsc",
+    "clean-all": "rm -rf node_modules"
   },
   "dependencies": {
     "@urbicon-ui/design-engine": "^8.0.0",
@@ -62,15 +26,6 @@
     "estree-walker": "catalog:",
     "vitest": "catalog:"
   },
-  "author": "Urbicon UI Team",
-  "files": [
-    "LICENSE",
-    "!dist/tsconfig.tsbuildinfo",
-    "dist",
-    "!dist/**/*.test.*",
-    "!dist/**/*.spec.*",
-    "README.md"
-  ],
   "engines": {
     "node": "^24.22.0 || >=26.9.0"
   }

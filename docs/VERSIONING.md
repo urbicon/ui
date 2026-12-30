@@ -1,6 +1,6 @@
 # Versioning
 
-This repo uses **Conventional Commits → git-cliff → Changelog** as its versioning pipeline. Commits are the source of truth — correct types and scopes drive the changelog automatically. All packages use **unified versioning** — every package shares the same version as root.
+This repo uses **Conventional Commits → git-cliff → Changelog** as its versioning pipeline. Commits are the source of truth — correct types and scopes drive the changelog automatically. All packages use **unified versioning** — every published package shares the same version as root.
 
 Quick reference (when/which-level) lives in the `release-bump` skill (`.claude/skills/release-bump/`); this file is the full detail.
 
@@ -71,7 +71,7 @@ Result: one release commit + one annotated tag on HEAD. The tag on HEAD is criti
 
 **Where publishing actually happens.** The tag triggers `.github/workflows/release.yml`, which both gates and publishes: a `gate` job runs lint, typecheck, unit tests and e2e against the tagged commit (e2e only when CI has not already passed on it) and packs the tarballs, then a separate `publish` job uploads them over npm trusted publishing (OIDC — no long-lived token, and no `bun install` in the credential-bearing job). Live since 2026-08-01 (v6.48.1). The docs site is deployed separately by `.github/workflows/deploy.yml`, after a green pipeline — but a green CI run deploys only a version npm already has, so a release goes live from its Release run, after the publish. See [DECISIONS.md](DECISIONS.md#the-publishing-job-holds-a-credential-and-nothing-else).
 
-**`apps/*` are intentionally out of scope.** The bump only scans `packages/`, and the version write is additionally guarded to non-private packages. `apps/docs` is a private, never-published app, so it keeps its own `package.json` version (currently `0.0.1`) rather than tracking the library version — a private app sharing the public library version would be misleading. This is by design, not a drift to fix.
+**Private packages are intentionally out of scope:** `apps/*`, which the bump does not scan, and `packages/docs-gen`, which the guard on `private` skips. They are never published, so each keeps its own `package.json` version (`0.0.1`) rather than tracking the library version — a private package sharing the public version would be misleading. This is by design, not a drift to fix.
 
 ## Releasing through a pull request
 

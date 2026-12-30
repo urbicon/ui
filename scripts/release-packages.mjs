@@ -17,7 +17,6 @@ export const RELEASE_PACKAGES = [
   'packages/design-content',
   'packages/i18n',
   'packages/design',
-  'packages/docs-gen',
   'packages/blocks',
   'packages/table',
   'packages/auth',
