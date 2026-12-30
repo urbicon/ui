@@ -300,6 +300,13 @@ export interface UserRepository<R extends string = string> {
    * Implementations MUST clear an expired token's hash on a failed claim.
    */
   consumeResetToken(tokenHash: string): Promise<FullAuthUser<R> | null>;
+  /**
+   * The user whose reset token this is, or `null` when the token is unknown,
+   * consumed, or expired. A read: the token stays as it is, an expired one too.
+   *
+   * **Optional.** Only `findResetTokenEmail` calls it, which throws without it.
+   */
+  findByResetToken?(tokenHash: string): Promise<FullAuthUser<R> | null>;
 
   // ---- Session invalidation & lockout (core) ----
   /**
@@ -706,6 +713,7 @@ export interface CreatePasskeyData {
   publicKey: Uint8Array;
   publicKeyAlg: number;
   counter: number;
+  /** Left out, it is stored so that {@link Passkey.transports} reads `[]`, never `null`. */
   transports?: string[];
   aaguid: string;
   name?: string;
