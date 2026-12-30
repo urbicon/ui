@@ -71,7 +71,7 @@ test('size="fullscreen" reaches every edge, whatever the placement', async ({ pa
 
 test('a padding in slotClasses.dialog replaces the distance', async ({ page }) => {
   await page.setViewportSize(VIEWS.desktop);
-  expect(await edges(page, { placement: 'top', dialogClass: 'pt-0 sm:pt-0' })).toMatchObject({
-    top: 0
+  expect(await edges(page, { placement: 'top', dialogClass: 'pt-10 sm:pt-10' })).toMatchObject({
+    top: 40
   });
 });

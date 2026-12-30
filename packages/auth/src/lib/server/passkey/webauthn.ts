@@ -5,6 +5,7 @@
 // the byte-level authData/COSE work in cose.ts.
 
 import type { AuthLogger } from '../../types.js';
+import type { Passkey } from '../adapters/types.js';
 import { base64UrlDecode, base64UrlEncode, concatBytes, toArrayBuffer } from '../encoding.js';
 import { timingSafeEqual } from '../timing-safe.js';
 import { type CborValue, decodeCbor } from './cbor.js';
@@ -136,6 +137,21 @@ function userVerificationRequired(config: WebAuthnConfig): boolean {
   return config.requireUserVerification !== false;
 }
 
+/** What the browser is told about a passkey the account has. A stored {@link Passkey} fits. */
+export type KnownCredential = Pick<Passkey, 'credentialId' | 'transports'>;
+
+function describeCredentials(known: readonly KnownCredential[]) {
+  return known.map(({ credentialId, transports }) => ({
+    type: 'public-key' as const,
+    id: credentialId,
+    // Left out when none are stored, and never guessed: a browser may offer
+    // only the ways the hint names, and skip a security key. An adapter of the
+    // app's own can hand over `null` or a text column despite the type, and the
+    // browser refuses the whole ceremony over a hint that is not a list.
+    ...(Array.isArray(transports) && transports.length > 0 && { transports })
+  }));
+}
+
 // ---- Registration Options ----
 
 /**
@@ -151,7 +167,7 @@ function userVerificationRequired(config: WebAuthnConfig): boolean {
 export async function generateRegistrationOptions(
   config: WebAuthnConfig,
   user: { id: string; name: string; displayName: string },
-  existingCredentialIds: string[] = [],
+  existing: readonly KnownCredential[] = [],
   challengeKey: string = user.id
 ): Promise<PublicKeyCredentialCreationOptionsJSON> {
   const challenge = generateChallenge();
@@ -177,11 +193,7 @@ export async function generateRegistrationOptions(
       requireResidentKey: false,
       userVerification: userVerificationRequired(config) ? 'required' : 'preferred'
     },
-    excludeCredentials: existingCredentialIds.map((id) => ({
-      type: 'public-key',
-      id,
-      transports: ['internal', 'hybrid']
-    }))
+    excludeCredentials: describeCredentials(existing)
   };
 }
 
@@ -203,7 +215,7 @@ export async function generateRegistrationOptions(
 export async function generateAuthenticationOptions(
   config: WebAuthnConfig,
   challengeKey: string,
-  credentialIds: string[] = []
+  allowed: readonly KnownCredential[] = []
 ): Promise<PublicKeyCredentialRequestOptionsJSON> {
   const challenge = generateChallenge();
   const timeoutMs = resolveChallengeTimeoutMs(config);
@@ -214,11 +226,7 @@ export async function generateAuthenticationOptions(
     rpId: config.rpId,
     timeout: timeoutMs,
     userVerification: userVerificationRequired(config) ? 'required' : 'preferred',
-    allowCredentials: credentialIds.map((id) => ({
-      type: 'public-key',
-      id,
-      transports: ['internal', 'hybrid']
-    }))
+    allowCredentials: describeCredentials(allowed)
   };
 }
 

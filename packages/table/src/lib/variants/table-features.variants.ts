@@ -44,8 +44,10 @@ export const smartFilterBarVariants = tv({
       '@md:[--blocks-table-tools:capsule]'
     ],
     searchSection: ['w-full min-w-0'],
-    // Touch targets: the menu *triggers* are Buttons, which are 44px high on a
-    // coarse pointer, and this makes them as wide. Triggers carry `aria-haspopup`; the
+    // Touch targets: enlarge the menu *trigger* buttons to the 44px
+    // docs/ResponsiveGuidelines.md asks for. The height is not left to the floor of
+    // Button: an app that takes that off the rows, through the token on an element
+    // around the table, would take it off the toolbar too. Triggers carry `aria-haspopup`; the
     // `:not([popover] *)` guard excludes the panels they open — those are DOM
     // descendants of this toolbar (native top-layer popover, not portalled) and
     // carry their own haspopup controls (e.g. the filter operator selects), so a
@@ -64,6 +66,7 @@ export const smartFilterBarVariants = tv({
     // renders its single tool button inside this same capsule.
     actionsSection: [
       'flex items-center',
+      'pointer-coarse:[&_button[aria-haspopup]:not(:where([popover]_*))]:min-h-11',
       'pointer-coarse:[&_button[aria-haspopup]:not(:where([popover]_*))]:min-w-11'
     ],
     chipsSection: ['w-full'],
@@ -590,6 +593,15 @@ export const filterPanelVariants = tv({
       'bg-surface-subtle border border-border-subtle rounded-modify'
     ],
     footer: ['flex items-center justify-end gap-2 pt-3', 'border-t border-border-subtle']
+  },
+  variants: {
+    surface: {
+      // The popover is the scroll container here, and with a few columns the form is
+      // higher than it. The sections scroll under the buttons, on the popover's own ground.
+      // The 4s are its `p-4`: a sticky box stops at the padding, and the rows showed below it.
+      popover: { footer: 'sticky -bottom-4 -mx-4 -mb-4 bg-surface-elevated px-4 pb-4' },
+      sheet: {}
+    }
   }
 });
 

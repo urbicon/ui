@@ -17,6 +17,7 @@
   let {
     t: tProp,
     token,
+    email,
     loginUrl = '/auth/login',
     apiPath = '/api/auth/reset-password',
     csrf,
@@ -124,6 +125,17 @@
 >
   {#if !success}
     <form onsubmit={handleSubmit} class={cls('flex flex-col gap-4', slotClasses.form)}>
+      {#if email}
+        <Input
+          label={t.auth.forgotPassword.email}
+          type="email"
+          value={email}
+          readonly
+          autoComplete="username"
+          {unstyled}
+          class={slotClasses.field}
+        />
+      {/if}
       <div class={cls('flex flex-col gap-1.5')}>
         <Input
           label={t.auth.resetPassword.password}
