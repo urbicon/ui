@@ -135,9 +135,16 @@ export default {
     nextWeek: 'Next week',
     previousRange: 'Previous range',
     nextRange: 'Next range',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    previousQuarter: 'Previous quarter',
+    nextQuarter: 'Next quarter',
+    previousYear: 'Previous year',
+    nextYear: 'Next year',
     today: 'Today',
     grid: 'Resource timeline',
     occupied: 'Occupied',
+    emptyLane: 'No entries',
     moreItems: '{{count}} more',
     noResources: 'No resources'
   },
@@ -266,6 +273,13 @@ export default {
     areaSummary: 'Area chart, points: {{points}}, series: {{series}}',
     stackedAreaSummary: 'Stacked area chart, points: {{points}}, series: {{series}}',
     donutSummary: 'Donut chart, segments: {{segments}}, total: {{total}}'
+  },
+  sidenote: {
+    label: 'Note',
+    numbered: 'Note {{index}}'
+  },
+  tableOfContents: {
+    label: 'Page contents'
   },
   stepper: {
     optional: 'Optional'

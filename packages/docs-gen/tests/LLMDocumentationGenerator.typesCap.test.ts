@@ -137,7 +137,7 @@ describe('LLMDocumentationGenerator — per-type size cap in the Types section',
   it('names an oversized type no prop leads to, with its size and where it ships', async () => {
     const content = await generateAndRead([SMALL_TYPE, BIG_TYPE]);
     expect(content).toContain(
-      '- `interface HugeLocale` — 60 members. In full: `node_modules/@urbicon-ui/blocks/dist/locales/huge.d.ts`'
+      '- `interface HugeLocale` — 60 members. In full: `node_modules/@urbicon-ui/blocks/dist/types/locales/huge.d.ts`'
     );
     expect(content).not.toContain('key0: string;');
   });

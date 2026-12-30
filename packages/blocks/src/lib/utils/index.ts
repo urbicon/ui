@@ -75,6 +75,7 @@ export type {
   RemoteTextField
 } from './remote-field.svelte';
 export { edgeEnabledIndex, nextEnabledIndex } from './roving';
+export { ScrollSpy } from './scroll-spy.svelte';
 export {
   getTierContext,
   type InteractiveTier,
@@ -102,11 +103,11 @@ export {
   type UseFormFieldReturn,
   useFormField
 } from './use-form-field.svelte';
-// TVConfig/SlotNames must be reachable from the package root: without them a
-// consuming package's `tv()` result is not *nameable* during its declaration
-// emit (TS2883) and svelte-package silently drops that file's .d.ts — every
-// `*Props extends …VariantProps` consumer then loses all variant props.
+// ClassInput/TVConfig/SlotNames must be reachable from the package root: without
+// them a consuming package's `tv()` result is not *nameable* during its
+// declaration emit, and its build fails with TS2883.
 export {
+  type ClassInput,
   cx,
   resolveClassChain,
   type SlotNames,

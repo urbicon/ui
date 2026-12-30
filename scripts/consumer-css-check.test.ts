@@ -61,7 +61,7 @@ function unscopedPackages(withSvelte: boolean): string {
 }
 
 const stylesheetOf = (t: Tree, name: string) =>
-  join(t.dir, 'node_modules', '@urbicon-ui', name, 'dist', 'style', 'index.css');
+  join(t.dir, 'node_modules', '@urbicon-ui', name, 'dist', 'src', 'style', 'index.css');
 
 /** Rewrite one shipped stylesheet's `@source '..'` to `lines`, loudly. */
 function rewriteSource(t: Tree, name: string, lines: string[]) {
@@ -86,9 +86,9 @@ function restorePre314(t: Tree) {
  * too and the table half would pass or fail on a blocks edit.
  */
 function plant(t: Tree, pkg: string, cls: string, ...segments: string[]): string {
-  const file = join(t.dir, 'node_modules', '@urbicon-ui', pkg, 'dist', ...segments);
+  const file = join(t.dir, 'node_modules', '@urbicon-ui', pkg, 'dist', 'src', ...segments);
   writeFileSync(file, `${readFileSync(file, 'utf-8')}\n<div class="${cls}"></div>\n`);
-  return `dist/${segments.join('/')}`;
+  return `dist/src/${segments.join('/')}`;
 }
 
 describe('consumer-css-check', () => {
@@ -96,11 +96,19 @@ describe('consumer-css-check', () => {
     const t = await tree();
     const report = await auditPackage(t, 'table');
     expect(report.stylesheet).toBe(true);
-    expect(report.sources).toContain('node_modules/@urbicon-ui/table/dist/style/..');
+    expect(report.sources).toContain('node_modules/@urbicon-ui/table/dist/src/style/..');
 
     // The classes the tv() configs hold, read by the same scanner the gate
     // uses — not a hand-picked pair that would still pass over an empty set.
-    const variantsDir = join(t.dir, 'node_modules', '@urbicon-ui', 'table', 'dist', 'variants');
+    const variantsDir = join(
+      t.dir,
+      'node_modules',
+      '@urbicon-ui',
+      'table',
+      'dist',
+      'src',
+      'variants'
+    );
     const scanner = new Scanner({});
     const fromVariants = new Set<string>();
     for (const file of readdirSync(variantsDir).filter((f) => f.endsWith('.js'))) {
@@ -126,6 +134,7 @@ describe('consumer-css-check', () => {
       '@urbicon-ui',
       'table',
       'dist',
+      'src',
       'core',
       'TableRow.svelte'
     );
@@ -134,7 +143,7 @@ describe('consumer-css-check', () => {
     // Shipped state: `@source '..'` covers the planted file by construction —
     // that is #314's fix — so the class is present, not uncovered.
     const shipped = await auditPackage(t, 'table');
-    expect(shipped.present.get('bg-fuchsia-500')).toEqual(['dist/core/TableRow.svelte']);
+    expect(shipped.present.get('bg-fuchsia-500')).toEqual(['dist/src/core/TableRow.svelte']);
     expect(shipped.uncovered.map((f) => f.cls)).not.toContain('bg-fuchsia-500');
 
     // Narrowed stylesheet: the same file falls outside the scan and the gate
@@ -143,7 +152,7 @@ describe('consumer-css-check', () => {
     const narrowed = await auditPackage(t, 'table');
     expect(narrowed.uncovered).toContainEqual({
       cls: 'bg-fuchsia-500',
-      files: ['dist/core/TableRow.svelte']
+      files: ['dist/src/core/TableRow.svelte']
     });
   });
 
@@ -168,7 +177,7 @@ describe('consumer-css-check', () => {
     );
 
     const table = await auditPackage(t, 'table');
-    expect(table.sources).toContain('node_modules/@urbicon-ui/table/dist/style/../variants');
+    expect(table.sources).toContain('node_modules/@urbicon-ui/table/dist/src/style/../variants');
     expect(table.uncovered).toContainEqual({ cls: 'bg-fuchsia-500', files: [inTableCore] });
 
     const blocks = await auditPackage(t, 'blocks');

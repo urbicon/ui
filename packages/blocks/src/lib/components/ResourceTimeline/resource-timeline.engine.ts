@@ -20,6 +20,7 @@
 import {
   addDays,
   daysBetween,
+  daysInMonth,
   eachDayOfRange,
   isoToDate,
   startOfWeek,
@@ -34,8 +35,32 @@ import type {
   TimelineLaneContext,
   TimelineRange,
   TimelineResource,
+  TimelineScaleView,
   TimelineSpanContext
 } from './resource-timeline.types';
+
+/** Months in the period of a scale view. The other views count days. */
+const PERIOD_MONTHS: Record<TimelineScaleView, number> = { month: 1, quarter: 3, year: 12 };
+
+/** Whether `view` lays a calendar period out on one scale instead of in day columns. */
+export function isScaleView(view: ResourceTimelineView): view is TimelineScaleView {
+  return view in PERIOD_MONTHS;
+}
+
+/**
+ * `reference`, moved by `delta` periods. The day of the month stays, or becomes the last one of a
+ * shorter month, so a week view opened on the result is still in the month it came from.
+ */
+export function shiftTimelinePeriod(reference: Date, view: TimelineScaleView, delta: number): Date {
+  const month = new Date(
+    reference.getFullYear(),
+    reference.getMonth() + delta * PERIOD_MONTHS[view],
+    1
+  );
+  const last = daysInMonth(month.getFullYear(), month.getMonth());
+  month.setDate(Math.min(reference.getDate(), last));
+  return month;
+}
 
 /** An inclusive day window (both ends are days the timeline renders). */
 export interface TimelineWindow {
@@ -46,7 +71,8 @@ export interface TimelineWindow {
 /**
  * The window a reference date opens.
  *
- * `week` snaps to the ISO week containing `reference`; `days` starts **at**
+ * `week` snaps to the ISO week containing `reference`, and `month`, `quarter` and
+ * `year` to their calendar period; `days` starts **at**
  * `reference` and runs `days` columns forward, so "the next 14 nights" needs no
  * separate anchor prop. Derived here rather than read off
  * `DateGridController.rangeStart/rangeEnd`: those come from `cells`, which pads
@@ -63,9 +89,26 @@ export function getTimelineWindow(
     const start = startOfWeek(reference, weekStartsOn);
     return { start, end: addDays(start, 6) };
   }
+  if (isScaleView(view)) {
+    const months = PERIOD_MONTHS[view];
+    const year = reference.getFullYear();
+    const month = Math.floor(reference.getMonth() / months) * months;
+    return { start: new Date(year, month, 1), end: new Date(year, month + months, 0) };
+  }
   const span = Math.max(1, Math.floor(days));
   const start = stripTime(reference);
   return { start, end: addDays(start, span - 1) };
+}
+
+/** The title of a scale view: "June 2026", "April – June 2026" or "2026". */
+export function formatPeriodTitle(
+  win: TimelineWindow,
+  view: TimelineScaleView,
+  locale: string
+): string {
+  const parts: Intl.DateTimeFormatOptions =
+    view === 'year' ? { year: 'numeric' } : { month: 'long', year: 'numeric' };
+  return new Intl.DateTimeFormat(locale, parts).formatRange(win.start, win.end);
 }
 
 /** Every day of the window, in column order. */

@@ -33,6 +33,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
+      # For `i18n:check`, which builds the i18n package with `svelte-package`.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
       - run: bun install --frozen-lockfile
       - run: bun run lint
       # Every tracked .svelte and .md must be `bun fmt` output; .prettierignore
@@ -77,18 +81,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
       - run: bun install --frozen-lockfile
       # `check` runs over every workspace incl. the consumer apps (docs-app),
       # which type-check against the built package dist + generated api.ts.
       # `build:ts` produces both, so it must run before `check` can gate.
       - run: bun run build:ts
-      # Declaration-emit guard, deliberately between `build:ts` and `check`:
-      # svelte-package drops a file's .d.ts on a failed declaration emit while
-      # still exiting 0, which surfaces in `check` as hundreds of phantom errors
-      # in unrelated components (274 of them on 2026-07-09). Running it here
-      # names the one missing file first. It cannot live in the `build` job —
-      # that job `needs: [typecheck]`, so a drop would fail `check` and skip the
-      # guard entirely, in exactly the case it exists for.
+      # Between `build:ts` and `check` on purpose: a package built before one it
+      # types against ships its variants as `any`, which surfaces in `check` as
+      # hundreds of errors in unrelated components. The guard names the file.
       - run: bun run types:guard
       - run: bun run check
 
@@ -105,6 +108,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
       - run: bun install --frozen-lockfile
       # All of these read generated output, which `build:ts` produces in its
       # closing `docs:gen:ci` step — they cannot run before it.
@@ -185,6 +191,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
       - run: bun install --frozen-lockfile
       # The unit suites import across workspace boundaries, so they need the
       # dependencies built — without this, blocks' tests fail to resolve
@@ -239,6 +248,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
       - run: bun install --frozen-lockfile
       # The suites resolve the workspace packages through their dist/; see `test`.
       - run: bun run build:ts
@@ -314,6 +326,9 @@ jobs:
       # container costs on the tooling side.
       - run: apt-get update && apt-get install -y --no-install-recommends unzip
       - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
       - run: bun install --frozen-lockfile
       - run: bun run build
       # No `playwright install` and no browser cache: the image already carries
@@ -439,6 +454,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
       - run: bun install --frozen-lockfile
       - run: bun run build
       # Consumer-CSS gate: packs every published package that ships `.svelte`,
@@ -491,6 +509,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
       - run: bun install --frozen-lockfile
       - run: bun run build:packages
       # Populates apps/docs/static/*/_catalog.json, which `size`'s

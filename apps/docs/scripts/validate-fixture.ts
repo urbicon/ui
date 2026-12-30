@@ -17,8 +17,8 @@
 import {
   createA2uiProcessor,
   normalizeA2uiPayload
-} from '../../../packages/blocks/dist/components/Chat/A2UIView/a2ui-validate.js';
-import { urbiconA2uiCatalogSpec } from '../../../packages/blocks/dist/components/Chat/A2UIView/urbicon/a2ui-urbicon-registry.js';
+} from '../../../packages/blocks/dist/src/components/Chat/A2UIView/a2ui-validate.js';
+import { urbiconA2uiCatalogSpec } from '../../../packages/blocks/dist/src/components/Chat/A2UIView/urbicon/a2ui-urbicon-registry.js';
 import { BOOKING_SCHEMA } from '../src/lib/booking-schema';
 
 const path =

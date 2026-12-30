@@ -189,7 +189,8 @@ const allNavigationItems: NavItem[] = [
           { name: 'Pagination', href: '/blocks/primitives/pagination' },
           { name: 'SegmentGroup', href: '/blocks/primitives/segment-group' },
           { name: 'Stepper', href: '/blocks/primitives/stepper' },
-          { name: 'Tab', href: '/blocks/primitives/tab' }
+          { name: 'Tab', href: '/blocks/primitives/tab' },
+          { name: 'TableOfContents', href: '/blocks/components/table-of-contents' }
         ]
       },
       {
@@ -212,6 +213,7 @@ const allNavigationItems: NavItem[] = [
           { name: 'QRCode', href: '/blocks/components/qr-code' },
           { name: 'ResourceTimeline', href: '/blocks/components/resource-timeline' },
           { name: 'Sankey', href: '/blocks/components/sankey' },
+          { name: 'Sidenote', href: '/blocks/components/sidenote' },
           { name: 'Sparkline', href: '/blocks/components/sparkline' },
           { name: 'StatTile', href: '/blocks/components/stat-tile' },
           { name: 'Tooltip', href: '/blocks/primitives/tooltip' }
@@ -447,11 +449,6 @@ const allNavigationItems: NavItem[] = [
         href: '/docs/components/playground-configurator'
       },
       { name: 'Section', nameKey: 'nav.section', href: '/docs/components/section' },
-      {
-        name: 'Table of Contents',
-        nameKey: 'nav.tableOfContents',
-        href: '/docs/components/table-of-contents'
-      },
       {
         name: 'Types Reference',
         nameKey: 'nav.typesReference',

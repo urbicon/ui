@@ -31,7 +31,7 @@ export const URBICON_AXES: Readonly<Record<string, Readonly<Record<string, Urbic
   Badge: {
     intent: { values: ["danger", "neutral", "primary", "secondary", "success", "warning"], default: "primary" },
     size: { values: ["lg", "md", "sm", "xs"], default: "md" },
-    variant: { values: ["dot", "filled", "outlined", "soft"], default: "filled" },
+    variant: { values: ["dot", "filled", "outlined", "soft", "text"], default: "filled" },
   },
   Button: {
     intent: { values: ["danger", "neutral", "primary", "secondary", "success", "warning"], default: "neutral" },

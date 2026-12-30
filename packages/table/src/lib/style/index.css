@@ -25,7 +25,7 @@
 /* === TAILWIND SOURCE SCAN === */
 /* Everything the package ships, not a list of directories. `@source` resolves
  * against this file, which sits at `src/lib/style/` in the tree and at
- * `dist/style/` in the tarball, so `..` is the whole library in both — a class
+ * `dist/src/style/` in the tarball, so `..` is the whole library in both — a class
  * cannot be added anywhere in the package and land outside the scan.
  *
  * Naming subdirectories is what a consumer paid for: `@source '../variants'`

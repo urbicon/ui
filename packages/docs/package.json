@@ -1,6 +1,6 @@
 {
   "name": "@urbicon-ui/docs",
-  "version": "8.58.0",
+  "version": "8.59.0",
   "description": "Reusable documentation UI components for Urbicon UI docs sites",
   "license": "MIT",
   "repository": {
@@ -42,14 +42,14 @@
   },
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "svelte": "./dist/index.js",
-      "default": "./dist/index.js"
+      "types": "./dist/types/index.d.ts",
+      "svelte": "./dist/src/index.js",
+      "default": "./dist/src/index.js"
     },
-    "./style/index.css": "./dist/style/index.css",
+    "./style/index.css": "./dist/src/style/index.css",
     "./vite": {
-      "types": "./dist/utils/code-example-plugin.d.ts",
-      "default": "./dist/utils/code-example-plugin.js"
+      "types": "./dist/types/utils/code-example-plugin.d.ts",
+      "default": "./dist/src/utils/code-example-plugin.js"
     }
   },
   "files": [
@@ -59,7 +59,7 @@
     "!dist/**/*.spec.*",
     "!dist/**/__fixtures__/**"
   ],
-  "main": "./dist/index.js",
+  "main": "./dist/src/index.js",
   "peerDependencies": {
     "svelte": "catalog:",
     "shiki": "^4.4.3",
@@ -87,11 +87,11 @@
     "./src/**/*.css",
     "./dist/**/*.css"
   ],
-  "svelte": "./dist/index.js",
+  "svelte": "./dist/src/index.js",
   "type": "module",
   "imports": {
     "#lib": "./src/lib/index.js",
     "#lib/*": "./src/lib/*"
   },
-  "types": "./dist/index.d.ts"
+  "types": "./dist/types/index.d.ts"
 }

@@ -136,9 +136,16 @@ export default {
     nextWeek: 'Nächste Woche',
     previousRange: 'Vorheriger Zeitraum',
     nextRange: 'Nächster Zeitraum',
+    previousMonth: 'Vorheriger Monat',
+    nextMonth: 'Nächster Monat',
+    previousQuarter: 'Vorheriges Quartal',
+    nextQuarter: 'Nächstes Quartal',
+    previousYear: 'Vorheriges Jahr',
+    nextYear: 'Nächstes Jahr',
     today: 'Heute',
     grid: 'Ressourcen-Timeline',
     occupied: 'Belegt',
+    emptyLane: 'Keine Einträge',
     moreItems: '{{count}} weitere',
     noResources: 'Keine Ressourcen'
   },
@@ -268,6 +275,13 @@ export default {
     stackedAreaSummary:
       'Gestapeltes Flächendiagramm, Datenpunkte: {{points}}, Datenreihen: {{series}}',
     donutSummary: 'Ringdiagramm, Segmente: {{segments}}, Summe: {{total}}'
+  },
+  sidenote: {
+    label: 'Anmerkung',
+    numbered: 'Anmerkung {{index}}'
+  },
+  tableOfContents: {
+    label: 'Seiteninhalt'
   },
   stepper: {
     optional: 'Optional'

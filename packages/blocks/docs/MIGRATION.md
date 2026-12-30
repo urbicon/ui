@@ -13,6 +13,29 @@ breaking changes since 8.49.0, and
 [MIGRATION-V8.md § The shape of the change](https://github.com/urbicon/ui/blob/main/packages/table/docs/MIGRATION-V8.md#the-shape-of-the-change)
 for the v8 view-state rewrite.
 
+## 8.60.0
+
+### The files inside `dist` moved
+
+Applies to every package here that ships Svelte or stylesheets: `blocks`, `table`, `auth`, `docs`,
+`i18n` and `sveltekit-utils`. Code and CSS are in `dist/src`, declarations in `dist/types`, and the one
+of a component is called `Button.d.svelte.ts`. Imports by package name, such as
+`@urbicon-ui/blocks/style/index.css`, resolve as before.
+
+What breaks is a path into `dist`, in a test, a script or a `tsconfig`:
+
+| Before                                         | After                                                |
+| ---------------------------------------------- | ---------------------------------------------------- |
+| `@urbicon-ui/blocks/dist/style/semantic.css`   | `@urbicon-ui/blocks/dist/src/style/semantic.css`     |
+| `@urbicon-ui/blocks/dist/index.d.ts`           | `@urbicon-ui/blocks/dist/types/index.d.ts`           |
+| `@urbicon-ui/blocks/dist/…/Button.svelte.d.ts` | `@urbicon-ui/blocks/dist/types/…/Button.d.svelte.ts` |
+
+`git grep -n "@urbicon-ui/[a-z-]*/dist/"` finds them. `@source '…/@urbicon-ui/blocks/dist'` still
+reaches everything, and is not needed next to an import of `style/index.css`.
+
+With TypeScript 7 and `moduleResolution: "nodenext"` the components had no types until now and took any
+prop. They are checked there now, so an upgrade can report errors that were in your code before.
+
 ## 8.59.0
 
 ### A colour ramp follows its 500 stop
@@ -61,8 +84,45 @@ rg -n 'InlineNode|\brenderers\b' --glob '*.{svelte,ts}' src
 - A link in StreamingMarkdown has the look of `<Link>`: its underline sits lower and is quieter, and
   under the pointer the underline darkens instead of the text. `slotClasses.link` still changes it.
 - A link to `#anchor` opens in the same tab, whatever `linkTarget` says.
+- With `linkTarget="_self"` a link to another page of a SvelteKit app no longer reloads it.
 - A line in CodeBlock took its height from the font size around the block, 24 px in most places. It is
   20 px everywhere now.
+
+### TableOfContents and ScrollSpy move from `@urbicon-ui/docs` to blocks
+
+`@urbicon-ui/docs` exports neither of them any more, nor `tableOfContentsVariants`, `TocNavigationItem`
+and the `TableOfContents*` types. `DocsLayout` renders its side column as before.
+
+`ScrollSpy` only changes its import. `TableOfContents` takes a flat list with ranks instead of a nested
+one:
+
+```svelte
+<!-- before -->
+<TableOfContents
+  navigation={[{ id: 'api', title: 'API', children: [{ id: 'props', title: 'Props' }] }]}
+/>
+
+<!-- after -->
+<TableOfContents
+  headings={[
+    { id: 'api', level: 2, text: 'API' },
+    { id: 'props', level: 3, text: 'Props' }
+  ]}
+  subheadings="current"
+/>
+```
+
+`activeSection` is `activeId`, and `trackScroll` is gone: without `activeId` the list follows the
+scroll position. The component is a `<nav>` without a title, a width or a position of its own, and it
+no longer hides on a small screen; `class="sticky top-8 w-52 max-lg:hidden"` gives it all three. The
+links of `related` and the code switch (`showCodeToggle`) are parts of `DocsLayout` now.
+
+`ScrollSpy` marks nothing while the first heading is still below the upper third, where it had kept
+the last section it knew.
+
+```sh
+rg -n 'TableOfContents|ScrollSpy|TocNavigationItem' --glob '*.{svelte,ts}' src
+```
 
 ### Buttons and segments are at least 44 px high on a touch screen
 

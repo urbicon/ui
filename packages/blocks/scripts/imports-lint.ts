@@ -98,6 +98,7 @@ const ALLOWLIST: ReadonlyArray<readonly [edge: string, why: string]> = [
   ['ChatMessageList -> Badge', 'new-message counter on the jump pill'],
   ['ChatMessageList -> EmptyState', 'default empty-conversation state'],
   ['CitationChip -> Popover', 'citation details overlay surface'],
+  ['Sidenote -> Popover', 'the note where the page has no margin'],
   ['ReasoningDisclosure -> Collapsible', 'expand/collapse mechanics'],
   ['ToolCallCard -> Collapsible', 'expand/collapse mechanics (card variant)'],
   ['ToolCallCard -> Badge', 'tool status badge — real styled intent variants'],

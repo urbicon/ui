@@ -11,7 +11,7 @@
   <div class="space-y-10">
     <CodeExample
       title="A long text with its contents"
-      description="size=&quot;lg&quot; gives an article or a guide larger headings with more room around them; the body keeps the font size around it. headingIdPrefix gives each heading an anchor, and markdownHeadings lists the same anchors for a table of contents. The link snippet gets the rendered content of a link as children, so the emphasis inside it stays. headingLevelStart continues the page outline: at 3, ## renders as an h4 under this example's h3 title."
+      description="size=&quot;lg&quot; gives an article or a guide larger headings with more room around them; the body keeps the font size around it. headingIdPrefix gives each heading an anchor, and markdownHeadings lists the same anchors for TableOfContents. The link snippet gets the rendered content of a link as children, so the emphasis inside it stays. headingLevelStart continues the page outline: at 3, ## renders as an h4 under this example's h3 title."
       code={longTextCode}
     >
       <LongText />

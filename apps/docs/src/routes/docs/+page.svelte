@@ -26,7 +26,7 @@
    * component's own `@summary`, which `summary:lint` already gates. A component
    * not named below lands in Content Blocks rather than nowhere.
    */
-  const ANATOMY: readonly string[] = ['DocsLayout', 'Section', 'TableOfContents'];
+  const ANATOMY: readonly string[] = ['DocsLayout', 'Section'];
 
   const catalog = docsCatalog as ReadonlyArray<{
     name: string;

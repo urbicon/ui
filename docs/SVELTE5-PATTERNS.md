@@ -415,6 +415,6 @@ rg "\(\s*i\s*\)\s*\}" packages/ -t svelte
 | `MediaQuery` from `svelte/reactivity` (instance-local, deliberately over `svelte/reactivity/window`) | `Sidebar/Sidebar.svelte`, `Pagination/Pagination.svelte`                      |
 | Generic component                                                                                    | `packages/blocks/src/lib/primitives/Combobox/Combobox.svelte`                 |
 | Attachment factory instead of `bind:this` + `$effect`                                                | `packages/blocks/src/lib/mint/svelte.ts` (`mintAttachment`)                   |
-| `createSubscriber` for an external event source                                                      | `packages/docs/src/lib/stores/scroll-spy.svelte.ts`                           |
+| `createSubscriber` for an external event source                                                      | `packages/blocks/src/lib/utils/scroll-spy.svelte.ts`                          |
 | Explicit override lifetime for a server-writable slot (owned/unowned/SSR-consistent)                 | `packages/table/src/lib/stores/TableStore.svelte.ts` (`createServerSlot`)     |
 | `$props.id()` two-step pattern                                                                       | every primitive with an `id` prop (e.g. `Checkbox`, `RadioItem`, `FormField`) |

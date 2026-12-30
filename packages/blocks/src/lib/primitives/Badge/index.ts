@@ -95,7 +95,7 @@ interface BadgeDotByPurposeProps extends BadgeBaseProps, BadgeDotForbiddenProps 
    */
   purpose: 'dot';
   /** Inert under `purpose="dot"`; accepted only so a leftover `variant` compiles. */
-  variant?: 'filled' | 'outlined' | 'soft' | 'dot';
+  variant?: 'filled' | 'outlined' | 'soft' | 'text' | 'dot';
 }
 
 /**
@@ -131,8 +131,13 @@ interface BadgeStandardProps extends BadgeBaseProps {
    * boolean and picks the default `role` (see there).
    */
   purpose?: 'status' | 'tag' | 'counter' | 'chip';
-  /** Visual variant. `dot` renders a pure indicator (content hidden); the label variants accept the full surface. @default 'filled' */
-  variant?: 'filled' | 'outlined' | 'soft';
+  /**
+   * How much weight the label carries. `text` has no surface: use it for the line
+   * above a headline that names topic or source.
+   * @default 'filled'
+   * @summary How much weight the label carries; `text` has no surface at all.
+   */
+  variant?: 'filled' | 'outlined' | 'soft' | 'text';
   /** Badge content (text, icons, numbers). */
   children?: Snippet;
   /**
@@ -166,7 +171,7 @@ interface BadgeStandardProps extends BadgeBaseProps {
  * Badge props are a discriminated union. The pure-indicator dot — spelled
  * canonically as `purpose="dot"` or via the deprecated `variant="dot"` —
  * forbids `children` / `counter` / `removable` / `interactive` / `onRemove`
- * at the type level, while the label arms (`filled` / `outlined` / `soft`;
+ * at the type level, while the label arms (`filled` / `outlined` / `soft` / `text`;
  * `purpose` `status` / `tag` / `counter` / `chip`) accept the full surface.
  * A badge with an `onclick` handler is announced as a `button` and joins the
  * tab order. A static one takes its role from `purpose`: `status` and `dot`
@@ -179,6 +184,8 @@ interface BadgeStandardProps extends BadgeBaseProps {
  * @tag feedback
  * @synonym chip
  * @synonym tag
+ * @synonym kicker
+ * @synonym eyebrow
  * @related Alert
  * @related Toast
  *

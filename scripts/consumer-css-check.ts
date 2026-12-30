@@ -5,7 +5,7 @@
  *
  * The state this reports was made unrepresentable inside a package by #314:
  * every shipped stylesheet declares `@source '..'`, which is the whole library
- * whether the file sits at `src/lib/style` or `dist/style`. Two things cannot
+ * whether the file sits at `src/lib/style` or `dist/src/style`. Two things cannot
  * be made unrepresentable and only ever show in a consumer's build:
  *
  *   1. A package that ships `.svelte` but exports no stylesheet at all. Its

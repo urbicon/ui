@@ -2,7 +2,7 @@
 <script lang="ts" generics="T = unknown">
   import { resolveDateLocale, useI18n } from '@urbicon-ui/i18n';
   import { useBlocksI18n } from '#lib';
-  import { formatDateRange, stripTime, toIso } from '#lib/date/index.js';
+  import { clampDate, formatDateRange, stripTime, toIso } from '#lib/date/index.js';
   import { getContrastTextColor } from '#lib/internal/contrast.js';
   import {
     DateGridController,
@@ -15,8 +15,16 @@
   import { resolveClassChain } from '#lib/utils/variants.js';
   import type { ResourceTimelineProps } from './index';
   import ResourceTimelineHeader from './ResourceTimelineHeader.svelte';
+  import ResourceTimelineScale from './ResourceTimelineScale.svelte';
   import { setResourceTimelineContext } from './resource-timeline.context';
-  import { getTimelineDays, getTimelineWindow, layoutTimeline } from './resource-timeline.engine';
+  import {
+    formatPeriodTitle,
+    getTimelineDays,
+    getTimelineWindow,
+    isScaleView,
+    layoutTimeline,
+    shiftTimelinePeriod
+  } from './resource-timeline.engine';
   import {
     handleResourceTimelineKeydown,
     type ResourceTimelineKeyboardTarget
@@ -49,6 +57,7 @@
     getLabel,
     getCategoryId,
     categories = [],
+    referenceLines = [],
     // Window
     view = 'week',
     days = 14,
@@ -139,6 +148,8 @@
   const dayCount = $derived(view === 'week' ? 7 : Math.max(1, Math.floor(days)));
   const win = $derived(getTimelineWindow(referenceDate, view, dayCount, weekStartsOn));
   const dayList = $derived(getTimelineDays(win));
+  /** The view, when it is one without day columns. */
+  const scaleView = $derived(isScaleView(view) ? view : undefined);
 
   // Read the prop at call time, not at construction: handing the controller the
   // `isDateDisabled` prop itself would capture whatever it was on the first
@@ -149,7 +160,9 @@
 
   // --- Headless mechanics: navigation, bounds, today. The controller runs in
   // `range` mode for `view="days"` so its span-preserving window clamp applies;
-  // only its *geometry* getters are bypassed (see the window comment above). ---
+  // only its *geometry* getters are bypassed (see the window comment above). The
+  // scale views take its bounds and `today`; `navigate` below steps them itself,
+  // because it would move a window of 31 days by 31 days. ---
   const controller = new DateGridController({
     get referenceDate() {
       return referenceDate;
@@ -188,6 +201,13 @@
     onNavigate: handleNavigate
   });
 
+  function navigate(delta: number) {
+    if (!scaleView) return controller.navigate(delta);
+    const next = clampDate(shiftTimelinePeriod(referenceDate, scaleView, delta), minDate, maxDate);
+    // Held back by a bound: still the same window, so there is nothing to report.
+    if (next < win.start || next > win.end) controller.goTo(next);
+  }
+
   function handleNavigate(next: Date, _range: DateRange) {
     setReference(next);
     const shifted = getTimelineWindow(next, view, dayCount, weekStartsOn);
@@ -217,7 +237,8 @@
       getCategoryId,
       categories,
       window: win,
-      maxRows: maxRowsPerLane
+      // The scale views stack by pixels, and drop what is too much there.
+      maxRows: scaleView ? undefined : maxRowsPerLane
     })
   );
   const laneKeys = $derived(eachKeys(lanes, (lane) => lane.resource.id));
@@ -292,7 +313,7 @@
       focusedLaneRaw = lane;
       focusedDayRaw = day;
     },
-    navigateWindow: (delta) => controller.navigate(delta),
+    navigateWindow: navigate,
     activateCell: (lane, day) => activate(lane, day)
   };
 
@@ -430,7 +451,11 @@
   // UNPADDED window, which the controller's `title` cannot (its range title
   // reads the week-padded cells). ---
   const title = $derived(
-    view === 'week' ? controller.title : formatDateRange(win.start, win.end, resolvedLocale)
+    scaleView
+      ? formatPeriodTitle(win, scaleView, resolvedLocale)
+      : view === 'week'
+        ? controller.title
+        : formatDateRange(win.start, win.end, resolvedLocale)
   );
 
   const headerContext = $derived<TimelineHeaderContext>({
@@ -439,7 +464,7 @@
     rangeEnd: win.end,
     weekNumber: controller.weekNumberFor(referenceDate),
     view,
-    navigate: (delta) => controller.navigate(delta),
+    navigate,
     goToToday: () => controller.goToToday(),
     goTo: (date) => controller.goTo(date),
     canGoBack: controller.canGoBack,
@@ -478,7 +503,7 @@
     get disabled() {
       return disabled;
     },
-    navigate: (delta) => controller.navigate(delta),
+    navigate,
     goToToday: () => controller.goToToday(),
     goTo: (date) => controller.goTo(date),
     get unstyled() {
@@ -525,7 +550,26 @@
        window wider than the viewport scrolls the track instead of the page.
        Without lanes there is no grid at all: a day axis over nothing is a
        skeleton, and the empty state below says the same thing once. -->
-  {#if lanes.length > 0}
+  {#if lanes.length > 0 && scaleView}
+    <ResourceTimelineScale
+      {lanes}
+      window={win}
+      view={scaleView}
+      {weekStartsOn}
+      locale={resolvedLocale}
+      {size}
+      today={highlightToday ? controller.today : undefined}
+      {referenceLines}
+      maxRows={maxRowsPerLane}
+      {disabled}
+      {slot}
+      {getLabel}
+      {onItemClick}
+      {resourceLabel}
+      {groupLabel}
+      span={spanSnippet}
+    />
+  {:else if lanes.length > 0}
     <div
       bind:this={trackEl}
       role="grid"

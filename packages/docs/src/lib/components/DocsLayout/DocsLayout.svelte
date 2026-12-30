@@ -1,16 +1,15 @@
 <script lang="ts">
-  import { Breadcrumb, ListIcon, Popover, resolveClassChain } from '@urbicon-ui/blocks';
+  import { Breadcrumb, ListIcon, Popover, resolveClassChain, ScrollSpy } from '@urbicon-ui/blocks';
   import type { Snippet } from 'svelte';
   import { useDocsI18n } from '#lib/i18n/index.js';
   import {
     CodeVisibilityStore,
     setCodeVisibilityContext
   } from '#lib/stores/code-visibility.svelte.js';
-  import { ScrollSpy } from '#lib/stores/scroll-spy.svelte.js';
   import { provideSectionRegistry } from '../Section/section-registry.svelte.js';
-  import TableOfContents from '../TableOfContents/TableOfContents.svelte';
   import { docsLayoutVariants } from './docslayout.variants';
   import type { DocsLayoutProps } from './index.js';
+  import PageRail from './PageRail.svelte';
   import { getPageNav } from './page-nav';
 
   const dt = useDocsI18n();
@@ -105,13 +104,17 @@
 
   // ONE scrollspy for the whole layout: the sticky-bar badge and the TOC
   // marker read the same instance (the active id is passed down to the TOC
-  // below), so the two can never disagree. Ids include nested children so a
-  // TOC child entry can be the active one. Only the browser reads this; the
-  // server's `spy.active` returns before asking for ids.
-  const navIds = $derived(
-    sections.toc.flatMap((n) => [n.id, ...(n.children?.map((c) => c.id) ?? [])])
+  // below), so the two can never disagree. A nested section is listed too, so
+  // it can be the active one. A derived is evaluated once on the server, at its
+  // first read; that is the rail's, after every section has registered, because
+  // `spy.active` asks for no ids there.
+  const headings = $derived(
+    sections.toc.flatMap(({ id, title, children }) => [
+      { id, level: 2, text: title },
+      ...children.map((child) => ({ id: child.id, level: 3, text: child.title }))
+    ])
   );
-  const spy = new ScrollSpy(() => navIds);
+  const spy = new ScrollSpy(() => headings.map((heading) => heading.id));
   // Reading `spy.active` is what starts the scroll listener, so the read is
   // gated on someone consuming the result: the strip's section badge or the
   // rail's marker. With the strip now rendering for every page that has a
@@ -133,7 +136,7 @@
   const activeTopSection = $derived.by(() => {
     if (!activeSection) return undefined;
     return sections.toc.find(
-      (n) => n.id === activeSection || n.children?.some((c) => c.id === activeSection)
+      (n) => n.id === activeSection || n.children.some((c) => c.id === activeSection)
     );
   });
 
@@ -319,7 +322,7 @@
             without it there is the rail from `lg` up and no table of contents
             below.
 
-            That rule is `max-lg:` against TableOfContents' `max-lg:hidden`:
+            That rule is `max-lg:` against the rail's `max-lg:hidden`:
             Tailwind's two halves of ONE named breakpoint, so exactly one of the
             two is on at every width and no literal can drift from its partner.
             Whether `lg` is the right place for that boundary is a separate
@@ -420,15 +423,8 @@
          the server has all of them. Before the content it would serialise an
          empty list. -->
     {#if showToc}
-      {const toc = $derived(sections.toc)}
-      {#if toc.length > 0}
-        <TableOfContents
-          navigation={toc}
-          {related}
-          {showCodeToggle}
-          position="right"
-          {activeSection}
-        />
+      {#if headings.length > 0}
+        <PageRail {headings} activeId={activeSection} {related} {showCodeToggle} />
       {/if}
     {/if}
   </div>

@@ -12,6 +12,15 @@ This file starts at 8.49.0. The view-state rewrite of v8 and the changes up to 8
 which ships in the same tarball. The components the table is built from break separately, see
 [the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md).
 
+## 8.60.0
+
+### The files inside `dist` moved
+
+Code and CSS are in `dist/src`, declarations in `dist/types`. Imports by package name resolve as
+before; a path into `dist` does not. What to search for, and what changes with TypeScript 7 under
+`moduleResolution: "nodenext"`, is in
+[the blocks guide](https://github.com/urbicon/ui/blob/main/packages/blocks/docs/MIGRATION.md#the-files-inside-dist-moved).
+
 ## 8.59.0
 
 ### Rows with action buttons are taller on a touch screen

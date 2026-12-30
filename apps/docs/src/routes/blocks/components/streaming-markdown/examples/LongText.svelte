@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Link, markdownHeadings, StreamingMarkdown } from '@urbicon-ui/blocks';
+  import { Link, markdownHeadings, StreamingMarkdown, TableOfContents } from '@urbicon-ui/blocks';
   import type { Snippet } from 'svelte';
 
   const content = `Water leaves the tap at the pressure of the tower, not of the pump.
@@ -30,12 +30,8 @@ It refills the tank when demand is low. How often it starts depends on
   <Link {href}>{@render children()}</Link>
 {/snippet}
 
-<div class="max-w-prose">
-  <nav aria-label="Contents" class="mb-6 flex flex-col gap-1">
-    {#each headings as heading (heading.id)}
-      <Link href="#{heading.id}" variant="standalone">{heading.text}</Link>
-    {/each}
-  </nav>
+<div class="max-w-[50ch]">
+  <TableOfContents {headings} class="mb-6" />
 
   <StreamingMarkdown
     {content}

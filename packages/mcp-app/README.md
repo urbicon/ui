@@ -445,7 +445,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { buildViews } from '@urbicon-ui/mcp-app/vite';
 
-// A component library's dist/ — its index.css brings `@source '..'` for all of it.
+// A component library's dist/src — its index.css brings `@source '..'` for all of it.
 const blocks = dirname(
   dirname(realpathSync(fileURLToPath(import.meta.resolve('@urbicon-ui/blocks/style/index.css'))))
 );

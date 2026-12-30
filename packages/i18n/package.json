@@ -1,6 +1,6 @@
 {
   "name": "@urbicon-ui/i18n",
-  "version": "8.58.0",
+  "version": "8.59.0",
   "description": "Runes-based localization for Svelte 5 apps and the Urbicon UI design system",
   "license": "MIT",
   "repository": {
@@ -32,13 +32,13 @@
   },
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "svelte": "./dist/index.js",
-      "default": "./dist/index.js"
+      "types": "./dist/types/index.d.ts",
+      "svelte": "./dist/src/index.js",
+      "default": "./dist/src/index.js"
     },
     "./audit": {
-      "types": "./dist/audit/index.d.ts",
-      "default": "./dist/audit/index.js"
+      "types": "./dist/types/audit/index.d.ts",
+      "default": "./dist/src/audit/index.js"
     }
   },
   "files": [
@@ -49,7 +49,7 @@
     "!dist/**/__fixtures__/**",
     "README.md"
   ],
-  "main": "dist/index.js",
+  "main": "dist/src/index.js",
   "sideEffects": false,
   "peerDependencies": {
     "svelte": "catalog:"
@@ -69,11 +69,11 @@
     "test": "vitest run",
     "test:watch": "vitest"
   },
-  "svelte": "./dist/index.js",
+  "svelte": "./dist/src/index.js",
   "type": "module",
   "imports": {
     "#lib": "./src/lib/index.js",
     "#lib/*": "./src/lib/*"
   },
-  "types": "./dist/index.d.ts"
+  "types": "./dist/types/index.d.ts"
 }

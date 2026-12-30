@@ -200,7 +200,6 @@ export default {
     noteList: 'Hinweisliste',
     playgroundConfigurator: 'Playground-Konfigurator',
     section: 'Abschnitt',
-    tableOfContents: 'Inhaltsverzeichnis',
     typesReference: 'Typen-Referenz',
     tableColumnConfig: 'Spaltenkonfiguration',
     tableFiltering: 'Filtern & Suchen',

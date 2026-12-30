@@ -159,7 +159,7 @@ OS. See [customization](https://ui.urbicon.de/customization).
 
 ## Developing this repo
 
-Bun 1.1+ workspace; Node 22.17+ for tooling.
+Bun 1.1+ workspace; Node 24.22+ (24.x) or 26.9+ for the package build.
 
 ```bash
 bun install
