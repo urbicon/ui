@@ -29,7 +29,7 @@ export const timeInputVariants = tv({
     // are borderless. The focus ring lives here via focus-within so tabbing
     // between segments keeps the whole field lit.
     field: [
-      'inline-flex items-center box-border w-fit',
+      'inline-flex items-center box-border w-fit blocks-touch-height',
       FIELD_SURFACE,
       FIELD_TRANSITION,
       'hover:border-border-default',

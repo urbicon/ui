@@ -23,9 +23,9 @@ an element around it.
 
 A row that shows none of its `TableColumns.actions()` is as high as the others now, with a mouse too.
 It was lower at `md` and `lg`, and a `virtualized` table, which takes the height of one row for all,
-jumped while scrolling. A cell of your own that shows a Button in some rows only still does that on a
-touch screen: put the class `blocks-touch-height` on the element around it, or give the Button
-`min-h-0`.
+jumped while scrolling. A cell of your own that shows a Button or a field in some rows only still
+does that on a touch screen: put the class `blocks-touch-height` on the element around it, or give the
+Button `min-h-0`.
 
 ## 8.58.0
 
