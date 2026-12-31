@@ -244,7 +244,6 @@
         variant="filled"
         intent="primary"
         loading={submitting}
-        disabled={submitting}
         {unstyled}
         class={cls('mt-2 w-full', slotClasses.submit)}
       >
@@ -284,7 +283,6 @@
           variant="filled"
           intent="primary"
           loading={submitting}
-          disabled={submitting}
           {unstyled}
           class={cls('mt-2 w-full', slotClasses.submit)}
         >
@@ -309,7 +307,7 @@
         variant="outlined"
         intent="neutral"
         loading={passkeyLoading}
-        disabled={passkeyLoading || submitting}
+        disabled={submitting}
         onclick={handlePasskeyLogin}
         {unstyled}
         class={cls('w-full')}

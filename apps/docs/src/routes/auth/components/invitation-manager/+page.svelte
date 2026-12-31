@@ -123,9 +123,9 @@
       <Note title="Delete">
         <p>
           Deleting takes effect at once and does not ask first; the link stops working. Only pending
-          invitations have the button. A registered row stays, and its address cannot be invited
-          again, even after the account was deleted. To allow it, call
-          <code>authDeps.repos.invitation.delete(id)</code> on the server.
+          invitations have the button. A registered row stays. Its address can be invited again once
+          no account uses it, because the account was deleted or got another address. The new
+          invitation then replaces the row.
         </p>
       </Note>
       <Note title="After registering">

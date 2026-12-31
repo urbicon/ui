@@ -66,11 +66,11 @@
   const error = $derived(actionError || loadError);
   let loading = $state(true);
   let submitting = $state(false);
-  // The invite URL comes back from the 201 and is shown until the next submit.
-  // It carries the one-time token, so this is the only moment it exists outside
-  // the recipient's mailbox — `list()` cannot return it, because the server
-  // stores only the hash (#68).
-  let lastInvite = $state.raw<{ email: string; url: string; emailed: boolean } | null>(null);
+  // The link to hand over when no mail went out. It holds the
+  // one-time token and `list()` cannot return it, because the server stores only
+  // the hash (#68), so it stays on screen until the next invitation is created: a
+  // refused submit in between must not take it away.
+  let lastInvite = $state.raw<{ id?: string; email: string; url: string } | null>(null);
   let copied = $state(false);
 
   async function copyInviteUrl() {
@@ -111,8 +111,13 @@
 
   async function handleSendInvitation(e: SubmitEvent) {
     e.preventDefault();
+    // Refused here and not by a `disabled` button: a focused control that is
+    // disabled loses focus to <body>.
+    if (submitting) return;
     actionError = '';
     submitting = true;
+    // The field stays editable meanwhile, and the link below names its owner.
+    const invitee = email;
 
     try {
       const res = await csrfFetch(
@@ -120,7 +125,7 @@
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, role, sendEmail })
+          body: JSON.stringify({ email: invitee, role, sendEmail })
         },
         csrf,
         fetcher
@@ -130,10 +135,14 @@
         return;
       }
       const created = await parseJsonBody(res);
-      if (typeof created.inviteUrl === 'string') {
-        lastInvite = { email, url: created.inviteUrl, emailed: created.emailSent === true };
-      }
-      email = '';
+      const { id } = (created.invitation ?? {}) as Partial<InvitationItem>;
+      // A custom backend may return the link beside a sent mail; the invitee has it then.
+      lastInvite =
+        typeof created.inviteUrl === 'string' && created.emailSent !== true
+          ? { id, email: invitee, url: created.inviteUrl }
+          : null;
+      copied = false;
+      if (email === invitee) email = '';
       await loadInvitations();
     } catch {
       actionError = t.auth.errors.networkError;
@@ -158,6 +167,7 @@
       // Drop it locally only once the server confirms — an unchecked optimistic
       // remove would hide a failed delete that still exists on the server.
       invitations = invitations.filter((inv) => inv.id !== id);
+      if (lastInvite?.id === id) lastInvite = null;
     } catch {
       actionError = t.auth.errors.networkError;
     }
@@ -203,7 +213,6 @@
       variant="filled"
       intent="primary"
       loading={submitting}
-      disabled={submitting}
       {unstyled}
       class={cls('w-full sm:w-auto sm:self-start')}
     >
@@ -224,10 +233,8 @@
         slotClasses.inviteLink
       )}
     >
-      <p class={cls('text-text-secondary text-sm')}>
-        {lastInvite.emailed
-          ? t.invitations.linkSentAndCopyable.replace('{email}', lastInvite.email)
-          : t.invitations.linkNotSent.replace('{email}', lastInvite.email)}
+      <p class={cls('text-text-secondary text-sm wrap-anywhere')}>
+        {t.invitations.linkNotSent.replace('{email}', lastInvite.email)}
       </p>
       <div class={cls('flex items-center gap-2')}>
         <code

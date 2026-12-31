@@ -2,12 +2,14 @@ import type { RequestHandler } from '@sveltejs/kit';
 import type { Mock } from 'vitest';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthConfig, AuthUser } from '../../types.js';
+import { createInMemoryRepos } from '../adapters/in-memory.js';
 import type { InvitationRepository, UserRepository } from '../adapters/types.js';
 import type { AuthDeps } from '../deps.js';
 import type { EmailTransport } from '../email/types.js';
 import { createSessionToken } from '../jwt.js';
 import { createMockAuthDeps, createMockInvitation, createMockUser } from '../test-utils.js';
 import { createInvitationHandlers } from './invitation.js';
+import { createRegisterHandler } from './register.js';
 
 type Event = Parameters<RequestHandler>[0];
 
@@ -543,6 +545,148 @@ describe('createInvitationHandlers — POST', () => {
     // separator is `&amp;` because the template escapes for HTML.
     const html = send.mock.calls[0][0].html;
     expect(html).toMatch(/\/auth\/register\?token=[0-9a-f]+&(amp;)?email=invitee%40b\.com/);
+  });
+});
+
+describe('createInvitationHandlers — inviting an address a second time', () => {
+  const EMAIL = 'invitee@b.com';
+
+  /** The real handlers over the in-memory adapter, with an admin who is signed in. */
+  async function world() {
+    const deps = createMockAuthDeps();
+    deps.repos = createInMemoryRepos();
+    const admin = await deps.repos.user.create({
+      email: 'admin@b.com',
+      name: 'Admin',
+      passwordHash: 'x',
+      role: 'admin'
+    });
+    const token = await createSessionToken(
+      { userId: admin.id, email: admin.email, role: admin.role, tokenVersion: 0 },
+      deps.config.jwt
+    );
+    const invitations = createInvitationHandlers(deps, { authorize: () => true, roles: ROLES });
+    const register = createRegisterHandler(deps);
+    return {
+      repos: deps.repos,
+      invite: () =>
+        invitations.POST(
+          makeEvent({ token, body: { email: EMAIL, role: 'member' } })
+        ) as Promise<Response>,
+      register: async (inviteUrl: string) =>
+        register.POST(
+          makeEvent({
+            body: {
+              email: EMAIL,
+              name: 'Invitee',
+              password: 'Str0ng-enough!',
+              token: new URL(inviteUrl).searchParams.get('token')
+            }
+          })
+        ) as Promise<Response>
+    };
+  }
+
+  /** {@link world} after somebody was invited and has registered. */
+  async function worldWithRegistered() {
+    const w = await world();
+    const { inviteUrl } = await (await w.invite()).json();
+    expect((await w.register(inviteUrl)).status).toBe(201);
+    const user = await w.repos.user.findByEmail(EMAIL);
+    if (!user) throw new Error('registration left no account');
+    return { ...w, user, inviteUrl: inviteUrl as string };
+  }
+
+  it('refuses while the account from the first invitation has the address', async () => {
+    const w = await worldWithRegistered();
+    const before = await w.repos.invitation.list();
+
+    const res = await w.invite();
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('email_taken');
+    expect(await w.repos.invitation.list()).toEqual(before);
+  });
+
+  it.each([
+    {
+      name: 'was deleted',
+      leave: (repos: AuthDeps['repos'], id: string) => repos.user.delete(id)
+    },
+    {
+      name: 'has another address now',
+      leave: async (repos: AuthDeps['repos'], id: string) => {
+        await repos.user.setEmailChangeToken(id, 'new@b.com', 'h', new Date(Date.now() + 60_000));
+        await repos.user.consumeEmailChangeToken('h');
+      }
+    }
+  ])('replaces a used invitation once its account $name', async ({ leave }) => {
+    const w = await worldWithRegistered();
+    await leave(w.repos, w.user.id);
+    expect(await w.repos.user.findByEmail(EMAIL)).toBeNull();
+
+    const res = await w.invite();
+
+    expect(res.status).toBe(201);
+    const { inviteUrl } = await res.json();
+    const rows = await w.repos.invitation.list();
+    expect(rows.map(({ email, usedAt }) => ({ email, usedAt }))).toEqual([
+      { email: EMAIL, usedAt: null }
+    ]);
+    // The spent link stays spent, and the new one works.
+    expect((await w.register(w.inviteUrl)).status).toBe(403);
+    expect((await w.register(inviteUrl)).status).toBe(201);
+  });
+
+  it('keeps an unused invitation in the way, expired or not', async () => {
+    for (const expiresAt of [new Date(Date.now() + 60_000), new Date(Date.now() - 60_000)]) {
+      const w = await world();
+      const { id } = await w.repos.invitation.create({
+        email: EMAIL,
+        role: 'member',
+        invitedById: 'admin',
+        tokenHash: 'h',
+        expiresAt
+      });
+
+      const res = await w.invite();
+
+      expect(res.status).toBe(409);
+      expect((await res.json()).code).toBe('email_invited');
+      expect((await w.repos.invitation.list()).map((i) => i.id)).toEqual([id]);
+    }
+  });
+
+  it('sees the account of a registration that finishes between its two lookups', async () => {
+    const w = await world();
+    const { inviteUrl } = await (await w.invite()).json();
+    // Whichever lookup comes first, the registration completes right before the second.
+    let lookups = 0;
+    for (const repo of [w.repos.user, w.repos.invitation]) {
+      const find = repo.findByEmail.bind(repo) as (email: string) => Promise<never>;
+      repo.findByEmail = async (email: string) => {
+        if (email === EMAIL && ++lookups === 2) await w.register(inviteUrl);
+        return find(email);
+      };
+    }
+
+    const res = await w.invite();
+
+    expect((await res.json()).code).toBe('email_taken');
+    const rows = await w.repos.invitation.list();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].usedAt).not.toBeNull();
+  });
+
+  it('leaves one invitation when two admins replace the used one at once', async () => {
+    const w = await worldWithRegistered();
+    await w.repos.user.delete(w.user.id);
+
+    const results = await Promise.allSettled([w.invite(), w.invite()]);
+
+    const created = results.filter((r) => r.status === 'fulfilled' && r.value.status === 201);
+    expect(created).toHaveLength(1);
+    expect(await w.repos.invitation.list()).toHaveLength(1);
   });
 });
 

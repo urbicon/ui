@@ -278,7 +278,7 @@ export const de = {
     setupTitle: 'Zwei-Faktor-Authentifizierung einrichten',
     setupScan:
       'Scanne diesen QR-Code mit deiner Authenticator-App oder gib den Schlüssel manuell ein.',
-    setupSecret: 'Einrichtungsschlüssel',
+    setupSecret: 'Einrichtungsschlüssel für deine Authenticator-App',
     setupCode: 'Gib den 6-stelligen Code ein',
     setupConfirm: 'Bestätigen und aktivieren',
     cancel: 'Abbrechen',

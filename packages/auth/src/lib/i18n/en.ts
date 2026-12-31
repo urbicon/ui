@@ -269,7 +269,7 @@ export const en = {
     disable: 'Disable two-factor authentication',
     setupTitle: 'Set up two-factor authentication',
     setupScan: 'Scan this QR code with your authenticator app, or enter the key manually.',
-    setupSecret: 'Setup key',
+    setupSecret: 'Setup key for your authenticator app',
     setupCode: 'Enter the 6-digit code',
     setupConfirm: 'Confirm and enable',
     cancel: 'Cancel',

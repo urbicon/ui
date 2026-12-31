@@ -200,7 +200,6 @@
       variant="filled"
       intent="primary"
       loading={submitting}
-      disabled={submitting}
       {unstyled}
       class={cls('mt-2 w-full', slotClasses.submit)}
     >

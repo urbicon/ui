@@ -168,10 +168,10 @@
 </script>
 
 <div class={cls('flex flex-col gap-4', resolveClassChain(slotClasses.root, className))}>
-  <div class={cls('flex items-center justify-between gap-4')}>
+  <div class={cls('flex flex-wrap items-center justify-between gap-x-4 gap-y-2')}>
     <svelte:element
       this={headingTag(headingLevel)}
-      class={cls('text-text-primary min-w-0 truncate text-lg font-semibold', slotClasses.title)}
+      class={cls('text-text-primary text-lg font-semibold', slotClasses.title)}
     >
       {t.sessions.title}
     </svelte:element>
@@ -181,7 +181,6 @@
         intent="danger"
         size="sm"
         loading={revokingOthers}
-        disabled={revokingOthers}
         onclick={signOutOthers}
         {unstyled}
         class={cls('shrink-0')}
@@ -237,7 +236,6 @@
               intent="danger"
               size="sm"
               loading={revokingId === session.id}
-              disabled={revokingId === session.id}
               onclick={() => revokeSession(session.id)}
               {unstyled}
               class={cls('shrink-0')}

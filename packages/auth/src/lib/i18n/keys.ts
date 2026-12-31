@@ -293,7 +293,13 @@ export interface AuthLocale {
     empty: string;
     sendEmail: string;
     registered: string;
+    /**
+     * @deprecated Not rendered. It announces a link after a sent mail, and
+     * `createInvitationHandlers` returns none then. Kept so that bundles and
+     * overrides that set it still compile.
+     */
     linkSentAndCopyable: string;
+    /** Above the one-time link, which the panel shows only when no mail went out. */
     linkNotSent: string;
     linkCopy: string;
     linkCopied: string;
@@ -399,7 +405,9 @@ export interface AuthLocale {
     // Setup
     /** Heading of the setup step — the element focus moves to when the step opens. */
     setupTitle: string;
+    /** Shown with the `qr` snippet and only then: without one there is nothing to scan. */
     setupScan: string;
+    /** Labels the key. Without a `qr` snippet it is all that says where the key goes. */
     setupSecret: string;
     setupCode: string;
     setupConfirm: string;
