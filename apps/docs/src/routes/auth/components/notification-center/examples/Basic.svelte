@@ -1,36 +1,18 @@
+<!-- src/routes/notifications/+page.svelte -->
 <script lang="ts">
-  import { NotificationCenter } from '@urbicon-ui/auth';
-  import type { NotificationRecord } from '@urbicon-ui/auth/server';
+  import { createNotificationStore, NotificationCenter } from '@urbicon-ui/auth';
+  import { onMount } from 'svelte';
 
-  const demoNotifications: NotificationRecord[] = [
-    {
-      id: '1',
-      userId: 'demo',
-      title: 'Welcome!',
-      body: 'Your account has been created.',
-      typeKey: 'welcome',
-      url: null,
-      icon: null,
-      createdAt: new Date(Date.now() - 5 * 60000),
-      readAt: null
-    },
-    {
-      id: '2',
-      userId: 'demo',
-      title: 'New feature available',
-      body: 'Passkey login is now supported.',
-      typeKey: 'feature',
-      url: null,
-      icon: null,
-      createdAt: new Date(Date.now() - 3600000),
-      readAt: new Date()
-    }
-  ];
+  const store = createNotificationStore();
+
+  onMount(() => {
+    store.load();
+  });
 </script>
 
 <NotificationCenter
-  notifications={demoNotifications}
-  onMarkAsRead={(id) => console.log('Mark as read:', id)}
-  onMarkAllAsRead={() => console.log('Mark all as read')}
-  onDelete={(id) => console.log('Delete:', id)}
+  notifications={store.notifications}
+  onMarkAsRead={store.markAsRead}
+  onMarkAllAsRead={store.markAllAsRead}
+  onDelete={store.delete}
 />
