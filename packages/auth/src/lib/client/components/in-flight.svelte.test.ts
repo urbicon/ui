@@ -13,7 +13,7 @@ import RegisterPage from './RegisterPage/RegisterPage.svelte';
 import ResetPasswordPage from './ResetPasswordPage/ResetPasswordPage.svelte';
 import TwoFactorManager from './TwoFactorManager/TwoFactorManager.svelte';
 
-// Every form of the package while its request runs: the button stays enabled,
+// The forms below while their request runs: the button stays enabled,
 // because a disabled one drops keyboard focus to <body>, so refusing a second
 // submit is the handler's job. Where focus really goes is measured in
 // e2e/auth-panels.spec.ts; jsdom leaves it on a disabled control.

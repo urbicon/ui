@@ -162,6 +162,43 @@ describe('InvitationManager (component)', () => {
       expect(screen.getAllByRole('listitem')).toHaveLength(2);
     });
 
+    it('is not offered when a backend returns it beside a sent mail', async () => {
+      render({
+        fetcher: fetcherReturning(
+          list(),
+          jsonResponse(201, { inviteUrl: LINK, emailSent: true }),
+          list('first@example.com')
+        )
+      });
+      await settle();
+      await invite('first@example.com');
+
+      expect(screen.queryByText(LINK)).toBeNull();
+      expect(screen.queryByText(/No email was sent/)).toBeNull();
+    });
+
+    it('leaves an address alone that was typed while the request ran', async () => {
+      let answer: ((res: Response) => void) | undefined;
+      const answers = [
+        list(),
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+        list('first@example.com')
+      ];
+      render({ fetcher: (async () => answers.shift()) as unknown as typeof fetch });
+      await settle();
+      await invite('first@example.com');
+      const field = screen.getByLabelText(/Email address/) as HTMLInputElement;
+      await userEvent.clear(field);
+      await userEvent.type(field, 'second@example.com');
+
+      answer?.(linked());
+      await settle();
+
+      expect(field.value).toBe('second@example.com');
+    });
+
     it('stays when the next submit is refused', async () => {
       render({
         fetcher: fetcherReturning(

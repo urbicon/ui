@@ -66,7 +66,7 @@
   const error = $derived(actionError || loadError);
   let loading = $state(true);
   let submitting = $state(false);
-  // The 201 carries the invite URL only when no mail went out. It holds the
+  // The link to hand over when no mail went out. It holds the
   // one-time token and `list()` cannot return it, because the server stores only
   // the hash (#68), so it stays on screen until the next invitation is created: a
   // refused submit in between must not take it away.
@@ -136,12 +136,13 @@
       }
       const created = await parseJsonBody(res);
       const { id } = (created.invitation ?? {}) as Partial<InvitationItem>;
+      // A backend of its own may return the link beside a sent mail; the invitee has it then.
       lastInvite =
-        typeof created.inviteUrl === 'string'
+        typeof created.inviteUrl === 'string' && created.emailSent !== true
           ? { id, email: invitee, url: created.inviteUrl }
           : null;
       copied = false;
-      email = '';
+      if (email === invitee) email = '';
       await loadInvitations();
     } catch {
       actionError = t.auth.errors.networkError;
@@ -232,7 +233,7 @@
         slotClasses.inviteLink
       )}
     >
-      <p class={cls('text-text-secondary text-sm')}>
+      <p class={cls('text-text-secondary text-sm wrap-anywhere')}>
         {t.invitations.linkNotSent.replace('{email}', lastInvite.email)}
       </p>
       <div class={cls('flex items-center gap-2')}>

@@ -24,7 +24,7 @@ const fill = async (scope: Locator, fields: Record<string, string>) => {
 
 const PASSWORD = 'Str0ng-enough!';
 
-/** Everything in the package that sends, and what has to be typed before it does. */
+/** Buttons that send, and what has to be typed before they do. */
 const SENDS: Array<{
   panel: string;
   button: string;
