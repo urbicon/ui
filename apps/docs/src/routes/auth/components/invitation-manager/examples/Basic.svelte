@@ -3,8 +3,9 @@
   import { InvitationManager } from '@urbicon-ui/auth';
 
   const roles = [
-    { value: 'ADMIN', label: 'Admin' },
-    { value: 'USER', label: 'User' }
+    // The form preselects the first one
+    { value: 'USER', label: 'User' },
+    { value: 'ADMIN', label: 'Admin' }
   ];
 </script>
 
