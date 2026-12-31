@@ -3,9 +3,9 @@ import type { PartialAuthLocale } from '../../../i18n/keys.js';
 
 /**
  * @summary The list behind the bell: read it, clear it, or find it empty.
- * @description Menu-ready notification list with mark-as-read, delete, and empty state.
- * Renders each notification as a clickable card with timestamp. Feed it from `createNotificationStore`,
- * whose routes are served by the `createNotificationsHandlers` server factory.
+ * @description A list of notifications with their age, a delete button per row, "Mark all as read"
+ * and a text for the empty list. It shows what you pass and changes nothing itself. Feed it from
+ * `createNotificationStore`, whose routes `createNotificationsHandlers` serves on the server.
  *
  * @tag feedback
  * @related NotificationBadge
@@ -13,9 +13,11 @@ import type { PartialAuthLocale } from '../../../i18n/keys.js';
  *
  * @example
  * ```svelte
- * <NotificationCenter {t} notifications={store.notifications}
- *   onMarkAsRead={(id) => store.markAsRead(id)}
- *   onMarkAllAsRead={() => store.markAllAsRead()}
+ * <NotificationCenter
+ *   notifications={store.notifications}
+ *   onMarkAsRead={store.markAsRead}
+ *   onMarkAllAsRead={store.markAllAsRead}
+ *   onDelete={store.delete}
  * />
  * ```
  */
@@ -26,25 +28,35 @@ export interface NotificationCenterProps {
    * from a single string to a whole tree.
    */
   t?: PartialAuthLocale;
-  /** Notification records to display, one row per `id`: of two records sharing one, the first. */
+  /**
+   * The notifications, in the order you want them shown. If an `id` occurs twice, only its first
+   * record gets a row.
+   */
   notifications: import('../../../server/adapters/types.js').NotificationRecord[];
-  /** Called when a single notification is marked as read. */
+  /**
+   * Called when the user clicks an unread row, just before `onNotificationClick`. The row looks
+   * read once its record in `notifications` has a `readAt`.
+   */
   onMarkAsRead?: (id: string) => void;
-  /** Called when all notifications are marked as read. */
+  /** Called by the "Mark all as read" button, which is there while something is unread. */
   onMarkAllAsRead?: () => void;
-  /** Called when a notification is deleted. */
+  /**
+   * Called by the × on a row. The row goes once you drop its record from `notifications`. The × is
+   * always there and does nothing without this callback.
+   */
   onDelete?: (id: string) => void;
   /**
-   * Called when a notification is clicked (e.g. to navigate to a URL).
-   * SECURITY: `notification.url` is DB-/server-sourced and untrusted; before
-   * passing it to `goto()` / `window.location`, validate it is same-origin or
-   * relative (reject `javascript:` and absolute cross-origin URLs). Never
-   * navigate to a raw `notification.url`.
+   * Called when the user clicks a row, read or unread. Never navigate to `notification.url` as it
+   * is: it comes from your database and may point anywhere. `sanitizeRedirect(notification.url, '')`
+   * returns it only if it is a path inside your app.
    */
   onNotificationClick?: (
     notification: import('../../../server/adapters/types.js').NotificationRecord
   ) => void;
-  /** Custom notification item renderer. */
+  /**
+   * Your own content for a row. It replaces everything in it, the delete button and the click
+   * included.
+   */
   item?: Snippet<[import('../../../server/adapters/types.js').NotificationRecord]>;
   /**
    * Heading level of the component's title, clamped to 1..6. `h2` fits a

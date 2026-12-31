@@ -25,7 +25,7 @@ import type { PartialAuthLocale } from '../../../i18n/keys.js';
  *
  * @example
  * ```svelte
- * <NotificationBadge count={store.unreadCount} onclick={() => (open = !open)} />
+ * <NotificationBadge count={store.unreadCount} />
  * ```
  */
 export interface NotificationBadgeProps
@@ -36,9 +36,12 @@ export interface NotificationBadgeProps
    * from a single string to a whole tree.
    */
   t?: PartialAuthLocale;
-  /** Number of unread notifications. Badge hidden when 0. */
+  /** How many are unread. At 0 nothing is rendered; above 99 the badge says `99+`. */
   count: number;
-  /** Click handler (e.g. toggle notification center). Also what makes the badge a `button` and a tab stop. */
+  /**
+   * Makes the badge itself a button. It is gone at 0, and its click with it, so a click that opens
+   * the notifications belongs on the bell.
+   */
   onclick?: () => void;
   /** Strip all default styling. */
   unstyled?: boolean;
@@ -54,12 +57,9 @@ export interface NotificationBadgeProps
   /** Extra classes on the root element. */
   class?: string;
   /**
-   * ARIA role, passed straight to `Badge` — its type, so the two cannot drift.
-   * Leave unset to take the derived one: `button` with an `onclick`, `status`
-   * (a polite live region) without. It narrows what the badge is announced as;
-   * it does not make it operable, so `role="button"` without an `onclick` is a
-   * button nothing can activate.
-   * @summary Announced role; without it the badge is a button when clickable, a polite status otherwise.
+   * How assistive technology announces the badge. Unset, it is a `button` with an `onclick` and a
+   * `status` without, which reads a changed count out. Setting `button` does not make it clickable.
+   * @summary Announced role; unset, a button when clickable and a status otherwise.
    */
   role?: BadgeProps['role'];
 }

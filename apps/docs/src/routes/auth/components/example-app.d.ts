@@ -3,6 +3,7 @@
 
 declare module '#lib/server/auth-setup.js' {
   export const authDeps: import('@urbicon-ui/auth/server').AuthDeps<'ADMIN' | 'USER'>;
+  export const repos: import('@urbicon-ui/auth/server').Repositories<'ADMIN' | 'USER'>;
 }
 
 declare module '#lib/server/invitations.js' {
@@ -25,4 +26,25 @@ declare module '#lib/server/two-factor.js' {
   export const twoFactor: ReturnType<
     typeof import('@urbicon-ui/auth/server').createTwoFactorHandlers
   >;
+}
+
+declare module '#lib/server/notifications.js' {
+  type Server = typeof import('@urbicon-ui/auth/server');
+  export const notifications: import('@urbicon-ui/auth/server').NotificationService;
+  export const routes: ReturnType<Server['createNotificationsHandlers']>;
+  export const sse: import('@urbicon-ui/auth/server').SSEManager;
+  export const pushRoute: ReturnType<Server['createPushSubscriptionHandler']>;
+}
+
+declare module '#lib/NotificationBell.svelte' {
+  const NotificationBell: import('svelte').Component;
+  export default NotificationBell;
+}
+
+declare module '$app/env/private' {
+  export const VAPID_PRIVATE_KEY: string;
+}
+
+declare module '$app/env/public' {
+  export const VAPID_PUBLIC_KEY: string;
 }

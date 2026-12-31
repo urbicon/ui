@@ -1,14 +1,20 @@
+<!-- src/routes/auth/register/+page.svelte -->
 <script lang="ts">
   import { RegisterPage } from '@urbicon-ui/auth';
   import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import { page } from '$app/state';
+
+  // The invitation link is /auth/register?token=…&email=…
+  const token = $derived(page.url.searchParams.get('token'));
+  const email = $derived(page.url.searchParams.get('email'));
 </script>
 
-<!-- The invitation link is /auth/register?token=<secret>&email=<invitee>; the
-     token is the proof of invitation, so read both off the URL. -->
-<RegisterPage
-  token={page.url.searchParams.get('token') ?? ''}
-  defaultEmail={page.url.searchParams.get('email') ?? ''}
-  onSuccess={() => goto(resolve('/'))}
-/>
+{#if token}
+  <RegisterPage
+    {token}
+    defaultEmail={email ?? ''}
+    onSuccess={() => goto('/', { refreshAll: true })}
+  />
+{:else}
+  <p>You need an invitation to create an account.</p>
+{/if}

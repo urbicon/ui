@@ -188,13 +188,12 @@
   // what checks the accessors. With Column<Order>[], a first argument that is
   // not a primitive-valued key of the row is a type error.
   //
-  // `priority: 2` makes customer the second line of a mobile card. Below
-  // `cardsBelow` — measured on the table's own container, not the window — the
-  // grid is replaced by one card per row, and those cards fire onRowClick and
-  // carry the active rail exactly like the rows do.
+  // Below `cardsBelow` — measured on the table's own container, not the window — the
+  // grid is replaced by one card per row, with the first two columns as its title
+  // and subtitle. The cards fire onRowClick and carry the active rail like the rows.
   const columns: Column<Order>[] = [
     TableColumns.text('id', 'Order', { width: '110px', groupable: false, hideable: false }),
-    TableColumns.text('customer', 'Customer', { priority: 2 }),
+    TableColumns.text('customer', 'Customer'),
     TableColumns.status('status', 'Status', { statusMap: ORDER_STATUS }),
     TableColumns.number('total', 'Total', { format: 'currency', currency: 'EUR', groupable: false })
   ];
@@ -260,13 +259,12 @@
   // what checks the accessors. With Column<Order>[], a first argument that is
   // not a primitive-valued key of the row is a type error.
   //
-  // priority: 2 makes customer the second line of a mobile card. Below
-  // cardsBelow — measured on the table's own container, not the window — the
-  // grid is replaced by one card per row, and those cards fire onRowClick and
-  // carry the active rail exactly like the rows do.
+  // Below cardsBelow — measured on the table's own container, not the window — the
+  // grid is replaced by one card per row, with the first two columns as its title
+  // and subtitle. The cards fire onRowClick and carry the active rail like the rows.
   const columns: Column<Order>[] = [
     TableColumns.text('id', 'Order', { width: '110px', groupable: false, hideable: false }),
-    TableColumns.text('customer', 'Customer', { priority: 2 }),
+    TableColumns.text('customer', 'Customer'),
     TableColumns.status('status', 'Status', { statusMap: ORDER_STATUS }),
     TableColumns.number('total', 'Total', { format: 'currency', currency: 'EUR', groupable: false })
   ];

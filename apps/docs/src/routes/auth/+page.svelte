@@ -3,78 +3,98 @@
   import { CodeExample, DocsLayout as DocsPageLayout, InfoCard, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
+  import loginPageCode from './components/login-page/examples/Basic.svelte?raw';
+  import loginRoute from './components/login-page/examples/routes/login.ts?raw';
+  import authSetupCode from './examples/auth-setup.ts?raw';
+  import hookCode from './examples/hook.ts?raw';
+  import logoutRoute from './examples/logout.ts?raw';
 
-  const depsCode = `// src/lib/server/auth.ts
+  const localsCode = `// src/app.d.ts
+import type { AuthUser } from '@urbicon-ui/auth';
+
+declare global {
+  namespace App {
+    interface Locals {
+      user: AuthUser | null;
+    }
+  }
+}
+
+export {};`;
+
+  const productionCode = `// src/lib/server/auth-setup.ts
 import { createAuthDeps } from '@urbicon-ui/auth/server';
 import { createPrismaRepos } from '@urbicon-ui/auth/server/adapters/prisma';
-import { createLettermintTransport } from '@urbicon-ui/auth/server/email/lettermint';
-import { prisma } from '#lib/server/db.js';
-import { appLogger } from '#lib/server/logging.js';
-// The three are declared in src/env.ts (defineEnvVars from '@sveltejs/kit/env').
+import {
+  createLettermintTransport
+} from '@urbicon-ui/auth/server/email/lettermint';
 import { APP_URL, JWT_SECRET, LETTERMINT_TOKEN } from '$app/env/private';
+import { prisma } from '#lib/server/db.js'; // your Prisma client
+import { appLogger } from '#lib/server/logging.js'; // your logger
 
 export const authDeps = createAuthDeps({
   config: {
-    // Required, and never derived from request.url — the Host header is
-    // attacker-controlled and would point reset links at their domain.
+    // The public address of your app. Never take it from request.url: an
+    // attacker controls the Host header and could point reset links at
+    // their own domain.
     appUrl: APP_URL,
     jwt: { secret: JWT_SECRET },
-    password: { minLength: 8 },
-    lockout: { maxAttempts: 5, durationMinutes: 15 },
-    routes: { loginPage: '/auth/login' },
     logger: appLogger
   },
-  // Same sink: a missing Prisma model drops its feature, reported here.
   repos: createPrismaRepos(prisma, { logger: appLogger }),
-  email: createLettermintTransport({ token: LETTERMINT_TOKEN, from: 'noreply@example.com' })
+  email: createLettermintTransport({
+    token: LETTERMINT_TOKEN,
+    from: 'noreply@example.com'
+  })
 });`;
 
-  const hookCode = `// src/hooks.server.ts
-import { createAuthHandle, DEFAULT_PUBLIC_ROUTES } from '@urbicon-ui/auth/server';
-import { authDeps } from '#lib/server/auth.js';
+  const envCode = `// src/env.ts
+import { defineEnvVars } from '@sveltejs/kit/env';
 
-export const handle = createAuthHandle({
-  config: authDeps.config,
-  repos: authDeps.repos,
-  // publicRoutes REPLACES the defaults, so spread them in — without that the
-  // /api/auth/* endpoints below lose their exemption and login answers 401.
-  // A string is a startsWith prefix ('/' alone would exempt the whole app);
-  // the exact form publishes one pathname — here the landing page. A site
-  // that is public except for one area passes a predicate instead, public
-  // only on a literal true. With the protected routes in a route group,
-  // src/routes/(admin)/…, decide on the resolved route, not the address,
-  // which still carries paths.base and precedes any reroute:
-  //   publicRoutes: (_, event) => !event.route.id?.includes('/(admin)')
-  publicRoutes: [...DEFAULT_PUBLIC_ROUTES, { path: '/', exact: true }, '/pricing']
+export const variables = defineEnvVars({
+  APP_URL: {},
+  JWT_SECRET: {}, // long and random: openssl rand -base64 32
+  LETTERMINT_TOKEN: {},
+  FIRST_USER_PASSWORD: {} // only until the first user exists
 });`;
 
-  const handlersCode = `// Each auth flow needs a SvelteKit API route:
-// src/routes/api/auth/login/+server.ts
-import { createLoginHandler } from '@urbicon-ui/auth/server';
-import { authDeps } from '#lib/server/auth.js';
-export const POST = createLoginHandler(authDeps);
+  const firstUserCode = `// src/hooks.server.ts, next to \`handle\` and its imports
+import { hashPassword } from '@urbicon-ui/auth/server';
+import { FIRST_USER_PASSWORD } from '$app/env/private';
 
-// src/routes/api/auth/register/+server.ts
-import { createRegisterHandler } from '@urbicon-ui/auth/server';
-import { authDeps } from '#lib/server/auth.js';
-export const POST = createRegisterHandler(authDeps);
-
-// src/routes/api/auth/forgot-password/+server.ts
-import { createForgotPasswordHandler } from '@urbicon-ui/auth/server';
-import { authDeps } from '#lib/server/auth.js';
-export const POST = createForgotPasswordHandler(authDeps);
-
-// Same pattern for: reset-password, verify-email, logout, me`;
-
-  const uiCode =
-    '<!-- src/routes/auth/login/+page.svelte -->\n<' +
-    "script>\n  import { LoginPage } from '@urbicon-ui/auth';\n  import { goto } from '$app/navigation';\n</" +
-    'script>\n\n<!-- Locale comes from the i18n context -->\n<LoginPage\n  onSuccess={() => goto(\'/\')}\n  passkeyApiPath="/api/auth/passkey"\n  rememberMe\n/>';
+// SvelteKit calls \`init\` once, when the server starts
+export async function init() {
+  const { user } = authDeps.repos;
+  if (await user.findByEmail('you@example.com')) return;
+  await user.create({
+    email: 'you@example.com',
+    name: 'You',
+    role: 'ADMIN',
+    passwordHash: await hashPassword(FIRST_USER_PASSWORD)
+  });
+}`;
 
   const cssCode = `/* app.css */
 @import 'tailwindcss';
-@import '@urbicon-ui/blocks/style/index.css'; /* tokens + the blocks @source */
-@import '@urbicon-ui/auth/style/index.css'; /* the auth @source */`;
+@import '@urbicon-ui/blocks/style/index.css';
+@import '@urbicon-ui/auth/style/index.css'; /* after the blocks one */`;
+
+  const routesCode = [loginRoute, logoutRoute].join('\n').trimEnd();
+
+  // Handler, route below /api/auth/, exported method, used by
+  const routeTable = [
+    ['createRegisterHandler', 'register', 'POST', 'RegisterPage'],
+    [
+      'createPasswordPolicyHandler',
+      'password-policy',
+      'GET',
+      'RegisterPage, ResetPasswordPage, AccountSettings'
+    ],
+    ['createVerifyEmailHandler', 'verify-email', 'POST', 'VerifyEmailPage'],
+    ['createForgotPasswordHandler', 'forgot-password', 'POST', 'ForgotPasswordPage'],
+    ['createResetPasswordHandler', 'reset-password', 'POST', 'ResetPasswordPage'],
+    ['createMeHandler', 'me', 'GET', 'createAuthStore']
+  ];
 
   const handlerTable = [
     ['LoginPage', 'createLoginHandler', '/api/auth/login', 'PBKDF2 verify, lockout, JWT session'],
@@ -103,7 +123,12 @@ export const POST = createForgotPasswordHandler(authDeps);
       'SHA-256 token check'
     ],
     ['PasskeyManager', 'createPasskeyHandlers', '/api/auth/passkey/*', 'WebAuthn CBOR/COSE verify'],
-    ['InvitationManager', 'createInvitationHandlers', '/api/invitations', 'authorize-gated CRUD'],
+    [
+      'InvitationManager',
+      'createInvitationHandlers',
+      '/api/invitations, /api/invitations/[id]',
+      'authorize-gated CRUD'
+    ],
     [
       'NotificationListener',
       'createStreamHandler',
@@ -243,45 +268,204 @@ export const POST = createForgotPasswordHandler(authDeps);
   </Section>
 
   <Section id="setup" title="Setup Guide">
-    <p class="text-text-secondary mb-4">
-      Integration requires five steps: configure dependencies, add the hook, create API routes, add
-      UI pages, and import the stylesheet.
-    </p>
+    <div class="space-y-10">
+      <p>
+        Five steps to an app you can sign in to, without a database or a mail server. Swap those in
+        <a href="#setup-production">once it runs</a>. Install the packages first:
+        <code>bun add @urbicon-ui/auth @urbicon-ui/blocks</code>.
+      </p>
 
-    <h3 class="text-text-primary mb-2 text-lg font-semibold">1. Configure auth dependencies</h3>
-    <CodeExample code={depsCode} language="typescript" preview={false} />
+      <Section id="setup-config" title="1. Create the auth config" headingLevel={3}>
+        <div class="space-y-6">
+          <CodeExample
+            title="Config for development"
+            headingLevel={4}
+            code={authSetupCode}
+            language="typescript"
+            preview={false}
+          />
+          <p>
+            <code>jwt.secret</code>, <code>appUrl</code> and <code>repos</code> are required.
+            <code>email</code> is optional for signing in, but the handlers for registering, for a forgotten
+            password and for a new email address throw without it. Password rules, lockout and the login
+            page's address have defaults.
+          </p>
+          <p>
+            <code>#lib</code> is SvelteKit's alias for <code>src/lib</code>; the files below import
+            through it. If it does not resolve, add
+            <code>{'"imports": { "#lib/*": "./src/lib/*" }'}</code> to your
+            <code>package.json</code>.
+          </p>
 
-    <h3 class="text-text-primary mt-6 mb-2 text-lg font-semibold">2. Add the SvelteKit hook</h3>
-    <p class="text-text-secondary mb-2 text-sm">
-      The handle hook validates the session, redirects unauthenticated requests off protected
-      routes, and adds CSRF and security headers. It takes one options object; the redirect target
-      is <code>config.routes.loginPage</code> from step 1, not a hook option.
-    </p>
-    <CodeExample code={hookCode} language="typescript" preview={false} />
+          <Section
+            id="setup-production"
+            title="With a database and real mail"
+            headingLevel={4}
+            slotClasses={{ title: 'text-sm font-semibold' }}
+          >
+            <div class="space-y-6">
+              <p>
+                You don't need this until the five steps work. Then replace the whole file. If the
+                <code>user.create</code> call stays, your database gets an admin whose password is printed
+                on this page:
+              </p>
+              <CodeExample
+                title="Config for production"
+                headingLevel={5}
+                code={productionCode}
+                language="typescript"
+                preview={false}
+              />
+              <p>
+                Your Prisma schema needs the models from
+                <code>@urbicon-ui/auth/prisma/auth-schema.prisma</code>. If one for an optional
+                feature is missing, that feature is off and the logger says so.
+                <code>appLogger</code>
+                is an object with
+                <code>warn</code> and <code>error</code>; leave both <code>logger</code> lines out
+                to log to the console. Another mail service is an object with a <code>send</code> method.
+              </p>
+              <p>
+                SvelteKit only hands out variables you declare. Give each a value, for example in
+                <code>.env</code>; if one is missing, the build fails and a running app answers
+                every request with an error:
+              </p>
+              <CodeExample
+                title="Environment variables"
+                headingLevel={5}
+                code={envCode}
+                language="typescript"
+                preview={false}
+              />
+              <p>The new database is empty. Create the first user from the hook file of step 2:</p>
+              <CodeExample
+                title="The first user in a database"
+                headingLevel={5}
+                code={firstUserCode}
+                language="typescript"
+                preview={false}
+              />
+              <p>
+                Start one instance of the app and sign in. Then remove <code>init</code> and
+                <code>FIRST_USER_PASSWORD</code>. Left in, they create an admin with this password
+                again as soon as nobody has the address, for example after you change yours.
+                Everyone else gets
+                <a href={resolve('/auth/components/invitation-manager')}>an invitation</a>. Before
+                you go live, work through the
+                <a href="{resolve('/auth/guide')}#production-readiness-checklist">checklist</a>.
+              </p>
+            </div>
+          </Section>
+        </div>
+      </Section>
 
-    <h3 class="text-text-primary mt-6 mb-2 text-lg font-semibold">3. Create API route handlers</h3>
-    <p class="text-text-secondary mb-2 text-sm">
-      Each UI component expects a corresponding API endpoint. The handler factories include all
-      validation, hashing, rate limiting, and security.
-    </p>
-    <CodeExample code={handlersCode} language="typescript" preview={false} />
+      <Section id="setup-hook" title="2. Add the SvelteKit hook" headingLevel={3}>
+        <div class="space-y-6">
+          <p>
+            The hook puts the signed-in user on <code>locals.user</code>, sends everyone else from
+            protected pages to <code>/auth/login</code>, and adds CSRF checks and security headers.
+          </p>
+          <CodeExample
+            title="Hook"
+            headingLevel={4}
+            code={hookCode}
+            language="typescript"
+            preview={false}
+          />
+          <p>
+            Every page is protected unless <code>publicRoutes</code> lists it. Your list replaces
+            the defaults, so spread them in, or signing in answers 401. If only one area of your
+            site is protected,
+            <a href="{resolve('/auth/guide')}#public-by-default-one-protected-area"
+              >pass a function instead</a
+            >. For a login page at another address, set <code>routes.loginPage</code> in the config of
+            step 1 and list the address here.
+          </p>
+          <CodeExample
+            title="Type of locals.user"
+            headingLevel={4}
+            code={localsCode}
+            language="typescript"
+            preview={false}
+          />
+        </div>
+      </Section>
 
-    <h3 class="text-text-primary mt-6 mb-2 text-lg font-semibold">4. Add UI pages</h3>
-    <p class="text-text-secondary mb-2 text-sm">
-      Components read the locale from <code>@urbicon-ui/i18n</code>, so no <code>t</code> prop is
-      needed when the i18n context is set up. Only English is built in — for any other locale call
-      <code>registerAuthLocale('de', de)</code> once at app start, with the bundle from
-      <code>@urbicon-ui/auth/i18n/de</code>.
-    </p>
-    <CodeExample code={uiCode} language="svelte" preview={false} />
+      <Section id="setup-routes" title="3. Create the API routes" headingLevel={3}>
+        <div class="space-y-6">
+          <CodeExample
+            title="Sign in and sign out"
+            headingLevel={4}
+            code={routesCode}
+            language="typescript"
+            preview={false}
+          />
+          <p>
+            The others follow the same pattern, each in a <code>+server.ts</code> under
+            <code>src/routes/api/auth/</code>. Add them with the page that uses them:
+          </p>
+          <SpecTable caption="More auth routes" captionHidden>
+            <thead>
+              <tr><th>Handler</th><th>Folder</th><th>Export</th><th>Used by</th></tr>
+            </thead>
+            <tbody>
+              {#each routeTable as [handler, folder, method, user] (handler)}
+                <tr>
+                  <td><code>{handler}</code></td>
+                  <td><code>{folder}</code></td>
+                  <td><code>{method}</code></td>
+                  <td>{user}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </SpecTable>
+          <p>
+            Passkeys, two-factor, sessions, invitations and account settings need several routes
+            each. Their component pages print them.
+          </p>
+        </div>
+      </Section>
 
-    <h3 class="text-text-primary mt-6 mb-2 text-lg font-semibold">5. Import the stylesheet</h3>
-    <p class="text-text-secondary mb-2 text-sm">
-      A Tailwind build never scans <code>node_modules</code> on its own. The package ships a
-      stylesheet whose <code>@source</code> directive points Tailwind at its components — import it
-      after the blocks one, or the <code>sm:</code> layouts and the link colour of the auth pages are
-      missing from the compiled CSS.
-    </p>
-    <CodeExample code={cssCode} language="css" preview={false} />
+      <Section id="setup-stylesheet" title="4. Import the stylesheet" headingLevel={3}>
+        <div class="space-y-6">
+          <p>
+            Add the auth line to the file with your Tailwind import. Tailwind does not look into
+            <code>node_modules</code> by itself, so without it the auth pages miss some of their
+            styles. If the blocks line is not there yet either, start with
+            <a href={resolve('/getting-started')}>Getting started</a>.
+          </p>
+          <CodeExample
+            title="Stylesheet"
+            headingLevel={4}
+            code={cssCode}
+            language="css"
+            preview={false}
+          />
+        </div>
+      </Section>
+
+      <Section id="setup-pages" title="5. Add the login page" headingLevel={3}>
+        <div class="space-y-6">
+          <CodeExample
+            title="Login page"
+            headingLevel={4}
+            code={loginPageCode}
+            language="svelte"
+            preview={false}
+          />
+          <p>
+            Open <code>/auth/login</code> and sign in as <code>you@example.com</code> with
+            <code>dev-password</code>.
+            <a href={resolve('/auth/components/login-page')}>LoginPage</a>
+            shows how your pages get the user, a sign-out button, and what to check when signing in fails.
+          </p>
+          <p>
+            Only English is built in. For another language, register its texts with
+            <code>registerAuthLocale</code> (<a href="{resolve('/auth/guide')}#locales">how</a>);
+            the components then follow the locale of <code>@urbicon-ui/i18n</code>.
+          </p>
+        </div>
+      </Section>
+    </div>
   </Section>
 </DocsPageLayout>

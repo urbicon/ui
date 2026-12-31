@@ -1,8 +1,7 @@
 <!--
   Preview-only wrapper: the docs site has no auth backend and no /auth/login
   route, so the live preview mocks the request via the `fetcher` prop and
-  points that link at the LoginPage docs page. The displayed snippet stays Basic.svelte (the real-world usage, which
-  keeps the '/auth/login' default).
+  points that link at the LoginPage docs page. The displayed snippet stays Basic.svelte.
   `headingLevel` continues the host's outline: 4 below the doc page's example
   title (h3), 3 from Playground.svelte, which stages it under the landing
   hero's h2.

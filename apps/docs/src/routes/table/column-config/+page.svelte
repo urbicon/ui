@@ -1,18 +1,14 @@
 <script lang="ts">
   import { SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
-  import { type Column, Table } from '@urbicon-ui/table';
+  import { type Column, Table, TableColumns } from '@urbicon-ui/table';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
-  import { type Employee, employees, richColumns } from '../_data';
+  import { type Employee, employees, richColumns, scriptClose, scriptOpenTs } from '../_data';
 
-  // How the six per-column flags relate — which is page material, not per-prop
-  // material: three of them fall back to another flag, and a reader deciding
-  // what to declare needs them side by side. The per-flag contract is the JSDoc
-  // on `DerivableMixin` / `BaseColumn` in packages/table, which is what an
-  // editor shows on hover. It does not reach the generated Types section:
-  // docs-gen slices an interface's own members and does not follow `extends`,
-  // so `Column` there resolves to `id` + `accessor` and nothing else.
+  // How the six flags relate: two of them fall back to another property, and a reader
+  // deciding what to declare needs them side by side. The contract of each one is its
+  // JSDoc, which the Types section of /table/table shows.
   const columnFlags = [
     {
       name: 'sortable',
@@ -22,8 +18,7 @@
     {
       name: 'sortDescFirst',
       unset: 'the first click sorts ascending',
-      governs:
-        'the direction of the first sort step — on a header click, and when the sort tool’s column list picks this column'
+      governs: 'the direction of the first header click, and of the toolbar’s sort tool'
     },
     {
       name: 'searchable',
@@ -47,17 +42,88 @@
     }
   ];
 
-  const visibilityColumns: Column<Employee>[] = [
-    { accessor: 'name', title: 'Name', sortable: true, hideable: false },
-    { accessor: 'role', title: 'Role', sortable: true },
-    { accessor: 'department', title: 'Department', sortable: true },
+  type Order = {
+    id: number;
+    customer: { name: string };
+    quantity: number;
+    price: number;
+  };
+
+  const orders: Order[] = [
+    { id: 1, customer: { name: 'Nordwind' }, quantity: 3, price: 40 },
+    { id: 2, customer: { name: 'Atelier Sohn' }, quantity: 10, price: 9 },
+    { id: 3, customer: { name: 'Kranich' }, quantity: 1, price: 250 }
+  ];
+
+  let opened = $state('');
+
+  const orderColumns: Column<Order>[] = [
+    { id: 'customer', title: 'Customer', accessor: (order) => order.customer.name },
     {
-      accessor: 'salary',
-      title: 'Salary',
-      sortable: true,
+      id: 'total',
+      title: 'Total',
+      accessor: (order) => order.quantity * order.price,
       dataType: 'number',
       align: 'right'
-    }
+    },
+    TableColumns.actions('Actions', {
+      onView: (order) => {
+        opened = order.customer.name;
+      }
+    })
+  ];
+
+  const codeOrders = `${scriptOpenTs}
+  import { Table, TableColumns, type Column } from '@urbicon-ui/table';
+
+  type Order = {
+    id: number;
+    customer: { name: string };
+    quantity: number;
+    price: number;
+  };
+
+  const orders: Order[] = [
+    { id: 1, customer: { name: 'Nordwind' }, quantity: 3, price: 40 },
+    { id: 2, customer: { name: 'Atelier Sohn' }, quantity: 10, price: 9 },
+    { id: 3, customer: { name: 'Kranich' }, quantity: 1, price: 250 }
+  ];
+
+  let opened = $state('');
+
+  const columns: Column<Order>[] = [
+    // a field inside an object
+    {
+      id: 'customer',
+      title: 'Customer',
+      accessor: (order) => order.customer.name
+    },
+    // a computed value
+    {
+      id: 'total',
+      title: 'Total',
+      accessor: (order) => order.quantity * order.price,
+      dataType: 'number',
+      align: 'right'
+    },
+    // no value at all, only buttons
+    TableColumns.actions('Actions', {
+      onView: (order) => {
+        opened = order.customer.name;
+      }
+    })
+  ];
+${scriptClose}
+
+<Table items={orders} {columns} />
+
+<p>Opened: {opened || 'none'}</p>`;
+
+  const visibilityColumns: Column<Employee>[] = [
+    { accessor: 'name', title: 'Name', hideable: false },
+    { accessor: 'role', title: 'Role' },
+    { accessor: 'department', title: 'Department' },
+    { accessor: 'salary', title: 'Salary', dataType: 'number' }
   ];
 </script>
 
@@ -76,8 +142,8 @@
     <div class="space-y-8">
       <CodeExample
         title="A Configured Column Set"
-        description="Width constraints, responsive priority levels, groupable/summable flags, and data type hints."
-        code={`import type { Column } from '@urbicon-ui/table';
+        code={`// Employee is the type of your rows
+import type { Column } from '@urbicon-ui/table';
 
 const columns: Column<Employee>[] = [
   {
@@ -86,29 +152,28 @@ const columns: Column<Employee>[] = [
     sortable: true,
     searchable: true,
     width: '200px',        // longer text ends in an ellipsis
-    minWidth: '120px',     // floor for it in a narrow table
-    priority: 1            // 1 or unset: primary, and reaches the mobile card
+    minWidth: '120px'      // floor for it in a narrow table
   },
   {
     accessor: 'role',
     title: 'Role',
     sortable: true,
-    searchable: true,
-    priority: 2            // secondary, and reaches the card too
+    searchable: true       // in the search field, and has a filter
   },
   {
     accessor: 'department',
     title: 'Department',
     sortable: true,
     groupable: true,       // offer the column in the grouping tool
-    dataType: 'text'       // 'text' | 'number' | 'date' | 'boolean' | 'email' | 'url'
+    // 'text' | 'number' | 'date' | 'boolean' | 'email' | 'url'
+    dataType: 'text'
   },
   {
     accessor: 'salary',
     title: 'Salary',
     sortable: true,
     summable: true,        // offer Sum / Avg / Min / Max / Count
-    sortDescFirst: true,   // the first header click puts the highest on top
+    sortDescFirst: true,   // first header click: highest on top
     dataType: 'number',
     align: 'right'         // 'left' (default) | 'center' | 'right'
   },
@@ -121,7 +186,7 @@ const columns: Column<Employee>[] = [
     accessor: 'location',
     title: 'Location',
     sortable: true,
-    priority: 3            // desktop-only: dropped from the mobile card
+    priority: 3            // left out when the table shows cards
   }
 ];`}
         language="typescript"
@@ -137,65 +202,53 @@ const columns: Column<Employee>[] = [
       </CodeExample>
 
       <p class="text-text-secondary text-sm">
-        Text longer than the column's <code class="text-text-primary">width</code> ends in an
-        ellipsis, and hovering shows it whole. When the table has room to spare, the column gets
-        wider and the text uses it. Columns with
-        <code class="text-text-primary">dataType: 'number'</code>, dates from
-        <code class="text-text-primary">TableColumns.date()</code>, buttons, the header and whatever
-        your own cell draws are never cut: the column grows for them. To let a text column grow as
-        well, leave <code class="text-text-primary">width</code> out. Use a length such as
-        <code class="text-text-primary">'20rem'</code>: a column with a percentage still grows to
-        its longest text. In a <a href={resolve('/table/virtual-scrolling')}>virtualized table</a> columns
-        are fixed and never grow.
+        Every property with its default is in the
+        <a href={`${resolve('/table/table')}#types`}>Types section</a> of the Table page: open
+        <code class="text-text-primary">DataColumnString</code>. For numbers, dates, links and
+        badges, the
+        <a href={`${resolve('/table/table')}#column-factories`}>column factories</a> set most of them
+        for you.
+      </p>
+
+      <CodeExample
+        title="Nested, Computed and Action Columns"
+        description="An accessor names a field of the row, or is a function that returns the value. A function needs an id beside it."
+        code={codeOrders}
+      >
+        <div class="w-full space-y-4">
+          <Table
+            cardsBelow="24rem"
+            items={orders}
+            columns={orderColumns}
+            enableSmartFilter={false}
+          />
+          <p class="text-text-secondary text-sm">Opened: {opened || 'none'}</p>
+        </div>
+      </CodeExample>
+
+      <p class="text-text-secondary text-sm">
+        Search, sort, grouping and summaries work on what the accessor returns, not on what the cell
+        shows, so a badge or a currency format never changes the order. To change what the cell
+        shows, see <a href={resolve('/table/custom-cells')}>Custom Cells</a>. If two columns show
+        the same field, give one an <code class="text-text-primary">id</code> of its own, or the
+        table fails with <code class="text-text-primary">each_key_duplicate</code>.
       </p>
 
       <p class="text-text-secondary text-sm">
-        A column takes one of three shapes, discriminated by <code class="text-text-primary"
-          >accessor</code
-        >: a <strong class="text-text-primary">string accessor</strong> naming a primitive-valued
-        row property (<code class="text-text-primary">id</code> defaults to the accessor name), a
-        <strong class="text-text-primary">function accessor</strong> deriving the value from the row
-        (explicit <code class="text-text-primary">id</code> required), or a
-        <strong class="text-text-primary">synthetic column</strong> without any accessor, typically
-        action buttons. Synthetic columns are structurally excluded from
-        <code class="text-text-primary">sortable</code>/<code class="text-text-primary"
-          >searchable</code
-        >/<wbr /><code class="text-text-primary">groupable</code>/<code class="text-text-primary"
-          >summable</code
-        >/<wbr /><code class="text-text-primary">dataType</code>: there is no value to operate on. A
-        literal typed as <code class="text-text-primary">SyntheticColumn</code> rejects those flags
-        at compile time; against the <code class="text-text-primary">Column</code> union they pass unnoticed,
-        and the capability predicates answer for an accessor-less column at runtime.
-      </p>
-
-      <p class="text-text-secondary text-sm">
-        An actions column is the usual synthetic one:
+        For buttons of your own, leave the <code class="text-text-primary">accessor</code> out and
+        draw the cell with a snippet:
         <code class="text-text-primary"
-          >{`{ id: 'actions', title: '', menuTitle: 'Actions', hideable: false, component: RowActions }`}</code
-        >. The empty <code class="text-text-primary">title</code> keeps the header cell blank,
-        <code class="text-text-primary">menuTitle</code> gives the column a readable name in the
-        visibility and header menus, and
-        <code class="text-text-primary">component</code> receives the row as
-        <code class="text-text-primary">item</code>.
+          >{`{ id: 'actions', title: '', menuTitle: 'Actions', hideable: false, cell: rowActions }`}</code
+        >. The snippet receives the row; <a href={resolve('/table/custom-cells')}>Custom Cells</a>
+        shows how to write one. The empty <code class="text-text-primary">title</code>
+        keeps the header blank, and <code class="text-text-primary">menuTitle</code> names the column
+        in the table's menus. Without a value such a column cannot sort, search, group or sum, even if
+        you set the flag.
       </p>
 
       <p class="text-text-secondary text-sm">
-        Search, sort, grouping and summaries always operate on the accessor's output, whichever of
-        <code class="text-text-primary">cell</code>,
-        <code class="text-text-primary">column.cell</code>,
-        <code class="text-text-primary">column.component</code>
-        and
-        <code class="text-text-primary">column.formatter</code> renders the cell (first match wins,
-        in that order). A badge or a currency format therefore never changes what a column sorts by.
-        <a href={resolve('/table/custom-cells')}>Custom Cells</a> has the snippet and component recipes.
-      </p>
-
-      <p class="text-text-secondary text-sm">
-        Six flags decide what a column can be asked to do, and how. They are not independent: two of
-        them, <code class="text-text-primary">groupable</code> and
-        <code class="text-text-primary">summable</code>, are off until something turns them on, and
-        <code class="text-text-primary">sortDescFirst</code> only has an effect while the column sorts
-        at all.
+        Six flags decide what the reader can do with a column. Sorting, searching and hiding are on
+        until you turn them off; grouping and summaries are off until something turns them on.
       </p>
 
       <SpecTable caption="Column flags" captionHidden>
@@ -218,7 +271,8 @@ const columns: Column<Employee>[] = [
       </SpecTable>
 
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">dataType</code> is the one to set first: it picks the filter
+        <code class="text-text-primary">dataType</code> is the one to set first, since a column
+        without it is filtered as text and sorted by the values as they are. It picks the filter
         operators the menu offers (<em>contains</em> for text, <em>after</em> / <em>before</em> for
         dates), the quick-values list, how a string sorts (<code class="text-text-primary"
           >'4.70'</code
@@ -233,22 +287,32 @@ const columns: Column<Employee>[] = [
         <code class="text-text-primary"
           >TableColumns.date('bookedAt', 'Booked', &#123; timezone: 'UTC' &#125;)</code
         >. A column you write by hand with
-        <code class="text-text-primary">dataType: 'date'</code> counts days in UTC. If its cell
-        shows the reader's day, add
-        <code class="text-text-primary">timezone: 'local'</code>; if it shows a time zone of its
-        own, the name of that one.
+        <code class="text-text-primary">dataType: 'date'</code> counts days in UTC. If you draw its
+        dates in the reader's time zone, add
+        <code class="text-text-primary">timezone: 'local'</code>; if you draw them in a fixed one,
+        add its name.
       </p>
 
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">priority</code> decides only whether a column reaches the
-        mobile card: <code class="text-text-primary">1</code> and unset and
-        <code class="text-text-primary">2</code> do, <code class="text-text-primary">3</code> stays
-        behind on the desktop table. Which of the ones that reach it becomes the card's title and
-        subtitle is their order in the array, not their number. The card layout takes over when the
-        table's <strong class="text-text-primary">own container</strong> is narrower than
-        <code class="text-text-primary">cardsBelow</code>
-        (default <code class="text-text-primary">'48rem'</code>), so a table in a narrow column
-        switches while the window stays wide.
+        <code class="text-text-primary">width</code> is where longer text ends in an ellipsis;
+        hovering shows it whole. Without a <code class="text-text-primary">width</code> the column
+        grows to its longest text, and takes the room the others leave. Use a length such as
+        <code class="text-text-primary">'20rem'</code>, since a percentage does not cut text.
+        Columns with
+        <code class="text-text-primary">dataType: 'number'</code>, dates from
+        <code class="text-text-primary">TableColumns.date()</code>, buttons and the header are never
+        cut: the column grows for them. Text in a cell you draw yourself breaks into lines. In a
+        <a href={resolve('/table/virtual-scrolling')}>virtualized table</a> columns never grow.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        A table narrower than <code class="text-text-primary">cardsBelow</code> (default
+        <code class="text-text-primary">'48rem'</code>, measured on its own container, not the
+        window) shows each row as a card.
+        <code class="text-text-primary">priority: 3</code> leaves a column out of it;
+        <code class="text-text-primary">1</code>, <code class="text-text-primary">2</code> and unset are
+        the same. The first of the other visible columns becomes the title of the card, the second its
+        subtitle. A column of buttons is never the title.
       </p>
     </div>
   </Section>
@@ -269,11 +333,12 @@ const columns: Column<Employee>[] = [
       <CodeExample
         title="Always-Visible Columns and the Table-Level Switch"
         description={'Name carries hideable: false, so it has no hide action and is left out of the visibility menu. Set enableColumnVisibility={false} to turn the whole feature off.'}
-        code={`const columns: Column<Employee>[] = [
-  { accessor: 'name', title: 'Name', sortable: true, hideable: false }, // always visible
-  { accessor: 'role', title: 'Role', sortable: true },
-  { accessor: 'department', title: 'Department', sortable: true },
-  { accessor: 'salary', title: 'Salary', sortable: true, dataType: 'number', align: 'right' }
+        code={`// Employee and items: your rows
+const columns: Column<Employee>[] = [
+  { accessor: 'name', title: 'Name', hideable: false }, // always visible
+  { accessor: 'role', title: 'Role' },
+  { accessor: 'department', title: 'Department' },
+  { accessor: 'salary', title: 'Salary', dataType: 'number' }
 ];
 
 <Table {items} {columns} />
@@ -291,20 +356,11 @@ const columns: Column<Employee>[] = [
       </CodeExample>
 
       <p class="text-text-secondary text-sm">
-        Hiding a column narrows what the tools offer, not what they do. The sort, filter, grouping
-        and summary tools list the columns the reader can currently see, so a hidden column drops
-        out of them. What is already running does not: a sort, filter, grouping or summary on a
-        hidden column keeps acting on the rows and keeps its row in its tool, still under the
-        column's title and moved to the end of the list. Restore the column and that row returns to
-        its place in the column order.
-      </p>
-
-      <p class="text-text-secondary text-sm">
-        Hide every column a tool can act on, with nothing of its own running, and the tool has
-        nothing left to offer. Its button in the toolbar then stops opening. It keeps its place in
-        the tab order and says why in its tooltip and to a screen reader:
-        <em>No column can be sorted</em>. In the narrow bar the same sentence sits in that tool's
-        section of the sheet.
+        A sort, filter, grouping or summary that is already running on a column keeps running when
+        the reader hides it, and stays listed in the toolbar. To start with a column hidden, pass
+        its id in <code class="text-text-primary"
+          >{`prefs={{ defaults: { hiddenColumns: ['salary'] } }}`}</code
+        >.
       </p>
     </div>
   </Section>

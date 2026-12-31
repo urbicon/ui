@@ -5,16 +5,12 @@ import type { SummaryConfig } from '../TableStore.svelte';
 /**
  * Shared reactive table state. All concerns read from and write to this object.
  *
- * The six view axes are **not** here (#166). Until v9 this interface mirrored
- * them — `searchTerm`, `activeFilters`, `currentPage`, `itemsPerPage`,
- * `sortColumn`/`sortDirection`, `groupByKey` — as getters onto the view, so
- * every axis had two names and a consumer had no rule for choosing. The view
- * object is the one address now: `context.view.search`, `.filters`, `.page`,
- * `.pageSize`, `.sort`, `.groupBy`. What remains here is what the table owns
- * and the view does not: rows, columns, load state, expansion, grouping
- * chrome, summaries, selection, and the prop-driven switches.
+ * Search, filters, page, page size, sort and grouping are on the view instead:
+ * `context.view.search`, `.filters`, `.page`, `.pageSize`, `.sort`, `.groupBy`. Here is
+ * what the table owns: rows, columns, load state, expansion, grouping chrome, summaries,
+ * selection, and the prop-driven switches.
  *
- * The one axis-shaped value that survived is `effectiveGroupBy`, the grouping
+ * The one value here that looks like the view's is `effectiveGroupBy`, the grouping
  * actually applied. It is not a spelling of `view.groupBy` — it can differ
  * from it, which is the whole reason it exists. It sits here because the
  * concerns share it through this object; consumers read it as
