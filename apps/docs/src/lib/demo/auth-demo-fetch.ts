@@ -117,7 +117,8 @@ export function createPasskeyDemoFetcher(): typeof globalThis.fetch {
 
 /**
  * Simulates the invitation endpoints: a pre-filled list, working creates
- * (parsed from the POST body) and deletes.
+ * (parsed from the POST body) and deletes. Like the real handler it returns the
+ * invite link only when no mail was asked for.
  */
 export function createInvitationDemoFetcher(): typeof globalThis.fetch {
   let nextId = 3;
@@ -147,18 +148,29 @@ export function createInvitationDemoFetcher(): typeof globalThis.fetch {
       return json({ invitations });
     }
     if (method === 'POST') {
-      const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}');
-      invitations = [
+      const body = parseBody(init);
+      const email = String(body.email ?? 'invitee@example.com');
+      if (invitations.some((i) => i.email === email)) {
+        return json({ error: 'This email has already been invited.', code: 'email_invited' }, 409);
+      }
+      const invitation = {
+        id: `demo-${nextId++}`,
+        email,
+        role: String(body.role ?? 'USER'),
+        usedAt: null,
+        createdAt: new Date().toISOString()
+      };
+      invitations = [invitation, ...invitations];
+      if (body.sendEmail === true) return json({ invitation, emailSent: true }, 201);
+      const query = new URLSearchParams({ token: 'demo-token', email: invitation.email });
+      return json(
         {
-          id: `demo-${nextId++}`,
-          email: body.email ?? 'invitee@example.com',
-          role: body.role ?? 'USER',
-          usedAt: null,
-          createdAt: new Date().toISOString()
+          invitation,
+          emailSent: false,
+          inviteUrl: `https://app.example.com/auth/register?${query}`
         },
-        ...invitations
-      ];
-      return json({ success: true });
+        201
+      );
     }
     if (method === 'DELETE') {
       const id = url.split('/').pop() ?? '';
@@ -241,7 +253,7 @@ export function createSessionDemoFetcher(): typeof globalThis.fetch {
       id: 'demo-current',
       userAgent:
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-      ip: null as string | null,
+      ip: '192.0.2.44' as string | null,
       lastActive: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
       current: true
     },
@@ -314,14 +326,16 @@ export function createTwoFactorDemoFetcher(): typeof globalThis.fetch {
       return json({
         success: true,
         backupCodes: [
-          '4F9K-2QP7',
-          '8M3X-7HD2',
-          'A1B2-C3D4',
-          '9Z8Y-7X6W',
-          'QWER-1234',
-          'ASDF-5678',
-          'ZXCV-9012',
-          'POIU-3456'
+          '4F6K-2QP7-MHD3-XW5A',
+          'M3XT-7HD2-KQ4R-B6NE',
+          'AZB2-C3D4-WY7F-LJ5S',
+          'Z5YV-7X6W-GN2C-TR4H',
+          'QWER-T234-PX6D-K7MA',
+          'ASDF-5672-VB3J-NY4L',
+          'ZXCV-H2F7-RQ6E-W3GK',
+          'PLKU-3456-DS7M-CX2B',
+          'HN4T-JB6Y-E5WQ-A7RF',
+          'G7RD-X3LC-U2KP-V6ZN'
         ]
       });
     }

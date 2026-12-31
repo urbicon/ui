@@ -122,7 +122,7 @@ restart — **dev only, never production**.
 <!-- typecheck -->
 
 ```typescript
-import { createAuthDeps } from '@urbicon-ui/auth/server';
+import { createAuthDeps, hashPassword } from '@urbicon-ui/auth/server';
 import { createInMemoryRepos } from '@urbicon-ui/auth/server/adapters/in-memory';
 import { createConsoleEmailTransport } from '@urbicon-ui/auth/server/email/console';
 
@@ -134,6 +134,14 @@ export const authDeps = createAuthDeps({
   },
   repos: createInMemoryRepos(),
   email: createConsoleEmailTransport() // dev only — prints emails to the terminal
+});
+
+// The in-memory store starts empty, so create the user you log in with
+await authDeps.repos.user.create({
+  email: 'you@example.com',
+  name: 'You',
+  role: 'USER',
+  passwordHash: await hashPassword('dev-password')
 });
 ```
 
@@ -217,10 +225,9 @@ user's other devices out ([AUTH.md → Logout](https://ui.urbicon.de/auth/guide#
 <LoginPage t={en} onSuccess={() => goto('/')} />
 ```
 
-You now have a working email/password flow. Registration is invitation-gated, so seed one
-invitation first —
-`await authDeps.repos.invitation.create({ email: 'you@example.com', role: 'USER', invitedById: 'seed' })` —
-then register, watch the verification email print to your terminal, and log in.
+You can now log in as `you@example.com` with `dev-password`. Everyone else registers with an
+invitation: [InvitationManager](https://ui.urbicon.de/auth/components/invitation-manager) shows the
+routes and the register page for that. Drop the `user.create` call when you move to a real database.
 
 ### Stage 2 — Production
 
@@ -319,7 +326,7 @@ Cookie/header names are configurable via `config.csrf.cookieName` / `config.csrf
 
 - **Custom persistence adapter** — anything beyond Prisma/in-memory (Drizzle, Kysely, raw SQL): follow the [Adapter Authoring Guide](https://ui.urbicon.de/auth/guide#adapter-authoring-guide) and validate it against the exported conformance suite so its atomic claims are _provably_ race-safe.
 - **JWT key rotation** — set `jwt.keyId` + `jwt.previousSecrets` to roll the signing secret without logging everyone out; old sessions verify against the previous secret until they expire.
-- **Passkeys (WebAuthn)** — wire the `createPasskeyHandlers(deps, webauthn)` route group with a `webauthn: WebAuthnConfig` (pass a persistent `challengeStore` at >1 instance; UV enforcement is **on by default** — `requireUserVerification: false` opts out, and combined with `config.twoFactor` that makes a passkey login single-factor, which the factory warns about at wiring time; upgrading an app whose users hold UV-less credentials needs the [upgrade note](https://ui.urbicon.de/auth/guide#upgrade-note--user-verification-is-enforced-by-default) first), and drop in `<PasskeyManager>` + the passkey entry point on `<LoginPage mode="both">`. Adding a passkey takes the current password or an existing passkey, and the owner gets a mail about it; an app without `deps.email` tells them from `hooks.onPasskeyAdded`.
+- **Passkeys (WebAuthn)** — wire the `createPasskeyHandlers(deps, webauthn)` route group with a `webauthn: WebAuthnConfig` (pass a persistent `challengeStore` at >1 instance; UV enforcement is **on by default** — `requireUserVerification: false` opts out, and combined with `config.twoFactor` that makes a passkey login single-factor, which the factory warns about at wiring time; upgrading an app whose users hold UV-less credentials needs the [upgrade note](https://ui.urbicon.de/auth/guide#upgrade-note--user-verification-is-enforced-by-default) first), and drop in `<PasskeyManager>` + `<LoginPage passkeyApiPath="/api/auth/passkey">`, which shows its passkey button only with that prop. Adding a passkey takes the current password or an existing passkey, and the owner gets a mail about it; an app without `deps.email` tells them from `hooks.onPasskeyAdded`.
 - **Notifications & Web Push** — register domain events server-side and listen client-side:
 
 <!-- typecheck -->
@@ -378,7 +385,7 @@ export const { POST } = createChangePasswordHandler(authDeps);
 <AccountSettings user={data.user} onDeleted={() => goto('/')} />
 ```
 
-All four mutations are **re-auth gated** (current password). change-password keeps the
+Every mutation but the profile rename is **re-auth gated** (current password). change-password keeps the
 current device signed in while logging out every other session; change-email verifies the
 **new** address and is account-enumeration safe (always "check your inbox"); delete-account
 hard-deletes and fires `hooks.onBeforeAccountDelete` **before** erasing so you can archive.

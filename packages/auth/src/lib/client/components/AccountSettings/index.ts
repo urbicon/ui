@@ -42,9 +42,15 @@ export interface AccountSettingsProps {
   csrf?: CsrfClientOptions;
   /** Custom fetch implementation for all API calls. Defaults to the global `fetch`. Useful for mock backends in demos/tests or custom retry/auth layers. */
   fetcher?: typeof globalThis.fetch;
-  /** Called with the refreshed user after a successful profile change (update your store here). */
+  /**
+   * Called with the updated user after the name was saved. Refresh whatever else shows it. An email
+   * change does not call it, because the address changes only once the mailed link is opened.
+   */
   onProfileUpdated?: (user: AuthUser) => void;
-  /** Called after the account has been deleted (e.g. redirect to a goodbye page). */
+  /**
+   * Called after the account has been deleted. The session cookies are gone by then, so navigate
+   * away from here: the panel itself stays on screen.
+   */
   onDeleted?: () => void;
   /**
    * The password policy the new-password field gates against, when you already

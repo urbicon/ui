@@ -11,8 +11,8 @@ import type { CsrfClientOptions } from '../../csrf.js';
  * password. Talks to `apiPath` (default `/api/auth/account/2fa`); pair with
  * `createTwoFactorHandlers` — this panel uses its `setup`, `enable` and
  * `disable` groups. The core stays zero-dependency, so QR
- * rendering is delegated to the `qr` snippet — without it the otpauth URI +
- * Base32 secret are shown for manual entry.
+ * rendering is delegated to the `qr` snippet — without it the user types the
+ * Base32 secret into the app.
  *
  * @tag form
  * @related AccountSettings
@@ -30,10 +30,10 @@ import type { CsrfClientOptions } from '../../csrf.js';
  */
 export interface TwoFactorManagerProps {
   /**
-   * The current authenticated user: its `totpEnabled` seeds the initial state
-   * and its `email` labels the otpauth entry. While `null` nothing renders. A
-   * user with another `id` starts the panel over; a `totpEnabled` that changes
-   * on the same one is not read again.
+   * The current authenticated user. While `null` nothing renders. `totpEnabled`
+   * decides whether the panel opens on the enable button or the disable form.
+   * It is read once per user `id`: after that the panel follows its own steps,
+   * so refreshing the user while the backup codes are shown keeps them there.
    */
   user: AuthUser | null;
   /**
@@ -50,14 +50,18 @@ export interface TwoFactorManagerProps {
   fetcher?: typeof globalThis.fetch;
   /**
    * QR-code renderer for the otpauth URI shown during setup. Receives the
-   * `otpauth://` `uri` and the Base32 `secret`. Optional: the package ships no
-   * QR encoder (zero-dep), so without this snippet only the URI and secret are
-   * shown for manual entry.
+   * `otpauth://` `uri` and the Base32 `secret`; `QRCode` from `@urbicon-ui/blocks`
+   * can draw the `uri`. The secret is always shown as text below the snippet;
+   * without a snippet it is the only way to set up the app.
    */
   qr?: Snippet<[{ uri: string; secret: string }]>;
-  /** Called after 2FA was successfully enabled (e.g. refresh your auth store). */
+  /**
+   * Called after 2FA was enabled, while the backup codes are on screen. Refresh
+   * the user here: with an old `totpEnabled` the panel offers to enable 2FA
+   * again the next time it is mounted.
+   */
   onEnabled?: () => void;
-  /** Called after 2FA was disabled. */
+  /** Called after 2FA was disabled. Refresh the user here too. */
   onDisabled?: () => void;
   /**
    * Heading level of the component's title, clamped to 1..6; its section

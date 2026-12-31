@@ -38,7 +38,7 @@ export interface AuthPageSlotClasses {
 }
 
 /**
- * Role option for the InvitationManager menu.
+ * One entry of the role select in InvitationManager.
  *
  * @example
  * ```ts
@@ -49,8 +49,8 @@ export interface AuthPageSlotClasses {
  * ```
  */
 export interface RoleOption {
-  /** Internal value sent to the API. */
+  /** The role sent to the server, which refuses one missing from the `roles` of `createInvitationHandlers`. */
   value: string;
-  /** Display label shown in the menu. */
+  /** The text shown in the role select. */
   label: string;
 }
