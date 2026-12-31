@@ -641,13 +641,14 @@ export interface TableProps<T = TableItem> {
   virtualHeight?: string;
 
   /**
-   * Custom order for group display
+   * Group names in the order they appear. Groups not named follow; names without rows are
+   * skipped. Rows whose value is `null` or missing are `'Unassigned'` in every language.
    * @default []
    */
   groupOrder?: string[];
 
   /**
-   * Enable smart filtering functionality
+   * Shows the bar above the table: search, filters, sorting, grouping, summaries, column visibility.
    * @default true
    */
   enableSmartFilter?: boolean;
