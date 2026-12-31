@@ -84,6 +84,8 @@ const total = (cells: Reading[]) => cells.reduce((sum, cell) => sum + cell.width
 
 test.beforeEach(async ({ page }) => {
   await page.goto(FIXTURE_URL);
+  // Virtualized rows exist only once hydrated, and this page is heavy to hydrate.
+  await page.waitForSelector('html[data-hydrated]', { timeout: 30_000 });
   await expect(
     page.locator('[data-testid="case-cells-virtualized"] tr[data-row-index]').first()
   ).toBeAttached();
