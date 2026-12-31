@@ -1,32 +1,16 @@
 <script lang="ts">
   import { NotificationBadge } from '@urbicon-ui/auth';
-  import { Button } from '@urbicon-ui/blocks';
+  import { BellIcon, Button } from '@urbicon-ui/blocks';
 
   let count = $state(3);
-  let lastClick = $state<number | null>(null);
+  const clear = () => (count = 0);
 </script>
 
-<div class="flex items-center gap-6">
-  <div class="relative">
-    <span class="text-text-secondary text-sm">Notifications</span>
-    <!-- No `alert()`: this example also runs outside the docs page (in the
-         landing hero), where a browser dialog would block everything else. The
-         feedback renders beside the badge instead. -->
-    <NotificationBadge {count} onclick={() => (lastClick = count)} />
-  </div>
-
-  {#if lastClick !== null}
-    <span class="text-text-tertiary text-sm" role="status">{lastClick} unread</span>
-  {/if}
-
-  <div class="flex gap-2">
-    <Button size="sm" variant="outlined" intent="neutral" onclick={() => count++}>+1</Button>
-    <Button
-      size="sm"
-      variant="outlined"
-      intent="neutral"
-      onclick={() => (count = Math.max(0, count - 1))}>-1</Button
-    >
-    <Button size="sm" variant="ghost" intent="neutral" onclick={() => (count = 0)}>Clear</Button>
+<div class="relative inline-block">
+  <Button variant="ghost" aria-label="Notifications" onclick={clear}>
+    <BellIcon />
+  </Button>
+  <div class="pointer-events-none absolute -top-1 -right-1">
+    <NotificationBadge {count} />
   </div>
 </div>

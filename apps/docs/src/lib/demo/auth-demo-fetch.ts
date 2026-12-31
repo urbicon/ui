@@ -12,6 +12,7 @@
  */
 
 import type { AuthUser } from '@urbicon-ui/auth';
+import type { NotificationRecord } from '@urbicon-ui/auth/server';
 
 const DAY = 24 * 60 * 60 * 1000;
 const LATENCY_MS = 350;
@@ -344,4 +345,68 @@ export function createTwoFactorDemoFetcher(): typeof globalThis.fetch {
     }
     return json({ error: 'Not found' }, 404);
   };
+}
+
+/** A notification the way the server stores one. */
+export function demoNotification(
+  fields: Pick<NotificationRecord, 'title'> & Partial<NotificationRecord>
+): NotificationRecord {
+  return {
+    id: crypto.randomUUID(),
+    userId: demoAuthUser.id,
+    typeKey: 'order_shipped',
+    body: null,
+    url: null,
+    icon: null,
+    readAt: null,
+    createdAt: new Date(),
+    ...fields
+  };
+}
+
+/**
+ * Simulates the `createNotificationsHandlers` endpoints. The list starts with
+ * two unread rows and a read one; reading and deleting change it. `receive`
+ * stores one more, as `send()` does on a server before it goes out live.
+ */
+export function createNotificationDemo(): {
+  fetcher: typeof globalThis.fetch;
+  receive: (notification: NotificationRecord) => void;
+} {
+  const ago = (ms: number) => new Date(Date.now() - ms);
+  let records: NotificationRecord[] = [
+    demoNotification({
+      id: 'demo-1',
+      title: 'Order 1042 has shipped',
+      body: 'It should arrive on Thursday.',
+      createdAt: ago(5 * 60_000)
+    }),
+    demoNotification({ id: 'demo-2', title: 'Order 1039 has shipped', createdAt: ago(DAY / 8) }),
+    demoNotification({
+      id: 'demo-3',
+      title: 'Order 1021 has shipped',
+      createdAt: ago(3 * DAY),
+      readAt: ago(2 * DAY)
+    })
+  ];
+  const read = (n: NotificationRecord) => ({ ...n, readAt: n.readAt ?? new Date() });
+
+  const fetcher: typeof globalThis.fetch = async (input, init) => {
+    const [, id, action] = requestUrl(input).match(/\/notifications\/([^/?]+)(?:\/(\w+))?/) ?? [];
+    const method = init?.method ?? 'GET';
+    await latency();
+
+    if (method === 'GET') return json({ notifications: records });
+    if (method === 'DELETE') records = records.filter((n) => n.id !== id);
+    else if (id === 'read-all') records = records.map(read);
+    else if (action === 'read') records = records.map((n) => (n.id === id ? read(n) : n));
+    else return json({ error: 'Not found' }, 404);
+    return json({ success: true });
+  };
+
+  const receive = (notification: NotificationRecord) => {
+    records = [notification, ...records];
+  };
+
+  return { fetcher, receive };
 }

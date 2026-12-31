@@ -1,22 +1,5 @@
-<!--
-  NotificationBadge-Playground — reglerlos.
-
-  Die Auth-Familie hat keine Varianten, sondern API-Pfade und Callbacks; es gibt
-  also nichts zu drehen. Der Configurator trägt hier trotzdem, weil sein zweiter
-  Teil fehlte: das Code-Panel. Ohne ihn zeigte der Landing-Hero für diese Zeile
-  nur die Import-Zeile — ein fertiges Panel, und kein Hinweis, wie man es aufruft.
-
-  Bühne und Schnipsel sind dieselbe Datei: `Basic.svelte` läuft ohne Backend,
-  also gibt es hier keine gemockte Zweitfassung. `codeGenerator` druckt sie
-  wörtlich, statt einen Schnipsel aus Regler-Werten zu erzeugen, die es hier
-  nicht gibt.
-
-  Konsument ist vorerst nur der Landing-Hero: Die Doku-Seite zeigt dasselbe
-  Beispielpaar weiterhin über ihr `CodeExample`. Beide greifen auf dieselben
-  zwei Dateien zu, es gibt also nichts, was auseinanderlaufen könnte — die
-  Seite auf diesen Playground umzustellen wäre eine Konsolidierung, keine
-  Korrektur. Signatur: `#lib/playground-host.ts`.
--->
+<!-- Knobless auth playground — see docs/DocsPageGuide.md → "Auth playgrounds
+     carry no knobs". Stage and snippet: Basic.svelte, which needs no server. -->
 <script lang="ts">
   import { PlaygroundConfigurator } from '@urbicon-ui/docs';
   import type { PlaygroundHostProps } from '#lib/playground-host.js';

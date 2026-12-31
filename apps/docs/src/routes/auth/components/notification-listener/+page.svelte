@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SpecTable } from '@urbicon-ui/blocks';
   import {
     CodeExample,
     DocsLayout as DocsPageLayout,
@@ -10,15 +11,18 @@
   import { buildRelatedLinks } from '#lib/component-links.js';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { asset, resolve } from '$app/paths';
+  import handlersCode from '../notification-center/examples/routes/notifications.ts?raw';
+  import sendCode from '../notification-center/examples/routes/send.ts?raw';
+  import streamRoute from '../notification-center/examples/routes/stream.ts?raw';
   import { componentData } from './api';
   import basicCode from './examples/Basic.svelte?raw';
-  // Die Vorschau zeigt `BasicDemo`, nicht `Basic`: Letzteres mountet den echten
-  // Listener, der beim Mount einen SSE-Stream gegen einen Endpunkt öffnet, den
-  // diese Seite nicht hat. Gedruckt wird trotzdem `Basic` — der Aufruf, den ein
-  // Leser übernimmt.
-  import BasicExample from './examples/BasicDemo.svelte';
+  // The preview shows `BasicDemo`: the real listener opens a stream on mount,
+  // against an endpoint this site does not have.
+  import BasicDemo from './examples/BasicDemo.svelte';
 
   const relatedLinks = buildRelatedLinks(componentData);
+
+  const serverCode = [handlersCode, streamRoute].join('\n').trimEnd();
 </script>
 
 <SeoMeta
@@ -40,42 +44,122 @@
   related={relatedLinks}
 >
   <Section marker id="usage" title="Usage" intent="primary">
-    <CodeExample title="Basic" code={basicCode} language="svelte">
-      <BasicExample />
+    <p class="mb-4">
+      <code>NotificationListener</code> tells the page about a notification the moment your server
+      sends it, so you can show a toast or raise a count. It renders nothing itself and needs
+      <a href="#server">a stream route</a> to listen to.
+    </p>
+    <CodeExample
+      title="A toast for each notification"
+      description="In the preview, the button takes the place of your server."
+      code={basicCode}
+      language="svelte"
+    >
+      <BasicDemo />
     </CodeExample>
+    <p class="mt-4">
+      Put it in your root layout, where it stays connected while the user moves around. Wrap it in
+      <code>{'{#if data.user}'}</code> and <code>{'{#key data.user.id}'}</code>
+      <a href="{resolve('/auth/components/notification-center')}#bell">as shown for the bell</a>:
+      without the key, someone who signs in after another user can get that user's toasts. To feed a
+      list and a count as well, copy that bell, which has a listener built in. One is enough: each
+      open listener is a connection of its own.
+    </p>
+  </Section>
+
+  <Section marker id="server" title="Server routes">
+    <div class="space-y-6">
+      <p>
+        One file defines the notifications your app sends, one route holds the stream open. The file
+        imports <code>repos</code>, the repositories you pass to <code>createAuthDeps</code>; export
+        them from that file. With Prisma, your schema also needs the
+        <code>Notification</code>
+        model from <code>@urbicon-ui/auth/prisma/auth-schema.prisma</code>.
+      </p>
+      <CodeExample
+        title="Handlers and route file"
+        code={serverCode}
+        language="typescript"
+        preview={false}
+      />
+      <p>Then send one. It reaches every tab the recipient has open:</p>
+      <CodeExample title="Send" code={sendCode} language="typescript" preview={false} />
+      <p>
+        The stream works inside one server process. A notification sent by another instance is
+        stored, but tabs connected to this one do not get it (<a
+          href="{resolve('/auth/guide')}#known-limitations--security-gaps">details</a
+        >).
+      </p>
+    </div>
+  </Section>
+
+  <Section marker id="connection" title="When the connection drops">
+    <div class="space-y-6">
+      <p>
+        The listener reconnects by itself, but not forever. What it does depends on why the stream
+        ended:
+      </p>
+      <SpecTable caption="What the listener does when the stream ends" captionHidden>
+        <thead>
+          <tr>
+            <th>What happened</th>
+            <th>What the listener does</th>
+            <th>What you get</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th>Connection lost, server restarted</th>
+            <td>Tries five times within half a minute, then stops</td>
+            <td><code>onError</code>, and <code>onReconnect</code> before each try</td>
+          </tr>
+          <tr>
+            <th>Server answers with a 5xx</th>
+            <td>The same five tries</td>
+            <td><code>onRefused</code>, and <code>onReconnect</code> before each try</td>
+          </tr>
+          <tr>
+            <th>Not signed in</th>
+            <td>Asks again every 30 seconds</td>
+            <td><code>onRefused('not_authenticated', 401)</code></td>
+          </tr>
+          <tr>
+            <th>Sixth connection of the same user</th>
+            <td>Stops</td>
+            <td><code>onRefused('connection_limit', 429)</code></td>
+          </tr>
+          <tr>
+            <th>No stream at that address</th>
+            <td>Stops</td>
+            <td><code>onRefused</code> with the status</td>
+          </tr>
+        </tbody>
+      </SpecTable>
+      <p>
+        A deployment can take longer than half a minute. With
+        <code>{'maxReconnectAttempts={Infinity}'}</code> the listener keeps trying, at least once a minute.
+        Once it has stopped, only mounting it again or reloading the page starts it.
+      </p>
+      <p>
+        What was sent in between does not arrive later. It is stored, so load the list again when
+        the user opens it, with <code>store.load()</code> from <code>createNotificationStore</code>.
+      </p>
+      <p>
+        The server checks the session when the stream opens, not again after that. A tab that stays
+        open keeps receiving after the user has signed out in another one. To end a user's streams
+        at once, call <code>sse.closeUser(userId)</code> on the server when they sign out or
+        <a href="{resolve('/auth/guide')}#what-a-new-password-ends">set a new password</a>. Tabs
+        that are still signed in connect again.
+      </p>
+    </div>
   </Section>
 
   <Section marker id="accessibility" title="Accessibility">
     <NoteList>
-      <Note title="It renders no DOM at all">
+      <Note title="Say that something arrived">
         <p>
-          The component reads the stream off <code class="text-text-primary">fetch</code> and renders
-          no markup, so it adds nothing to the accessibility tree and cannot be focused or reached by
-          a screen reader. It can sit anywhere in the page.
-        </p>
-      </Note>
-      <Note title="Announcing an arrival is the consumer’s job">
-        <p>
-          Because it renders nothing, a notification arriving over the stream is completely silent
-          for assistive tech. If arrival should be announced, route
-          <code class="text-text-primary">onNotification</code> somewhere that speaks: a live region
-          of your own, a toast, or the <code class="text-text-primary">NotificationBadge</code> and
-          <code class="text-text-primary">NotificationCenter</code> this component feeds.
-        </p>
-      </Note>
-      <Note title="Reconnection is silent">
-        <p>
-          Dropped connections retry with exponential backoff and give up after
-          <code class="text-text-primary">maxReconnectAttempts</code>, calling the
-          <code class="text-text-primary">onError</code> and
-          <code class="text-text-primary">onReconnect</code> callbacks rather than showing any UI. A
-          stream the server refuses arrives as <code class="text-text-primary">onRefused</code> with
-          the machine code, and the code decides what follows: a
-          <code class="text-text-primary">429 connection_limit</code> (too many tabs hold one open)
-          is final, a rate limit waits out <code class="text-text-primary">Retry-After</code>, a
-          missing session is retried every 30 seconds, a 5xx keeps the backoff. If a stalled or
-          refused stream should be visible to the user, building that indicator is your job;
-          silently missing notifications is the failure mode worth designing against.
+          A new notification is silent until you show it. A toast is read out by a screen reader; a
+          row added to a list is not.
         </p>
       </Note>
     </NoteList>

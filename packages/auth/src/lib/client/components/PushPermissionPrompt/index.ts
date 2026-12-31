@@ -2,19 +2,17 @@ import type { PartialAuthLocale } from '../../../i18n/keys.js';
 import type { CsrfClientOptions } from '../../csrf.js';
 
 /**
- * @summary Asks, once and politely, whether push notifications are welcome.
+ * @summary Asks whether push notifications are welcome and registers the browser for them.
  * @description A dismissible prompt that asks the user to enable push notifications, then sends
- * the subscription to `apiPath` (default `/api/notifications/push-subscription`). Pair with
- * `createPushSubscriptionHandler` on the server; `vapidPublicKey` is the public half of its VAPID
- * keys.
+ * the subscription to `apiPath` (default `/api/notifications/push-subscription`). It needs a
+ * registered service worker, `createPushSubscriptionHandler` on the server and a VAPID key pair. It
+ * shows every time it is mounted, so remember the answer yourself.
  * @tag feedback
  * @related NotificationListener
  *
  * @example
  * ```svelte
- * <PushPermissionPrompt {t} vapidPublicKey={PUBLIC_VAPID_KEY}
- *   onSubscribed={(sub) => console.log('Subscribed', sub)}
- * />
+ * <PushPermissionPrompt vapidPublicKey={VAPID_PUBLIC_KEY} onDismissed={remember} />
  * ```
  */
 export interface PushPermissionPromptProps {
@@ -24,33 +22,30 @@ export interface PushPermissionPromptProps {
    * from a single string to a whole tree.
    */
   t?: PartialAuthLocale;
-  /** VAPID public key for push subscription. */
+  /** The public key of the pair `generateVapidKeys()` returns, the one `createPushService` gets. */
   vapidPublicKey: string;
-  /** API endpoint for registering subscriptions. @default '/api/notifications/push-subscription' */
+  /** Where the subscription is sent: the route with `createPushSubscriptionHandler`. @default '/api/notifications/push-subscription' */
   apiPath?: string;
   /** CSRF cookie/header names. Only needed when the server overrides the defaults via `config.csrf`. Mutating requests echo the token automatically. */
   csrf?: CsrfClientOptions;
   /** Custom fetch implementation for all API calls. Defaults to the global `fetch`. Useful for mock backends in demos/tests or custom retry/auth layers. */
   fetcher?: typeof globalThis.fetch;
-  /** Called after successful push subscription. */
+  /** Called once your server has stored the subscription. */
   onSubscribed?: (subscription: PushSubscription) => void;
-  /** Called when the user dismisses the prompt. */
+  /** Called when the user presses "Not now". Remember it, or the prompt is back on the next mount. */
   onDismissed?: () => void;
   /**
    * Called when the prompt closes because push is not available: the user
    * declined the browser permission (`'denied'`) or the browser has no push
-   * support (`'unsupported'`). Persist this to avoid remounting the prompt on
-   * every visit; without it, a denial is indistinguishable from never having
-   * shown the prompt. Operational failures do not close the prompt; they show
-   * the error state instead.
+   * support (`'unsupported'`). Remember it, or the prompt is back on the next
+   * mount. Any other failure leaves the prompt open with an error message.
    */
   onUnavailable?: (reason: 'denied' | 'unsupported') => void;
   /** Strip all default styling. */
   unstyled?: boolean;
   /**
-   * Per-slot class overrides. `error` styles the error Alert itself — present
-   * only while an error is shown — not the live region that always surrounds
-   * it (the same contract as every other component's `error` slot).
+   * Per-slot class overrides. `error` is the error message, there only while
+   * something went wrong.
    */
   slotClasses?: Partial<Record<'root' | 'text' | 'error' | 'actions', string>>;
   /**

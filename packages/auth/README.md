@@ -356,12 +356,11 @@ registry.register({
 </script>
 
 <NotificationListener onNotification={(n) => store.add(n)} />
-<NotificationCenter
-  t={en}
-  notifications={store.notifications}
-  onMarkAsRead={(id) => store.markAsRead(id)}
-/>
+<NotificationCenter notifications={store.notifications} onMarkAsRead={store.markAsRead} />
 ```
+
+The routes behind them, and a bell with a count, are on
+[NotificationCenter](https://ui.urbicon.de/auth/components/notification-center#server).
 
 - **Account management (self-service)** — let a signed-in user manage their own account. Mount the four handlers under `/api/auth/account/*` and drop in `<AccountSettings>`:
 
