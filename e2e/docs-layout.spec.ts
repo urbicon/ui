@@ -388,6 +388,9 @@ test.describe('without JavaScript', () => {
 test('a long section title is cut off in the bar of a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/table/server-processing#controls');
+  // The badge names a section only once the page is interactive, and on a cold dev
+  // server in CI that alone takes longer than an assertion waits.
+  await page.waitForSelector('html[data-hydrated]', { timeout: 30_000 });
   await expect(page.locator('[data-docs-scrollspy]')).toContainText('What changes for the reader');
   await expect
     .poll(() => page.locator('[data-docs-scrollspy]').evaluate((e) => e.offsetWidth))
