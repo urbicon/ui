@@ -1,41 +1,49 @@
 <script lang="ts">
-  import {
-    CodeExample,
-    DocsLayout as DocsPageLayout,
-    Note,
-    NoteList,
-    Section
-  } from '@urbicon-ui/docs';
+  import { SpecTable } from '@urbicon-ui/blocks';
+  import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
-  import { scriptClose } from '../_data';
-
-  // `<script lang="ts">` as an opener is safe inside a template literal (the
-  // parser only looks for the closing tag); the closer comes from `_data`.
-  const scriptOpenTs = '<' + 'script lang="ts">';
+  import { scriptClose, scriptOpenTs } from '../_data';
 
   // Display-only specifiers. Interpolated so vite's dep-scanner — which
   // regex-extracts imports from the raw script of a lang="ts" svelte file —
   // does not try to resolve paths that only exist in the reader's project.
   const columnsPath = `'./columns'`;
   const viewPath = `'./view-defaults'`;
+  const usersPath = `'./users.server'`;
+  const typesPath = `'./$types'`;
+  const endpointUsersPath = `'../../users/users.server'`;
+  const endpointViewPath = `'../../users/view-defaults'`;
+  const dbPath = `'./db.server'`;
   const remotePath = `'./users.remote'`;
   const serverPath = `'$app/server'`;
   const zodPath = `'zod'`;
 
   const codeShape = `<Table {columns} source={{ processing: 'server', items, total }} />`;
 
-  const codeLoad = `// view-defaults.ts — one declaration, read by both halves
+  const codeLoad = `// view-defaults.ts: one declaration, read by the page and by load
 export const userView = { pageSize: 25 };
 
+// columns.ts
+import type { Column } from '@urbicon-ui/table';
+
+export const columns: Column[] = [
+  { accessor: 'name', title: 'Name' },
+  { accessor: 'team', title: 'Team', groupable: true }
+];
+
 // +page.server.ts
-import { searchParamsToViewSnapshot } from '@urbicon-ui/sveltekit-utils/table-view';
+import {
+  searchParamsToViewSnapshot
+} from '@urbicon-ui/sveltekit-utils/table-view';
+import type { PageServerLoad } from ${typesPath};
+import { fetchUsers } from ${usersPath};
 import { userView } from ${viewPath};
 
-export const load = async ({ url }) => {
-  // { search, sort, page, pageSize, filters, groupBy }, resolved against userView
-  const snapshot = searchParamsToViewSnapshot(url.searchParams, userView);
-  return await fetchUsers(snapshot); // { items, total }
+export const load: PageServerLoad = async ({ url }) => {
+  // { search, sort, page, pageSize, filters, groupBy }
+  const view = searchParamsToViewSnapshot(url.searchParams, userView);
+  return fetchUsers(view); // { items, total }
 };
 
 // +page.svelte
@@ -43,10 +51,11 @@ ${scriptOpenTs}
   import { Table, createTableView } from '@urbicon-ui/table';
   import { bindViewToUrl } from '@urbicon-ui/sveltekit-utils/url.svelte';
   import { navigating } from '$app/state';
-  import { userView } from ${viewPath};
+  import type { PageProps } from ${typesPath};
   import { columns } from ${columnsPath};
+  import { userView } from ${viewPath};
 
-  let { data } = $props();
+  let { data }: PageProps = $props();
 
   const view = createTableView({ defaults: userView });
   bindViewToUrl(view);
@@ -63,23 +72,134 @@ ${scriptClose}
   }}
 />`;
 
+  const codeSql = `// users.server.ts
+import type {
+  FilterOperator,
+  TableViewSnapshot
+} from '@urbicon-ui/table';
+import { db } from ${dbPath}; // node:sqlite or better-sqlite3
+
+type User = { id: number; name: string; team: string };
+
+// Column id → SQL column. An unlisted id never reaches the query.
+const columns = new Map([
+  ['name', 'name'],
+  ['team', 'team']
+]);
+
+// A typed % or _ is a character to find, not a wildcard.
+const like = "LIKE ? ESCAPE '!'";
+const plain = (text: string) => text.replace(/[!%_]/g, '!$&');
+
+// A value is always a string: '100000' for a number, '2021-03-15' for
+// a day. Convert it here if your database does not do it itself. On a
+// column with a time of day, compare with the start and end of the day.
+type Bind = (value: string) => string;
+const operators: Record<FilterOperator, [string, Bind]> = {
+  equals: ['= ?', (value) => value],
+  contains: [like, (value) => \`%\${plain(value)}%\`],
+  startsWith: [like, (value) => \`\${plain(value)}%\`],
+  endsWith: [like, (value) => \`%\${plain(value)}\`],
+  greaterThan: ['> ?', (value) => value],
+  lessThan: ['< ?', (value) => value]
+};
+
+export function fetchUsers(view: TableViewSnapshot) {
+  const where = [\`(name \${like} OR team \${like})\`];
+  const term = \`%\${plain(view.search)}%\`;
+  const values = [term, term];
+  for (const filter of view.filters) {
+    const column = columns.get(filter.column);
+    if (!column || !filter.value.trim()) continue; // empty: no filter
+    const [test, bind] = operators[filter.operator];
+    where.push(\`\${column} \${test}\`);
+    values.push(bind(filter.value));
+  }
+
+  const order: string[] = [];
+  const group = columns.get(view.groupBy ?? '');
+  if (group) order.push(group); // keeps the rows of a group together
+  const sort = columns.get(view.sort?.column ?? '');
+  const direction = view.sort?.direction === 'desc' ? 'DESC' : 'ASC';
+  if (sort) order.push(\`\${sort} \${direction}\`);
+  order.push('id'); // equal values keep their order between pages
+
+  const matching = \`FROM users WHERE \${where.join(' AND ')}\`;
+  const { total } = db
+    .prepare(\`SELECT count(*) AS total \${matching}\`)
+    .get(...values) as { total: number };
+
+  const size = Math.min(view.pageSize, 100); // ?size=9999 gets 100 rows
+  const lastPage = Math.max(1, Math.ceil(total / size));
+  const page = Math.min(view.page, lastPage); // ?page=99: the last one
+  const items = db
+    .prepare(
+      \`SELECT id, name, team \${matching}
+       ORDER BY \${order.join(', ')} LIMIT ? OFFSET ?\`
+    )
+    .all(...values, size, (page - 1) * size) as User[];
+
+  return { items, total };
+}`;
+
+  const codeError = `// in load, in place of the plain return
+try {
+  return { ...(await fetchUsers(view)), error: null };
+} catch {
+  return { items: [], total: 0, error: 'Could not load the users' };
+}
+
+// on the page, as one more field of source
+error: data.error`;
+
+  const codeEndpoint = `// src/routes/api/users/+server.ts, for a table in src/routes/users
+import { json } from '@sveltejs/kit';
+import {
+  searchParamsToViewSnapshot
+} from '@urbicon-ui/sveltekit-utils/table-view';
+import type { RequestHandler } from ${typesPath};
+import { fetchUsers } from ${endpointUsersPath};
+import { userView } from ${endpointViewPath};
+
+export const GET: RequestHandler = async ({ url }) => {
+  const view = searchParamsToViewSnapshot(url.searchParams, userView);
+  return json(await fetchUsers(view)); // { items, total }
+};`;
+
   const codeObserve = `${scriptOpenTs}
-  import { Table, createTableView, observeView } from '@urbicon-ui/table';
+  import { Button } from '@urbicon-ui/blocks';
+  import {
+    createTableView,
+    observeView,
+    Table,
+    type TableItem
+  } from '@urbicon-ui/table';
+  import {
+    viewSnapshotToSearchParams
+  } from '@urbicon-ui/sveltekit-utils/table-view';
+  import { columns } from ${columnsPath};
+  import { userView } from ${viewPath};
 
-  const view = createTableView({ defaults: { pageSize: 25 } });
+  const view = createTableView({ defaults: userView });
 
-  let items = $state<User[]>([]);
+  let items = $state.raw<TableItem[]>([]);
   let total = $state(0);
-  let loading = $state(false);
+  let loading = $state(true);
   let error = $state<string | null>(null);
   let latest = 0;
 
-  observeView(view, async (snapshot) => {
+  async function refresh() {
     const run = ++latest;
     loading = true;
     try {
-      const result = await fetchUsers(snapshot);
-      if (run !== latest) return; // a newer view has already asked
+      const params = viewSnapshotToSearchParams(
+        view.snapshot(),
+        view.defaults
+      );
+      const response = await fetch(\`/api/users?\${params}\`);
+      if (!response.ok) throw new Error(\`Status \${response.status}\`);
+      const result = await response.json(); // { items, total }
+      if (run !== latest) return; // a newer request is under way
       items = result.items;
       total = result.total;
       error = null;
@@ -89,23 +209,43 @@ ${scriptClose}
     } finally {
       if (run === latest) loading = false;
     }
-  });
+  }
+
+  // once after mount, then after every change of the view
+  observeView(view, refresh);
 ${scriptClose}
 
-<Table {columns} {view} source={{ processing: 'server', items, total, loading, error }} />`;
+<Button onclick={refresh}>{error ? 'Try again' : 'Refresh'}</Button>
+
+<Table
+  {columns}
+  {view}
+  source={{ processing: 'server', items, total, loading, error }}
+/>`;
 
   const codeRemote = `// users.remote.ts
 import { query } from ${serverPath};
+import {
+  TABLE_VIEW_FILTER_OPERATORS
+} from '@urbicon-ui/sveltekit-utils/table-view';
 import { z } from ${zodPath};
+import { fetchUsers } from ${usersPath};
 
-// Add \`filters\` and \`groupBy\` when your endpoint reads them.
 const viewSchema = z.object({
   search: z.string(),
   sort: z
     .object({ column: z.string(), direction: z.enum(['asc', 'desc']) })
     .nullable(),
   page: z.number().int().positive(),
-  pageSize: z.number().int().positive().max(100)
+  pageSize: z.number().int().positive(),
+  filters: z.array(
+    z.object({
+      column: z.string(),
+      operator: z.enum(TABLE_VIEW_FILTER_OPERATORS),
+      value: z.string()
+    })
+  ),
+  groupBy: z.string().nullable()
 });
 
 // Resolves to { items, total }
@@ -116,16 +256,16 @@ ${scriptOpenTs}
   import { Button } from '@urbicon-ui/blocks';
   import { Table, createTableView, observeView } from '@urbicon-ui/table';
   import { bindViewToUrl } from '@urbicon-ui/sveltekit-utils/url.svelte';
+  import { columns } from ${columnsPath};
   import { listUsers } from ${remotePath};
   import { userView } from ${viewPath};
-  import { columns } from ${columnsPath};
 
   const view = createTableView({ defaults: userView });
   bindViewToUrl(view);
 
   let snapshot = $state.raw(view.snapshot());
   observeView(view, (next) => {
-    snapshot = next;
+    snapshot = next; // once the user stops typing
   });
 
   const { items, total } = $derived(await listUsers(snapshot));
@@ -144,16 +284,19 @@ ${scriptClose}
   }}
 />`;
 
-  const codeCommand = `// users.remote.ts
-import { command, query, requested } from ${serverPath};
+  const codeCommand = `// users.remote.ts, below listUsers; import db as in users.server.ts
+import { command, requested } from ${serverPath};
 
-export const renameUser = command(renameSchema, async (change) => {
-  await saveName(change);
-  // The query the browser names in .updates() below. One at most.
+const renameSchema = z.object({ id: z.number(), name: z.string() });
+
+export const renameUser = command(renameSchema, async ({ id, name }) => {
+  // Anyone can call this too: check here that the user may rename
+  db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, id);
+  // Runs the query that .updates() names below, and accepts only one
   await requested(listUsers, 1).refreshAll();
 });
 
-// +page.svelte
+// +page.svelte, in a handler
 await renameUser({ id, name }).updates(listUsers(snapshot));`;
 </script>
 
@@ -183,121 +326,174 @@ await renameUser({ id, name }).updates(listUsers(snapshot));`;
       />
 
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">total</code> counts every row your endpoint matched for the current
-        search and filters, not just the ones on this page. The pager divides it by the page size, so
-        it is what decides how far the reader can page.
+        <code class="text-text-primary">total</code> counts every row your endpoint matched for the
+        current search and filters, not just the ones on this page. The pager divides it by the page
+        size. Give every row an <code class="text-text-primary">id</code>: selection goes by it. All
+        fields of <code class="text-text-primary">source</code> are listed under
+        <a href={`${resolve('/table/table')}#types`}>ServerManualSource</a>.
       </p>
 
       <p class="text-text-secondary text-sm">
-        There are two ways to run the fetch, and the tag is the same for both. A
-        <code class="text-text-primary">query</code> function lets the table fetch for you whenever
-        the view changes:
-        <a href={resolve('/table/query')}>Query Function</a>. Fetching yourself and handing in each
-        page (from a SvelteKit
-        <code class="text-text-primary">load</code>, a store, a cache of your own) is what the rest
-        of this page shows; take it when something other than the view has to trigger a fetch too, a
-        refresh button or a poll.
+        A few thousand rows need none of this. Pass them to <code class="text-text-primary"
+          >items</code
+        >
+        and let the table sort and page them in the browser:
+        <a href={resolve('/table/client-processing')}>Client Processing</a>.
+      </p>
+    </div>
+  </Section>
+
+  <Section id="routes" title="Which route is yours">
+    <div class="space-y-4">
+      <p class="text-text-secondary text-sm">
+        Pick the line that fits and skip the other sections.
       </p>
 
-      <NoteList variant="flush">
-        <Note title="source always carries the tag">
-          Server processing takes controls away from the reader, so it is never inferred. A source
-          of
-          <code>items</code> and a <code>total</code> without the tag is a type error, and from
-          plain JavaScript the table throws and names the tag it wanted. The
-          <code>items</code> prop needs none: rows on their own mean client processing.
-        </Note>
-        <Note title="A few thousand rows need none of this">
-          <p>
-            Pass them to <code>items</code> and let the table sort and page them in the browser:
-            <a href={resolve('/table/client-processing')}>Client Processing</a>.
-          </p>
-        </Note>
-      </NoteList>
+      <SpecTable caption="Which route fits" captionHidden>
+        <thead>
+          <tr>
+            <th>What you have</th>
+            <th>Take</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>A SvelteKit <code>load</code>, and a view worth sharing as a link</td>
+            <td><a href="#load">Rows from a SvelteKit load</a></td>
+          </tr>
+          <tr>
+            <td>An HTTP endpoint you call from the browser</td>
+            <td><a href={resolve('/table/query')}>Query Function</a>: the table fetches for you</td>
+          </tr>
+          <tr>
+            <td>The same endpoint, plus a refresh button, a retry or a poll</td>
+            <td><a href="#observe">Fetching in the browser yourself</a></td>
+          </tr>
+          <tr>
+            <td>SvelteKit remote functions</td>
+            <td><a href="#data-layer">Rows from a remote function</a></td>
+          </tr>
+        </tbody>
+      </SpecTable>
     </div>
   </Section>
 
   <Section id="load" title="Rows from a SvelteKit load">
     <div class="space-y-4">
       <p class="text-text-secondary text-sm">
-        Put the view in the URL, and every sort, filter and page change becomes a navigation that
-        <code class="text-text-primary">load</code> answers with the next page. The first page arrives
-        in the HTML the reader receives.
+        The view is what the user has set: search, sort, page, page size, filters and grouping. Put
+        it in the URL, and every change becomes a navigation that <code class="text-text-primary"
+          >load</code
+        > answers with the next page. The first page arrives in the HTML.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        The two helpers come from a package of their own: <code class="text-text-primary"
+          >bun add @urbicon-ui/sveltekit-utils</code
+        >.
       </p>
 
       <CodeExample
-        title="One round trip per interaction"
-        description="Server-side rendering all the way through — no fetch in the browser."
+        title="The view in the URL, the rows from load"
         code={codeLoad}
         preview={false}
       />
 
       <p class="text-text-secondary text-sm">
-        The snapshot your fetch receives is the view itself, under the names the table uses:
-        <code class="text-text-primary">search</code> (a string),
-        <code class="text-text-primary">sort</code>
-        (<code class="text-text-primary">{'{ column, direction }'}</code>, or
-        <code class="text-text-primary">null</code>),
-        <code class="text-text-primary">page</code> and
-        <code class="text-text-primary">pageSize</code>,
-        <code class="text-text-primary">filters</code> (each
-        <code class="text-text-primary">{'{ column, operator, value }'}</code>) and
-        <code class="text-text-primary">groupBy</code>. Every
-        <code class="text-text-primary">column</code> is a column id. Projecting those six onto your
-        backend's parameters happens inside your fetch, and
-        <a href={`${resolve('/table/query')}#params`}>parameter translation</a> walks through one.
+        Both sides read the same <code class="text-text-primary">userView</code>, so a parameter
+        missing from the URL means the same to the page and to
+        <code class="text-text-primary">load</code>.
+        <a href={resolve('/table/url-state')}>URL State</a> lists the parameters, and shows how to bring
+        back a user's last view.
       </p>
 
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">searchParamsToViewSnapshot</code> reads the URL against the
-        same defaults you hand <code class="text-text-primary">createTableView</code>. Export those
-        defaults from one module, as above, and both halves resolve a missing parameter the same
-        way. Which parameters get written, and what else the server can read from them, is on
-        <a href={resolve('/table/url-state')}>URL State</a>.
-      </p>
-
-      <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">loading</code> and
-        <code class="text-text-primary">error</code>
-        are yours here, because the fetch is. On this route the fetch is a navigation, and SvelteKit already
-        tracks it:
-        <code class="text-text-primary">navigating.to</code> stays set for as long as
-        <code class="text-text-primary">load</code> runs. A
-        <code class="text-text-primary">load</code> that throws renders your error page instead, so
-        <code class="text-text-primary">error</code> carries the failures you catch and return as data,
-        and whatever it holds is the message under the table's error heading.
-      </p>
-    </div>
-  </Section>
-
-  <Section id="observe" title="Without the URL">
-    <div class="space-y-4">
-      <p class="text-text-secondary text-sm">
-        Not every table wants its state in the address bar. Then
-        <code class="text-text-primary">observeView</code> is what tells you to fetch. It fires once
-        after mount, then debounced after every change (300 ms, or
-        <code class="text-text-primary">{'{ debounceMs }'}</code> as a third argument to
-        <code class="text-text-primary">observeView</code>).
+        <code class="text-text-primary">fetchUsers</code> is your part: it turns the view into a
+        query and a count. Anyone can edit the URL, so it checks what arrives.
+        <code class="text-text-primary">searchParamsToViewSnapshot</code>
+        only makes sure that <code class="text-text-primary">page</code> and
+        <code class="text-text-primary">pageSize</code> are positive whole numbers and that a filter has
+        a known operator. The column names and the largest page size are yours to check:
       </p>
 
       <CodeExample
-        title="Refetching without the URL"
-        description="The table aborts only the requests it started, so the counter here is what drops a superseded response."
-        code={codeObserve}
+        title="From the view to SQL"
+        code={codeSql}
+        language="typescript"
         preview={false}
       />
 
       <p class="text-text-secondary text-sm">
-        Call <code class="text-text-primary">observeView</code> during component initialisation,
-        next to <code class="text-text-primary">createTableView</code>; the subscription ends with
-        the component, so there is nothing to unsubscribe. The snapshot it hands you is the same
-        object the <code class="text-text-primary">load</code> above passes to its fetch, and the
-        same one a <code class="text-text-primary">query</code> function receives.
+        If your backend speaks HTTP instead, <a href={`${resolve('/table/query')}#params`}
+          >From the view to your parameters</a
+        > builds the query string.
       </p>
 
       <p class="text-text-secondary text-sm">
-        This fetches in the browser, so the first rows arrive after mount rather than in the HTML
-        the reader receives.
+        For <code class="text-text-primary">?page=99</code> the pager shows the last page, as
+        <code class="text-text-primary">fetchUsers</code>
+        does. It cannot know your cap, though: with 256 users,
+        <code class="text-text-primary">?size=9999</code>
+        reads “1–256 of 256” although only 100 rows came, and no button leads to the rest. So apply the
+        cap on the page as well, right after
+        <code class="text-text-primary">bindViewToUrl(view)</code>:
+        <code class="text-text-primary">{'if (view.pageSize > 100) view.pageSize = 100;'}</code>.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        <code class="text-text-primary">navigating.to</code> is set for as long as
+        <code class="text-text-primary">load</code>
+        runs, so the table shows its loading state. A refresh button calls SvelteKit's
+        <code class="text-text-primary">invalidateAll()</code>. When
+        <code class="text-text-primary">load</code> throws, SvelteKit shows your error page. To keep the
+        table on screen, catch the failure and return it. The table shows the text in place of the rows:
+      </p>
+
+      <CodeExample
+        title="An error inside the table"
+        code={codeError}
+        language="typescript"
+        preview={false}
+      />
+    </div>
+  </Section>
+
+  <Section id="observe" title="Fetching in the browser yourself">
+    <div class="space-y-4">
+      <p class="text-text-secondary text-sm">
+        Fetch yourself when more than the view has to trigger a request. <code
+          class="text-text-primary">observeView</code
+        > calls your function once after mount and then 300 ms after the last change; a button or a timer
+        calls the same function whenever you like.
+      </p>
+
+      <CodeExample
+        title="A table with a refresh button"
+        description="The counter drops a response that a newer request has overtaken."
+        code={codeObserve}
+        preview={false}
+      />
+
+      <p
+        id="endpoint"
+        class="text-text-secondary scroll-mt-[var(--docs-anchor-offset,0rem)] text-sm"
+      >
+        The two files and the package are those of the <a href="#load">load route</a>. The endpoint
+        turns the parameters back into a view and hands it to the same
+        <code class="text-text-primary">fetchUsers</code>. A setting at its default is not sent, so
+        both sides need the same
+        <code class="text-text-primary">userView</code>:
+      </p>
+
+      <CodeExample title="The endpoint" code={codeEndpoint} language="typescript" preview={false} />
+
+      <p class="text-text-secondary text-sm">
+        Another wait goes in as a third argument: <code class="text-text-primary"
+          >{'observeView(view, refresh, { debounceMs: 100 })'}</code
+        >. The table's <code class="text-text-primary">searchDebounceMs</code> would add to that
+        wait, so leave it unset. Call <code class="text-text-primary">observeView</code> in the
+        component's <code class="text-text-primary">{'<script>'}</code>; it ends with the component.
+        The rows arrive after mount, so the server's HTML shows the loading state.
       </p>
     </div>
   </Section>
@@ -305,25 +501,38 @@ await renameUser({ id, name }).updates(listUsers(snapshot));`;
   <Section id="data-layer" title="Rows from a remote function">
     <div class="space-y-4">
       <p class="text-text-secondary text-sm">
-        SvelteKit's
-        <a href="https://svelte.dev/docs/kit/remote-functions">remote functions</a> bring a cache
-        and a refresh with them. Give your query the snapshot, and hand the table the rows and the
-        total it returns. They are experimental: switch on
-        <code class="text-text-primary">experimental.remoteFunctions</code> in your Kit options and
-        <code class="text-text-primary">experimental.async</code> in your compiler options first.
+        SvelteKit's <a href="https://svelte.dev/docs/kit/remote-functions">remote functions</a>
+        bring a cache and a refresh with them. They are experimental: switch on
+        <code class="text-text-primary">experimental.remoteFunctions</code>
+        in your Kit options and <code class="text-text-primary">experimental.async</code> in your compiler
+        options first.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        The files <code class="text-text-primary">fetchUsers</code>,
+        <code class="text-text-primary">columns</code>
+        and <code class="text-text-primary">userView</code> come from are those of the
+        <a href="#load">load route</a>, and so is the package
+        <code class="text-text-primary">@urbicon-ui/sveltekit-utils</code>.
       </p>
 
       <CodeExample
-        title="The snapshot is the argument"
+        title="The view is the argument"
         description="The first page arrives in the HTML, and the button asks for the same page again."
         code={codeRemote}
         preview={false}
       />
 
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">observeView</code> waits until the reader stops typing. With
-        <code class="text-text-primary">view.snapshot()</code> in the query itself, every letter in the
-        search field is a request, and a fast typist loses some of them.
+        Anyone can call the query with an argument of their own. The schema checks its shape; <code
+          class="text-text-primary">fetchUsers</code
+        > checks the column names and caps the page size.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        Pass <code class="text-text-primary">snapshot</code>, not
+        <code class="text-text-primary">view.snapshot()</code>, to the query. With the latter every
+        letter is a request, and letters typed while one is running disappear from the search field.
       </p>
 
       <p class="text-text-secondary text-sm">
@@ -331,75 +540,52 @@ await renameUser({ id, name }).updates(listUsers(snapshot));`;
         new rows come back in the same request.
       </p>
 
-      <CodeExample
-        title="A change that brings the new rows"
-        description="The page names the query, and the command decides whether to run it."
-        code={codeCommand}
-        preview={false}
-      />
+      <CodeExample title="A change that brings the new rows" code={codeCommand} preview={false} />
 
       <p class="text-text-secondary text-sm">
-        A query that throws shows your error page instead of the table. Catch what the reader can
-        act on, return it next to the rows, and pass it on as
-        <code class="text-text-primary">error</code>. And anyone can call the query with an argument
-        of their own: the schema checks its shape, but look a column up in a list before it goes
-        into a SQL statement.
-      </p>
-
-      <p class="text-text-secondary text-sm">
-        TanStack Query or a cache of your own goes in the same place. The snapshot is the key, and
-        the table takes the rows and the total.
+        A query that throws shows your error page instead of the table. Catch what the user can act
+        on in <code class="text-text-primary">listUsers</code>, return it next to the rows as
+        <a href="#load">the load example</a>
+        does, and pass it on as <code class="text-text-primary">error</code>.
       </p>
     </div>
   </Section>
 
-  <Section id="controls" title="What changes for the reader">
+  <Section id="controls" title="What changes for the user">
     <div class="space-y-4">
       <p class="text-text-secondary text-sm">
-        Sorting, filtering, search and paging are requests now. The controls look and behave the
-        same way, but each one only changes the query, so a parameter your endpoint ignores is a
-        control that quietly does nothing. <code class="text-text-primary">sortable: false</code>
-        and
-        <code class="text-text-primary">groupable: false</code> on a column remove the affordances you
-        cannot serve.
+        The controls look the same, but each one only changes the view. One your endpoint ignores
+        does nothing, so take it away: <code class="text-text-primary">sortable: false</code> on a
+        column removes its sorting, <code class="text-text-primary">groupable: false</code> its
+        grouping and <code class="text-text-primary">searchable: false</code> its filters. The search
+        field stays either way, and your endpoint decides which columns the term is matched against.
       </p>
 
       <p class="text-text-secondary text-sm">
-        The search field is the exception: its term travels whatever the columns say.
-        <code class="text-text-primary">searchable: false</code> takes a column out of the browser's own
-        matcher, which server processing has already switched off, and out of the filter menu, whose filters
-        do reach your endpoint. So it stays the flag for a column your endpoint cannot filter on.
+        Grouping is the one setting the table still carries out itself, on the rows of the current
+        page. A group header counts those rows and says so: <code class="text-text-primary"
+          >(3 items on this page)</code
+        >. Order your result by <code class="text-text-primary">groupBy</code> first, as
+        <code class="text-text-primary">fetchUsers</code> does above; otherwise a group is scattered over
+        many pages. A group the user collapses stays collapsed on the next page.
       </p>
 
       <p class="text-text-secondary text-sm">
-        Grouping is the one axis the table does not hand over. It travels as
-        <code class="text-text-primary">groupBy</code>, and the table buckets the rows that come
-        back, which are only the rows of the current page. The groups are therefore page-local: the
-        pager stays, each page is grouped on its own, and a group header counts this page's rows and
-        says so: its count reads
-        <code class="text-text-primary">(3 items on this page)</code>. Your endpoint can make those
-        groups more useful by ordering its result by
-        <code class="text-text-primary">groupBy</code>, so a page holds whole groups instead of
-        slices of several. The order the groups appear in follows the page's rows, so it can differ
-        from page to page unless your endpoint imposes one.
+        A new search, filter or grouping takes the user back to page 1. Sorting keeps the page.
       </p>
 
       <p class="text-text-secondary text-sm">
-        Group summary rows aggregate the same page-local rows, so a sum under a group of three is
-        the sum of those three, not of the group, and their labels do not say so. If that
-        distinction matters to your readers, compute the totals server-side and render them
-        yourself. Collapsing follows the group's <em>name</em>, so a group collapsed on one page
-        stays collapsed on the next even though its rows are different.
+        Summary rows also cover this page only, and their labels do not say so. If your users need
+        the total of the whole result, compute it on the server and render it yourself.
       </p>
 
       <p class="text-text-secondary text-sm">
-        Select-all marks the rows the table holds, which here is the loaded page. The selection
-        itself survives paging: a row ticked on page 1 is still ticked when the reader comes back,
-        and <code class="text-text-primary">onSelectionChange</code> does not fire on a page change.
-        This is why its second argument matters here — the ids are the whole selection, the rows
-        only the ones currently loaded, so a
-        <a href={`${resolve('/table/selection')}#controlled`}>controlled selection</a> writes the ids
-        back. For an action across the whole result set, send the query instead of the selection.
+        Select-all marks the rows of the loaded page. Rows ticked on other pages stay selected, and <code
+          class="text-text-primary">onSelectionChange</code
+        >
+        reports all their ids:
+        <a href={`${resolve('/table/selection')}#controlled`}>controlled selection</a>. For an
+        action across the whole result, send the view to your server instead of the ids.
       </p>
     </div>
   </Section>

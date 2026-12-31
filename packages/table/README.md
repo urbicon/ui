@@ -67,6 +67,8 @@ Peer dependencies: `svelte` (^5.57.1), `@urbicon-ui/blocks`, `@urbicon-ui/i18n`.
     processing: 'server',
     query: async (q, { signal }) => {
       const res = await fetch(`/api/users?page=${q.page}&size=${q.pageSize}`, { signal });
+      // fetch resolves for a 500; throw to reach the table's error state
+      if (!res.ok) throw new Error(`Status ${res.status}`);
       return res.json(); // { items, total }
     }
   }}

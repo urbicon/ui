@@ -228,9 +228,9 @@ export function searchParamsToViewPartial(
  * // shared with the component that calls createTableView({ defaults })
  * export const invoiceView = { pageSize: 25, sort: { column: 'date', direction: 'desc' } } as const;
  *
- * export const load = async ({ url }) => ({
- *   initialResult: await fetchInvoices(searchParamsToViewSnapshot(url.searchParams, invoiceView))
- * });
+ * // runs again on every sort, filter and page change that bindViewToUrl writes
+ * export const load = async ({ url }) =>
+ *   fetchInvoices(searchParamsToViewSnapshot(url.searchParams, invoiceView)); // { items, total }
  * ```
  */
 export function searchParamsToViewSnapshot(

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SpecTable } from '@urbicon-ui/blocks';
   import {
     CodeExample,
     DocsLayout as DocsPageLayout,
@@ -9,40 +10,58 @@
   } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
-  import { scriptClose } from '../_data';
+  import { scriptClose, scriptOpenTs } from '../_data';
   import QueryDemo from './QueryDemo.svelte';
 
-  // `<script lang="ts">` as an opener is safe inside a template literal (the
-  // parser only looks for the closing tag); the closer comes from `_data`.
-  const scriptOpenTs = '<' + 'script lang="ts">';
+  // Display-only specifier. Interpolated so vite's dep-scanner — which
+  // regex-extracts imports from the raw script of a lang="ts" svelte file —
+  // does not try to resolve a path that only exists in the reader's project.
+  const viewPath = `'./view-defaults'`;
 
-  const codeManaged = `${scriptOpenTs}
-  import { Table, type Column, type TablePage, type TableViewSnapshot } from '@urbicon-ui/table';
+  const codeManaged = `// view-defaults.ts: read by the table and by your endpoint
+export const userView = { pageSize: 25 };
+
+// +page.svelte
+${scriptOpenTs}
+  import {
+    createTableView,
+    Table,
+    type Column,
+    type TablePage,
+    type TableViewSnapshot
+  } from '@urbicon-ui/table';
+  import {
+    viewSnapshotToSearchParams
+  } from '@urbicon-ui/sveltekit-utils/table-view';
+  import { userView } from ${viewPath};
 
   const columns: Column[] = [
     { accessor: 'name', title: 'Name', sortable: true },
     { accessor: 'team', title: 'Team', sortable: true }
   ];
 
+  const view = createTableView({ defaults: userView });
+
   async function loadUsers(
-    view: TableViewSnapshot,
+    wanted: TableViewSnapshot,
     { signal }: { signal: AbortSignal }
   ): Promise<TablePage> {
-    const params = new URLSearchParams({
-      page: String(view.page),
-      size: String(view.pageSize),
-      q: view.search
-    });
-    // the backend sorts too — the table renders your page as you return it
-    if (view.sort) params.set('sort', \`\${view.sort.column}:\${view.sort.direction}\`);
+    // search, sort, page, page size, filters and grouping
+    const params = viewSnapshotToSearchParams(wanted, view.defaults);
     const response = await fetch(\`/api/users?\${params}\`, { signal });
     // fetch resolves for a 500; throw to reach the table's error state
-    if (!response.ok) throw new Error(\`Users request failed: \${response.status}\`);
+    if (!response.ok) {
+      throw new Error(\`Request failed: \${response.status}\`);
+    }
     return await response.json(); // { items, total }
   }
 ${scriptClose}
 
-<Table {columns} source={{ processing: 'server', query: loadUsers }} viewDefaults={{ pageSize: 25 }} />`;
+<Table
+  {columns}
+  {view}
+  source={{ processing: 'server', query: loadUsers }}
+/>`;
 
   const codeParams = `import type { TableViewSnapshot } from '@urbicon-ui/table';
 
@@ -63,7 +82,9 @@ function toParams(view: TableViewSnapshot) {
 
   // one filter: { column: 'status', operator: 'equals', value: 'active' }
   for (const filter of view.filters) {
-    params.append('filter', \`\${filter.column}:\${filter.operator}:\${filter.value}\`);
+    const column = encodeURIComponent(filter.column);
+    const value = encodeURIComponent(filter.value); // it can hold a colon
+    params.append('filter', \`\${column}:\${filter.operator}:\${value}\`);
   }
 
   return params;
@@ -72,22 +93,21 @@ function toParams(view: TableViewSnapshot) {
 
 <SeoMeta
   title="Query Function - Table"
-  description="Give source a query function and the table calls your backend itself, whenever the reader sorts, filters or pages."
+  description="Give source a query function and the table calls your backend itself, whenever the user searches, sorts, filters or pages."
 />
 
 <DocsPageLayout
   title="Query Function"
-  description="Give source a query function and the table calls your backend itself, whenever the reader sorts, filters or pages."
+  description="Give source a query function and the table calls your backend itself, whenever the user searches, sorts, filters or pages."
   showToc={true}
   breadcrumbs={[{ label: 'Table', href: resolve('/table/table') }]}
 >
   <Section id="overview" title="Letting the table fetch">
     <div class="space-y-4">
       <p class="text-text-secondary text-sm">
-        A <code class="text-text-primary">query</code> function is the second way to run
-        <a href={resolve('/table/server-processing')}>server processing</a>: instead of fetching
-        each page yourself, you hand the table a function and it calls that function whenever the
-        reader changes what they see.
+        With a <code class="text-text-primary">query</code> function the table fetches for you: it
+        calls the function whenever the user searches, sorts, filters or turns the page. It is one
+        of the ways to run <a href={resolve('/table/server-processing')}>server processing</a>.
       </p>
 
       <CodeExample
@@ -98,9 +118,16 @@ function toParams(view: TableViewSnapshot) {
       />
 
       <p class="text-text-secondary text-sm">
-        The table calls <code class="text-text-primary">query</code> once on mount, with the view's defaults,
-        and again on every change. It renders the rows you return in the order you return them: searching,
-        filtering, sorting and paging happen in your backend from here on.
+        The first call goes out when the table mounts, with the defaults of the view. Your backend
+        sorts too: the table keeps the order you return.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        <code class="text-text-primary">viewSnapshotToSearchParams</code> writes all six settings
+        into the query string. It comes from a package of its own:
+        <code class="text-text-primary">bun add @urbicon-ui/sveltekit-utils</code>.
+        <a href={`${resolve('/table/server-processing')}#endpoint`}>The endpoint</a>
+        that reads them is on Server Processing.
       </p>
 
       <p class="text-text-secondary text-sm">
@@ -111,9 +138,8 @@ function toParams(view: TableViewSnapshot) {
 
       <InfoCard title="The rows already arrive some other way?">
         <p>
-          A <code class="text-text-primary">query</code> function fetches in the browser, after
-          hydration, so the server's HTML carries the empty state. When the rows come from a
-          SvelteKit
+          A <code class="text-text-primary">query</code> function fetches in the browser, so the
+          server's HTML shows the loading state. When the rows come from a SvelteKit
           <code class="text-text-primary">load</code>, a store or a cache of your own, you hand the
           table finished rows instead:
           <a href={resolve('/table/server-processing')}>Server Processing</a>.
@@ -125,10 +151,7 @@ function toParams(view: TableViewSnapshot) {
   <Section id="demo" title="Demo">
     <div class="space-y-4">
       <p class="text-text-secondary text-sm">
-        The demo runs against an in-memory list of 56 users, behind a delay you can set. Its
-        <code class="text-text-primary">query</code> searches, sorts and pages that list the way
-        your backend would, then returns <code class="text-text-primary">{'{ items, total }'}</code> once
-        the delay is up.
+        Set the latency to 1.2 s and click through three sorts: only the last answer is shown.
       </p>
 
       <QueryDemo />
@@ -138,10 +161,10 @@ function toParams(view: TableViewSnapshot) {
   <Section id="params" title="From the view to your parameters">
     <div class="space-y-4">
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">query</code> receives two arguments: the view, holding the
-        six settings the reader's controls write, and the
-        <code class="text-text-primary">signal</code> for that request. Turn the view into whatever your
-        endpoint reads:
+        <code class="text-text-primary">query</code> receives two arguments: the view, which is the
+        six settings the user can change, and the <code class="text-text-primary">signal</code> for that
+        request. If your endpoint is not the one linked above, write the parameters by hand and rename
+        them to what it reads:
       </p>
 
       <CodeExample
@@ -153,10 +176,10 @@ function toParams(view: TableViewSnapshot) {
       />
 
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">sort.column</code> is the column's id: a
-        <code class="text-text-primary">Column</code> without an explicit
-        <code class="text-text-primary">id</code> goes by its
-        <code class="text-text-primary">accessor</code> string, and that is what the header sends.
+        <code class="text-text-primary">sort.column</code> is the column's
+        <code class="text-text-primary">id</code>, or its
+        <code class="text-text-primary">accessor</code>
+        if it has none.
         <code class="text-text-primary">operator</code> is one of
         <code class="text-text-primary">contains</code>,
         <code class="text-text-primary">equals</code>,
@@ -164,84 +187,98 @@ function toParams(view: TableViewSnapshot) {
         <code class="text-text-primary">endsWith</code>,
         <code class="text-text-primary">greaterThan</code> or
         <code class="text-text-primary">lessThan</code>, and
-        <code class="text-text-primary">value</code> is always a string, whatever the column holds.
-        In the browser the table reads <code class="text-text-primary">greaterThan</code> and
-        <code class="text-text-primary">lessThan</code> as a number first and as a date second;
-        match that if the same columns are also filtered client-side somewhere. The full type is
-        <a href={`${resolve('/table/table')}#type-TableViewSnapshot`}>TableViewSnapshot</a>.
+        <code class="text-text-primary">value</code> is always a string, so convert it before you
+        compare numbers or dates. The full type is
+        <a href={`${resolve('/table/table')}#types`}>TableViewSnapshot</a>.
       </p>
 
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">groupBy</code> is the one setting the table still acts on itself:
-        it buckets the rows you returned, page by page, and the group headers count what is on that page.
-        Send it along so your backend can order the rows into pages that group cleanly.
+        The user can put anything into these requests by hand. On the server, look each column up in
+        a list and cap the page size: <a href={`${resolve('/table/server-processing')}#load`}
+          >From the view to SQL</a
+        > shows both.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        <code class="text-text-primary">groupBy</code> is the one setting the table still acts on
+        itself: it groups the rows of the page you return. Order your result by it first, and the
+        rows of a group stay together (<a href={`${resolve('/table/server-processing')}#controls`}
+          >grouping on the server</a
+        >).
       </p>
 
       <p class="text-text-secondary text-sm">
         Return a <code class="text-text-primary">TablePage</code>:
         <code class="text-text-primary">{'{ items, total }'}</code>, where
         <code class="text-text-primary">items</code> is the page you were asked for and
-        <code class="text-text-primary">total</code> counts every row matching the query, which is
-        what the pager divides by <code class="text-text-primary">pageSize</code>. An empty result
-        is
-        <code class="text-text-primary">{'{ items: [], total: 0 }'}</code> and the table shows its
-        empty state. Give every row a stable <code class="text-text-primary">id</code>: it is what
-        selection and live updates key on.
+        <code class="text-text-primary">total</code> counts every row matching the search and
+        filters. An empty result is
+        <code class="text-text-primary">{'{ items: [], total: 0 }'}</code>, and the table shows its
+        empty state. Give every row a stable <code class="text-text-primary">id</code>: selection
+        and live updates go by it.
       </p>
 
       <NoteList variant="flush">
-        <Note title="One request per burst">
-          The first call goes out immediately, every later one after
-          <code>debounceMs</code> (300 by default). A fast typist produces one request, not one per
-          keystroke — as long as <code>searchDebounceMs</code> is unset, which is what leaves the typing
-          to this debounce. Set it and the search field collapses the burst instead, at your value; sort,
-          filter and paging keep collapsing here.
-        </Note>
-        <Note title="Search waits once">
-          <code>searchDebounceMs</code> and <code>debounceMs</code> sit on different objects —
-          <code>{'<Table searchDebounceMs={100} />'}</code> versus
-          <code>{"source={{ processing: 'server', query: loadUsers, debounceMs: 100 }}"}</code> —
-          but against a <code>query</code> source they never add up: with
-          <code>searchDebounceMs</code> set, the field serves the whole delay and the fetch skips
-          <code>debounceMs</code> — <code>{'searchDebounceMs={0}'}</code> sends the request at once.
-          It is the whole field, not just typing: Escape clears on the same clock as a backspace.
-          What moves with the delay is the grouping:
-          <code>{'searchDebounceMs={150}'}</code> against <code>debounceMs: 800</code> sends one
-          request per typing pause over 150 ms, each superseded one aborted. Every other view change
-          — sort, filter, paging — waits <code>debounceMs</code>.
-        </Note>
         <Note title="Pass the signal on">
-          When a newer request supersedes one in flight, the table aborts it. Handing
-          <code>signal</code> to <code>fetch</code> is what carries that abort to the network.
-          Whatever an aborted request then resolves or rejects with is ignored, error state
-          included, so a <code>try</code>/<code>catch</code> of your own cannot leak it into the table.
+          When a newer request replaces one that is still running, the table aborts the old one.
+          Handing <code>signal</code> to <code>fetch</code> is what cancels it on the network. The table
+          ignores whatever an aborted request returns, errors included.
         </Note>
       </NoteList>
     </div>
   </Section>
 
-  <Section id="limits" title="What it will not do">
+  <Section id="wait" title="How long it waits">
     <div class="space-y-4">
       <p class="text-text-secondary text-sm">
-        A change to the view is the only thing that starts a fetch. Re-applying a setting the view
-        already holds is not a change, so <code class="text-text-primary">query</code> cannot ask the
-        server the same question twice, and a failed request goes out again when the reader next changes
-        something, not before.
+        The first request goes out at once. Every later one goes out 300 ms after the user's last
+        change, so fast typing sends one request. Two props change that wait:
+      </p>
+
+      <SpecTable caption="Which prop sets which wait" captionHidden>
+        <thead>
+          <tr>
+            <th>Prop</th>
+            <th>Applies to</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>debounceMs</code> in <code>source</code></td>
+            <td>every change, search included (300 by default)</td>
+          </tr>
+          <tr>
+            <td><code>searchDebounceMs</code> on <code>&lt;Table&gt;</code></td>
+            <td>the search field only, in place of <code>debounceMs</code> (unset by default)</td>
+          </tr>
+        </tbody>
+      </SpecTable>
+      <p class="text-text-secondary text-sm">
+        With <code class="text-text-primary">{'searchDebounceMs={0}'}</code> every letter sends a request.
+      </p>
+    </div>
+  </Section>
+
+  <Section id="limits" title="Refresh and retry">
+    <div class="space-y-4">
+      <p class="text-text-secondary text-sm">
+        Only a change to the view starts a request. After an error the table shows the message,
+        without a button, and waits for the next change.
       </p>
 
       <p class="text-text-secondary text-sm">
-        A refresh button, a poll, a cache, retries, a refetch after a mutation: that is a data
-        layer, and yours will do it better than one grown inside a table. TanStack Query and
-        SvelteKit's remote functions both already have one. Hand its result to the manual flow,
-        which asks only for rows and a total:
-        <a href={`${resolve('/table/server-processing')}#data-layer`}>Rows from a remote function</a
+        For a retry, a refresh button or a poll, do the fetch yourself: <a
+          href={`${resolve('/table/server-processing')}#observe`}
+          >Fetching in the browser yourself</a
+        >
+        is this table with a function you can call at any time. SvelteKit's
+        <a href={`${resolve('/table/server-processing')}#data-layer`}>remote functions</a> add a cache.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        If the server pushes single rows, put them into the table instead of refetching: <a
+          href={resolve('/table/live-updates')}>Live Updates</a
         >.
-      </p>
-
-      <p class="text-text-secondary text-sm">
-        Rows changing under the reader are the third case. Push them into the table rather than
-        refetching:
-        <a href={resolve('/table/live-updates')}>Live Updates</a>.
       </p>
     </div>
   </Section>
