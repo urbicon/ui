@@ -263,12 +263,22 @@ export class APIFileGenerator {
     lines.push('  types?: TypeDefinitionInfo[];');
     lines.push('}');
     lines.push('');
-    // What only the agent-facing generators read stays out: this file is in the page's
-    // bundle.
-    const { subcomponents: _parts, exportName: _export, ...pageData } = componentData;
+    // This file is in the page's bundle: what only the agent-facing generators read stays
+    // out, and the parts are an export of their own, which a page that does not read them
+    // does not ship.
+    const { subcomponents: parts, exportName: _export, ...pageData } = componentData;
     const dataStr = JSON.stringify(pageData, null, 2);
     lines.push(`export const componentData: ComponentAPIInfo = ${dataStr} as const;`);
     lines.push('');
+    if (parts?.length) {
+      lines.push(
+        'export interface SubcomponentInfo { name: string; description: string; props: PropInfo[] }'
+      );
+      lines.push('');
+      const partsStr = JSON.stringify(parts, null, 2);
+      lines.push(`export const subcomponents: SubcomponentInfo[] = ${partsStr};`);
+      lines.push('');
+    }
     return lines.join('\n');
   }
 

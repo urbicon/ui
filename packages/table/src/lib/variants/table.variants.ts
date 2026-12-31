@@ -408,25 +408,11 @@ export type HeaderIndicatorVariantProps = VariantProps<typeof headerIndicatorVar
  */
 
 /**
- * ── Where the table stops being a grid and becomes a list of records ─────────
- *
- * The widths the switch offers.
- *
- * The step is a property of the COLUMNS, not of the component: a four-column
- * index fits in 29rem, a twelve-column report does not fit in 60. One constant
- * cannot serve both, and until this axis existed there was only one — 48rem,
- * carried over unchanged from the viewport era (`md:hidden`), where it meant
- * "is this a phone". Read against a box it means something else entirely, and
- * the landing page's own 32rem inventory column was rendering cards while its
- * four columns had room to spare.
- *
- * Spelled out rather than derived from the map (`keyof typeof …`), because this
- * name is what a reader meets: it is the type of `TableProps.cardsBelow`, so
- * docs-gen prints it on the component page, in `llms-full.txt` and in the
- * component catalog. Derived, all three showed `keyof typeof CARDS_BELOW_STEPS` pointing
- * at a module-private const — a type resolving to nothing anyone can read, and
- * no way left to discover the seven values.
+ * The widths below which the table becomes a list of cards. Which one fits depends on the
+ * columns: a four-column index fits in 29rem, a twelve-column report does not fit in 60.
  */
+// Spelled out rather than derived (`keyof typeof CARDS_BELOW_STEPS`): docs-gen prints it,
+// and derived it would show the name of a private const instead of the seven values.
 export type CardsBelowStep = '24rem' | '28rem' | '32rem' | '36rem' | '42rem' | '48rem' | '56rem';
 
 /**
