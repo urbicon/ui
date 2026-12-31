@@ -396,10 +396,19 @@ test('a long section title is cut off in the bar of a phone', async ({ page }) =
     await document.fonts.ready;
     location.hash = 'controls';
   });
-  await expect(page.locator('[data-docs-scrollspy]')).toContainText('What changes for the reader');
+  const title = (await page.locator('#controls-title').innerText()).trim();
+  expect(title).not.toBe('');
+  const bar = page.locator('[data-docs-scrollspy]');
+  await expect(bar).toContainText(title);
+  await expect.poll(() => bar.evaluate((e) => e.offsetWidth)).toBeGreaterThan(120);
+  // A title that fits would pass everything below without testing it.
   await expect
-    .poll(() => page.locator('[data-docs-scrollspy]').evaluate((e) => e.offsetWidth))
-    .toBeGreaterThan(120);
+    .poll(() =>
+      bar.evaluate((e) =>
+        [...e.querySelectorAll('span')].some((label) => label.scrollWidth > label.clientWidth)
+      )
+    )
+    .toBe(true);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   ).toBeLessThanOrEqual(0);
