@@ -10,54 +10,97 @@
   import { Table } from '@urbicon-ui/table';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
-  import { basicColumns, scriptClose, scriptOpen } from '../_data';
+  import { basicColumns, employees, scriptClose, scriptOpen } from '../_data';
+
+  const employeeRows = employees.slice(0, 4);
 
   const codeEmptyState = `${scriptOpen}
   import { Table } from '@urbicon-ui/table';
   import { SearchIcon } from '@urbicon-ui/blocks';
+
+  // items and columns: your rows and their columns
 ${scriptClose}
 
-<Table {items} {columns}>
+<Table
+  {items}
+  {columns}
+  noDataText={items.length === 0
+    ? 'No employees yet'
+    : 'No results found'}
+>
   {#snippet emptyState()}
     <tr>
       <!-- colspan 99 spans whatever the column count turns out to be -->
       <td colspan="99" class="py-12 text-center">
-        <div class="mx-auto max-w-xs">
-          <SearchIcon size={40} class="text-text-tertiary mx-auto mb-3" />
-          <p class="text-text-primary text-lg font-semibold">No results found</p>
+        <SearchIcon size={40} class="text-text-tertiary mx-auto mb-3" />
+        {#if items.length === 0}
+          <p class="text-lg font-semibold">No employees yet</p>
+        {:else}
+          <p class="text-lg font-semibold">No results found</p>
           <p class="text-text-secondary mt-1 text-sm">
             Try adjusting your filters or search term.
           </p>
-        </div>
+        {/if}
       </td>
     </tr>
   {/snippet}
 </Table>`;
 
+  const codeLoading = `<!-- items, loading (true or false) and error (a text or null)
+     come from your own fetch -->
+<Table
+  {columns}
+  source={{ processing: 'client', items, loading, error }}
+  loadingText="Loading employees…"
+  errorText="Could not load the employees"
+/>`;
+
+  const codeSlots = `<!-- items and columns: your rows and their columns -->
+<Table
+  {items}
+  {columns}
+  slotClasses={{
+    container: 'my-custom-container',
+    headerRow: 'bg-surface-elevated',
+    cell: 'px-6', // the cells of your columns
+    row: '[&>td:first-child]:bg-primary-subtle', // see below
+    filterBar: 'mb-6'
+  }}
+/>`;
+
   const codeProvider = `${scriptOpen}
   import { BlocksProvider } from '@urbicon-ui/blocks';
   import { Table } from '@urbicon-ui/table';
+
+  // items and columns: your rows and their columns
+  const defaults = {
+    Table: {
+      slotClasses: { headerCell: 'text-text-tertiary tracking-wider' },
+      // only for tables with variant="framed";
+      // class takes slots, as slotClasses does
+      overrides: [
+        { variant: 'framed', class: { scrollArea: 'shadow-none' } }
+      ]
+    }
+  };
+  const presets = {
+    Table: {
+      brand: { slotClasses: { headerRow: 'bg-primary-subtle' } }
+    }
+  };
 ${scriptClose}
 
-<BlocksProvider
-  defaults={{
-    Table: {
-      slotClasses: { headerCell: 'text-text-tertiary text-xs uppercase tracking-wider' },
-      overrides: [{ variant: 'framed', class: { scrollArea: 'shadow-none' } }]
-    }
-  }}
-  presets={{
-    Table: {
-      brand: { slotClasses: { headerRow: 'bg-primary-subtle', row: 'hover:bg-primary-subtle' } }
-    }
-  }}
->
-  <!-- every table below the provider gets the header; this one is branded too -->
+<BlocksProvider {defaults} {presets}>
+  <!-- every table in here gets the header; this one is branded too -->
   <Table {items} {columns} variant="framed" preset="brand" />
 </BlocksProvider>`;
 
   const codePersistence = `${scriptOpen}
-  import { Table, createTableView, bindViewToStorage } from '@urbicon-ui/table';
+  import {
+    Table, createTableView, bindViewToStorage
+  } from '@urbicon-ui/table';
+
+  // items and columns: your rows and their columns
 
   // The view: which rows the reader is looking at.
   const view = createTableView({ defaults: { pageSize: 25 } });
@@ -65,23 +108,23 @@ ${scriptClose}
 ${scriptClose}
 
 <!-- The preferences: how the table looks. -->
-<Table {items} {columns} {view} prefs={{ storage: 'team-roster', persistSelection: true }} />`;
+<Table {items} {columns} {view} prefs={{ storage: 'team-roster' }} />`;
 
   const codePersistenceScope = `${scriptOpen}
+  import {
+    Table, createTableView, bindViewToStorage
+  } from '@urbicon-ui/table';
+
+  // items and columns: your rows and their columns
   const view = createTableView();
 
   const saved = bindViewToStorage(view, {
     key: 'team-roster',
-    // one or more of 'search' | 'sort' | 'page' | 'pageSize' | 'filters' | 'groupBy'
-    axes: ['sort', 'pageSize'], // remember the ordering, forget search and filters
-    storage: sessionStorage, // tab-scoped; localStorage is the default
-    debounceMs: 500
+    // 'search' | 'sort' | 'page' | 'pageSize' | 'filters' | 'groupBy'
+    axes: ['sort', 'pageSize'], // forget the search and the filters
+    // until the tab closes; the server has no sessionStorage
+    storage: typeof window === 'undefined' ? undefined : sessionStorage
   });
-
-  // saved.flush() writes the pending change now, e.g. before a programmatic
-  //   navigation; the teardown drops what is still pending.
-  // saved.clear() is the "reset saved view" button: it removes the stored
-  //   entry and leaves the live view untouched.
 ${scriptClose}
 
 <Table
@@ -89,17 +132,19 @@ ${scriptClose}
   {columns}
   {view}
   prefs={{ storage: { key: 'team-roster', kind: 'sessionStorage' } }}
-/>`;
+/>
+
+<button onclick={() => saved.clear()}>Forget the saved view</button>`;
 </script>
 
 <SeoMeta
   title="Customization - Table"
-  description="Empty states, style slot overrides, presets, and state persistence."
+  description="Texts for an empty table, your own classes, a look for every table, and what the table remembers across reloads."
 />
 
 <DocsPageLayout
   title="Customization"
-  description="Empty states, style slot overrides, presets, and state persistence."
+  description="Texts for an empty table, your own classes, a look for every table, and what the table remembers across reloads."
   breadcrumbs={[{ label: 'Table', href: resolve('/table/table') }]}
   showToc={true}
 >
@@ -113,20 +158,28 @@ ${scriptClose}
     <div class="space-y-8">
       <CodeExample
         title="Custom Empty State"
-        description="The snippet renders into the desktop `<tbody>`, so it must be table-row markup."
+        description="The snippet stands in the table's body, so it has to be a table row. The demo starts with a search that finds nothing."
         code={codeEmptyState}
       >
-        <Table cardsBelow="32rem" items={[]} columns={basicColumns}>
+        <Table
+          cardsBelow="32rem"
+          items={employeeRows}
+          columns={basicColumns}
+          viewDefaults={{ search: 'Zoe' }}
+          noDataText={employeeRows.length === 0 ? 'No employees yet' : 'No results found'}
+        >
           {#snippet emptyState()}
             <tr>
               <td colspan="99" class="py-12 text-center">
-                <div class="mx-auto max-w-xs">
-                  <SearchIcon size={40} class="text-text-tertiary mx-auto mb-3" />
+                <SearchIcon size={40} class="text-text-tertiary mx-auto mb-3" />
+                {#if employeeRows.length === 0}
+                  <p class="text-text-primary text-lg font-semibold">No employees yet</p>
+                {:else}
                   <p class="text-text-primary text-lg font-semibold">No results found</p>
                   <p class="text-text-secondary mt-1 text-sm">
                     Try adjusting your filters or search term.
                   </p>
-                </div>
+                {/if}
               </td>
             </tr>
           {/snippet}
@@ -134,20 +187,33 @@ ${scriptClose}
       </CodeExample>
 
       <p class="text-text-secondary text-sm">
-        Below <code class="text-text-primary">cardsBelow</code>, where each row becomes a card, the
-        snippet is not used: row markup cannot live in a
-        <code class="text-text-primary">&lt;div&gt;</code>, so the card list shows the plain
-        <code class="text-text-primary">noDataText</code> instead.
-        <code class="text-text-primary">loadingState</code> and
-        <code class="text-text-primary">errorState</code> take the same table-row markup and fall
-        back to <code class="text-text-primary">loadingText</code> and
-        <code class="text-text-primary">errorText</code>. What puts the table into those two states
-        is its <code class="text-text-primary">source</code>: hand in rows and you report
-        <code class="text-text-primary">loading</code> and
-        <code class="text-text-primary">error</code> yourself, or give it a
-        <code class="text-text-primary">query</code> and it manages both (<a
-          href={`${resolve('/table/client-processing')}#fetching`}>While the rows are loading</a
-        >).
+        Where the table shows <a href={`${resolve('/table/accessibility')}#narrow-tables`}>cards</a
+        >, on a phone for example, there is no table row to put the snippet in, and the table shows
+        <code class="text-text-primary">noDataText</code> instead. That is why the example tells the two
+        cases apart there too.
+      </p>
+
+      <CodeExample
+        title="Loading and Error"
+        description="If you fetch the rows yourself, tell the table how that is going."
+        code={codeLoading}
+        preview={false}
+      />
+
+      <p class="text-text-secondary text-sm">
+        While <code class="text-text-primary">loading</code> is true, the loading text stands in
+        place of the rows. Cards already on screen stay until the new rows arrive, but an
+        <code class="text-text-primary">error</code>
+        takes their place, so set it back to <code class="text-text-primary">null</code> when you
+        try again. The text you pass as
+        <code class="text-text-primary">error</code>
+        stands below <code class="text-text-primary">errorText</code>.
+        <code class="text-text-primary">loadingState</code>
+        and <code class="text-text-primary">errorState</code> are snippets like
+        <code class="text-text-primary">emptyState</code>: table rows, and not used for cards. With
+        a <code class="text-text-primary">query</code> the table fetches and sets both states itself
+        (<a href={resolve('/table/query')}>Query Function</a>); the whole fetch is under
+        <a href={`${resolve('/table/client-processing')}#fetching`}>While the rows are loading</a>.
       </p>
     </div>
   </Section>
@@ -156,52 +222,36 @@ ${scriptClose}
     <div class="space-y-8">
       <CodeExample
         title="Style Slot Overrides"
-        description="Your classes run through the same conflict fold as the built-in ones, so `cell: 'px-6'` replaces the default padding rather than fighting it. No `!important` needed."
-        code={`<Table
-  {items}
-  {columns}
-  slotClasses={{
-    container: 'my-custom-container',
-    row: 'hover:bg-primary-subtle',
-    headerRow: 'bg-surface-elevated',
-    cell: 'px-6',
-    filterBar: 'mb-6'
-  }}
-/>`}
+        description="A slot is one element of the table. Your class replaces the built-in one that sets the same thing: with `px-6` the default padding is gone, and you need no `!important`."
+        code={codeSlots}
         preview={false}
       />
 
       <p class="text-text-secondary text-sm">
-        Seventeen slots, one per element the table renders, are listed with what each one wraps
-        under
-        <a href={`${resolve('/table/table')}#type-TableSlotClasses`}>TableSlotClasses</a>: the frame
-        around the table (<code class="text-text-primary">container</code>,
-        <code class="text-text-primary">toolbar</code>,
-        <code class="text-text-primary">scrollArea</code>), every part of the grid down to the
-        single <code class="text-text-primary">cell</code>, the rows the table adds itself (<code
-          class="text-text-primary">groupHeader</code
-        >,
-        <code class="text-text-primary">summaryRow</code>), the three state containers, and
-        <code class="text-text-primary">mobileCard</code> for one record of the card list.
+        The slots, from the frame around the table to <code class="text-text-primary"
+          >mobileCard</code
+        >
+        for a single card, are listed under <a href={`${resolve('/table/table')}#types`}>Types</a>
+        on the Table page: open <code class="text-text-primary">TableSlotClasses</code>.
       </p>
 
       <p class="text-text-secondary text-sm">
-        Two are narrower than their names suggest.
         <code class="text-text-primary">cell</code> and
-        <code class="text-text-primary">headerCell</code> cover the cells of your columns, not the
-        table's own: the selection checkbox, the expand chevron and the group spacer keep their
-        fixed widths, so padding you add here cannot deform them. Reach those through
-        <code class="text-text-primary">row</code>.
+        <code class="text-text-primary">headerCell</code>
+        reach the cells of your columns only. The table's own cells, for the checkbox, the chevron and
+        the indent of a group, keep their widths. To style one of them, go through the row:
+        <code class="text-text-primary">[&>td:first-child]</code>
+        is the first cell in it, which with <code class="text-text-primary">selectionMode</code> is the
+        checkbox and in a grouped table the indent.
       </p>
 
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">unstyled</code> is the other end of the same dial. It drops
-        every class the variants emit and leaves only what you pass in
-        <code class="text-text-primary">slotClasses</code>, so plan on restyling borders, padding,
-        surfaces and row states yourself. Which layout shows is structure rather than style, so the
-        card switch survives; the classes that pin the toolbar and header do not, and
-        <a href={resolve('/table/sticky-pinning')}>Sticky Pinning</a> says which slots to put them back
-        on.
+        <code class="text-text-primary">unstyled</code> removes the built-in classes and leaves what
+        you pass in <code class="text-text-primary">slotClasses</code>, so plan on styling borders,
+        padding, backgrounds and row states yourself. The switch to cards stays. The classes that
+        pin the headers go;
+        <a href={`${resolve('/table/sticky-pinning')}#unstyled`}>Sticky Pinning</a> shows how to bring
+        them back.
       </p>
     </div>
   </Section>
@@ -215,35 +265,38 @@ ${scriptClose}
         preview={false}
       />
 
-      <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">defaults.Table</code> and a preset take the same slot names
-        as <code class="text-text-primary">slotClasses</code>, and the five layers resolve in one
-        order: the provider's <code class="text-text-primary">slotClasses</code>, its matching
-        <code class="text-text-primary">overrides</code>, the preset's
-        <code class="text-text-primary">slotClasses</code>, the preset's own
-        <code class="text-text-primary">overrides</code> (a preset may carry them too), then the
-        table's own <code class="text-text-primary">slotClasses</code>. A later layer wins per
-        Tailwind bucket, so a preset's <code class="text-text-primary">cell: 'py-1'</code> gives way
-        to
-        <code class="text-text-primary">py-3</code> on the instance (<a
-          href={`${resolve('/customization/blocks-provider')}#merge-behavior`}>Merge behavior</a
-        >). The table resolves the layers once, so a preset reaches the header, the rows and the
-        card list alike.
-      </p>
+      <div class="text-text-secondary space-y-3 text-sm">
+        <p>
+          The provider's <code class="text-text-primary">defaults</code> and its
+          <code class="text-text-primary">presets</code>
+          take the same slots as <code class="text-text-primary">slotClasses</code> on a table. If
+          two places set the same thing, the padding of <code class="text-text-primary">cell</code> for
+          example, the later one in this list wins:
+        </p>
+        <ol class="list-decimal space-y-1 pl-5">
+          <li><code class="text-text-primary">defaults.Table.slotClasses</code> of the provider</li>
+          <li>its <code class="text-text-primary">overrides</code> that match the table</li>
+          <li><code class="text-text-primary">slotClasses</code> of the preset</li>
+          <li>the preset's own <code class="text-text-primary">overrides</code></li>
+          <li><code class="text-text-primary">slotClasses</code> on the table itself</li>
+        </ol>
+        <p>
+          More on this is under
+          <a href={`${resolve('/customization/blocks-provider')}#merge-behavior`}>Merge behavior</a
+          >.
+        </p>
+      </div>
 
       <p class="text-text-secondary text-sm">
-        An <code class="text-text-primary">overrides</code> rule matches the table's variant axes:
-        <code class="text-text-primary">variant</code>, <code class="text-text-primary">size</code>,
-        <code class="text-text-primary">cardsBelow</code>,
-        <code class="text-text-primary">stickyToolbar</code> and
-        <code class="text-text-primary">contained</code>. The last two are the resolved modes rather
-        than the props: a table with <code class="text-text-primary">fit="viewport"</code>
-        matches <code class="text-text-primary">{'{ contained: true }'}</code>, and one whose
-        toolbar pins to the page matches
-        <code class="text-text-primary">{'{ stickyToolbar: true }'}</code>.
-        <code class="text-text-primary">unstyled</code> on the provider strips the table like the prop
-        does (the look goes, the card switch stays) and, unlike the prop, also strips the search field
-        in the toolbar in the same step.
+        An <code class="text-text-primary">overrides</code> rule applies to the tables whose props
+        match it. It can name <code class="text-text-primary">variant</code>,
+        <code class="text-text-primary">size</code>
+        and <code class="text-text-primary">cardsBelow</code>. Two more conditions have names of
+        their own: <code class="text-text-primary">{'contained: true'}</code> matches a table with
+        <code class="text-text-primary">fit="viewport"</code>, and
+        <code class="text-text-primary">{'stickyToolbar: true'}</code>
+        one whose toolbar pins to the page. <code class="text-text-primary">unstyled</code> on the provider
+        works like the prop, and also strips the search field in the toolbar.
       </p>
     </div>
   </Section>
@@ -252,71 +305,67 @@ ${scriptClose}
     <div class="space-y-8">
       <CodeExample
         title="State Persistence"
-        description="Two kinds of state, two channels: the view is yours, the preferences are the table's."
+        description="A reload forgets everything until you name a place for it. There are two: one for the view, one for the preferences."
         code={codePersistence}
         preview={false}
       />
 
       <p class="text-text-secondary text-sm">
-        The view (search, sort, page, page size, filters, grouping) decides which rows a reader
-        sees. It lives on a view object you own, and
-        <code class="text-text-primary">bindViewToStorage</code> gives that object a memory: call it
-        while the component initialises, and it tears itself down with the component. The
-        preferences (hidden columns, column order, summaries, and opt-in selection) decide how the
-        table looks; they belong to the table and travel through
-        <code class="text-text-primary">prefs</code>. The two channels write under different key
-        prefixes, so one name is safe for both.
+        The view decides which rows a reader sees: search, sort, page, page size, filters and
+        grouping. You create it, and <code class="text-text-primary">bindViewToStorage</code> stores
+        it. Call it while the component is being set up, as above. The preferences decide how the
+        table looks: hidden columns, column order and summaries. They belong to the table and go
+        through <code class="text-text-primary">prefs</code>. One name is safe for both; give every
+        other table a name of its own.
+      </p>
+
+      <p class="text-text-secondary text-sm">
+        To keep the selection as well, add <code class="text-text-primary"
+          >persistSelection: true</code
+        >
+        to <code class="text-text-primary">prefs</code>. Rows are stored by
+        <code class="text-text-primary">item.id</code>. Without ids the position counts, and after a
+        change in the order other rows come back selected.
       </p>
 
       <CodeExample
-        title="Narrowing What Is Stored"
-        description="`axes` narrows what is remembered. The default is every setting but the page number."
+        title="Store Less, or for One Tab"
+        description="axes names the settings of the view to store."
         code={codePersistenceScope}
         preview={false}
       />
 
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">storage</code> takes any
-        <code class="text-text-primary">Storage</code> object here, so
-        <code class="text-text-primary">sessionStorage</code> scopes the memory to the tab. The
-        preferences channel spells the same choice differently:
-        <code class="text-text-primary">prefs.storage</code> is the key as a string, or
-        <code class="text-text-primary">{'{ key, kind, debounceMs }'}</code> when you want more than
-        the key. Writes are debounced on both sides, and the view binding hands back
-        <code class="text-text-primary">flush</code> and
-        <code class="text-text-primary">clear</code>.
+        Changes are written half a second after the last one; <code class="text-text-primary"
+          >debounceMs</code
+        >
+        changes that on both sides. If the reader follows a link within that time, the last change to
+        the view is lost. In SvelteKit, write it first:
+        <code class="text-text-primary">{'beforeNavigate(() => saved.flush())'}</code>, imported
+        from <code class="text-text-primary">$app/navigation</code>.
+        <code class="text-text-primary">saved.clear()</code> removes the stored view and leaves the table
+        on screen as it is.
       </p>
 
       <NoteList variant="flush">
-        <Note title="Every view setting except the page number is stored">
-          <p>
-            Naming a page is what a link is for, so a fresh visit starts on page one. The page
-            <em>size</em> is stored: "yesterday's page size is still set" is squarely this binding's
-            promise. To keep the page number too, bind the same view to the URL with
-            <code>bindViewToUrl</code> (<a href={resolve('/table/url-state')}>URL State</a>).
-          </p>
+        <Note title="The page number is not stored">
+          A new visit starts on page one, with the page size of the last one. To store the page too,
+          name it in <code>axes</code>, or put the view in the URL (<a
+            href={resolve('/table/url-state')}>URL State</a
+          >).
         </Note>
-        <Note title="Only what the reader changed">
-          A default is never written back, so a value you change in <code>defaults</code> later reaches
-          everyone who has not overridden that setting. What the URL binding applies is not the reader's
-          doing either, so arriving on someone else's link leaves the saved view alone.
+        <Note title="Only what the reader changed is stored">
+          A value from your <code>defaults</code> is not, so if you change it later, everyone gets it
+          who has not chosen something else. A view that came with a link is not stored either.
         </Note>
-        <Note title="Clearing is a state">
-          A setting the reader emptied (no sort, no filters, no grouping, no summaries, no hidden
-          columns) restores empty and wins over the matching default. Only a missing or unreadable
-          entry falls back.
+        <Note title="Empty counts as a choice">
+          A sort, a filter, a grouping or a summary the reader takes away stays away after a reload,
+          even if your <code>defaults</code> set one. The same goes for a hidden column the reader shows
+          again.
         </Note>
-        <Note title="Selection is off by default">
-          <code>persistSelection</code> keys rows by <code>item.id</code>; without stable ids the
-          selection falls back to the row position and restores onto different rows after a reorder.
-        </Note>
-        <Note title="Upgrading from v7">
-          The preferences keep their storage keys, so a reader's column layout survives. The view
-          settings moved into one entry per view, and the per-setting keys v7 wrote (<code
-            >table_sort_*</code
-          >, <code>table_search_*</code>, <code>table_filters_*</code>,
-          <code>table_group_by_*</code>) are no longer read. Page size is new to this channel: v7
-          persisted no pagination at all.
+        <Note title="The server does not know it">
+          Storage exists only in the browser. The server's HTML shows your defaults, and the stored
+          values take over when the page starts.
         </Note>
       </NoteList>
     </div>

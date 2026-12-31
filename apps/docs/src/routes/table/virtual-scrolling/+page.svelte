@@ -25,6 +25,20 @@
     { accessor: 'department', title: 'Department', sortable: true, width: '11rem' },
     { accessor: 'location', title: 'Location', sortable: true, width: '9rem' }
   ];
+  const codeHeights = `<!-- text of any length: one line, then an ellipsis -->
+{#snippet note(item: Order)}
+  <span class="block truncate">{item.note}</span>
+{/snippet}
+
+<!-- a button in some rows only: on a touch screen it is 44 px high,
+     and the class makes the cells without it as high -->
+{#snippet actions(item: Order)}
+  <div class="blocks-touch-height">
+    {#if item.open}
+      <Button size="sm">Close</Button>
+    {/if}
+  </div>
+{/snippet}`;
 </script>
 
 <SeoMeta
@@ -50,18 +64,17 @@
        page (measured, 2026-08). -->
   <div class="space-y-8">
     <p class="text-text-secondary text-sm">
-      <code class="text-text-primary">virtualized</code> renders only the rows in view, plus five above
-      and five below. A 400&nbsp;px box holds about nine rows under its column header at the default row
-      height of 40&nbsp;px, so the table keeps around twenty in the DOM whether the set has a thousand
-      rows or a hundred thousand. Reach for it once the browser is doing more drawing than the reader
-      can see.
+      <code class="text-text-primary">virtualized</code> puts all rows into one scrolling box and renders
+      only those in view, about twenty in the box below. It pays from around 300 rows in one list. A table
+      with pages draws only the rows of one page and does not need it.
     </p>
 
     <CodeExample
       headingLevel={2}
       title="10,000 Rows"
-      description="Scroll the container, sort a column, search: the row count never reaches the DOM."
-      code={`<Table
+      description="Scroll the container, sort a column, search. Only the rows in view are drawn."
+      code={`<!-- largeDataset: 10,000 rows, columns: theirs -->
+<Table
   items={largeDataset}
   {columns}
   virtualized
@@ -78,39 +91,53 @@
     </CodeExample>
 
     <p class="text-text-secondary text-sm">
-      Every row is in one scrollable box, so there are no pages to turn: with client-side data the
-      pager is gone while <code class="text-text-primary">virtualized</code> is set. A server source
-      keeps its pager — the box scrolls the loaded page, and paging stays the way to the rest of the
-      result. Sorting, filtering, search, selection and keyboard navigation work as they do anywhere
-      else, because what gets virtualized is your filtered and sorted data. The column header stays
-      pinned to the top of the box and a summary row to its bottom while the rows scroll between
-      them — and when a filter leaves too few rows to fill the box, the summary sits under the last
-      one rather than at the bottom edge. <code class="text-text-primary">virtualHeight</code> is
-      the height of that whole box, header and summary included (default
-      <code class="text-text-primary">'600px'</code>), and takes any CSS length, so
-      <code class="text-text-primary">'60vh'</code>
+      <code class="text-text-primary">virtualHeight</code> is the height of the box, column header
       and
-      <code class="text-text-primary">'calc(100vh - 200px)'</code> work as well as a pixel value.
+      <a href={`${resolve('/table/sorting-grouping')}#summaries`}>summary row</a> included. It takes
+      any CSS length, such as <code class="text-text-primary">'60vh'</code> or
+      <code class="text-text-primary">'calc(100vh - 200px)'</code>, and is
+      <code class="text-text-primary">'600px'</code> if you leave it out. The header stays at the top
+      of the box and the summary row at its bottom, or under the last row when a filter leaves too few
+      to fill the box.
+    </p>
+
+    <p class="text-text-secondary text-sm">
+      The box holds every row, so there are no pages. With
+      <a href={resolve('/table/server-processing')}>server processing</a> it holds the page that is
+      loaded, and the pagination stays. Sorting, filtering, search and selection work as in any
+      table. So does the keyboard, except that without pages Page Up and Page Down move by the
+      height of the box. Where the table shows
+      <a href={`${resolve('/table/accessibility')}#narrow-tables`}>cards</a>, nothing is
+      virtualized: the cards come in pages, and <code class="text-text-primary">virtualHeight</code>
+      has no effect. Both props are in the
+      <a href={`${resolve('/table/table')}#api`}>API reference</a> on the Table page.
+    </p>
+
+    <CodeExample
+      headingLevel={2}
+      title="Equally High Rows"
+      description="The table measures one row and takes that height for all. The text it writes stays on one line and ends in an ellipsis. In cells you draw yourself, keep the height equal like this:"
+      code={codeHeights}
+      preview={false}
+    />
+
+    <p class="text-text-secondary text-sm">
+      If rows have to differ, because a text wraps or a panel opens, leave
+      <code class="text-text-primary">virtualized</code> off.
     </p>
 
     <NoteList variant="flush">
-      <Note title="Grouping is switched off, not just hidden">
-        <p>
-          Grouped virtualization is not implemented, and a grouping that slipped through would put
-          every row back in the DOM. So the table renders ungrouped whichever way the grouping
-          arrives (view defaults, URL, storage), hides the grouping affordances and warns in dev.
-          The value itself stays put — the URL keeps its parameter, and a grouping the reader chose
-          earlier applies again on a page without <code>virtualized</code>. Either
-          <a href={resolve('/table/server-processing')}>group on the server</a>, or drop
-          <code>virtualized</code>.
-        </p>
+      <Note title="No grouping">
+        A virtualized table does not group, also not with server processing. It hides the grouping
+        controls and shows the plain rows, whether the grouping comes from
+        <code>viewDefaults</code>, the URL or storage, and warns in development. To keep the rows of
+        a group together, sort by that column; to group, drop <code>virtualized</code>. A grouping
+        in the URL or in storage is kept, and applies again without <code>virtualized</code>.
       </Note>
-      <Note title="Row heights are uniform">
-        The virtualizer measures one rendered row and strides in that height for all of them, so a
-        row that grows (wrapping text, expanded content) lands in the wrong place. Those rows need
-        the unvirtualized table. A cell with a Button or a field in some rows only needs the class <code
-          >blocks-touch-height</code
-        >, because both are 44 px high on a touch screen.
+
+      <Note title="No sideways scrolling">
+        Columns whose widths add up to more than the table are cut off at the right edge. Give them
+        a <a href={`${resolve('/table/column-config')}#column-config`}>width</a> that fits, or none.
       </Note>
     </NoteList>
   </div>

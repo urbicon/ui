@@ -105,8 +105,7 @@ interface BaseColumn<T> {
   /**
    * Responsive priority — controls how the column appears in the **mobile card**
    * layout. The desktop table always shows every column.
-   * - `1` (or unset): primary — rendered as a prominent field.
-   * - `2`: secondary — rendered as a normal detail field.
+   * - `1`, `2` or unset: in the card. The three are the same.
    * - `3`: desktop-only — omitted from the mobile card (kept in the desktop table).
    *
    * Of the card columns (priority 1/unset/2, in source order) the first becomes

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SegmentGroup, SegmentItem, Slider, SpecTable } from '@urbicon-ui/blocks';
+  import { Button, SegmentGroup, SegmentItem, Slider, SpecTable } from '@urbicon-ui/blocks';
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import { Table } from '@urbicon-ui/table';
   import SeoMeta from '#lib/SeoMeta.svelte';
@@ -18,34 +18,113 @@
     ...employees.map((e) => ({ ...e, id: e.id + 200 })),
     ...employees.map((e) => ({ ...e, id: e.id + 300 }))
   ]);
+
+  const codeChoice = `<script lang="ts">
+  import { Table, type Column } from '@urbicon-ui/table';
+
+  type Employee = { id: number; name: string; role: string };
+
+  const items: Employee[] = [
+    { id: 1, name: 'Emma Wilson', role: 'Staff Engineer' }
+    // … enough rows to scroll
+  ];
+  const columns: Column<Employee>[] = [
+    { accessor: 'name', title: 'Name' },
+    { accessor: 'role', title: 'Role' }
+  ];
+<\/script>
+
+<!-- A narrow table: the page scrolls, the header stays. -->
+<Table {items} {columns} sticky />
+
+<!-- A wide table, or a page that is one list:
+     the rows scroll in a box of their own. -->
+<Table {items} {columns} fit="viewport" />`;
+
+  const codeToolbar = `<script>
+  import { Button } from '@urbicon-ui/blocks';
+  import { Table } from '@urbicon-ui/table';
+
+  // items, columns and exportCsv are yours
+<\/script>
+
+<Table {items} {columns} sticky>
+  {#snippet toolbar()}
+    <div class="flex items-center justify-between p-3">
+      <h3 class="text-base font-semibold">Active employees</h3>
+      <Button size="sm" onclick={exportCsv}>Export CSV</Button>
+    </div>
+  {/snippet}
+</Table>`;
+
+  const codeUnstyledCss = `/* in your global stylesheet */
+.my-toolbar,
+.my-head,
+.my-group {
+  position: sticky;
+  background: var(--color-surface-base); /* rows pass behind it */
+}
+.my-toolbar {
+  z-index: 3;
+  top: var(--blocks-table-sticky-top);
+}
+.my-head {
+  z-index: 2;
+  top: calc(
+    var(--blocks-table-sticky-top) +
+    var(--blocks-table-toolbar-h, 0px)
+  );
+}
+.my-group {
+  z-index: 1;
+  top: calc(
+    var(--blocks-table-sticky-top) +
+    var(--blocks-table-toolbar-h, 0px) +
+    var(--blocks-table-thead-h, 0px)
+  );
+}`;
+
+  const codeUnstyled = `<!-- items and columns as above -->
+<Table
+  {items}
+  {columns}
+  unstyled
+  sticky
+  slotClasses={{
+    toolbar: 'my-toolbar',
+    thead: 'my-head',
+    groupHeader: 'my-group'
+  }}
+/>`;
 </script>
 
 <SeoMeta
   title="Sticky Pinning - Table"
-  description="Pin the toolbar, column header, and group header to the top of the scroll ancestor on long lists. Keeps context visible while scrolling through hundreds of rows."
+  description="Keep the toolbar, the column header and the group header in view while a long list scrolls."
 />
 
 <DocsPageLayout
   title="Sticky Pinning"
-  description="Pin the toolbar, column header, and group header to the top of the scroll ancestor on long lists. Keeps context visible while scrolling through hundreds of rows."
+  description="Keep the toolbar, the column header and the group header in view while a long list scrolls."
   showToc={true}
   breadcrumbs={[{ label: 'Table', href: resolve('/table/table') }]}
 >
-  <Section id="overview" title="Overview">
+  <Section id="overview" title="Which One You Need">
     <div class="space-y-4">
       <p class="text-text-secondary text-sm">
-        The <code class="text-text-primary">sticky</code> prop keeps the table's three contextual
-        layers in view while the rows scroll past them: the <strong>toolbar</strong> (L1), the
-        <strong>column header</strong>
-        (L2), and the <strong>group header</strong> (L3, when grouping is active). Each pinned layer
-        sits below the one above it, so they stack instead of overlapping. If your app shell has a
-        fixed top bar, <code class="text-text-primary">stickyOffset</code> moves the whole stack down
-        by its height.
+        If the columns fit on the page, set <code class="text-text-primary">sticky</code>: the page
+        scrolls and the headers stop at its top. If they do not, or if the page is nothing but the
+        list, set <code class="text-text-primary">fit="viewport"</code>: the rows scroll inside the
+        table, down and sideways. <code class="text-text-primary">sticky</code> on a table that is too
+        wide makes the whole page scroll sideways.
       </p>
+
+      <CodeExample title="One prop or the other" code={codeChoice} preview={false} />
+
       <p class="text-text-secondary text-sm">
-        Columns scroll with their rows; nothing pins to the left or right edge. For a table wider
-        than the viewport, reach for <code class="text-text-primary">fit="viewport"</code> (see below):
-        it contains both axes of scroll inside the table, so the page never scrolls sideways.
+        With both set, <code class="text-text-primary">fit="viewport"</code> decides. Columns do not
+        pin: none can stay at the left or right edge. Both props are in the
+        <a href={`${resolve('/table/table')}#api`}>API reference</a> on the Table page.
       </p>
     </div>
   </Section>
@@ -76,9 +155,8 @@
       </div>
 
       <p class="text-text-secondary text-xs">
-        Scroll the page to see the pinned layer(s). Adjust <code class="text-text-primary"
-          >stickyOffset</code
-        > to simulate a fixed app-shell top bar.
+        <code class="text-text-primary">stickyOffset</code> leaves room for a fixed bar at the top of
+        the page.
       </p>
 
       <Table
@@ -94,12 +172,12 @@
     </div>
   </Section>
 
-  <Section id="modes" title="Modes">
+  <Section id="modes" title="Pinning to the Page">
     <div class="space-y-8">
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">sticky</code> takes
-        <code class="text-text-primary">boolean | 'toolbar' | 'header' | 'both'</code>. Which layers
-        that pins:
+        <code class="text-text-primary">sticky</code> takes a value if not everything should pin. The
+        toolbar is the bar with the search field and the filters; the group header is there while the
+        table is grouped. What pins stacks up: each header stops below the one above it.
       </p>
 
       <SpecTable caption="Which layers each value pins" captionHidden>
@@ -140,105 +218,44 @@
       </SpecTable>
 
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">"header"</code> takes the group header with it: it is the section
-        marker of the same header, and a group whose name scrolls away tells the reader nothing.
+        Where the table shows <a href={`${resolve('/table/accessibility')}#narrow-tables`}>cards</a
+        >, there is no column header. The toolbar still pins, and the group headers scroll with
+        their cards.
       </p>
 
       <CodeExample
-        title="sticky on its own"
-        description="The bare prop is the same as both. Scroll the demo's parent page to see all three layers hold."
-        code={`<Table
-  {items}
-  {columns}
-  sticky
-/>`}
-      >
-        <Table cardsBelow="32rem" items={employees.slice(0, 6)} columns={basicColumns} sticky />
-      </CodeExample>
-
-      <CodeExample
-        title="With stickyOffset for app-shell top bar"
-        description="Pass the height of your fixed top bar in pixels. It shifts whichever layer pins first, so it works with every value above."
-        code={`<Table
-  {items}
-  {columns}
-  sticky="header"
-  stickyOffset={64}
-/>`}
-      >
-        <Table
-          cardsBelow="32rem"
-          items={employees.slice(0, 6)}
-          columns={basicColumns}
-          sticky="header"
-          stickyOffset={64}
-        />
-      </CodeExample>
-    </div>
-  </Section>
-
-  <Section id="custom-toolbar" title="Custom toolbar">
-    <div class="space-y-4">
-      <p class="text-text-secondary text-sm">
-        The default toolbar is the <code class="text-text-primary">SmartFilterBar</code>. Override
-        it with the <code class="text-text-primary">toolbar</code> snippet; the custom content inherits
-        the same sticky wrapper.
-      </p>
-      <CodeExample
-        title="Custom toolbar snippet"
-        description="Replace SmartFilterBar entirely while keeping the sticky behavior."
-        code={`<Table {items} {columns} sticky enableSmartFilter={false}>
-  {#snippet toolbar()}
-    <div class="flex items-center justify-between p-3">
-      <h3 class="text-base font-semibold">Active employees</h3>
-      <button class="...">Export CSV</button>
-    </div>
-  {/snippet}
-</Table>`}
+        title="Below a fixed top bar"
+        description="Pass the height of the bar in pixels, and the pinned headers stop below it."
+        code={`<!-- items and columns as above -->
+<Table {items} {columns} sticky stickyOffset={64} />`}
+        preview={false}
       />
+
+      <p class="text-text-secondary text-sm">
+        If the header does not pin, look for an <code class="text-text-primary">overflow</code> on
+        an element around the table. <code class="text-text-primary">auto</code>,
+        <code class="text-text-primary">scroll</code>
+        and <code class="text-text-primary">hidden</code> all make the header pin to that element
+        instead of the page. Inside a Drawer, which scrolls, that is what you want. On a wrapper
+        that does not scroll, the header leaves with the rows: take the
+        <code class="text-text-primary">overflow</code> off.
+      </p>
     </div>
   </Section>
 
-  <Section id="contained-scroll" title={'Contained scroll — fit="viewport"'}>
+  <Section id="contained-scroll" title={'Scrolling Inside the Table: fit="viewport"'}>
     <div class="space-y-4">
       <p class="text-text-secondary text-sm">
-        Page-relative <code class="text-text-primary">sticky</code> pinning and in-table horizontal
-        scroll are mutually exclusive: a single element cannot be both a sticky-pin host and a
-        scroll ancestor. So with <code class="text-text-primary">sticky="header"</code>, a table
-        wider than the viewport pushes its horizontal overflow onto the <em>page</em>, and the whole
-        layout scrolls sideways.
+        The table takes the height the window has left below whatever stands above it, so a heading
+        and the table fill the window and the page does not scroll. You set no height. The column
+        header and the group header pin to the top of the box, a total summary row to its bottom,
+        and the toolbar and the pagination stay outside it. Cards scroll in the box the same way.
       </p>
-      <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">fit</code> picks between the two models.
-        <code class="text-text-primary">"content"</code>, the default, is the page-relative one
-        above. <code class="text-text-primary">"viewport"</code> makes the table its own scroll
-        container: it is height-capped to the viewport (measured for you, with no
-        <code class="text-text-primary">max-height</code> of your own), the column and group headers
-        pin to the top of the <em>box</em>, a total summary row pins to its bottom, and the toolbar
-        and pagination stay fixed outside the scrolling area. Only the rows scroll, horizontally and
-        vertically.
-      </p>
-      <p class="text-text-secondary text-sm">
-        A total summary row pins to the bottom edge of whichever scroll box the table owns — this
-        one, or a <code class="text-text-primary">virtualized</code> table's
-        <code class="text-text-primary">virtualHeight</code> box. A page-relative table has no bottom
-        edge of its own, so its summary stays in the flow behind the last row. Group summary rows belong
-        to their group and never pin.
-      </p>
-      <p class="text-text-secondary text-sm">
-        What sits above the table on the page is subtracted, so a heading plus the table is one
-        viewport and the page itself does not scroll. If there is too little left, on a phone with a
-        filter card above the list, the rows keep 40% of the viewport and at least
-        <code class="text-text-primary">10rem</code>, and the page scrolls to them.
-      </p>
+
       <CodeExample
         title="Full-height list page"
-        description="The table fills the available viewport height. Column and group headers pinned to the top of the box, toolbar fixed above it, rows scrolling in both directions — at every width."
-        code={`<Table
-  {items}
-  {columns}
-  fit="viewport"
-/>`}
+        code={`<!-- items and columns as above -->
+<Table {items} {columns} fit="viewport" />`}
       >
         <div class="space-y-2">
           <!-- The demo runs in a frame because the model assumes the table IS
@@ -256,9 +273,10 @@
             class="border-border-default rounded-contain bg-surface-base block h-[26rem] w-full border"
           ></iframe>
           <p class="text-text-tertiary text-xs">
-            Scroll the rows inside the frame — the toolbar, the column header and the group header
-            stay put, and the page around the frame never moves. Switch the frame to
-            <code class="text-text-primary">fit="content"</code> to feel the difference, or
+            Scroll the rows inside the frame. Switch it to
+            <code class="text-text-primary">content</code>, the default of
+            <code class="text-text-primary">fit</code>, to see the page in the frame scroll instead,
+            or
             <a
               href={resolve('/table/sticky-pinning/contained')}
               class="text-primary-text underline underline-offset-2">open the demo full-screen</a
@@ -266,66 +284,69 @@
           </p>
         </div>
       </CodeExample>
-      <p class="text-text-secondary text-xs">
-        <code class="text-text-primary">fit="viewport"</code> supersedes
-        <code class="text-text-primary">sticky</code>.
-        <code class="text-text-primary">stickyOffset</code> still counts: give it the height of a
-        fixed bar that is not an ancestor of the table, and the box leaves room for it. The mode has
-        no effect on a
-        <code class="text-text-primary">virtualized</code> table, which already has a scroll box of
-        its own — <code class="text-text-primary">virtualHeight</code> — and pins its header and its summary
-        against that one.
+
+      <p class="text-text-secondary text-sm">
+        On a phone, a heading and filters can leave little room for the list. The rows then keep 40%
+        of the window and at least <code class="text-text-primary">10rem</code>, and the page
+        scrolls to them.
+      </p>
+
+      <CodeExample
+        title="No second scrollbar"
+        description="The box ends at the bottom of the window. Padding below it makes the page scroll as well, so take the padding away on pages with such a table."
+        language="css"
+        code={`main:has([data-fit='viewport']) {
+  padding-block-end: 0;
+}`}
+        preview={false}
+      />
+
+      <p class="text-text-secondary text-sm">
+        A fixed top bar needs no <code class="text-text-primary">stickyOffset</code> here as long as
+        your page starts below the bar. A
+        <a href={resolve('/table/virtual-scrolling')}>virtualized</a>
+        table has a box of its own already, sized by
+        <code class="text-text-primary">virtualHeight</code>, and ignores
+        <code class="text-text-primary">fit</code>.
       </p>
     </div>
   </Section>
 
-  <Section id="caveats" title="Caveats">
-    <ul>
-      <li>
-        Sticky pinning anchors to the nearest scrollable ancestor, so wrapping the table in a
-        container with <code class="text-text-primary">overflow: auto/hidden</code> binds the pin to
-        that container. Inside a Drawer body that is what you want. Inside an accidental
-        <code class="text-text-primary">overflow</code> wrapper it is why the header stops pinning to
-        the page.
-      </li>
-      <li>
-        Enabling <code class="text-text-primary">sticky="header"</code> or
-        <code class="text-text-primary">"both"</code>
-        disables the table's internal horizontal scrolling, since the scroll area cannot be both a sticky
-        pin host and a scroll ancestor. Very wide tables fall back to page-level horizontal scrolling.
-        Switch to <code class="text-text-primary">fit="viewport"</code> to contain it instead.
-      </li>
-      <li>
-        <code class="text-text-primary">unstyled</code> mode strips the sticky classes, because
-        pinning is a layout function rather than pure styling. Put them back on
-        <code class="text-text-primary">slotClasses.toolbar</code>,
-        <code class="text-text-primary">slotClasses.thead</code> and
-        <code class="text-text-primary">slotClasses.groupHeader</code>, using the offsets the table
-        publishes on its container:
-        <code class="text-text-primary">--blocks-table-sticky-top</code> (your
-        <code class="text-text-primary">stickyOffset</code>),
-        <code class="text-text-primary">--blocks-table-toolbar-h</code> and
-        <code class="text-text-primary">--blocks-table-thead-h</code>. Each layer's
-        <code class="text-text-primary">top</code> is the sum of the ones above it. Keep the
-        <code class="text-text-primary">sticky</code> prop set while you do it:
-        <code class="text-text-primary">unstyled</code> takes away the classes, not the behaviour, and
-        the prop is what attaches the two height measurements. Drop it and both custom properties stay
-        unwritten, so every layer pins at the same offset and the group header lands on top of the column
-        header.
-      </li>
-      <li>
-        A <code class="text-text-primary">fit="viewport"</code> box reaches the bottom of the
-        viewport, so it assumes nothing sits below it. Bottom padding on an ancestor, or a following
-        sibling, pushes the page past
-        <code class="text-text-primary">100dvh</code> and you get a second scrollbar next to the
-        table's own. The container reports its resolved mode as
-        <code class="text-text-primary">data-fit="viewport"</code> or
-        <code class="text-text-primary">data-fit="content"</code>, so a layout can drop that inset
-        wherever the cap applies — which is every width:
-        <code class="text-text-primary"
-          >{"main:has([data-fit='viewport']) { padding-block-end: 0 }"}</code
-        >.
-      </li>
-    </ul>
+  <Section id="custom-toolbar" title="Custom Toolbar">
+    <CodeExample
+      title="Your own toolbar"
+      description="The toolbar snippet takes the place of the filter bar and pins like it. To keep the search and the filters beside your button, put SmartFilterBar from @urbicon-ui/table into the snippet."
+      code={codeToolbar}
+    >
+      <Table cardsBelow="32rem" items={employees.slice(0, 4)} columns={basicColumns} sticky>
+        {#snippet toolbar()}
+          <div class="flex items-center justify-between p-3">
+            <h3 class="text-base font-semibold">Active employees</h3>
+            <Button size="sm">Export CSV</Button>
+          </div>
+        {/snippet}
+      </Table>
+    </CodeExample>
+  </Section>
+
+  <Section id="unstyled" title="Pinning an Unstyled Table">
+    <div class="space-y-8">
+      <p class="text-text-secondary text-sm">
+        <code class="text-text-primary">unstyled</code> takes the pinning classes away with the
+        rest, so bring your own. The table measures its toolbar and its column header and publishes
+        the heights as custom properties;
+        <code class="text-text-primary">--blocks-table-sticky-top</code>
+        is your <code class="text-text-primary">stickyOffset</code>, or
+        <code class="text-text-primary">0px</code>
+        without one. Keep
+        <code class="text-text-primary">sticky</code> set, because without it the table does not
+        measure. <code class="text-text-primary">fit="viewport"</code> has no effect on an unstyled table:
+        its box is made of the classes you removed.
+      </p>
+
+      <CodeExample title="The CSS" language="css" code={codeUnstyledCss} preview={false} />
+
+      <CodeExample title="The table" code={codeUnstyled} preview={false} />
+    </div>
   </Section>
 </DocsPageLayout>

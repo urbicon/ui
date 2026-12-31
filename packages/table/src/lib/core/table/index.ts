@@ -1015,8 +1015,8 @@ export interface TableProps<T = TableItem> {
 
   /**
    * Enable drag-and-drop column reordering on desktop.
-   * Users can drag column headers to rearrange them. Also supports keyboard
-   * reorder via Shift+ArrowLeft/Right on focused headers.
+   * Users can drag column headers with a mouse to rearrange them; a finger does not
+   * move one. Also supports keyboard reorder via Shift+ArrowLeft/Right on focused headers.
    * @default false
    */
   enableColumnReorder?: boolean;
