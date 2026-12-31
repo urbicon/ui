@@ -131,10 +131,10 @@ type Booking = {
 };
 
 const columns: Column<Booking>[] = [
-  // Shows and filters days in the reader's time zone
+  // Shows and filters days in the user's time zone
   TableColumns.date<Booking>('bookedAt', 'Booked'),
 
-  // Shows and filters days in UTC, the same for every reader
+  // Shows and filters days in UTC, the same for every user
   TableColumns.date<Booking>('paidAt', 'Paid', { timezone: 'UTC' }),
 
   // Written by hand: without a timezone, the filter counts days in UTC
@@ -255,7 +255,7 @@ ${scriptClose}
 
       <p class="text-text-secondary text-sm">
         A row has to match every filter. There is no "one of these": a filter for
-        <em>Berlin</em> and another for <em>Munich</em> on the same column leave no rows. Where readers
+        <em>Berlin</em> and another for <em>Munich</em> on the same column leave no rows. Where users
         need that, filter the rows yourself before you pass them on:
       </p>
 
@@ -267,9 +267,8 @@ ${scriptClose}
       </CodeExample>
 
       <p class="text-text-secondary text-sm">
-        When fewer rows are left than the reader's page needs, the table shows the last page there
-        is. To start at the first one, <a href="#external-search">create the view yourself</a> and
-        write
+        When fewer rows are left than the user's page needs, the table shows the last page there is.
+        To start at the first one, <a href="#external-search">create the view yourself</a> and write
         <code class="text-text-primary">view.page = 1</code> with every change.
       </p>
 
@@ -279,8 +278,8 @@ ${scriptClose}
         <code class="text-text-primary">'text'</code>. The filter then offers up to 20 values from
         your rows to click, under <em>Quick values</em>. A click uses the operator chosen above it,
         at first <code class="text-text-primary">contains</code>, so
-        <em>active</em> also finds <em>inactive</em> until the reader picks
-        <code class="text-text-primary">equals</code>. On a true/false column readers type
+        <em>active</em> also finds <em>inactive</em> until the user picks
+        <code class="text-text-primary">equals</code>. On a true/false column users type
         <code class="text-text-primary">true</code> or
         <code class="text-text-primary">false</code>, although its cells say <em>Yes</em> and
         <em>No</em>; without a <code class="text-text-primary">dataType</code> they can click the two
@@ -298,7 +297,7 @@ ${scriptClose}
     <div class="space-y-8">
       <p class="text-text-secondary text-sm">
         Pass the filters in <code class="text-text-primary">viewDefaults</code>. Each one shows as a
-        chip in the filter bar, and readers can remove it.
+        chip in the filter bar, and users can remove it.
       </p>
 
       <CodeExample title="Only the Platform Department" code={codeStartFiltered}>
@@ -370,7 +369,7 @@ ${scriptClose}
           can set, compares to the moment instead of the day.
         </li>
         <li>
-          A server that renders the page does not know the reader's time zone and counts in UTC. A
+          A server that renders the page does not know the user's time zone and counts in UTC. A
           table that starts with a date filter can therefore swap a few rows when the page loads. A
           named
           <code class="text-text-primary">timezone</code>, such as
@@ -413,7 +412,7 @@ ${scriptClose}
 
       <p class="text-text-secondary text-sm">
         Writing <code class="text-text-primary">view.search</code>
-        <strong class="text-text-primary">does not reset the page</strong>: a reader on page 3 would
+        <strong class="text-text-primary">does not reset the page</strong>: a user on page 3 would
         get page 3 of the results, so write
         <code class="text-text-primary">view.page = 1</code> with it. The same goes for a button of
         your own that filters:

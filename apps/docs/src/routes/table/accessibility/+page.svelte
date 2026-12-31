@@ -1,18 +1,65 @@
 <script lang="ts">
   import { Kbd } from '@urbicon-ui/blocks';
-  import { DocsLayout as DocsPageLayout, Note, NoteList } from '@urbicon-ui/docs';
+  import { CodeExample, DocsLayout as DocsPageLayout, Note, NoteList } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
+
+  const codeYours = `<script lang="ts">
+  import { Button, TrashIcon } from '@urbicon-ui/blocks';
+  import { Table, type Column } from '@urbicon-ui/table';
+
+  type Employee = { id: number; name: string; email: string };
+
+  const items: Employee[] = [
+    { id: 1, name: 'Emma Wilson', email: 'emma@acme.dev' }
+  ];
+  const columns: Column<Employee>[] = [
+    { accessor: 'name', title: 'Name' },
+    { accessor: 'email', title: 'Email' },
+    // no visible title: menuTitle names it in the table's menus
+    { id: 'actions', title: '', menuTitle: 'Actions', cell: actions }
+  ];
+
+  function remove(employee: Employee) { /* … */ }
+<\/script>
+
+{#snippet actions(item: Employee)}
+  <Button
+    size="sm"
+    variant="ghost"
+    aria-label={\`Delete \${item.name}\`}
+    onclick={() => remove(item)}
+  >
+    <TrashIcon />
+  </Button>
+{/snippet}
+
+<h1>Employees</h1>
+<Table
+  {items}
+  {columns}
+  ariaLabel="Employees"
+  headingLevel={2}
+/>`;
+
+  const shortcuts = [
+    { key: 'Arrow Up/Down', action: 'Navigate between rows' },
+    { key: 'Home / End', action: 'First / last row on the page' },
+    { key: 'Space', action: 'Toggle row selection' },
+    { key: 'Enter', action: 'Expand row, or onRowClick when rows do not expand' },
+    { key: 'Page Up/Down', action: 'Previous / next page' },
+    { key: 'Escape', action: 'Clear selection' }
+  ];
 </script>
 
 <SeoMeta
   title="Accessibility - Table"
-  description="Semantic HTML, keyboard navigation, ARIA attributes, and responsive design for the Table component."
+  description="What you set so that everyone can use the table, and the keys it knows."
 />
 
 <DocsPageLayout
   title="Accessibility"
-  description="Semantic HTML, keyboard navigation, ARIA attributes, and responsive design for the Table component."
+  description="What you set so that everyone can use the table, and the keys it knows."
   breadcrumbs={[{ label: 'Table', href: resolve('/table/table') }]}
 >
   <!-- No <Section> wrapper: this page has one unnamed topic, so there is
@@ -26,62 +73,93 @@
        leftover: with no section heading on the page they are the only h2,
        and dropping them to the default h3 puts an h1 -> h3 skip on the
        page (measured, 2026-08). -->
-  <NoteList>
-    <Note headingLevel={2} title="Semantic Structure">
-      <p>
-        Renders a native <code class="text-text-primary">&lt;table&gt;</code> with
-        <code class="text-text-primary">&lt;thead&gt;</code>,
-        <code class="text-text-primary">&lt;tbody&gt;</code> and real
-        <code class="text-text-primary">&lt;th&gt;</code> header cells, so rows and columns arrive
-        as structure a screen reader already understands. Give the table its name with
-        <code class="text-text-primary">ariaLabel</code>: on a page with more than one table, that
-        is what tells them apart. Sortable headers carry
-        <code class="text-text-primary">aria-sort</code>, so the current direction is read out when
-        the reader arrives at the header. The headings the table renders itself — the empty, loading
-        and error titles, and the card list's group headers and summaries — take their rank from
-        <code class="text-text-primary">headingLevel</code> (default
-        <code class="text-text-primary">3</code>): set it to the rank that continues your page's
-        outline. The filter bar's popover keeps its own: it is a dialog, and like a Dialog it is
-        titled and named by an <code class="text-text-primary">&lt;h2&gt;</code>.
-      </p>
-    </Note>
-    <Note headingLevel={2} title="Keyboard Navigation">
-      <p class="text-text-secondary mb-3 text-sm leading-relaxed">
-        The table becomes a <code class="text-text-primary">role="grid"</code> with a roving
-        tabindex as soon as it is interactive: selection, expandable rows or
-        <code class="text-text-primary">onRowClick</code>. Without one of those it stays a plain
-        table and the shortcuts below do nothing; the sortable headers and the pager are still tab
-        stops.
-      </p>
-      <div class="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
-        {#each [{ key: 'Arrow Up/Down', action: 'Navigate between rows' }, { key: 'Home / End', action: 'First / last row on the page' }, { key: 'Space', action: 'Toggle row selection' }, { key: 'Enter', action: 'Expand row, or onRowClick when rows do not expand' }, { key: 'Page Up/Down', action: 'Previous / next page' }, { key: 'Escape', action: 'Clear selection' }, { key: 'Shift+Arrow L/R', action: 'Reorder the focused column header' }] as shortcut (shortcut.key)}
-          <div class="flex items-baseline gap-2">
-            <Kbd keys={shortcut.key} />
-            <span class="text-text-secondary">{shortcut.action}</span>
-          </div>
-        {/each}
-      </div>
-      <p class="text-text-secondary mt-3 text-sm leading-relaxed">
-        The arrow keys step from the row that holds the focus, also when it is on a button or a link
-        in that row. A text field, a select or a radio button in a cell keeps them for itself.
-      </p>
-    </Note>
-    <Note headingLevel={2} title="Responsive Design">
-      <p>
-        Below <code class="text-text-primary">cardsBelow</code> (default
-        <code class="text-text-primary">48rem</code>) the table renders one card per row. The step
-        is measured on the table's own container, not on the window, and the table sets that
-        container up itself: a table in a narrow sidebar switches while the window stays wide. It
-        moves both ways, from <code class="text-text-primary">24rem</code> to
-        <code class="text-text-primary">56rem</code>, so a three-column list can stay a grid in the
-        sidebar and a wide report can become cards before its columns get cramped.
-      </p>
-      <p class="mt-3">
-        A card is operable from the keyboard: whatever opens it, the headline or the chevron beside
-        it, is a real button. Column <code class="text-text-primary">priority</code> decides what a
-        card shows (<code class="text-text-primary">3</code> keeps a column out of it); the desktop grid
-        always shows every column.
-      </p>
-    </Note>
-  </NoteList>
+  <div class="space-y-8">
+    <CodeExample
+      headingLevel={2}
+      title="Your Part"
+      description="Name the table, continue the headings of your page, and label every button that shows only an icon."
+      code={codeYours}
+      preview={false}
+    />
+
+    <NoteList>
+      <Note headingLevel={2} title="Names and Headings">
+        <p>
+          <code class="text-text-primary">ariaLabel</code> is what a screen reader calls the table,
+          and tells two tables on a page apart. It does not reach the
+          <a href="#narrow-tables">cards</a> a narrow table turns into, so on pages people open on a phone
+          put a visible heading above it too.
+        </p>
+        <p class="mt-3">
+          <code class="text-text-primary">headingLevel</code> is the rank of the headings the table
+          writes: the titles of the empty, loading and error states, and the group names and totals
+          between cards. It is
+          <code class="text-text-primary">3</code> by default, which fits below an
+          <code class="text-text-primary">&lt;h2&gt;</code>. If you replace one of these states with
+          a snippet, its heading is yours.
+        </p>
+        <p class="mt-3">
+          The checkboxes, toggles, menus and buttons the table draws have names already, in English
+          or German after your app's <a href={resolve('/i18n')}>locale</a>.
+        </p>
+      </Note>
+      <Note headingLevel={2} title="Keyboard Navigation">
+        <p class="mb-3">
+          With selection, expandable rows or <code class="text-text-primary">onRowClick</code> the
+          table becomes a
+          <code class="text-text-primary">role="grid"</code>. Tab then reaches one of its rows, and
+          these keys lead from there.
+        </p>
+        <div class="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
+          {#each shortcuts as shortcut (shortcut.key)}
+            <div class="flex items-baseline gap-2">
+              <Kbd keys={shortcut.key} />
+              <span class="text-text-secondary">{shortcut.action}</span>
+            </div>
+          {/each}
+        </div>
+        <p class="mt-3">
+          Without pages, as with grouping or <a href={resolve('/table/virtual-scrolling')}
+            >virtual scrolling</a
+          >, Home and End lead to the ends of the whole list.
+        </p>
+        <p class="mt-3">
+          The keys also work while the focus is on a button or a link in a row, except for Space,
+          Enter and Escape, which belong to that control. A text field, a select or a radio button
+          in a cell keeps all of them for itself.
+        </p>
+        <p class="mt-3">
+          The column headers do not need a grid. On any table, Tab reaches a header that sorts and
+          Enter or Space sorts by it. With <code class="text-text-primary">enableColumnReorder</code
+          >, <Kbd keys="Shift" />+<Kbd keys="Arrow Left/Right" /> moves the column.
+        </p>
+      </Note>
+      <Note headingLevel={2} id="narrow-tables" title="Narrow Tables">
+        <p>
+          A table narrower than <code class="text-text-primary">cardsBelow</code> shows one card per
+          row. A closed card holds the first two columns; press it, and it opens the others below
+          them. The table measures its own container, not the window: in a sidebar it switches while
+          the window stays wide.
+          <code class="text-text-primary">cardsBelow</code>
+          takes
+          <code class="text-text-primary">'24rem'</code>,
+          <code class="text-text-primary">'28rem'</code>,
+          <code class="text-text-primary">'32rem'</code>,
+          <code class="text-text-primary">'36rem'</code>,
+          <code class="text-text-primary">'42rem'</code>,
+          <code class="text-text-primary">'48rem'</code> (the default) or
+          <code class="text-text-primary">'56rem'</code>. You cannot turn the cards off;
+          <code class="text-text-primary">'24rem'</code> keeps the table longest. If your columns get
+          too tight, choose a higher value, and the cards come earlier.
+        </p>
+        <p class="mt-3">
+          <code class="text-text-primary">priority: 3</code> on a column leaves it out of the cards.
+          The keyboard opens a card too, because its first two columns are a button. With
+          <code class="text-text-primary">onRowClick</code>
+          that button calls your function, and an arrow beside it opens the card. The props are in the
+          <a href={`${resolve('/table/table')}#api`}>API reference</a> on the Table page.
+        </p>
+      </Note>
+    </NoteList>
+  </div>
 </DocsPageLayout>

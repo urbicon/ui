@@ -247,7 +247,7 @@ const columns: Column<Employee>[] = [
       </p>
 
       <p class="text-text-secondary text-sm">
-        Six flags decide what the reader can do with a column. Sorting, searching and hiding are on
+        Six flags decide what the user can do with a column. Sorting, searching and hiding are on
         until you turn them off; grouping and summaries are off until something turns them on.
       </p>
 
@@ -282,13 +282,13 @@ const columns: Column<Employee>[] = [
       </p>
 
       <p class="text-text-secondary text-sm">
-        <code class="text-text-primary">TableColumns.date()</code> shows its dates in the reader's
+        <code class="text-text-primary">TableColumns.date()</code> shows its dates in the user's
         time zone, and its filter counts days in the same one. To pin both, name a time zone:
         <code class="text-text-primary"
           >TableColumns.date('bookedAt', 'Booked', &#123; timezone: 'UTC' &#125;)</code
         >. A column you write by hand with
         <code class="text-text-primary">dataType: 'date'</code> counts days in UTC. If you draw its
-        dates in the reader's time zone, add
+        dates in the user's time zone, add
         <code class="text-text-primary">timezone: 'local'</code>; if you draw them in a fixed one,
         add its name.
       </p>
@@ -357,8 +357,8 @@ const columns: Column<Employee>[] = [
 
       <p class="text-text-secondary text-sm">
         A sort, filter, grouping or summary that is already running on a column keeps running when
-        the reader hides it, and stays listed in the toolbar. To start with a column hidden, pass
-        its id in <code class="text-text-primary"
+        the user hides it, and stays listed in the toolbar. To start with a column hidden, pass its
+        id in <code class="text-text-primary"
           >{`prefs={{ defaults: { hiddenColumns: ['salary'] } }}`}</code
         >.
       </p>

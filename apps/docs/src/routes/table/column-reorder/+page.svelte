@@ -5,6 +5,33 @@
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
   import { basicColumns, employees } from '../_data';
+
+  const codeKeep = `<script lang="ts">
+  import { Table, type Column } from '@urbicon-ui/table';
+
+  type Employee = {
+    id: number; name: string; role: string; department: string;
+  };
+
+  const items: Employee[] = [/* your rows */];
+  const columns: Column<Employee>[] = [
+    { accessor: 'name', title: 'Name' },
+    { accessor: 'role', title: 'Role' },
+    { accessor: 'department', title: 'Department' }
+  ];
+<\/script>
+
+<Table
+  {items}
+  {columns}
+  enableColumnReorder
+  prefs={{
+    // the name under which the browser keeps the order
+    storage: 'employees',
+    // the order for a user who has not moved anything yet
+    defaults: { columnOrder: ['department', 'name'] }
+  }}
+/>`;
 </script>
 
 <SeoMeta
@@ -38,7 +65,7 @@
     <CodeExample
       headingLevel={2}
       title="Reorderable Columns"
-      description="Drag a header, or focus one and press Shift + Arrow Left/Right. This demo has no storage key, so a reload puts the columns back in source order."
+      description="Without a storage name, as here, a reload puts the columns back."
       code={`<Table
   {items}
   {columns}
@@ -56,14 +83,39 @@
     </CodeExample>
 
     <p class="text-text-secondary text-sm">
-      The order lives in the table, keyed by each column's
-      <code class="text-text-primary">id</code> (its
-      <code class="text-text-primary">accessor</code>, when the column has no explicit one). Passing
-      a fresh <code class="text-text-primary">columns</code> array therefore leaves it alone, and a
-      column you add later lands at the end. To keep the order across reloads, give the table a
-      <a href={resolve('/table/customization')}>preferences storage key</a>;
-      <code class="text-text-primary">prefs.defaults.columnOrder</code> sets the order to start from,
-      such as one you loaded with the user's profile.
+      Dragging takes a mouse; a finger on a touch screen does not move a column. Where the table
+      shows <a href={`${resolve('/table/accessibility')}#narrow-tables`}>cards</a>, there are no
+      headers to drag, and the cards list the fields in the order of
+      <code class="text-text-primary">columns</code>, whatever the user has chosen for the table.
+    </p>
+
+    <CodeExample
+      headingLevel={2}
+      title="Keep the Order"
+      description="With a storage name the order survives a reload. columnOrder lists column ids; a column you leave out follows at the end."
+      code={codeKeep}
+      preview={false}
+    />
+
+    <p class="text-text-secondary text-sm">
+      The id of a column is its <code class="text-text-primary">id</code>, or its
+      <code class="text-text-primary">accessor</code>
+      where it has none. A stored order wins over
+      <code class="text-text-primary">defaults</code>, which the table reads once, when it is
+      created. If you pass new <code class="text-text-primary">columns</code> later, the user's
+      order stays, and a column that was not there before lands at the end. The other settings of
+      <code class="text-text-primary">prefs</code> are under
+      <a href={`${resolve('/table/customization')}#persistence`}>What the table remembers</a>.
+    </p>
+
+    <p class="text-text-secondary text-sm">
+      <code class="text-text-primary">enableColumnReorder</code> counts for the whole table: you
+      cannot lock a single column, such as one with buttons, in its place. The table does not report
+      a new order either, so you can store it in the browser but not send it to your server. Nor is
+      there a button or a call that restores the default order. To start everyone over, give
+      <code class="text-text-primary">storage</code>
+      a new name; hidden columns and summaries start over with it. The prop is in the
+      <a href={`${resolve('/table/table')}#api`}>API reference</a> on the Table page.
     </p>
   </div>
 </DocsPageLayout>
