@@ -114,6 +114,18 @@ ${scriptClose}
     <Playground />
   </Section>
 
+  <Section marker id="stylesheet" title="The table's stylesheet">
+    <CodeExample
+      title="In app.css"
+      description="The table has a stylesheet of its own. Import it after the one from blocks, in the CSS file that imports Tailwind: from a script, Tailwind leaves out classes the table needs, and each row shows twice."
+      code={`@import 'tailwindcss';
+@import '@urbicon-ui/blocks/style/index.css';
+@import '@urbicon-ui/table/style/index.css';`}
+      language="css"
+      preview={false}
+    />
+  </Section>
+
   <Section marker id="column-factories" title="Column Factories">
     <div class="space-y-8">
       <p class="text-text-secondary text-sm">
@@ -199,24 +211,6 @@ ${scriptClose}
   </Section>
 
   <ReferenceSections {componentData} />
-
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { Table, TableColumns } from '@urbicon-ui/table';`}
-      language="typescript"
-      preview={false}
-    />
-    <div class="mt-4">
-      <CodeExample
-        title="Styles"
-        description="Import the table theme CSS in your app's root layout or entry point."
-        code="import '@urbicon-ui/table/style/index.css';"
-        language="typescript"
-        preview={false}
-      />
-    </div>
-  </Section>
 
   <div class="mt-6 text-right">
     <a

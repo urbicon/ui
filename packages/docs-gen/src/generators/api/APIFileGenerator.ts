@@ -250,6 +250,7 @@ export class APIFileGenerator {
     lines.push('  inheritance: InheritanceInfo[];');
     lines.push('  examples: string[];');
     lines.push('  stats: ComponentStats;');
+    lines.push('  import: string;');
     lines.push('  group?: string;');
     lines.push('  stability?: ComponentStability;');
     lines.push('  sourceHref?: string;');

@@ -103,15 +103,6 @@
 
   <ReferenceSections {componentData} />
 
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { RegisterPage } from '@urbicon-ui/auth';`}
-      language="typescript"
-      preview={false}
-    />
-  </Section>
-
   <div class="mt-6 text-right">
     <a
       class="text-text-tertiary hover:text-text-secondary text-sm underline"

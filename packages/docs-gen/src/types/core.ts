@@ -133,6 +133,8 @@ export interface ComponentAPIData {
   variants: VariantInfo[];
   /** Inherited interfaces (heritage clauses) with their enumerated props. */
   inheritance: InheritanceInfo[];
+  /** The line that imports it: `import { Button } from '@urbicon-ui/blocks';`. */
+  import: string;
   /** The name the package exports it by, where that is not `name` (`Toaster` for `Toast`). */
   exportName?: string;
   /** The exported parts a consumer writes inside it, each with its props. */

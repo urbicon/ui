@@ -67,8 +67,8 @@ describe('countBySection', () => {
 });
 
 describe('what counts', () => {
-  it('leaves customization and installation out of the budget', () => {
-    for (const id of ['customization', 'installation', 'api', 'types']) {
+  it('leaves customization and the reference out of the budget', () => {
+    for (const id of ['customization', 'api', 'types']) {
       expect(UNCOUNTED.has(id)).toBe(true);
       expect(isCounted(id)).toBe(false);
     }

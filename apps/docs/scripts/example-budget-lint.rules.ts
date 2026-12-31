@@ -53,8 +53,6 @@ export function sectionTags(src: string): string[] {
  *
  *   - `customization` — rule 5, explicit: the Customization section "is its own
  *     scope and not part of this Examples count".
- *   - `installation` — the import stanza. Every page has exactly one and it is
- *     `preview={false}` reference material, never a use-case.
  *   - `api` / `types` — generated reference, not authored examples.
  *
  * `mint` is deliberately NOT here. Rule 6 says Mint patterns "belong in
@@ -62,7 +60,7 @@ export function sectionTags(src: string): string[] {
  * Mint section must not buy itself extra budget by doing so — see
  * `countedSections`.
  */
-export const UNCOUNTED = new Set(['customization', 'installation', 'api', 'types', 'playground']);
+export const UNCOUNTED = new Set(['customization', 'api', 'types', 'playground']);
 
 /**
  * Section ids whose `<CodeExample>`s count toward the Examples budget.
@@ -95,7 +93,7 @@ export interface SectionCount {
  * An example is attributed to the last section opened before it. Pages keep
  * their examples in a sibling `Docs.svelte` rendered through `<CustomDocs />`,
  * so the caller must splice that in at its call site first — appending it
- * instead puts every `Docs.svelte` example after the installation section.
+ * instead puts every `Docs.svelte` example after the last section of the page.
  */
 export function countBySection(markup: string, tags: readonly string[]): SectionCount[] {
   const clean = blankQuotedMarkup(markup);

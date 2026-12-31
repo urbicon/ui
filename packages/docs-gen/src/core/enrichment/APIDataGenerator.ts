@@ -270,6 +270,7 @@ export class APIDataGenerator {
       inheritance: processedInheritance,
       examples,
       stats,
+      import: `import { ${component.exportName ?? component.name} } from '${component.packageName}';`,
       ...(component.exportName ? { exportName: component.exportName } : {}),
       ...(component.subcomponents ? { subcomponents: component.subcomponents } : {}),
       ...(group !== undefined ? { group } : {}),

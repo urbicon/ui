@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ApiReference, Section, TypesReference } from '#lib';
+  import { ApiReference, CodePanel, Section, TypesReference } from '#lib';
   import { useDocsI18n, useDocsLocale } from '#lib/i18n/index.js';
   import { deduplicateProps } from '../ApiReference/reference-table.js';
   import type { ReferenceSectionsProps } from './index.js';
@@ -30,6 +30,9 @@
   intent="secondary"
   meta={dt('propsCount', { count: propCount })}
 >
+  {#if componentData.import}
+    <CodePanel code={componentData.import} language="typescript" class="mb-6" />
+  {/if}
   <ApiReference props={apiProps} {types} />
 </Section>
 

@@ -53,6 +53,47 @@
   </div>
 </Section>
 
+<Section marker id="first-paint" title="No flash on load">
+  <div class="space-y-4">
+    <p class="text-text-secondary text-sm">
+      A prerendered or server-rendered page does not know the reader's choice, so it can show the
+      wrong theme for a moment. This script in the <code class="text-text-primary"
+        >&lt;head&gt;</code
+      >
+      of
+      <code class="text-text-primary">app.html</code> sets it before the first paint. If you pass a
+      <code class="text-text-primary">storageKey</code>, use the same key in the script.
+    </p>
+    <CodeExample
+      title="In app.html"
+      code={`<` +
+        `script>
+  (() => {
+    var d = document.documentElement;
+    // Storage is not guaranteed usable: reading it throws where it is switched
+    // off (a hardened profile, an embedded webview), and an unguarded read
+    // aborts the rest of this head script.
+    var read = (k) => {
+      try {
+        return localStorage.getItem(k);
+      } catch {
+        return null;
+      }
+    };
+    // Only explicit choices set a class; system mode leaves
+    // color-scheme: light dark to follow the OS via light-dark().
+    var t = read('urbicon-theme');
+    if (t === 'dark') d.classList.add('dark');
+    else if (t === 'light') d.classList.add('light');
+  })();
+<` +
+        `/script>`}
+      language="html"
+      preview={false}
+    />
+  </div>
+</Section>
+
 <Section marker id="customization" title="Customization">
   <CodeExample
     title="Branded trigger"

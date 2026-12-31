@@ -332,8 +332,7 @@ export class LLMDocumentationGenerator {
     const linkNote = linkRecipeNote(component.name);
     if (linkNote) lines.push(linkNote);
     lines.push('');
-    const exportName = componentApiData.exportName ?? component.name;
-    lines.push(`**Import:** \`import { ${exportName} } from '${component.packageName}';\``);
+    lines.push(`**Import:** \`${componentApiData.import}\``);
     lines.push('');
     for (const sec of ordered) {
       if (sec.id === 'overview') continue;

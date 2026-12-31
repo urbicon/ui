@@ -15,7 +15,13 @@
   <div class="space-y-8">
     <CodeExample
       title="With icon and CTA"
-      code={`<EmptyState
+      code={`<` +
+        `script lang="ts">
+  import { BuildingIcon, Button, EmptyState, PlusIcon } from '@urbicon-ui/blocks';
+<` +
+        `/script>
+
+<EmptyState
   icon={BuildingIcon}
   title="No apartments yet"
   description="Get started by adding the first apartment."

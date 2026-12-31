@@ -1,6 +1,5 @@
 <script lang="ts">
   import {
-    CodeExample,
     CodePanel,
     DocsLayout as DocsPageLayout,
     InfoCard,
@@ -149,15 +148,6 @@
   </Section>
 
   <ReferenceSections {componentData} />
-
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { CodePanel } from '@urbicon-ui/docs';`}
-      language="svelte"
-      preview={false}
-    />
-  </Section>
 
   <div class="mt-6 text-right">
     <a

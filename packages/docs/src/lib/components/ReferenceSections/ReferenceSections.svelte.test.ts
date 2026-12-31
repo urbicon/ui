@@ -63,6 +63,20 @@ const DATA: ReferenceSectionsData = {
 };
 
 describe('ReferenceSections', () => {
+  it('prints the import line above the table, and nothing in its place without one', () => {
+    const line = "import { Button } from '@urbicon-ui/blocks';";
+    const api = render({ componentData: { ...DATA, import: line } }).querySelector('#api');
+    const code = api?.querySelector('[role="textbox"]');
+    const table = api?.querySelector('table');
+    expect(code?.textContent).toContain(line);
+    expect(
+      code && table && code.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    cleanup?.();
+    expect(render({ componentData: DATA }).querySelector('#api [role="textbox"]')).toBeNull();
+  });
+
   it('renders the API section and the Types section under the ids a page lists', () => {
     const target = render({ componentData: DATA });
     const ids = [...target.querySelectorAll(':scope > section')].map((s) => s.id);

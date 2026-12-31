@@ -30,6 +30,7 @@
 <PlaygroundConfigurator
   componentName="Stepper"
   source={playgroundSource}
+  codeSetup={{ imports: ["import { Stepper, StepperStep } from '@urbicon-ui/blocks';"] }}
   {propDocs}
   {variantKeys}
   {size}

@@ -1,10 +1,5 @@
 <script lang="ts">
-  import {
-    CodeExample,
-    DocsLayout as DocsPageLayout,
-    ReferenceSections,
-    Section
-  } from '@urbicon-ui/docs';
+  import { DocsLayout as DocsPageLayout, ReferenceSections, Section } from '@urbicon-ui/docs';
   import { buildRelatedLinks } from '#lib/component-links.js';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
@@ -40,13 +35,4 @@
   <CustomDocs />
 
   <ReferenceSections {componentData} />
-
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { CommandPalette } from '@urbicon-ui/blocks';\nimport type { CommandPaletteItem } from '@urbicon-ui/blocks';`}
-      language="svelte"
-      preview={false}
-    />
-  </Section>
 </DocsPageLayout>

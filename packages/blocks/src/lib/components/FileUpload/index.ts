@@ -121,7 +121,10 @@ export interface FileUploadProps
   description?: string;
 
   // ── File constraints ──
-  /** Accepted MIME types or file extensions (e.g. 'image/*', '.pdf'). */
+  /**
+   * Accepted MIME types or file extensions (e.g. 'image/*', '.pdf'). The package exports
+   * `IMAGE_MIME_TYPES`, `PDF_MIME_TYPE`, `VIDEO_MIME_TYPES` and `AUDIO_MIME_TYPES` as lists to pass.
+   */
   accept?: string | string[];
   /** Maximum number of files. */
   maxFiles?: number;

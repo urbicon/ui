@@ -10,6 +10,8 @@ export interface ReferenceSectionsData {
   props?: ApiProp[];
   /** Every type extracted for the component. */
   types?: LocalTypeDef[];
+  /** The line that imports the component. Without it the API section starts with the table. */
+  import?: string;
 }
 
 /**
@@ -18,8 +20,8 @@ export interface ReferenceSectionsData {
  * @summary The API Reference and Types sections of a component page, both rendered from one componentData.
  * @description Renders the two reference sections of a component page from its generated
  * `componentData`: the numbered API Reference section (`id="api"`, the prop count beside the
- * heading) holding an `ApiReference`, and below it the numbered Types section (`id="types"`)
- * holding a `TypesReference`. Both tables read the one `componentData` passed here, so every
+ * heading) holding the component's import line and an `ApiReference`, and below it the numbered
+ * Types section (`id="types"`) holding a `TypesReference`. Both tables read the one `componentData` passed here, so every
  * type name the API table turns into a link has its row in the Types table underneath.
  *
  * Wiring the two tables by hand means writing the same `types` array twice, and each copy
@@ -45,7 +47,8 @@ export interface ReferenceSectionsData {
 export interface ReferenceSectionsProps {
   /**
    * The page's own generated `componentData` (`import { componentData } from './api'`).
-   * `props` feeds the API Reference table, `types` both the links in it and the Types table.
+   * `props` feeds the API Reference table, `types` both the links in it and the Types table, and
+   * `import` is the line above the table.
    */
   componentData: ReferenceSectionsData;
 

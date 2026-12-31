@@ -160,10 +160,7 @@
   {controls}
   bind:values
   codeSetup={{
-    imports: [
-      "import { createTableView, Table } from '@urbicon-ui/table';",
-      "import '@urbicon-ui/table/style/index.css';"
-    ],
+    imports: ["import { createTableView, Table } from '@urbicon-ui/table';"],
     consts: {
       columns,
       items,

@@ -30,6 +30,7 @@
 <PlaygroundConfigurator
   componentName="RadioGroup"
   source={playgroundSource}
+  codeSetup={{ imports: ["import { RadioGroup, RadioItem } from '@urbicon-ui/blocks';"] }}
   {propDocs}
   {variantKeys}
   {size}

@@ -8,7 +8,13 @@
       title="An accessibility card"
       description="The shape this component exists for: three short notes about ARIA, keyboard and motion, in the card that closes almost every component page."
       language="svelte"
-      code={`<Section marker id="accessibility" title="Accessibility">
+      code={`<` +
+        `script lang="ts">
+  import { Note, NoteList, Section } from '@urbicon-ui/docs';
+<` +
+        `/script>
+
+<Section marker id="accessibility" title="Accessibility">
   <NoteList>
     <Note title="Built-in ARIA">
       <p>The trigger carries <code>aria-expanded</code> and points at the panel it opens.</p>

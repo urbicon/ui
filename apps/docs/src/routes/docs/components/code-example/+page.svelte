@@ -130,15 +130,6 @@
 
   <ReferenceSections {componentData} />
 
-  <Section marker id="installation" title="Installation">
-    <CodeExampleComponent
-      title="Import"
-      code={`import { CodeExample } from '@urbicon-ui/docs';`}
-      language="svelte"
-      preview={false}
-    />
-  </Section>
-
   <div class="mt-6 text-right">
     <a
       class="text-text-tertiary hover:text-text-secondary text-sm underline"
