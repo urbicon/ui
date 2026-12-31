@@ -4,7 +4,86 @@
   import { type Column, resolveColumnId, Table } from '@urbicon-ui/table';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
-  import { basicColumns, type Employee, employees } from '../_data';
+  import { basicColumns, type Employee, employees, scriptClose, scriptOpenTs } from '../_data';
+  import HeatCell from './HeatCell.svelte';
+  import heatCellSource from './HeatCell.svelte?raw';
+
+  const formatterColumns: Column<Employee>[] = [
+    { accessor: 'name', title: 'Name' },
+    {
+      accessor: 'salary',
+      title: 'Salary',
+      dataType: 'number',
+      align: 'right',
+      formatter: (value, _item, locale) =>
+        Number(value).toLocaleString(locale, {
+          style: 'currency',
+          currency: 'EUR',
+          maximumFractionDigits: 0
+        })
+    },
+    {
+      accessor: 'projects',
+      title: 'Projects',
+      formatter: (value) => (value === 1 ? '1 project' : `${value} projects`)
+    }
+  ];
+
+  const codeFormatter = `${scriptOpenTs}
+  import { Table, type Column } from '@urbicon-ui/table';
+
+  type Employee = {
+    id: number; name: string; salary: number; projects: number;
+  };
+
+  const items: Employee[] = [
+    { id: 1, name: 'Emma Wilson', salary: 142000, projects: 12 },
+    { id: 2, name: 'Liam Chen', salary: 98000, projects: 8 }
+    // …
+  ];
+
+  const columns: Column<Employee>[] = [
+    { accessor: 'name', title: 'Name' },
+    {
+      accessor: 'salary',
+      title: 'Salary',
+      dataType: 'number',
+      align: 'right',
+      formatter: (value, item, locale) =>
+        Number(value).toLocaleString(locale, {
+          style: 'currency',
+          currency: 'EUR',
+          maximumFractionDigits: 0
+        })
+    },
+    {
+      accessor: 'projects',
+      title: 'Projects',
+      formatter: (value) =>
+        value === 1 ? '1 project' : \`\${value} projects\`
+    }
+  ];
+${scriptClose}
+
+<Table {items} {columns} />`;
+
+  const codeHeatUse = `${scriptOpenTs}
+  import { Table, type Column } from '@urbicon-ui/table';
+  import HeatCell from './HeatCell.svelte';
+
+  // Employee and items: your rows, with a number in \`projects\`
+  const columns: Column<Employee>[] = [
+    { accessor: 'name', title: 'Name' },
+    {
+      accessor: 'projects',
+      title: 'Projects',
+      component: HeatCell,
+      componentProps: (item) => ({ max: 18 })
+    }
+  ];
+${scriptClose}
+
+<Table {items} {columns} />`;
 </script>
 
 {#snippet statusCell(_item: unknown, value: unknown)}
@@ -46,36 +125,14 @@
   </div>
 {/snippet}
 
-{#snippet salaryCell(_item: unknown, value: unknown)}
-  <div class="text-right">
-    <span class="text-text-primary text-sm font-semibold tabular-nums">
-      {(value as number)?.toLocaleString('en-US', { style: 'currency', currency: 'EUR' })}
-    </span>
-    {#if (value as number) > 130000}
-      <span class="bg-success ml-1.5 inline-block h-1.5 w-1.5 rounded-full"></span>
-    {/if}
-  </div>
-{/snippet}
-
-{#snippet heatCell(_item: unknown, value: unknown)}
-  {const pct = $derived(Math.min((value as number) / 20, 1))}
-  {const hue = $derived(pct * 142)}
-  <div
-    class="mx-auto flex h-8 w-12 items-center justify-center rounded-lg text-xs font-bold tabular-nums"
-    style="background: oklch(0.92 0.06 {hue}); color: oklch(0.35 0.12 {hue})"
-  >
-    {value}
-  </div>
-{/snippet}
-
 <SeoMeta
   title="Custom Cells - Table"
-  description="Per-column snippets and global cell overrides for rich, data-driven cell rendering."
+  description="Draw the cells of a column yourself: as formatted text, with a snippet, or with a component of your own."
 />
 
 <DocsPageLayout
   title="Custom Cells"
-  description="Per-column snippets and global cell overrides for rich, data-driven cell rendering."
+  description="Draw the cells of a column yourself: as formatted text, with a snippet, or with a component of your own."
   breadcrumbs={[{ label: 'Table', href: resolve('/table/table') }]}
 >
   <!-- No <Section> wrapper: this page has one unnamed topic, so there is
@@ -91,25 +148,61 @@
        page (measured, 2026-08). -->
   <div class="space-y-8">
     <p class="text-text-secondary text-sm">
-      A column's <code class="text-text-primary">cell</code> property takes a snippet that renders
-      that column's cells.
-      <code class="text-text-primary">{'<Table>'}</code> also accepts a child snippet named
-      <code class="text-text-primary">cell</code> that covers every column at once, and hands it the column
-      as a third argument to branch on. Whatever they render, search, sort, grouping and summaries keep
-      working on the accessor's output, so a badge or a progress bar never changes what a column sorts
-      by.
+      A column takes a <code class="text-text-primary">formatter</code> for text, a
+      <code class="text-text-primary">cell</code> snippet for markup, or a
+      <code class="text-text-primary">component</code>. Whatever they draw, search, sort, grouping
+      and summaries keep working on the accessor's output. For currencies, dates, links and badges
+      there may already be a
+      <a href={`${resolve('/table/table')}#column-factories`}>column factory</a>.
+    </p>
+
+    <CodeExample
+      headingLevel={2}
+      title="Formatted Text"
+      description="A formatter gets the value, the row and the language of the table, and returns the text of the cell."
+      code={codeFormatter}
+    >
+      <Table
+        cardsBelow="32rem"
+        items={employees.slice(0, 4)}
+        columns={formatterColumns}
+        enableSmartFilter={false}
+      />
+    </CodeExample>
+
+    <p class="text-text-secondary text-sm">
+      The formatter also writes the column's sum, average, minimum and maximum in the
+      <a href={`${resolve('/table/sorting-grouping')}#summaries`}>summary row</a>. A total belongs
+      to no row, so <code class="text-text-primary">item</code> is an empty object there: a
+      formatter that reads <code class="text-text-primary">item.currency</code> needs a fallback.
+      Where it returns <code class="text-text-primary">null</code>, the table writes the value as it
+      does without a formatter.
     </p>
 
     <CodeExample
       headingLevel={2}
       title="Status Badges & Progress Bars"
-      description="Per-column snippets transform raw values into semantic badges and visual progress indicators."
+      description="A snippet gets the row and the value of the accessor."
       code={`<script lang="ts">
   import { Table, type Column } from '@urbicon-ui/table';
   import { Badge } from '@urbicon-ui/blocks';
 
+  type Employee = {
+    id: number; name: string; role: string;
+    status: string; projects: number;
+  };
+
+  const items: Employee[] = [
+    {
+      id: 1, name: 'Emma Wilson', role: 'Staff Engineer',
+      status: 'active', projects: 12
+    }
+    // …
+  ];
+
+  // The snippets below are in scope here.
   const columns: Column<Employee>[] = [
-    { accessor: 'name', title: 'Name', sortable: true },
+    { accessor: 'name', title: 'Name' },
     { accessor: 'role', title: 'Role' },
     { accessor: 'status', title: 'Status', cell: statusCell },
     { accessor: 'projects', title: 'Projects', cell: projectsCell }
@@ -118,7 +211,7 @@
 
 {#snippet statusCell(item: Employee, value: unknown)}
   <Badge
-    intent={value === 'active' ? 'success' : value === 'on-leave' ? 'warning' : 'danger'}
+    intent={value === 'active' ? 'success' : 'warning'}
     size="xs"
   >{value}</Badge>
 {/snippet}
@@ -126,13 +219,16 @@
 {#snippet projectsCell(item: Employee, value: unknown)}
   <div class="flex items-center gap-2">
     <div class="h-1.5 w-16 rounded-full bg-surface-subtle">
-      <div class="h-full rounded-full bg-primary" style="width: {(Number(value) / 20) * 100}%"></div>
+      <div
+        class="h-full rounded-full bg-primary"
+        style="width: {(Number(value) / 20) * 100}%"
+      ></div>
     </div>
     <span class="text-xs">{value}</span>
   </div>
 {/snippet}
 
-<Table items={data} {columns} />`}
+<Table {items} {columns} />`}
     >
       <Table
         cardsBelow="32rem"
@@ -150,14 +246,17 @@
 
     <CodeExample
       headingLevel={2}
-      title="Rich Multi-Info Cells"
-      description="Combine avatar initials, name, subtitle, and inline badges for information-dense rows."
-      code={`const columns: Column<Employee>[] = [
-  { accessor: 'name', title: 'Employee', cell: employeeCell },
-  { accessor: 'department', title: 'Department', sortable: true },
-  { accessor: 'salary', title: 'Salary', cell: salaryCell, dataType: 'number' },
-  { accessor: 'status', title: 'Status', cell: statusCell }
-];
+      title="Several Fields in One Cell"
+      description="The snippet has the whole row, so a cell can show more than its own field. The column still sorts by its accessor, here the name."
+      code={`<script lang="ts">
+  import { Table, type Column } from '@urbicon-ui/table';
+
+  // Employee and items: your rows, with name, email and department
+  const columns: Column<Employee>[] = [
+    { accessor: 'name', title: 'Employee', cell: employeeCell },
+    { accessor: 'department', title: 'Department' }
+  ];
+<\/script>
 
 {#snippet employeeCell(item: Employee)}
   <div class="flex items-center gap-3">
@@ -172,73 +271,77 @@
   </div>
 {/snippet}
 
-{#snippet salaryCell(item: Employee, value: unknown)}
-  <div class="text-right">
-    <span class="text-sm font-semibold tabular-nums">
-      {Number(value).toLocaleString('en-US', { style: 'currency', currency: 'EUR' })}
-    </span>
-    {#if Number(value) > 130000}
-      <span class="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-success"></span>
-    {/if}
-  </div>
-{/snippet}`}
+<Table {items} {columns} />`}
     >
       <Table
         cardsBelow="32rem"
         items={employees.slice(0, 6)}
         columns={[
           { accessor: 'name', title: 'Employee', cell: employeeCell },
-          { accessor: 'department', title: 'Department', sortable: true },
-          { accessor: 'salary', title: 'Salary', cell: salaryCell, dataType: 'number' },
-          { accessor: 'status', title: 'Status', cell: statusCell }
+          { accessor: 'department', title: 'Department' }
         ] as Column<Employee>[]}
         enableSmartFilter={false}
         viewDefaults={{ pageSize: 6 }}
       />
     </CodeExample>
 
+    <p class="text-text-secondary text-sm">
+      A button or a link in a cell keeps its click: <code class="text-text-primary">onRowClick</code
+      >
+      does not fire for it, and you need no
+      <code class="text-text-primary">stopPropagation</code>.
+    </p>
+
     <CodeExample
       headingLevel={2}
-      title="Heat Map Cells"
-      description="A background colour derived from the value, so a pattern across rows is visible without reading them. These are literal oklch() colours and stay as they are in dark mode; reach for design tokens when a cell should follow the theme."
-      code={`{#snippet heatCell(item: Employee, value: unknown)}
-  {const pct = $derived(Math.min(Number(value) / 20, 1))}
-  {const hue = $derived(pct * 142)}
-  <div
-    class="mx-auto flex h-8 w-12 items-center justify-center rounded-lg
-           text-xs font-bold tabular-nums"
-    style="background: oklch(0.92 0.06 {hue}); color: oklch(0.35 0.12 {hue})"
-  >
-    {value}
-  </div>
-{/snippet}
+      title="A Component as Cell"
+      description="A cell that grows past a few lines is easier to keep in a file of its own. The component gets the row as item, not the value. This one is HeatCell.svelte."
+      code={heatCellSource}
+      preview={false}
+    />
 
-<Table items={data} columns={[
-  ...,
-  { accessor: 'projects', title: 'Projects', cell: heatCell, align: 'center' }
-]} />`}
+    <CodeExample
+      headingLevel={2}
+      title="Using the Component"
+      description="componentProps returns the other props, for each row."
+      code={codeHeatUse}
     >
       <Table
-        cardsBelow="32rem"
+        cardsBelow="24rem"
         items={employees}
         columns={[
-          { accessor: 'name', title: 'Name', sortable: true },
-          { accessor: 'role', title: 'Role' },
-          { accessor: 'department', title: 'Dept.' },
-          { accessor: 'projects', title: 'Projects', cell: heatCell, align: 'center' }
+          { accessor: 'name', title: 'Name' },
+          {
+            accessor: 'projects',
+            title: 'Projects',
+            component: HeatCell,
+            componentProps: () => ({ max: 18 })
+          }
         ] as Column<Employee>[]}
         enableSmartFilter={false}
         viewDefaults={{ pageSize: 6 }}
       />
     </CodeExample>
 
+    <p class="text-text-secondary text-sm">
+      Give every prop except <code class="text-text-primary">item</code> a default, as
+      <code class="text-text-primary">max</code> has here: with a required one TypeScript rejects
+      the component. The names <code class="text-text-primary">size</code> and
+      <code class="text-text-primary">align</code> are taken: outside of cards the table overwrites
+      them with its own. The colours in this cell are fixed
+      <code class="text-text-primary">oklch()</code> values and stay the same in dark mode; use design
+      tokens for a cell that should follow the theme.
+    </p>
+
     <CodeExample
       headingLevel={2}
-      title="Global Cell Override"
-      description="One snippet renders every column. resolveColumnId returns a column's id, falling back to a string accessor, so it also names function-accessor and synthetic columns."
+      title="One Snippet for Every Column"
+      description="A cell snippet inside the table draws all columns and gets the column as its third argument. resolveColumnId returns the column's id, or its accessor where it has none."
       code={`<script lang="ts">
   import { resolveColumnId, Table, type Column } from '@urbicon-ui/table';
   import { Badge } from '@urbicon-ui/blocks';
+
+  // Employee, items and columns: your rows and their columns
 <\/script>
 
 <Table {items} {columns}>
@@ -269,26 +372,18 @@
     </CodeExample>
 
     <p class="text-text-secondary text-sm">
-      A cell that grows past a few lines is easier to keep as a component.
-      <code class="text-text-primary">column.component</code> renders a Svelte component per cell.
-      It receives the row as <code class="text-text-primary">item</code>, the table's
-      <code class="text-text-primary">size</code> and the column's
-      <code class="text-text-primary">align</code>, plus whatever
-      <code class="text-text-primary">componentProps(item)</code> returns; the cell value is not
-      among them, so read it off <code class="text-text-primary">item</code>.
-    </p>
-
-    <p class="text-text-secondary text-sm">
-      <code class="text-text-primary">column.formatter</code> is the last path,
-      <code class="text-text-primary">{'(value, item, locale) => string | null'}</code>, for a text
-      transform with no markup. It also writes the column's sum, average, minimum and maximum in the
-      <a href={`${resolve('/table/sorting-grouping')}#summaries`}>summary row</a>, whatever draws
-      the cells; there <code class="text-text-primary">item</code> is an empty object. When several
-      are set on one column, the first of table
+      With this snippet in place, the columns' own <code class="text-text-primary">cell</code>,
+      <code class="text-text-primary">component</code> and
+      <code class="text-text-primary">formatter</code> no longer draw anything, an actions column
+      included. To keep a column's own snippet, render it in a branch:
+      <code class="text-text-primary"
+        >{'{:else if column.cell}{@render column.cell(item, value)}'}</code
+      >. If only some columns need drawing, give those a
+      <code class="text-text-primary">cell</code> instead. When one column has several, the order is
       <code class="text-text-primary">cell</code>,
-      <code class="text-text-primary">column.cell</code>,
-      <code class="text-text-primary">column.component</code> and
-      <code class="text-text-primary">column.formatter</code> wins, in that order.
+      <code class="text-text-primary">component</code>,
+      <code class="text-text-primary">formatter</code>. The types are under
+      <a href={`${resolve('/table/table')}#types`}>Types</a> on the Table page.
     </p>
   </div>
 </DocsPageLayout>
