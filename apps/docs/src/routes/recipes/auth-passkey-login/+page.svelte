@@ -53,7 +53,7 @@ export const POST = passkey.authenticationVerify.POST;
   t={en}
   mode="both"
   passkeyApiPath="/api/auth/passkey"
-  onSuccess={() => goto('/')}
+  onSuccess={() => goto('/', { refreshAll: true })}
 />`;
 </script>
 

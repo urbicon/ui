@@ -29,11 +29,15 @@ export interface NotificationListenerProps {
   /**
    * Consecutive failed reconnects (a dropped stream, a 5xx) before the
    * listener gives up; a connection that stayed open for 10s starts the count
-   * over. Rate limits and a missing session are not counted. Read once at mount.
+   * over. With the default that is about half a minute; `Infinity` never gives up and tries at
+   * least once a minute. Rate limits and a missing session are not counted. Read once at mount.
    * @default 5
    */
   maxReconnectAttempts?: number;
-  /** Called when a new notification arrives via SSE. */
+  /**
+   * Called with each notification the server sends while the stream is open. Nothing is sent again
+   * after a reconnect.
+   */
   onNotification?: (
     notification: import('../../../server/adapters/types.js').NotificationRecord
   ) => void;
@@ -55,7 +59,10 @@ export interface NotificationListenerProps {
    * @summary The server refused the stream; carries the machine code that decides whether a retry follows.
    */
   onRefused?: (code: string | undefined, status: number) => void;
-  /** Called when a reconnection attempt starts. Receives current attempt number. */
+  /**
+   * Called when the listener has decided to try again, before it waits for the attempt. Gets the
+   * number of the attempt.
+   */
   onReconnect?: (attempt: number) => void;
 }
 

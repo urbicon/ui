@@ -140,7 +140,7 @@ export const authDeps = createAuthDeps({
 await authDeps.repos.user.create({
   email: 'you@example.com',
   name: 'You',
-  role: 'USER',
+  role: 'ADMIN',
   passwordHash: await hashPassword('dev-password')
 });
 ```
@@ -222,12 +222,13 @@ user's other devices out ([AUTH.md → Logout](https://ui.urbicon.de/auth/guide#
   import { goto } from '$app/navigation';
 </script>
 
-<LoginPage t={en} onSuccess={() => goto('/')} />
+<LoginPage t={en} onSuccess={() => goto('/', { refreshAll: true })} />
 ```
 
 You can now log in as `you@example.com` with `dev-password`. Everyone else registers with an
 invitation: [InvitationManager](https://ui.urbicon.de/auth/components/invitation-manager) shows the
-routes and the register page for that. Drop the `user.create` call when you move to a real database.
+routes and the register page for that. Drop the `user.create` call when you move to a real database;
+[the setup guide](https://ui.urbicon.de/auth#setup-production) creates the first user there.
 
 ### Stage 2 — Production
 
@@ -356,12 +357,11 @@ registry.register({
 </script>
 
 <NotificationListener onNotification={(n) => store.add(n)} />
-<NotificationCenter
-  t={en}
-  notifications={store.notifications}
-  onMarkAsRead={(id) => store.markAsRead(id)}
-/>
+<NotificationCenter notifications={store.notifications} onMarkAsRead={store.markAsRead} />
 ```
+
+The routes behind them, and a bell with a count, are on
+[NotificationCenter](https://ui.urbicon.de/auth/components/notification-center#server).
 
 - **Account management (self-service)** — let a signed-in user manage their own account. Mount the four handlers under `/api/auth/account/*` and drop in `<AccountSettings>`:
 
@@ -382,7 +382,7 @@ export const { POST } = createChangePasswordHandler(authDeps);
   let { data } = $props(); // data.user from your load fn (locals.user)
 </script>
 
-<AccountSettings user={data.user} onDeleted={() => goto('/')} />
+<AccountSettings user={data.user} onDeleted={() => goto('/', { refreshAll: true })} />
 ```
 
 Every mutation but the profile rename is **re-auth gated** (current password). change-password keeps the

@@ -85,8 +85,7 @@ export interface ServerManualSource<T = TableItem> {
 /**
  * The backend does the work, managed flow: the table drives the fetch
  * lifecycle too, and owns `loading`/`error`/`total` outright — so the `never`
- * guards below make passing them a type error instead of the silently ignored
- * props they were in v7 (the DEV warning this union replaced).
+ * guards below make passing them a type error.
  *
  * Same `processing: 'server'` as {@link ServerManualSource}, deliberately:
  * which of the two applies is structural (a `query` function or rows), and
@@ -125,12 +124,7 @@ export interface ServerManagedSource {
  * - `{ processing: 'server', query, debounceMs? }` — same, and the table
  *   calls `query` for you when the view changes
  *
- * The bare `T[]` arm was dropped in v9 (#161). It normalised into exactly the
- * same internal shape as `{ items }`, so it bought no capability — it only
- * gave "how do I pass rows?" a third correct answer next to `items` and
- * `source={{ items }}`. The split that remains is a rule you can state:
- * `items` for just rows, `source` for rows plus how they arrive and who
- * processes them.
+ * For rows and nothing else there is the `items` prop.
  */
 export type TableSource<T = TableItem> =
   ClientItemsSource<T> | ServerManualSource<T> | ServerManagedSource;

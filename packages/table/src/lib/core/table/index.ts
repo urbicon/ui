@@ -641,13 +641,14 @@ export interface TableProps<T = TableItem> {
   virtualHeight?: string;
 
   /**
-   * Custom order for group display
+   * Group names in the order they appear. Groups not named follow; names without rows are
+   * skipped. Rows whose value is `null` or missing are `'Unassigned'` in every language.
    * @default []
    */
   groupOrder?: string[];
 
   /**
-   * Enable smart filtering functionality
+   * Shows the bar above the table: search, filters, sorting, grouping, summaries, column visibility.
    * @default true
    */
   enableSmartFilter?: boolean;
@@ -1052,7 +1053,7 @@ export interface TableProps<T = TableItem> {
    * Defaults to `true` only in `selectionMode="single"` without `onRowClick`
    * and without `expandedRowContent` — a row click that already expands must
    * not silently also select.
-   * @default false
+   * @default false (`true` when `selectionMode` is `'single'`)
    */
   rowClickSelects?: boolean;
 
@@ -1064,8 +1065,6 @@ export interface TableProps<T = TableItem> {
    * Deliberately separate from selection: a selection is a set the user has
    * marked for an action and brings a checkbox column with it, whereas a
    * current row is a *view* state with no consequence beyond what is on screen.
-   * Marking one used to require `selectionMode`, which switched on that column
-   * as a side effect.
    *
    * The matching row gets `aria-current="true"` and a `data-active` attribute
    * (a hook for consumer CSS, e.g. emphasising a cell in that row), plus a

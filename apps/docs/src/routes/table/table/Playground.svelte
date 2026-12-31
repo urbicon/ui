@@ -12,9 +12,8 @@
 
   The page size runs through a view object of its own rather than through
   `viewDefaults`: defaults are resolved once, at construction, so a control on
-  them did not move the preview. `bind:values` closes the loop back to the
-  snippet: the printed `createTableView` call shows the number that is set right
-  now.
+  them did not move the preview. The snippet prints `viewDefaults` all the same: a
+  table whose page size nobody turns from outside needs no view object.
 -->
 <script lang="ts">
   import {
@@ -160,16 +159,17 @@
   {controls}
   bind:values
   codeSetup={{
-    imports: ["import { createTableView, Table } from '@urbicon-ui/table';"],
+    imports: ["import { Table, type Column } from '@urbicon-ui/table';"],
     consts: {
-      columns,
       items,
-      // Raw, because a constructed view has no printable value form, and with
-      // the *current* control setting in it, or the snippet would show a
-      // different table than the stage above it.
-      view: { raw: `createTableView({ defaults: { pageSize: ${pageSize} } })` }
+      // The key is printed as it stands. Without the annotation `accessor` widens to
+      // `string`, and TypeScript rejects the pasted snippet.
+      'columns: Column<(typeof items)[number]>[]': columns,
+      // The current control setting, or the snippet would show a different table
+      // than the stage above it.
+      viewDefaults: { pageSize }
     },
-    bind: ['columns', 'items', 'view']
+    bind: ['columns', 'items', 'viewDefaults']
   }}
 >
   {#snippet children(values)}

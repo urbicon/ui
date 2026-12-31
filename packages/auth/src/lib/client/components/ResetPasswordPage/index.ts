@@ -6,8 +6,10 @@ import type { AuthPageSlotClasses } from '../types.js';
 
 /**
  * @summary The ready-made page for choosing a new password.
- * @description Pre-built reset-password page with password confirmation.
- * Sends POST to `apiPath` (default `/api/auth/reset-password`). Pair with `createResetPasswordHandler(authDeps)` on the server.
+ * @description Page behind the link in the password reset mail, where the user sets a new
+ * password. Posts to `/api/auth/reset-password`; answer that route with
+ * `createResetPasswordHandler(authDeps)`. A reset signs the account out everywhere and signs
+ * nobody in, so the page then links to the login page. The mail links to `/auth/reset-password`.
  *
  * @tag form
  * @related ForgotPasswordPage
@@ -19,7 +21,7 @@ import type { AuthPageSlotClasses } from '../types.js';
  *   import { page } from '$app/state';
  *   let { data } = $props();
  * </script>
- * <ResetPasswordPage {t} token={page.url.searchParams.get('token') ?? ''} email={data.email} />
+ * <ResetPasswordPage token={page.url.searchParams.get('token') ?? ''} email={data.email} />
  * ```
  */
 export interface ResetPasswordPageProps {
@@ -29,44 +31,52 @@ export interface ResetPasswordPageProps {
    * from a single string to a whole tree.
    */
   t?: PartialAuthLocale;
-  /** Reset token from URL query parameter. */
+  /**
+   * The secret from the link, `?token=`. Read it in your route with
+   * `page.url.searchParams.get('token')`. With an empty one the form shows, but every submit is
+   * refused.
+   */
   token: string;
   /**
-   * Address of the account the token belongs to, from `findResetTokenEmail` in
-   * the page's server `load`. Shown read-only above the password fields, so a
-   * password manager files the new password under the right account instead of
-   * asking for it. Without it the form names no account.
+   * Address of the account the token belongs to, from
+   * `findResetTokenEmail(authDeps, token)` in the page's server `load`. Shown read-only above
+   * the password fields, so a password manager saves the new password for the right account.
+   * `findResetTokenEmail` returns `null` for a link that no longer works; show a way to request
+   * a new one then, instead of this page.
    */
   email?: string | null;
-  /** URL for the login page link. @default '/auth/login' */
+  /** Where the "Sign in" link leads that appears after the reset. @default '/auth/login' */
   loginUrl?: string;
-  /** API endpoint for the reset request. @default '/api/auth/reset-password' */
+  /** Where the form sends the new password. @default '/api/auth/reset-password' */
   apiPath?: string;
   /** CSRF cookie/header names. Only needed when the server overrides the defaults via `config.csrf`. Mutating requests echo the token automatically. */
   csrf?: CsrfClientOptions;
   /** Custom fetch implementation for all API calls. Defaults to the global `fetch`. Useful for mock backends in demos/tests or custom retry/auth layers. */
   fetcher?: typeof globalThis.fetch;
   /**
-   * The password policy to gate against, when you already have it server-side
-   * (`resolvePasswordPolicy(config.password)` in a `+page.server.ts` load).
-   * Supplying it skips the `policyPath` request.
+   * The password rules the form shows and checks, instead of asking `policyPath` for them.
+   * Get them in a `+page.server.ts` with `resolvePasswordPolicy(authDeps.config.password)`,
+   * and the right rules are in the first HTML. The server still checks against its own config.
    */
   passwordPolicy?: PasswordPolicy;
   /**
-   * Endpoint serving `createPasswordPolicyHandler`, read once on mount so the
-   * checklist and the submit gate match what the server enforces. `null`
-   * disables the request and falls back to the package defaults (min 8, no
-   * character classes).
+   * Where the form asks for the server's password rules when it opens. Answer this route
+   * with `createPasswordPolicyHandler(authDeps)`. Without an answer, or with `null`, the
+   * form assumes at least 8 characters and nothing else.
    * @default '/api/auth/password-policy'
    */
   policyPath?: string | null;
-  /** Show the real-time password requirements checklist. @default true */
+  /**
+   * Show the password rules below the field, ticked off while the user types. Without the
+   * list, a refused password still gets a message that names the rules it misses.
+   * @default true
+   */
   showRequirements?: boolean;
   /** Content rendered between the heading and the form. */
   header?: Snippet;
   /** Content rendered below the form, above links. */
   footer?: Snippet;
-  /** Replaces the link area below the form. */
+  /** Replaces the "Sign in" link. Yours shows from the start, not only after the reset. */
   links?: Snippet;
   /**
    * Heading level of the page title, clamped to 1..6. `h1` fits a page that is

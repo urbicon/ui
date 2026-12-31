@@ -74,12 +74,14 @@ interface BaseColumn<T> {
   menuTitle?: string;
   /**
    * The column's width as a CSS length (`'20rem'`, `'min(20rem, 40vw)'`): longer text ends
-   * in an ellipsis there, while the header, a `dataType: 'number'` and what your own `cell`
-   * or `component` draws are not cut but widen the column.
+   * in an ellipsis there, while the header and a `dataType: 'number'` are not cut but widen
+   * the column. What your own `cell` or `component` draws is not cut either: its text breaks
+   * into lines, and the column widens for what cannot break.
    *
    * Text is what the table writes, and `LinkCell`, `UserAvatar` and a `CustomCell` with
    * `content` as the column's `component`. The other built-in cells and the summary widen
-   * the column too. If the table has room to spare, the column is wider and the text uses it.
+   * the column too. Room to spare goes to the columns without a `width`; if all have one,
+   * they all get wider and the text uses it.
    * A percentage, `auto` or `max-content` holds no text. With `virtualized` the columns are
    * fixed, whatever is in them.
    */
@@ -179,10 +181,10 @@ interface DerivableMixin {
   /**
    * The first click on this header sorts descending — dates, ratings, counts.
    * The cycle then runs descending → ascending → unsorted instead of the
-   * default ascending → descending → unsorted. Only the header click reads
-   * it: the header menu and the toolbar's sort tool name their direction
-   * outright. Never inferred from `dataType` — a numeric column sorts
-   * ascending first until it says otherwise.
+   * default ascending → descending → unsorted. Picking the column in the toolbar's
+   * sort tool starts with it as well; the header menu names its direction outright.
+   * Never inferred from `dataType` — a numeric column sorts ascending first until it
+   * says otherwise.
    * @default false
    */
   sortDescFirst?: boolean;
@@ -206,11 +208,6 @@ interface DerivableMixin {
    * Whether this column offers Sum / Avg / Min / Max / Count. Falls back to
    * `dataType === 'number'`.
    *
-   * Never inferred from the column's **name**. Until 2026-07-31 an accessor
-   * called `price`, `age`, `amount`, `score` (and five more English nouns) was
-   * treated as numeric — so a `price` column yielding strings was offered a sum
-   * that could not work, a numeric `throughput` was offered none, and the
-   * feature did not exist at all for columns named in another language.
    * @default false (`true` when `dataType` is `'number'`)
    */
   summable?: boolean;
@@ -369,10 +366,7 @@ export type FilterOperator =
  * and the same pair of fields a manual `processing: 'server'` source carries
  * as `items` and `total`.
  *
- * `total` is spelled the same here as on `ServerManualSource` (#162): both
- * mean "how many rows match this query", and until v9 the managed flow
- * called it `totalItems` purely because that name came through unchanged
- * from v7. Which flow you use no longer changes what the field is called.
+ * `total` is how many rows match the query, not how many are on this page.
  */
 export interface TablePage {
   /** Items for the current page/query */

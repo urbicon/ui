@@ -10,10 +10,10 @@
   import { buildRelatedLinks } from '#lib/component-links.js';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { asset, resolve } from '$app/paths';
+  import registerCode from '../register-page/examples/Basic.svelte?raw';
   import { componentData } from './api';
   import basicCode from './examples/Basic.svelte?raw';
   import BasicDemo from './examples/BasicDemo.svelte';
-  import registerCode from './examples/Register.svelte?raw';
   import collectionRoute from './examples/routes/collection.ts?raw';
   import handlersCode from './examples/routes/handlers.ts?raw';
   import itemRoute from './examples/routes/item.ts?raw';
@@ -79,9 +79,8 @@
         be in the server's <code>roles</code>, or sending is refused.
       </p>
       <p>
-        Nobody can invite the first admin. Create that user once on the server with
-        <code>{"authDeps.repos.user.create({ email, name, role: 'ADMIN', passwordHash })"}</code>;
-        <code>hashPassword</code> from <code>@urbicon-ui/auth/server</code> makes the hash.
+        Nobody can invite the first admin. The setup guide's development config creates one; with a
+        database, <a href="{resolve('/auth')}#setup-production">create that user once</a> on the server.
       </p>
       <p>
         The invitation link opens <code>/auth/register</code> on your <code>appUrl</code>. The page
@@ -97,8 +96,8 @@
         <code>RegisterPage</code> posts to <code>/api/auth/register</code>. If your app has no such
         route yet, export <code>POST</code> from <code>createRegisterHandler(authDeps)</code> there;
         it throws without a mail transport. If you pass your own <code>publicRoutes</code> to
-        <code>createAuthHandle</code>, list <code>/auth/register</code> and <code>/api/auth/</code>,
-        or the invitee ends up at the login page.
+        <code>createAuthHandle</code>, start the list with <code>...DEFAULT_PUBLIC_ROUTES</code>, or
+        the invitee ends up at the login page.
       </p>
     </div>
   </Section>

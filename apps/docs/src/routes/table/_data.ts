@@ -221,7 +221,11 @@ export const factoryColumns = [
   TableColumns.userAvatar<Employee>('name', 'Employee'),
   TableColumns.text<Employee>('role', 'Role'),
   TableColumns.status<Employee>('status', 'Status', { statusMap: employeeStatuses }),
-  TableColumns.number<Employee>('salary', 'Salary'),
+  TableColumns.number<Employee>('salary', 'Salary', {
+    format: 'currency',
+    currency: 'EUR',
+    decimals: 0
+  }),
   TableColumns.date<Employee>('joinedAt', 'Joined'),
   // Each button follows its handler, so two handlers render two buttons —
   // no `showView: true` to opt in and no `showDelete: false` to opt out. This
@@ -234,4 +238,5 @@ export const factoryColumns = [
 ];
 
 export const scriptOpen = '<' + 'script>';
+export const scriptOpenTs = '<' + 'script lang="ts">';
 export const scriptClose = '</' + 'script>';

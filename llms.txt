@@ -148,7 +148,7 @@ prop-conditional `overrides` (e.g. style only `variant="outlined"`).
 - [NotificationCenter](https://ui.urbicon.de/auth/components/notification-center/llm.txt): The list behind the bell: read it, clear it, or find it empty.
 - [NotificationListener](https://ui.urbicon.de/auth/components/notification-listener/llm.txt): Keeps the notification stream open and reconnects when it drops.
 - [PasskeyManager](https://ui.urbicon.de/auth/components/passkey-manager/llm.txt): Add, rename and remove the passkeys on an account. (beta)
-- [PushPermissionPrompt](https://ui.urbicon.de/auth/components/push-permission-prompt/llm.txt): Asks, once and politely, whether push notifications are welcome.
+- [PushPermissionPrompt](https://ui.urbicon.de/auth/components/push-permission-prompt/llm.txt): Asks whether push notifications are welcome and registers the browser for them.
 - [RegisterPage](https://ui.urbicon.de/auth/components/register-page/llm.txt): The ready-made sign-up page, with the password rules shown as you type.
 - [ResetPasswordPage](https://ui.urbicon.de/auth/components/reset-password-page/llm.txt): The ready-made page for choosing a new password.
 - [SessionManager](https://ui.urbicon.de/auth/components/session-manager/llm.txt): Every device signed in to this account, and the button to sign them out. (beta)

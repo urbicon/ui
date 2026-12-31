@@ -13,7 +13,7 @@ import type { RoleOption } from '../types.js';
  *
  * @example
  * ```svelte
- * <InvitationManager {t} roles={[{ value: 'ADMIN', label: 'Admin' }, { value: 'USER', label: 'User' }]} />
+ * <InvitationManager {t} roles={[{ value: 'USER', label: 'User' }, { value: 'ADMIN', label: 'Admin' }]} />
  * ```
  */
 export interface InvitationManagerProps {
