@@ -11,8 +11,8 @@
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { asset, resolve } from '$app/paths';
   import { componentData } from './api';
-  import basicCode from './examples/Basic.svelte?raw';
   import BasicDemo from './examples/BasicDemo.svelte';
+  import promptCode from './examples/PushPrompt.svelte?raw';
   import envCode from './examples/routes/env.ts?raw';
   import handlersCode from './examples/routes/notifications.ts?raw';
   import subscriptionRoute from './examples/routes/push-subscription.ts?raw';
@@ -54,7 +54,7 @@ console.log(await generateVapidKeys());`;
     <CodeExample
       title="Ask once"
       description="This site has none of the three, so Enable ends in the prompt's error message after ten seconds."
-      code={basicCode}
+      code={promptCode}
       language="svelte"
     >
       <BasicDemo />

@@ -3,8 +3,8 @@
 <script lang="ts">
   import { PlaygroundConfigurator } from '@urbicon-ui/docs';
   import type { PlaygroundHostProps } from '#lib/playground-host.js';
-  import basicCode from './examples/Basic.svelte?raw';
   import BasicDemo from './examples/BasicDemo.svelte';
+  import promptCode from './examples/PushPrompt.svelte?raw';
 
   let { size, showHeader = false, slotClasses, class: className }: PlaygroundHostProps = $props();
 </script>
@@ -15,7 +15,7 @@
   {showHeader}
   {slotClasses}
   class={className}
-  codeGenerator={() => basicCode}
+  codeGenerator={() => promptCode}
 >
   {#snippet children()}
     <div class="mx-auto w-full max-w-xl">
