@@ -150,6 +150,23 @@ describe('APIFileGenerator — emitted interface covers the emitted data', () =>
     }
   });
 
+  it('emits the parts beside componentData, not in it', async () => {
+    const generator = new APIFileGenerator({ outputPath: dir, format: 'typescript' });
+    const parts = [{ name: 'WidgetItem', description: 'One item.', props: [] }];
+    await generator.generate({
+      metadata: { generated: '2026-07-30T00:00:00.000Z', version: 'test' },
+      components: { Widget: { ...fullComponentData(), subcomponents: parts } }
+    } as unknown as APIData);
+
+    const emitted = await fs.readFile(path.join(dir, 'primitives', 'widget', 'api.ts'), 'utf-8');
+    const own = emitted.match(/export const subcomponents: SubcomponentInfo\[\] = ([\s\S]*?);\n/);
+    expect(JSON.parse((own as RegExpMatchArray)[1])).toEqual(parts);
+    const data = emitted.match(
+      /export const componentData: ComponentAPIInfo = ([\s\S]*?) as const;/
+    );
+    expect(JSON.parse((data as RegExpMatchArray)[1])).not.toHaveProperty('subcomponents');
+  });
+
   // Third instance of the same gap, one level down again: `types[]` used to be
   // typed `{ name; type; definition; [key: string]: unknown }`, so every extra
   // field read back as `unknown` and no consumer could branch on it without
