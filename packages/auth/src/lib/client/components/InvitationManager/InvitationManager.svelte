@@ -136,7 +136,7 @@
       }
       const created = await parseJsonBody(res);
       const { id } = (created.invitation ?? {}) as Partial<InvitationItem>;
-      // A backend of its own may return the link beside a sent mail; the invitee has it then.
+      // A custom backend may return the link beside a sent mail; the invitee has it then.
       lastInvite =
         typeof created.inviteUrl === 'string' && created.emailSent !== true
           ? { id, email: invitee, url: created.inviteUrl }
