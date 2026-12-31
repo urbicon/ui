@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../../../types.js';
 import { fetcherReturning, jsonResponse, mounter, settle } from '../__fixtures__/fetcher.js';
@@ -136,7 +137,7 @@ describe('TwoFactorManager', () => {
 
     // An empty QR payload and an empty key would be a setup screen nothing can
     // be confirmed from.
-    expect(screen.queryByText('Setup key')).toBeNull();
+    expect(screen.queryByText(/^Setup key/)).toBeNull();
     expect(errorRegion().textContent?.trim()).not.toBe('');
   });
 
@@ -213,6 +214,25 @@ describe('TwoFactorManager', () => {
     );
     expect(screen.getByText('aaaa-1111')).toBeTruthy();
     expect(errorRegion().textContent?.trim()).toBe('');
+  });
+
+  it('asks for a scan only where the `qr` snippet draws something to scan', async () => {
+    await openSetup();
+    expect(screen.queryByText(/Scan this QR code/)).toBeNull();
+    // What is left has to say where the key goes.
+    expect(screen.getByText('Setup key for your authenticator app')).toBeTruthy();
+    expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeTruthy();
+
+    render({
+      fetcher: fetcherReturning(setupAnswer()),
+      qr: createRawSnippet<[{ uri: string; secret: string }]>((data) => ({
+        render: () => `<img alt="qr" src="data:," data-uri="${data().uri}">`
+      }))
+    });
+    await userEvent.click(enableButton());
+    await settle();
+    expect(screen.getByText(/Scan this QR code/)).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'qr' }).dataset.uri).toContain('otpauth://');
   });
 
   it('forgets the password and the code once the factor is on', async () => {

@@ -90,7 +90,6 @@
         variant="filled"
         intent="primary"
         loading={submitting}
-        disabled={submitting}
         {unstyled}
         class={cls('w-full', slotClasses.submit)}
       >

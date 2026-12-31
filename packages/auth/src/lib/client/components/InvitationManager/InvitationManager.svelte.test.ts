@@ -118,6 +118,112 @@ describe('InvitationManager (component)', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
+  describe('the one-time link', () => {
+    const LINK = 'https://app.example/register?token=abc';
+    const linked = () =>
+      jsonResponse(201, {
+        invitation: invitation({ email: 'first@example.com' }),
+        inviteUrl: LINK,
+        emailSent: false
+      });
+    const list = (...emails: string[]) =>
+      jsonResponse(200, {
+        invitations: emails.map((email, i) => invitation({ id: `i${i + 1}`, email }))
+      });
+
+    async function invite(email: string) {
+      await userEvent.type(screen.getByLabelText(/Email address/), email);
+      await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+      await settle();
+    }
+
+    it('goes when the next invitation is sent by mail', async () => {
+      render({
+        fetcher: fetcherReturning(
+          list(),
+          linked(),
+          list('first@example.com'),
+          jsonResponse(201, {
+            invitation: invitation({ id: 'i2', email: 'second@example.com' }),
+            emailSent: true
+          }),
+          list('first@example.com', 'second@example.com')
+        )
+      });
+      await settle();
+      await invite('first@example.com');
+      expect(screen.getByText(LINK)).toBeTruthy();
+
+      await invite('second@example.com');
+
+      // On screen it would be the first person's link, right after the second one's name was typed.
+      expect(screen.queryByText(LINK)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    it('stays when the next submit is refused', async () => {
+      render({
+        fetcher: fetcherReturning(
+          list(),
+          linked(),
+          list('first@example.com'),
+          jsonResponse(409, { code: 'email_invited' })
+        )
+      });
+      await settle();
+      await invite('first@example.com');
+      await invite('first@example.com');
+
+      // Nothing can produce it again, and the message above it still names its owner.
+      expect(screen.getByRole('alert').textContent).toContain('already been invited');
+      expect(screen.getByText(LINK)).toBeTruthy();
+      expect(screen.getByText(/No email was sent/).textContent).toContain('first@example.com');
+    });
+
+    it('goes with the invitation it belongs to', async () => {
+      render({
+        fetcher: fetcherReturning(
+          list(),
+          linked(),
+          list('first@example.com', 'second@example.com'),
+          jsonResponse(200, {}),
+          jsonResponse(200, {})
+        )
+      });
+      await settle();
+      await invite('first@example.com');
+
+      await userEvent.click(screen.getByRole('button', { name: /^Delete — second/ }));
+      await settle();
+      expect(screen.getByText(LINK)).toBeTruthy();
+
+      await userEvent.click(screen.getByRole('button', { name: /^Delete — first/ }));
+      await settle();
+      expect(screen.queryByText(LINK)).toBeNull();
+    });
+
+    it('names the person it was made for, whatever is typed while the request runs', async () => {
+      const pending = Promise.withResolvers<Response>();
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(list())
+        .mockReturnValueOnce(pending.promise)
+        .mockResolvedValueOnce(list('first@example.com'));
+      render({ fetcher });
+      await settle();
+      await invite('first@example.com');
+      const field = screen.getByLabelText(/Email address/);
+      await userEvent.clear(field);
+      await userEvent.type(field, 'second@example.com');
+
+      pending.resolve(linked());
+      await settle();
+
+      expect(screen.getByText(/No email was sent/).textContent).toContain('first@example.com');
+    });
+  });
+
   it('keeps the row and shows the error when a delete fails', async () => {
     render({
       fetcher: fetcherReturning(

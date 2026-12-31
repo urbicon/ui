@@ -146,13 +146,24 @@ export function createInvitationHandlers<R extends string>(
       // so there's no enumeration concern in distinguishing the cases. Checking
       // first also keeps adapters whose `create` throws on a pre-existing row
       // (e.g. the in-memory one) from surfacing as a 500.
+      //
+      // The invitation is read BEFORE the user. Registration creates the account
+      // first and marks the invitation used second, so an account that belongs to
+      // a used invitation read here is there for the next read to find. The other
+      // way round, a registration finishing between the two reads would pass for
+      // a used invitation nobody holds.
+      const existingInvite = await deps.repos.invitation.findByEmail(email);
       const existingUser = await deps.repos.user.findByEmail(email);
       if (existingUser) {
         return authError('email_taken');
       }
-      const existingInvite = await deps.repos.invitation.findByEmail(email);
-      if (existingInvite) {
+      if (existingInvite && !existingInvite.usedAt) {
         return authError('email_invited');
+      }
+      if (existingInvite) {
+        // Used, and its account is gone or has another address by now. The
+        // address is unique among invitations, so the row makes way.
+        await deps.repos.invitation.delete(existingInvite.id);
       }
 
       // The raw token exists for exactly this request. It is hashed on the way

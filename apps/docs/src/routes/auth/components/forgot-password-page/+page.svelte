@@ -65,12 +65,11 @@
       </Note>
       <Note title="Submit reports its own busy state">
         <p>
-          While the request is in flight the button is both
-          <code class="text-text-primary">disabled</code> and
+          While the request is in flight the button is
           <code class="text-text-primary">aria-busy</code>
-          (blocks' Button sets the latter from <code class="text-text-primary">loading</code>). A
-          user who hears nothing after pressing Enter can still query the button and learn that the
-          request is running.
+          (blocks' Button sets it from <code class="text-text-primary">loading</code>) and keeps the
+          focus; a second submit does nothing. A user who hears nothing after pressing Enter can
+          still query the button and learn that the request is running.
         </p>
       </Note>
     </NoteList>

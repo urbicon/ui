@@ -101,8 +101,11 @@
 
   const errText = (data: Record<string, unknown>) => errorTextFromBody(data, t);
 
+  // Each form refuses a second submit itself and not by a `disabled` button: a
+  // focused control that is disabled loses focus to <body>.
   async function saveProfile(e: SubmitEvent) {
     e.preventDefault();
+    if (profileBusy) return;
     profileError = '';
     profileSuccess = '';
     profileBusy = true;
@@ -123,6 +126,7 @@
 
   async function changeEmail(e: SubmitEvent) {
     e.preventDefault();
+    if (emailBusy) return;
     emailError = '';
     emailSuccess = '';
     emailBusy = true;
@@ -149,6 +153,7 @@
 
   async function changePassword(e: SubmitEvent) {
     e.preventDefault();
+    if (pwBusy) return;
     pwError = '';
     pwSuccess = '';
     // Checked on submit rather than by disabling the button: the checklist can
@@ -242,7 +247,6 @@
         intent="primary"
         size="sm"
         loading={profileBusy}
-        disabled={profileBusy}
         {unstyled}
         class={cls('self-start', slotClasses.submit)}
       >
@@ -289,7 +293,6 @@
         intent="primary"
         size="sm"
         loading={emailBusy}
-        disabled={emailBusy}
         {unstyled}
         class={cls('self-start', slotClasses.submit)}
       >
@@ -361,7 +364,6 @@
         intent="primary"
         size="sm"
         loading={pwBusy}
-        disabled={pwBusy}
         {unstyled}
         class={cls('self-start', slotClasses.submit)}
       >

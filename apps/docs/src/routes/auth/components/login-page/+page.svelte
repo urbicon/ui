@@ -71,10 +71,9 @@
         <p>
           Everything is native: <Kbd keys="Tab" /> through the fields,
           <Kbd keys="Enter" /> submits the form. The passkey button is a real
-          <code class="text-text-primary">&lt;button&gt;</code> and is
-          <code class="text-text-primary">disabled</code>
-          while either request is in flight, so a double <Kbd keys="Enter" /> cannot fire two logins.
-          Labels,
+          <code class="text-text-primary">&lt;button&gt;</code>. While a request is in flight, the
+          button that sent it keeps the focus and ignores a second <Kbd keys="Enter" />, so it
+          cannot fire two logins. Labels,
           <code class="text-text-primary">aria-invalid</code> and
           <code class="text-text-primary">aria-describedby</code>
           come from the

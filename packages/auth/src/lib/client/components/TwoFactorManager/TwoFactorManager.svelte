@@ -206,6 +206,7 @@
 
   async function disable(e: SubmitEvent) {
     e.preventDefault();
+    if (busy) return;
     const asked = account;
     error = '';
     busy = true;
@@ -294,7 +295,7 @@
             intent="danger"
             size="sm"
             loading={busy}
-            disabled={busy || !disablePassword}
+            disabled={!busy && !disablePassword}
             {unstyled}
             class={cls('self-start', slotClasses.submit)}
           >
@@ -307,7 +308,6 @@
           intent="primary"
           size="sm"
           loading={busy}
-          disabled={busy}
           onclick={startSetup}
           {unstyled}
           class={cls('self-start', slotClasses.submit)}
@@ -328,11 +328,10 @@
       >
         {t.twoFactor.setupTitle}
       </svelte:element>
-      <p class={cls('text-text-secondary text-sm', undefined)}>
-        {t.twoFactor.setupScan}
-      </p>
-
       {#if qr}
+        <p class={cls('text-text-secondary text-sm', undefined)}>
+          {t.twoFactor.setupScan}
+        </p>
         {@render qr({ uri: setupUri, secret: setupSecret })}
       {/if}
 
@@ -376,7 +375,7 @@
           {unstyled}
           class={slotClasses.field}
         />
-        <div class={cls('flex gap-2', undefined)}>
+        <div class={cls('flex flex-wrap gap-2', undefined)}>
           <Button
             type="submit"
             variant="filled"
@@ -428,7 +427,7 @@
           <li class={cls('text-text-primary', slotClasses.backupCode)}>{backupCode}</li>
         {/each}
       </ul>
-      <div class={cls('flex gap-2', undefined)}>
+      <div class={cls('flex flex-wrap gap-2', undefined)}>
         <Button variant="outlined" intent="neutral" size="sm" onclick={downloadCodes} {unstyled}>
           {t.twoFactor.backupDownload}
         </Button>
