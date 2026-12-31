@@ -25,8 +25,7 @@
  *
  *   1. A `mint` section counts WITH `examples`. Guide rule 6 puts Mint patterns
  *      in Examples, so a separate Mint section must not buy extra budget.
- *   2. `installation` never counts, and neither do `customization` (rule 5),
- *      `api` or `types`.
+ *   2. `customization` (rule 5), `api` and `types` never count.
  *   3. A page with no canonical `examples` section needs a `NO_EXAMPLES` entry
  *      with a reason. Same contract as `registry-lint`'s UNLISTED: a stale
  *      entry is an error too, so the list cannot rot into a blanket exemption.
@@ -92,7 +91,7 @@ interface Finding {
  * The page's markup with every sibling docs component substituted in at its call
  * site, so examples land in the section that renders them. A page renders
  * `<CustomDocs />` between its playground and its API section; appending the
- * sibling instead would attribute every one of its examples to `installation`.
+ * sibling instead would attribute every one of its examples to the page's last section.
  */
 function splice(dir: string, pageSrc: string): { markup: string; tags: string[] } {
   let markup = blankQuotedMarkup(pageSrc);

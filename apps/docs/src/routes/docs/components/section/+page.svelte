@@ -1,6 +1,5 @@
 <script lang="ts">
   import {
-    CodeExample,
     DocsLayout as DocsPageLayout,
     InfoCard,
     Note,
@@ -154,15 +153,6 @@
   </SectionComponent>
 
   <ReferenceSections {componentData} />
-
-  <SectionComponent marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { Section } from '@urbicon-ui/docs';`}
-      language="svelte"
-      preview={false}
-    />
-  </SectionComponent>
 
   <div class="mt-6 w-full text-right">
     <a

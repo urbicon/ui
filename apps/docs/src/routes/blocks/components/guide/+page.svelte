@@ -2,7 +2,7 @@
   import {
     type ApiProp,
     ApiReference,
-    CodeExample,
+    CodePanel,
     DocsLayout as DocsPageLayout,
     InfoCard,
     Section,
@@ -77,6 +77,10 @@
     { data: hintData, blurb: 'Contextual, waiting hint anchored to a data-guide element.' },
     { data: beaconData, blurb: 'Waiting, pulsing hotspot that starts an opt-in tour.' }
   ];
+  const importLine = `import {
+  ${[componentData, ...surfaces.map(({ data }) => data)].map(({ name }) => name).join(',\n  ')},
+  GuideController
+} from '@urbicon-ui/blocks';`;
 
   // ── Hand-authored API tables for the engine + tour-definition surface that docs-gen
   //    cannot reach (it only extracts local *Props interfaces, not imported utils types). ──
@@ -263,6 +267,7 @@
   <CustomDocs />
 
   <Section marker id="api" title="API Reference" intent="secondary" meta="9 parts">
+    <CodePanel code={importLine} language="typescript" class="mb-6" />
     <div class="space-y-10">
       <div>
         <h3 class="text-text-primary mb-1 text-lg font-semibold">Guide (tour renderer)</h3>
@@ -313,27 +318,6 @@
        the heading (the toolbar under it states it) and no subtitle
        (ReferenceSections passes the same empty `description`). -->
   <TypesReference {types} description="" />
-
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import {
-  GuideProvider,
-  GuidePanel,
-  GuideArticle,
-  GuideMarker,
-  GuideMention,
-  GuideRef,
-  GuideHint,
-  Guide,
-  GuideBeacon,
-  GuideController
-} from '@urbicon-ui/blocks';
-import type { GuideTour, GuideStep, GuideStepEvent, GuideEndEvent } from '@urbicon-ui/blocks';`}
-      language="svelte"
-      preview={false}
-    />
-  </Section>
 
   <div class="mt-6 text-right">
     <a

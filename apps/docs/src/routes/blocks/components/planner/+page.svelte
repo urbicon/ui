@@ -1,10 +1,5 @@
 <script lang="ts">
-  import {
-    CodeExample,
-    DocsLayout as DocsPageLayout,
-    ReferenceSections,
-    Section
-  } from '@urbicon-ui/docs';
+  import { DocsLayout as DocsPageLayout, ReferenceSections, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { asset } from '$app/paths';
   import { componentData } from './api';
@@ -35,15 +30,6 @@
   <CustomDocs />
 
   <ReferenceSections {componentData} />
-
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { Planner } from '@urbicon-ui/blocks';`}
-      language="svelte"
-      preview={false}
-    />
-  </Section>
 
   <div class="mt-6 text-right">
     <a

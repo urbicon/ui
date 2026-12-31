@@ -6,12 +6,12 @@ Authoritative guide for all component documentation pages. Reference implementat
 
 ```
 apps/docs/src/routes/blocks/primitives/[component]/
-├── +page.svelte     # Page shell: layout, playground, API, installation
+├── +page.svelte     # Page shell: layout, playground, API
 ├── Docs.svelte      # Examples, accessibility, component-specific sections
 └── api.ts           # Generated props data (via docs-gen)
 ```
 
-The `+page.svelte` / `Docs.svelte` split is intentional: the page defines the shell (playground, API reference, installation), while `Docs.svelte` holds the editorial content (examples, explanations). This keeps the page lean and the content independently editable.
+The `+page.svelte` / `Docs.svelte` split is intentional: the page defines the shell (playground, API reference), while `Docs.svelte` holds the editorial content (examples, explanations). This keeps the page lean and the content independently editable.
 
 **`bun run docs:scaffold` is the source for a new blocks page.** It writes both files with the
 section ids and the generated-Playground wiring; run it, then fill in its `TODO`
@@ -29,11 +29,12 @@ since scaffold's own raw output ships as comments rather than finished content.
 | 1   | Playground                                    | yes      | `+page.svelte` | —        | editorial — no gate checks its presence                       |
 | 2   | Examples                                      | yes      | `Docs.svelte`  | yes      | `examples:budget` (a `NO_EXAMPLES` entry excuses its absence) |
 | 3+  | Component-specific (e.g. Mint, Customization) | optional | `Docs.svelte`  | yes      | editorial                                                     |
-| N-2 | Accessibility                                 | yes      | `Docs.svelte`  | yes      | editorial — no gate checks its presence                       |
-| N-1 | API Reference, Types                          | yes      | `+page.svelte` | built in | `refsections:lint` (one `<ReferenceSections>` renders both)   |
-| N   | Installation                                  | yes      | `+page.svelte` | yes      | editorial — no gate checks its presence                       |
+| N-1 | Accessibility                                 | yes      | `Docs.svelte`  | yes      | editorial — no gate checks its presence                       |
+| N   | API Reference, Types                          | yes      | `+page.svelte` | built in | `refsections:lint` (one `<ReferenceSections>` renders both)   |
 
-Installation always comes last – experienced users rarely need it, and new users will read through anyway.
+**There is no Installation section.** The line that imports the component stands above the API table,
+generated with it. What a component needs beyond the import (a stylesheet, a script in `app.html`,
+routes on the server) gets a section named after what it does, where the reader needs it.
 
 **The table of contents is the page's sections, not a list beside them.** Every `<Section>` registers
 with `DocsLayout` as it renders, and the layout lists the ones with a title, in render order across
@@ -44,8 +45,7 @@ _this_ page is an editorial call the table above states, not something any gate 
 **`marker` numbers a section: `<Section marker …>`, and the number is its position among the
 numbered sections, continuously across both files, in render order, as two digits.** The Playground
 carries no `marker`, so numbering starts at Examples and runs through `Docs.svelte`, picking back up
-in `+page.svelte` for API Reference, Types and Installation (Button: `01` on Examples through `07` on
-Installation). There is no hand-written number to pass. A marker is editorial, not structural — the
+in `+page.svelte` for API Reference and Types (Button: `01` on Examples through `06` on Types). There is no hand-written number to pass. A marker is editorial, not structural — the
 TOC lists unnumbered sections too.
 
 The Playground does carry a **title**, though. Add `titleHidden` to keep the heading in the outline
@@ -54,12 +54,13 @@ fine. Dropping the title is not: the section then has no heading and no entry in
 contents.
 
 **Intent is set on two sections and left off the rest** — `playground` takes `intent="primary"`,
-`api` takes `intent="secondary"` (`ReferenceSections` sets it, and its Types section matches). Examples, Customization, Accessibility and Installation pass none
-at all: zero of the 329 such sections on the site carry one. Adding an intent there makes the page's
+`api` takes `intent="secondary"` (`ReferenceSections` sets it, and its Types section matches).
+Examples, Customization and Accessibility pass none at all: an intent there makes the page's
 headings step out of line with every other page.
 
 **API Reference and Types are one line: `<ReferenceSections {componentData} />`.** It renders the
-numbered API Reference section (`id="api"`, the prop count beside the heading) and the Types section
+numbered API Reference section (`id="api"`, the prop count beside the heading, the import line above
+the table) and the Types section
 (`id="types"`) from the page's own `componentData`. The two tables have to agree — a type name in the
 API table is a link only when the Types table below it carries that type — and one binding is what
 makes that hold. Wired by hand it is two copies of `componentData?.types`, each silent without the
@@ -184,12 +185,7 @@ Track this when sweeping a page: report before-/after-line-count in commit body 
 ```svelte
 <script lang="ts">
   import SeoMeta from '#lib/SeoMeta.svelte';
-  import {
-    CodeExample,
-    DocsLayout as DocsPageLayout,
-    ReferenceSections,
-    Section
-  } from '@urbicon-ui/docs';
+  import { DocsLayout as DocsPageLayout, ReferenceSections, Section } from '@urbicon-ui/docs';
   import CustomDocs from './Docs.svelte';
   import Playground from './Playground.svelte';
   import { componentData } from './api';
@@ -220,22 +216,12 @@ Track this when sweeping a page: report before-/after-line-count in commit body 
     <Playground />
   </Section>
 
-  <!-- 2–N-2. Custom Docs (Examples, Accessibility, …) — each Section passes
+  <!-- 2–N-1. Custom Docs (Examples, Accessibility, …) — each Section passes
        `marker` and is numbered in render order (Section Order above). -->
   <CustomDocs />
 
-  <!-- N-1. API Reference and Types — one component, both sections, one binding. -->
+  <!-- N. API Reference and Types — one component, both sections, one binding. -->
   <ReferenceSections {componentData} />
-
-  <!-- N. Installation -->
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { ComponentName } from '@urbicon-ui/blocks';`}
-      language="svelte"
-      preview={false}
-    />
-  </Section>
 
   <div class="mt-6 text-right">
     <a
@@ -428,8 +414,8 @@ The heading **level** is `headingLevel`, the heading **size** is `intent` — th
 so a subsection can keep `h3` semantics at the primary type scale without breaking the outline.
 
 Which intent goes where is settled by what the pages do, not by preference: the Playground takes
-`primary` and the API Reference takes `secondary`; Examples, Customization, Accessibility and
-Installation take none, and so render at 18px.
+`primary` and the API Reference takes `secondary`; Examples, Customization and Accessibility take
+none, and so render at 18px.
 
 ## Table of Contents
 
@@ -526,7 +512,6 @@ are the ones `docs:refs:check` resolves, because both read `markdownHeadings`.
 - [ ] `+page.svelte`: `stability` / `sourceHref` / `related` wired from `componentData`
 - [ ] `+page.svelte`: PlaygroundConfigurator with `showHeader={false}`, in `Playground.svelte` if it is more than a handful of controls
 - [ ] `+page.svelte`: `<ReferenceSections {componentData} />` after the custom docs, with `componentData` from the page's own `./api` — `bun run refsections:lint` is green
-- [ ] `+page.svelte`: Installation section at the end, `preview={false}` on the import example
 - [ ] `+page.svelte`: llm.txt link (prev/next comes from the layout — never add `<PrevNextNav>` per page)
 - [ ] `Docs.svelte`: no `docsConfig` export (route files are not read by docs-gen)
 - [ ] `Docs.svelte`: All CodeExamples with `isolate` (where possible)

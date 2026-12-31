@@ -200,24 +200,6 @@ ${scriptClose}
 
   <ReferenceSections {componentData} />
 
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { Table, TableColumns } from '@urbicon-ui/table';`}
-      language="typescript"
-      preview={false}
-    />
-    <div class="mt-4">
-      <CodeExample
-        title="Styles"
-        description="Import the table theme CSS in your app's root layout or entry point."
-        code="import '@urbicon-ui/table/style/index.css';"
-        language="typescript"
-        preview={false}
-      />
-    </div>
-  </Section>
-
   <div class="mt-6 text-right">
     <a
       class="text-text-tertiary hover:text-text-secondary text-sm underline"

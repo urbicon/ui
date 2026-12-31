@@ -440,12 +440,7 @@ export class DocsGeneratorCLI {
     // Generate +page.svelte
     const pageSvelte = `<script lang="ts">
   import { asset, resolve } from '$app/paths';
-  import {
-    CodeExample,
-    DocsLayout as DocsPageLayout,
-    ReferenceSections,
-    Section
-  } from '@urbicon-ui/docs';
+  import { DocsLayout as DocsPageLayout, ReferenceSections, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import CustomDocs from './Docs.svelte';
   import Playground from './Playground.svelte';
@@ -477,15 +472,6 @@ export class DocsGeneratorCLI {
   <CustomDocs />
 
   <ReferenceSections {componentData} />
-
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={\`import { ${name} } from '@urbicon-ui/blocks';\`}
-      language="svelte"
-      preview={false}
-    />
-  </Section>
 
   <div class="mt-6 text-right">
     <a

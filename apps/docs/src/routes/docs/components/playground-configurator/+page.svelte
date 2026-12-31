@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Button } from '@urbicon-ui/blocks';
   import {
-    CodeExample,
     DocsLayout as DocsPageLayout,
     Note,
     NoteList,
@@ -158,15 +157,6 @@
   </Section>
 
   <ReferenceSections {componentData} />
-
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { PlaygroundConfigurator } from '@urbicon-ui/docs';`}
-      language="svelte"
-      preview={false}
-    />
-  </Section>
 
   <div class="mt-6 w-full text-right">
     <a

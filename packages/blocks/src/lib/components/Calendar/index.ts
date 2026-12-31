@@ -445,7 +445,10 @@ export interface CalendarProps
   // === Standard ===
   /** Disable the entire calendar. @default false */
   disabled?: boolean;
-  /** Default children snippet for custom layout composition. */
+  /**
+   * A layout of your own instead of the default one: place the exported `CalendarHeader` and
+   * `CalendarGrid` in it, with your own markup around them.
+   */
   children?: Snippet;
   /** Extra CSS classes on the root element. */
   class?: string;

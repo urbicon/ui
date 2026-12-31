@@ -1,10 +1,5 @@
 <script lang="ts">
-  import {
-    CodeExample,
-    DocsLayout as DocsPageLayout,
-    ReferenceSections,
-    Section
-  } from '@urbicon-ui/docs';
+  import { DocsLayout as DocsPageLayout, ReferenceSections, Section } from '@urbicon-ui/docs';
   import { buildRelatedLinks } from '#lib/component-links.js';
   import PrevNextNav from '#lib/PrevNextNav.svelte';
   import SeoMeta from '#lib/SeoMeta.svelte';
@@ -42,16 +37,6 @@
   <CustomDocs />
 
   <ReferenceSections {componentData} />
-
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { A2UIView, a2uiSystemPrompt } from '@urbicon-ui/blocks';
-import type { A2uiActionEvent, A2uiValidationIssue } from '@urbicon-ui/blocks';`}
-      language="svelte"
-      preview={false}
-    />
-  </Section>
 
   <div class="mt-6 text-right">
     <a

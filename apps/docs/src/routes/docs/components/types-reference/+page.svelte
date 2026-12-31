@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { LocalTypeDef } from '@urbicon-ui/docs';
   import {
-    CodeExample,
     DocsLayout as DocsPageLayout,
     Note,
     NoteList,
@@ -152,15 +151,6 @@
   </Section>
 
   <ReferenceSections {componentData} />
-
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { TypesReference } from '@urbicon-ui/docs';`}
-      language="svelte"
-      preview={false}
-    />
-  </Section>
 
   <div class="mt-6 w-full text-right">
     <a

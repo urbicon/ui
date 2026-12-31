@@ -105,13 +105,14 @@ sections count: the head of `apps/docs/scripts/example-budget-lint.ts`. Not to b
 
 ## The API and Types sections: one component, one binding
 
-A component page ends its reference part with one line, between the custom docs and Installation:
+A component page ends with one line, after the custom docs:
 
 ```svelte
 <ReferenceSections {componentData} />
 ```
 
-It renders the numbered API Reference section (`id="api"`) and the Types section (`id="types"`)
+It renders the numbered API Reference section (`id="api"`), with the component's import line above
+the table, and the Types section (`id="types"`)
 from the page's own `componentData`, so the type names the API table links always have a row in
 the Types table. Never wire `<ApiReference types=…>` and `<TypesReference>` by hand on a component
 page: the two copies of `types` are each silent without the other. Both sections reach the table

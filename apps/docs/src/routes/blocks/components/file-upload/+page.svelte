@@ -1,10 +1,5 @@
 <script lang="ts">
-  import {
-    CodeExample,
-    DocsLayout as DocsPageLayout,
-    ReferenceSections,
-    Section
-  } from '@urbicon-ui/docs';
+  import { DocsLayout as DocsPageLayout, ReferenceSections, Section } from '@urbicon-ui/docs';
   import { buildRelatedLinks } from '#lib/component-links.js';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { asset, resolve } from '$app/paths';
@@ -40,22 +35,6 @@
   <CustomDocs />
 
   <ReferenceSections {componentData} />
-
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { FileUpload, IMAGE_MIME_TYPES, PDF_MIME_TYPE } from '@urbicon-ui/blocks';
-import type {
-  FileUploadProps,
-  FileUploadFile,
-  FileRejection,
-  FileUploadError,
-  FileItemContext
-} from '@urbicon-ui/blocks';`}
-      language="svelte"
-      preview={false}
-    />
-  </Section>
 
   <div class="mt-6 text-right">
     <a

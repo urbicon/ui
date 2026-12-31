@@ -1,10 +1,5 @@
 <script lang="ts">
-  import {
-    CodeExample,
-    DocsLayout as DocsPageLayout,
-    ReferenceSections,
-    Section
-  } from '@urbicon-ui/docs';
+  import { DocsLayout as DocsPageLayout, ReferenceSections, Section } from '@urbicon-ui/docs';
   import { buildRelatedLinks } from '#lib/component-links.js';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
@@ -40,43 +35,4 @@
   <CustomDocs />
 
   <ReferenceSections {componentData} />
-
-  <Section marker id="installation" title="Installation">
-    <CodeExample
-      title="Import"
-      code={`import { ThemeSwitcher } from '@urbicon-ui/blocks';`}
-      language="svelte"
-      preview={false}
-    />
-    <div class="mt-4">
-      <CodeExample
-        title="FOUC Prevention"
-        code={`<!-- Add to app.html <head> for flash-free theme loading -->
-<` +
-          `script>
-  (() => {
-    var d = document.documentElement;
-    // Storage is not guaranteed usable: reading it throws where it is switched
-    // off (a hardened profile, an embedded webview), and an unguarded read
-    // aborts the rest of this head script.
-    var read = (k) => {
-      try {
-        return localStorage.getItem(k);
-      } catch {
-        return null;
-      }
-    };
-    // Only explicit choices set a class; system mode leaves
-    // color-scheme: light dark to follow the OS via light-dark().
-    var t = read('urbicon-theme');
-    if (t === 'dark') d.classList.add('dark');
-    else if (t === 'light') d.classList.add('light');
-  })();
-<` +
-          `/script>`}
-        language="html"
-        preview={false}
-      />
-    </div>
-  </Section>
 </DocsPageLayout>
