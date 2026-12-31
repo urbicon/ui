@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ForgotPasswordPage } from '@urbicon-ui/auth';
   import { CodeExample, Note, NoteList, Section } from '@urbicon-ui/docs';
+  import { createAuthFormDemoFetcher } from '#lib/demo/auth-demo-fetch.js';
   import { resolve } from '$app/paths';
   import RecipeShell from '../RecipeShell.svelte';
   import { recipeMeta } from './meta';
@@ -13,7 +14,7 @@ export const { POST } = createForgotPasswordHandler(authDeps);
 // 2. Observe delivery failures. forgot-password is fire-and-forget (so response
 //    time can't reveal whether the account exists), so a broken mail transport
 //    can't surface as an HTTP error — wire the hook in auth-setup.ts:
-//    hooks: { onPasswordResetFailed: (email, err) => reportError(err) }
+//    hooks: { onPasswordResetFailed: (email, err) => alertTeam(email, err) }
 
 // 3. src/routes/auth/forgot-password/+page.svelte
 <script lang="ts">
@@ -46,11 +47,18 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
   import { page } from '$app/state';
 
   let { data } = $props();
-  const token = page.url.searchParams.get('token') ?? '';
+  const token = $derived(page.url.searchParams.get('token') ?? '');
 <\/script>
 
 <!-- On success the page shows a confirmation + a link to loginUrl (default /auth/login). -->
-<ResetPasswordPage t={en} {token} email={data.email} />`;
+{#if data.email}
+  <ResetPasswordPage t={en} {token} email={data.email} />
+{:else}
+  <p>This link has expired or was already used.</p>
+  <a href="/auth/forgot-password">Request a new link</a>
+{/if}`;
+
+  const demoFetch = createAuthFormDemoFetcher();
 </script>
 
 <RecipeShell meta={recipeMeta}>
@@ -60,7 +68,7 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
     <div class="space-y-10">
       <CodeExample
         title="ForgotPasswordPage.svelte"
-        description="Step one of the two-page flow. Send an address; with no auth routes behind the docs site, the demo stops at the form's error message."
+        description="Step one of the two-page flow. The preview accepts any address and sends nothing."
         code={recipeCode}
         language="svelte"
         headingLevel={2}
@@ -69,6 +77,7 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
         <ForgotPasswordPage
           class="w-full max-w-md"
           headingLevel={3}
+          fetcher={demoFetch}
           loginUrl={resolve('/auth/components/login-page')}
         />
       </CodeExample>

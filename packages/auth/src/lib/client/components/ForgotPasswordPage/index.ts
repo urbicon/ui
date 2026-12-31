@@ -5,8 +5,11 @@ import type { AuthPageSlotClasses } from '../types.js';
 
 /**
  * @summary The ready-made page that sends a password reset link.
- * @description Pre-built forgot-password page. Sends POST to `apiPath` (default `/api/auth/forgot-password`).
- * Pair with `createForgotPasswordHandler(authDeps)` on the server. Timing-safe to prevent email enumeration.
+ * @description Page that asks for an email address and has your server mail a link for a new
+ * password. Posts to `/api/auth/forgot-password`; answer that route with
+ * `createForgotPasswordHandler(authDeps)`, which needs a mail transport. The confirmation is the
+ * same whether or not the address has an account. The mail links to `/auth/reset-password`, where
+ * `ResetPasswordPage` belongs.
  *
  * @tag form
  * @related ResetPasswordPage
@@ -14,7 +17,7 @@ import type { AuthPageSlotClasses } from '../types.js';
  *
  * @example
  * ```svelte
- * <ForgotPasswordPage {t} />
+ * <ForgotPasswordPage />
  * ```
  */
 export interface ForgotPasswordPageProps {
@@ -24,9 +27,9 @@ export interface ForgotPasswordPageProps {
    * from a single string to a whole tree.
    */
   t?: PartialAuthLocale;
-  /** URL for the login page link. @default '/auth/login' */
+  /** Where "Back to sign in" leads. @default '/auth/login' */
   loginUrl?: string;
-  /** API endpoint for the reset-request. @default '/api/auth/forgot-password' */
+  /** Where the form sends the address. @default '/api/auth/forgot-password' */
   apiPath?: string;
   /** CSRF cookie/header names. Only needed when the server overrides the defaults via `config.csrf`. Mutating requests echo the token automatically. */
   csrf?: CsrfClientOptions;
@@ -36,7 +39,7 @@ export interface ForgotPasswordPageProps {
   header?: Snippet;
   /** Content rendered below the form, above links. */
   footer?: Snippet;
-  /** Replaces the link area below the form. */
+  /** Replaces the "Back to sign in" link. */
   links?: Snippet;
   /**
    * Heading level of the page title, clamped to 1..6. `h1` fits a page that is
