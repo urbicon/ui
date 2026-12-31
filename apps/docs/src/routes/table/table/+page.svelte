@@ -252,7 +252,7 @@ ${scriptClose}
       </p>
 
       <p class="text-text-secondary text-sm">
-        <strong class="text-text-primary">What the reader can change.</strong> Six settings decide
+        <strong class="text-text-primary">What the user can change.</strong> Six settings decide
         which rows they see: search, sort, page, page size, filters and grouping. They live in one
         <code class="text-text-primary">view</code> object, and
         <code class="text-text-primary">viewDefaults</code> sets where it starts. Build the view

@@ -102,7 +102,7 @@ ${scriptClose}
 
   // items and columns: your rows and their columns
 
-  // The view: which rows the reader is looking at.
+  // The view: which rows the user is looking at.
   const view = createTableView({ defaults: { pageSize: 25 } });
   bindViewToStorage(view, { key: 'team-roster' });
 ${scriptClose}
@@ -311,7 +311,7 @@ ${scriptClose}
       />
 
       <p class="text-text-secondary text-sm">
-        The view decides which rows a reader sees: search, sort, page, page size, filters and
+        The view decides which rows a user sees: search, sort, page, page size, filters and
         grouping. You create it, and <code class="text-text-primary">bindViewToStorage</code> stores
         it. Call it while the component is being set up, as above. The preferences decide how the
         table looks: hidden columns, column order and summaries. They belong to the table and go
@@ -339,8 +339,8 @@ ${scriptClose}
         Changes are written half a second after the last one; <code class="text-text-primary"
           >debounceMs</code
         >
-        changes that on both sides. If the reader follows a link within that time, the last change to
-        the view is lost. In SvelteKit, write it first:
+        changes that on both sides. If the user follows a link within that time, the last change to the
+        view is lost. In SvelteKit, write it first:
         <code class="text-text-primary">{'beforeNavigate(() => saved.flush())'}</code>, imported
         from <code class="text-text-primary">$app/navigation</code>.
         <code class="text-text-primary">saved.clear()</code> removes the stored view and leaves the table
@@ -354,13 +354,13 @@ ${scriptClose}
             href={resolve('/table/url-state')}>URL State</a
           >).
         </Note>
-        <Note title="Only what the reader changed is stored">
+        <Note title="Only what the user changed is stored">
           A value from your <code>defaults</code> is not, so if you change it later, everyone gets it
           who has not chosen something else. A view that came with a link is not stored either.
         </Note>
         <Note title="Empty counts as a choice">
-          A sort, a filter, a grouping or a summary the reader takes away stays away after a reload,
-          even if your <code>defaults</code> set one. The same goes for a hidden column the reader shows
+          A sort, a filter, a grouping or a summary the user takes away stays away after a reload,
+          even if your <code>defaults</code> set one. The same goes for a hidden column the user shows
           again.
         </Note>
         <Note title="The server does not know it">

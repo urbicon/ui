@@ -162,7 +162,7 @@ ${scriptClose}
 
       <CodeExample
         title="Start Sorted"
-        description="`viewDefaults` sets what the table starts with. Readers can still change or clear the sort."
+        description="`viewDefaults` sets what the table starts with. Users can still change or clear the sort."
         code={codeStartSorted}
       >
         <Table
@@ -175,8 +175,7 @@ ${scriptClose}
       </CodeExample>
 
       <p class="text-text-secondary text-sm">
-        A sort that comes with a shared link, or that was stored for this reader, wins over the one
-        in
+        A sort that comes with a shared link, or that was stored for this user, wins over the one in
         <code class="text-text-primary">viewDefaults</code>;
         <a href={`${resolve('/table/url-state')}#phases`}>URL State &amp; Persistence</a> has the order.
       </p>
@@ -206,7 +205,7 @@ ${scriptClose}
       </CodeExample>
 
       <p class="text-text-secondary text-sm">
-        To let readers filter by such a column, give them a field of your own, as in
+        To let users filter by such a column, give them a field of your own, as in
         <a href={`${resolve('/table/filtering')}#filter-operators`}>One of Several Values</a>.
       </p>
     </div>
@@ -217,7 +216,7 @@ ${scriptClose}
       <p class="text-text-secondary text-sm">
         <code class="text-text-primary">groupBy</code> starts the table grouped by a column or by
         any field of your rows. It needs no flag on the column.
-        <code class="text-text-primary">groupable: true</code> is for your readers: it offers the
+        <code class="text-text-primary">groupable: true</code> is for your users: it offers the
         column in the <a href="#header-menu">header menu</a> and in the filter bar.
       </p>
 
@@ -244,7 +243,7 @@ ${scriptClose}
       </p>
 
       <p class="text-text-secondary text-sm">
-        Groups start open, and there is no setting to start them collapsed. Readers fold one by its
+        Groups start open, and there is no setting to start them collapsed. Users fold one by its
         header, or all of them with the button at the left end of the column headers. In the card
         list of a narrow container, groups cannot be folded.
       </p>
@@ -293,7 +292,7 @@ ${scriptClose}
 
       <CodeExample
         title="Per-Group Summaries"
-        description="Readers can change the summary in the header menu, or in the filter bar where there is one."
+        description="Users can change the summary in the header menu, or in the filter bar where there is one."
         code={codeSummaries}
       >
         <Table
@@ -309,12 +308,11 @@ ${scriptClose}
       <p class="text-text-secondary text-sm">
         Summaries go into <code class="text-text-primary">prefs</code>, not into
         <code class="text-text-primary">viewDefaults</code>: a shared link carries the sort and the
-        grouping, but not the summaries. To keep a reader's choice across reloads, name a storage
-        key:
+        grouping, but not the summaries. To keep a user's choice across reloads, name a storage key:
         <code class="text-text-primary"
           >{"prefs={{ storage: 'employees', defaults: { summaries: […] } }}"}</code
-        >. The stored choice then wins over your defaults, even when the reader removed every
-        summary. See
+        >. The stored choice then wins over your defaults, even when the user removed every summary.
+        See
         <a href={`${resolve('/table/customization')}#persistence`}>What the table remembers</a>.
       </p>
 
@@ -349,7 +347,7 @@ ${scriptClose}
       </p>
 
       <p class="text-text-secondary text-sm">
-        Readers are offered summaries on columns with
+        Users are offered summaries on columns with
         <code class="text-text-primary">dataType: 'number'</code>.
         <code class="text-text-primary">summable: true</code> adds a column,
         <code class="text-text-primary">summable: false</code> takes one out.
@@ -363,8 +361,8 @@ ${scriptClose}
         Every column header has a <code class="text-text-primary">⋮</code> menu, visible on hover
         and keyboard focus. It is there without the filter bar, which the tables above turn off with
         <code class="text-text-primary">{'enableSmartFilter={false}'}</code>. The card list in a
-        narrow container has no headers and no such menu, so there readers need the filter bar to
-        sort and group.
+        narrow container has no headers and no such menu, so there users need the filter bar to sort
+        and group.
       </p>
 
       <SpecTable caption="Entries of the header menu" captionHidden>
