@@ -387,7 +387,15 @@ test.describe('without JavaScript', () => {
 
 test('a long section title is cut off in the bar of a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto('/table/server-processing#controls');
+  await page.goto('/table/server-processing');
+  // Jump only on a page that has settled. The badge is empty until hydration, and a
+  // web font that arrives after the jump makes the text above taller, which leaves
+  // the page short of the section.
+  await page.waitForSelector('html[data-hydrated]', { timeout: 30_000 });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    location.hash = 'controls';
+  });
   await expect(page.locator('[data-docs-scrollspy]')).toContainText('What changes for the reader');
   await expect
     .poll(() => page.locator('[data-docs-scrollspy]').evaluate((e) => e.offsetWidth))
