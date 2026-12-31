@@ -8,9 +8,8 @@
  *
  * Placeholder convention: dynamic values use **single-brace** tokens
  * (`{n}`, `{name}`, `{email}`) that the consuming component substitutes itself
- * via `String.replace('{token}', value)`. There is deliberately **no**
- * `{{…}}` runtime interpolator in this package. The key-based translator twin
- * (`authT`/`at`) was removed, so `{{…}}` here would render verbatim.
+ * via `String.replace('{token}', value)`. Double braces are not a placeholder:
+ * `{{…}}` renders verbatim.
  */
 export interface AuthLocale {
   auth: {

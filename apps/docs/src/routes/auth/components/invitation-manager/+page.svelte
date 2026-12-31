@@ -13,8 +13,14 @@
   import { componentData } from './api';
   import basicCode from './examples/Basic.svelte?raw';
   import BasicDemo from './examples/BasicDemo.svelte';
+  import registerCode from './examples/Register.svelte?raw';
+  import collectionRoute from './examples/routes/collection.ts?raw';
+  import handlersCode from './examples/routes/handlers.ts?raw';
+  import itemRoute from './examples/routes/item.ts?raw';
 
   const relatedLinks = buildRelatedLinks(componentData);
+
+  const serverCode = [handlersCode, collectionRoute, itemRoute].join('\n').trimEnd();
 </script>
 
 <SeoMeta
@@ -36,9 +42,15 @@
   related={relatedLinks}
 >
   <Section marker id="usage" title="Usage" intent="primary">
+    <p class="mb-4">
+      New users of <code>@urbicon-ui/auth</code> register with an invitation.
+      <code>InvitationManager</code> is where an admin sends them, sees who has registered and
+      withdraws the rest. It needs <a href="#server">three files on the server</a>, and those decide
+      who counts as an admin.
+    </p>
     <CodeExample
-      title="Basic"
-      description="The live preview runs against a mocked demo API (injected via the fetcher prop): sending and deleting invitations works on demo data. The snippet shows the production setup."
+      title="On an admin page"
+      description="The preview runs on demo data. Untick “Send invitation email” before you send to see the link an admin can pass on."
       code={basicCode}
       language="svelte"
     >
@@ -46,37 +58,93 @@
     </CodeExample>
   </Section>
 
+  <Section marker id="server" title="Server routes">
+    <div class="space-y-6">
+      <p>
+        Create the handlers once and mount them on two paths. <code>authDeps</code> is the object
+        your login route already uses; adjust the import if yours lives elsewhere. With Prisma, your
+        schema also needs the <code>Invitation</code> model from
+        <code>@urbicon-ui/auth/prisma/auth-schema.prisma</code>.
+      </p>
+      <CodeExample
+        title="Handlers and route files"
+        code={serverCode}
+        language="typescript"
+        preview={false}
+      />
+      <p>
+        <code>authorize</code> runs on every request, so an ordinary user who finds the page sees an
+        error and no invitations. Still keep them off the page in its own <code>load</code>. The
+        roles are strings you choose. Each <code>value</code> you offer in the component also has to
+        be in the server's <code>roles</code>, or sending is refused.
+      </p>
+      <p>
+        Nobody can invite the first admin. Create that user once on the server with
+        <code>{"authDeps.repos.user.create({ email, name, role: 'ADMIN', passwordHash })"}</code>;
+        <code>hashPassword</code> from <code>@urbicon-ui/auth/server</code> makes the hash.
+      </p>
+      <p>
+        The invitation link opens <code>/auth/register</code> on your <code>appUrl</code>. The page
+        there has to hand the token from the link to <code>RegisterPage</code>:
+      </p>
+      <CodeExample
+        title="The page behind the link"
+        code={registerCode}
+        language="svelte"
+        preview={false}
+      />
+      <p>
+        <code>RegisterPage</code> posts to <code>/api/auth/register</code>. If your app has no such
+        route yet, export <code>POST</code> from <code>createRegisterHandler(authDeps)</code> there;
+        it throws without a mail transport. If you pass your own <code>publicRoutes</code> to
+        <code>createAuthHandle</code>, list <code>/auth/register</code> and <code>/api/auth/</code>,
+        or the invitee ends up at the login page.
+      </p>
+    </div>
+  </Section>
+
+  <Section marker id="effects" title="What happens to an invitation">
+    <NoteList>
+      <Note title="Sent by mail, or passed on by hand">
+        <p>
+          With “Send invitation email” ticked, the invitee gets the link by mail. Unticked, the
+          panel shows the link with a copy button. It does the same when the mail could not be sent
+          or you have no mail transport. The link is shown only this once: if it gets lost, delete
+          the invitation and send a new one.
+        </p>
+      </Note>
+      <Note title="Expiry">
+        <p>
+          An invitation works for seven days. Pass <code>invitationTtlMs</code> to
+          <code>createInvitationHandlers</code> for another span. An expired one still reads “Pending”.
+          There is no resend: an address with a pending invitation is refused until you delete that one.
+        </p>
+      </Note>
+      <Note title="Delete">
+        <p>
+          Deleting takes effect at once and does not ask first; the link stops working. Only pending
+          invitations have the button. A registered row stays, and its address cannot be invited
+          again, even after the account was deleted. To allow it, call
+          <code>authDeps.repos.invitation.delete(id)</code> on the server.
+        </p>
+      </Note>
+      <Note title="After registering">
+        <p>
+          The invitee gets the role from the invitation and is signed in. They also get a mail to
+          verify their address. For invitations that went out by mail you can skip that with
+          <a href="{resolve('/auth/guide')}#stage-3--advanced"><code>autoVerifyInvited</code></a>.
+        </p>
+      </Note>
+    </NoteList>
+  </Section>
+
   <Section marker id="accessibility" title="Accessibility">
     <NoteList>
-      <Note title="Every delete button names its invitation">
+      <Note title="Heading level">
         <p>
-          Each row's button carries an
-          <code class="text-text-primary">aria-label</code> that appends the invitee's email to the visible
-          "Delete", so a reader can tell the rows apart without first navigating into them.
-        </p>
-      </Note>
-      <Note title="The email field omits autofill on purpose">
-        <p>
-          The invite field carries no <code class="text-text-primary">autoComplete</code> hint. You are
-          typing someone else's address, so offering the signed-in user's own email would be wrong every
-          time.
-        </p>
-      </Note>
-      <Note title="Status is text inside a badge">
-        <p>
-          Pending and registered invitations differ by the localized word in the
-          <code class="text-text-primary">Badge</code>, not by colour alone. The role
-          <code class="text-text-primary">Select</code> and the send-email
-          <code class="text-text-primary">Checkbox</code>
-          get their labels through their <code class="text-text-primary">label</code> props, so the whole
-          form is navigable by label.
-        </p>
-      </Note>
-      <Note title="One error region for the form and the list">
-        <p>
-          Sending and deleting share the always-mounted
-          <code class="text-text-primary">role="alert"</code> region below the heading, so a failure from
-          either path is announced without focus leaving where the user was working.
+          The title is an <code>h2</code>. If the component sits below an <code>h2</code> of your
+          own, pass <code>{'headingLevel={3}'}</code>. A screen reader hears each Delete button with
+          the address it belongs to, and errors are announced wherever the focus is.
         </p>
       </Note>
     </NoteList>

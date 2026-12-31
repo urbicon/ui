@@ -1,9 +1,16 @@
+<!-- src/routes/account/+page.svelte -->
 <script lang="ts">
-  import type { AuthUser } from '@urbicon-ui/auth';
   import { TwoFactorManager } from '@urbicon-ui/auth';
+  import { QRCode } from '@urbicon-ui/blocks';
+  import { refreshAll } from '$app/navigation';
 
-  // `user` typically comes from your auth store or `locals.user`.
-  let { user }: { user: AuthUser | null } = $props();
+  // In +page.server.ts:
+  // export const load = ({ locals }) => ({ user: locals.user });
+  let { data } = $props();
 </script>
 
-<TwoFactorManager {user} apiPath="/api/auth/account/2fa" />
+<TwoFactorManager user={data.user} onEnabled={refreshAll} onDisabled={refreshAll}>
+  {#snippet qr({ uri })}
+    <QRCode value={uri} size={200} frame="card" />
+  {/snippet}
+</TwoFactorManager>

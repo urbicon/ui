@@ -1,9 +1,15 @@
+<!-- src/routes/account/+page.svelte -->
 <script lang="ts">
-  import type { AuthUser } from '@urbicon-ui/auth';
   import { AccountSettings } from '@urbicon-ui/auth';
+  import { goto, refreshAll } from '$app/navigation';
 
-  // `user` typically comes from your auth store or `locals.user`.
-  let { user }: { user: AuthUser | null } = $props();
+  // In +page.server.ts:
+  // export const load = ({ locals }) => ({ user: locals.user });
+  let { data } = $props();
 </script>
 
-<AccountSettings {user} apiPath="/api/auth/account" />
+<AccountSettings
+  user={data.user}
+  onProfileUpdated={() => refreshAll()}
+  onDeleted={() => goto('/', { refreshAll: true })}
+/>

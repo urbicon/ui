@@ -23,7 +23,10 @@ export interface InvitationManagerProps {
    * from a single string to a whole tree.
    */
   t?: PartialAuthLocale;
-  /** Available roles for the invitation menu. */
+  /**
+   * The entries of the role select; the first one is preselected. Each `value` must also be in the
+   * `roles` passed to `createInvitationHandlers`, or the server refuses the invitation.
+   */
   roles: RoleOption[];
   /** API base path for the invitation endpoints. @default '/api/invitations' */
   apiPath?: string;
