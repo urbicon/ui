@@ -49,7 +49,11 @@
 
     const propsStr = props.length > 0 ? `\n  ${props.join('\n  ')}\n  ` : ' ';
 
-    return `<Tab${propsStr}defaultValue="${vals.defaultValue || 'account'}">
+    return `<${'script'} lang="ts">
+  import { Tab, TabItem, TabPanel } from '@urbicon-ui/blocks';
+</${'script'}>
+
+<Tab${propsStr}defaultValue="${vals.defaultValue || 'account'}">
   {#snippet tabs()}
     <TabItem value="account">Account</TabItem>
     <TabItem value="billing">Billing</TabItem>

@@ -61,7 +61,8 @@
         >&lt;head&gt;</code
       >
       of
-      <code class="text-text-primary">app.html</code> sets it before the first paint.
+      <code class="text-text-primary">app.html</code> sets it before the first paint. If you pass a
+      <code class="text-text-primary">storageKey</code>, use the same key in the script.
     </p>
     <CodeExample
       title="In app.html"

@@ -47,7 +47,11 @@
 
     const propsStr = props.length > 0 ? ` ${props.join(' ')}` : '';
 
-    return `<Accordion${propsStr}>
+    return `<${'script'} lang="ts">
+  import { Accordion, AccordionItem } from '@urbicon-ui/blocks';
+</${'script'}>
+
+<Accordion${propsStr}>
   <AccordionItem value="item-1" title="Section One">
     Content for the first section.
   </AccordionItem>

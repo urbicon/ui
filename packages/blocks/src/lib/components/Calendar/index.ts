@@ -447,7 +447,8 @@ export interface CalendarProps
   disabled?: boolean;
   /**
    * A layout of your own instead of the default one: place the exported `CalendarHeader` and
-   * `CalendarGrid` in it, with your own markup around them.
+   * `CalendarGrid` in it, with your own markup around them. `CalendarGrid` is the month
+   * view whatever `view` says; `CalendarDayView` and `CalendarAgendaView` are exported as well.
    */
   children?: Snippet;
   /** Extra CSS classes on the root element. */

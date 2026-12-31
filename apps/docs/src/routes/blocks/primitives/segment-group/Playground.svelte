@@ -45,6 +45,7 @@
 <PlaygroundConfigurator
   componentName="SegmentGroup"
   source={playgroundSource}
+  codeSetup={{ imports: ["import { SegmentGroup, SegmentItem } from '@urbicon-ui/blocks';"] }}
   {propDocs}
   {variantKeys}
   {size}
