@@ -2,12 +2,8 @@
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
-  import { scriptClose } from '../_data';
+  import { scriptClose, scriptOpenTs } from '../_data';
   import LiveUpdatesDemo from './LiveUpdatesDemo.svelte';
-
-  // `<script lang="ts">` as an opener is safe inside a template literal (the
-  // parser only looks for the closing tag); the closer comes from `_data`.
-  const scriptOpenTs = '<' + 'script lang="ts">';
 
   // Display-only specifiers. Interpolated so vite's dep-scanner — which
   // regex-extracts imports from the raw script of a lang="ts" svelte file —

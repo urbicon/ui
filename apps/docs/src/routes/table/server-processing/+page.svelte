@@ -3,11 +3,7 @@
   import { CodeExample, DocsLayout as DocsPageLayout, Section } from '@urbicon-ui/docs';
   import SeoMeta from '#lib/SeoMeta.svelte';
   import { resolve } from '$app/paths';
-  import { scriptClose } from '../_data';
-
-  // `<script lang="ts">` as an opener is safe inside a template literal (the
-  // parser only looks for the closing tag); the closer comes from `_data`.
-  const scriptOpenTs = '<' + 'script lang="ts">';
+  import { scriptClose, scriptOpenTs } from '../_data';
 
   // Display-only specifiers. Interpolated so vite's dep-scanner — which
   // regex-extracts imports from the raw script of a lang="ts" svelte file —
@@ -294,6 +290,7 @@ import { command, requested } from ${serverPath};
 const renameSchema = z.object({ id: z.number(), name: z.string() });
 
 export const renameUser = command(renameSchema, async ({ id, name }) => {
+  // Anyone can call this too: check here that the user may rename
   db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, id);
   // Runs the query that .updates() names below, and accepts only one
   await requested(listUsers, 1).refreshAll();
