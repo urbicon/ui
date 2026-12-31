@@ -1,13 +1,19 @@
+<!-- src/routes/auth/reset-password/+page.svelte -->
 <script lang="ts">
   import { ResetPasswordPage } from '@urbicon-ui/auth';
+  import { Link } from '@urbicon-ui/blocks';
   import { page } from '$app/state';
 
-  // From +page.server.ts: { email: await findResetTokenEmail(authDeps, token) },
-  // sent with `cache-control: no-store`.
+  // From +page.server.ts below: null when the link no longer works
   let { data }: { data: { email: string | null } } = $props();
 
-  // Token from the reset link, e.g. /auth/reset-password?token=...
+  // The link in the mail is /auth/reset-password?token=…
   const token = $derived(page.url.searchParams.get('token') ?? '');
 </script>
 
-<ResetPasswordPage {token} email={data.email} />
+{#if data.email}
+  <ResetPasswordPage {token} email={data.email} />
+{:else}
+  <p>This link has expired or was already used.</p>
+  <Link href="/auth/forgot-password">Request a new link</Link>
+{/if}
