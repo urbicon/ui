@@ -13,8 +13,8 @@
   let { headingLevel = 4 }: { headingLevel?: 1 | 2 | 3 | 4 | 5 | 6 } = $props();
 
   const roles = [
-    { value: 'ADMIN', label: 'Admin' },
-    { value: 'USER', label: 'User' }
+    { value: 'USER', label: 'User' },
+    { value: 'ADMIN', label: 'Admin' }
   ];
 
   const demoFetch = createInvitationDemoFetcher();

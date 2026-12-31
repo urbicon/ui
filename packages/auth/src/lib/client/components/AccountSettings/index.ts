@@ -20,7 +20,7 @@ import type { CsrfClientOptions } from '../../csrf.js';
  *
  * @example
  * ```svelte
- * <AccountSettings {user} onProfileUpdated={(u) => (auth.user = u)} onDeleted={() => goto('/')} />
+ * <AccountSettings {user} onProfileUpdated={(u) => (auth.user = u)} onDeleted={() => goto('/', { refreshAll: true })} />
  * ```
  */
 export interface AccountSettingsProps {

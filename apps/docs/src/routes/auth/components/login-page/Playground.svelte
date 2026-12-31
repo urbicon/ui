@@ -52,7 +52,7 @@
       "import { goto } from '$app/navigation';"
     ],
     consts: {
-      onSuccess: { raw: "() => goto('/')" },
+      onSuccess: { raw: "() => goto('/', { refreshAll: true })" },
       passkeyApiPath: '/api/auth/passkey'
     },
     bind: ['onSuccess', 'passkeyApiPath']

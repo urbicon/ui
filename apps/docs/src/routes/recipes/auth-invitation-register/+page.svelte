@@ -50,7 +50,7 @@ export const DELETE = invitations.DELETE;
   t={en}
   token={page.url.searchParams.get('token') ?? ''}
   defaultEmail={page.url.searchParams.get('email') ?? ''}
-  onSuccess={() => goto('/')}
+  onSuccess={() => goto('/', { refreshAll: true })}
 />
 
 // 4. src/routes/admin/invitations/+page.svelte — admin panel
@@ -59,8 +59,8 @@ export const DELETE = invitations.DELETE;
   import { en } from '@urbicon-ui/auth/i18n/en';
 
   const roles = [
-    { value: 'ADMIN', label: 'Admin' },
-    { value: 'USER', label: 'User' }
+    { value: 'USER', label: 'User' },
+    { value: 'ADMIN', label: 'Admin' }
   ];
 <\/script>
 
