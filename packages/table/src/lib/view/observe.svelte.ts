@@ -186,9 +186,8 @@ export interface ObserveViewOptions {
 
 /**
  * Observe a view's six axes without binding them anywhere: analytics, manual
- * server flows, server sync. Fires synchronously once on registration
- * (parity with the old `onQueryChange` initial emission), then debounced on
- * every structural change — echo-free, because a structurally identical
+ * server flows, server sync. Fires once after mount (never on the server),
+ * then debounced on every structural change — echo-free, because a structurally identical
  * write never reaches the view's signals in the first place. Call during
  * component initialisation.
  *

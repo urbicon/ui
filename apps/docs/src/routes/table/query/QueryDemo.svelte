@@ -1,14 +1,20 @@
 <script lang="ts">
   import { Badge, SegmentGroup, SegmentItem } from '@urbicon-ui/blocks';
   // Live managed-source demo: `source={{ processing: 'server', query, debounceMs }}` runs against a
-  // deterministic in-memory mock backend — search, sort, and pagination are
-  // applied server-side (here: in this module) after an adjustable artificial
+  // deterministic in-memory mock backend — search, filters, sort, grouping
+  // order and pagination are applied server-side (here: in this module) after an adjustable artificial
   // latency. A request counter and an in-flight badge make the request
   // lifecycle visible: one fetch per interaction, the first one immediate,
   // superseded ones aborted. The same demo-fetcher pattern drives the Combobox
   // async-search demo and the e2e remote fixture. Fully deterministic — no
   // network, no Math.random.
-  import { type Column, Table, type TablePage, type TableViewSnapshot } from '@urbicon-ui/table';
+  import {
+    type Column,
+    type FilterOperator,
+    Table,
+    type TablePage,
+    type TableViewSnapshot
+  } from '@urbicon-ui/table';
 
   type User = {
     id: number;
@@ -62,6 +68,15 @@
     });
   }
 
+  const matches: Record<FilterOperator, (value: string, wanted: string) => boolean> = {
+    contains: (value, wanted) => value.includes(wanted),
+    equals: (value, wanted) => value === wanted,
+    startsWith: (value, wanted) => value.startsWith(wanted),
+    endsWith: (value, wanted) => value.endsWith(wanted),
+    greaterThan: (value, wanted) => value > wanted,
+    lessThan: (value, wanted) => value < wanted
+  };
+
   async function mockServer(
     query: TableViewSnapshot,
     { signal }: { signal: AbortSignal }
@@ -78,6 +93,13 @@
           )
         : [...users];
 
+      for (const { column, operator, value } of query.filters) {
+        const wanted = value.trim().toLowerCase();
+        rows = rows.filter((u) =>
+          matches[operator](String(u[column as keyof User]).toLowerCase(), wanted)
+        );
+      }
+
       if (query.sort) {
         const key = query.sort.column as keyof User;
         const dir = query.sort.direction === 'desc' ? -1 : 1;
@@ -86,6 +108,11 @@
           if (a[key] > b[key]) return 1 * dir;
           return 0;
         });
+      }
+
+      if (query.groupBy) {
+        const key = query.groupBy as keyof User;
+        rows = [...rows].sort((a, b) => String(a[key]).localeCompare(String(b[key]), 'en'));
       }
 
       matchTotal = rows.length;
@@ -133,10 +160,8 @@
   />
 
   <p class="text-text-tertiary text-xs">
-    Sort a column, change the page, or search (try “ada”, or “zz” for the empty state). Every
-    interaction issues a fresh request; a fast typist still issues only one, because the search
-    waits 300 ms and the fetch another 300 on top. Set the latency to 1.2 s and click through three
-    sorts to watch requests supersede each other: the counter climbs, only the newest response
-    renders.
+    Sort a column, change the page, or search (try “ada”, or “zz” for the empty state). The counter
+    goes up by one for a word typed quickly, because the request waits until 300 ms after the last
+    letter.
   </p>
 </div>
